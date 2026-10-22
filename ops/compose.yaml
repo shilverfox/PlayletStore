@@ -1,0 +1,40 @@
+services:
+  foundation-control:
+    build:
+      context: ..
+      dockerfile: ops/Dockerfile
+      args:
+        NODE_IMAGE: ${FOUNDATION_NODE_IMAGE:?Set an approved node 24 image by sha256 digest}
+    user: "${FOUNDATION_UID:?Set state owner UID}:${FOUNDATION_GID:?Set state owner GID}"
+    init: true
+    read_only: true
+    restart: unless-stopped
+    stop_grace_period: 120s
+    healthcheck:
+      test: ["CMD", "node", "packages/tooling/ops-health.mjs", "/state"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
+    volumes:
+      - type: bind
+        source: ${FOUNDATION_STATE_ROOT:?Set private absolute state root}
+        target: /state
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FOUNDATION_BACKUP_ROOT:?Set private backup root}
+        target: /backups
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${FOUNDATION_RELEASE_PORT:-9500}:9500"
+      - "127.0.0.1:${FOUNDATION_CONFIG_PORT:-9800}:9800"
+      - "127.0.0.1:${FOUNDATION_UPGRADE_PORT:-9900}:9900"
+      - "127.0.0.1:${FOUNDATION_DEBUG_PORT:-9300}:9300"
+      - "127.0.0.1:${FOUNDATION_TELEMETRY_PORT:-9400}:9400"
+    # Reverse proxy/TLS and public domain routing are site-managed. Keep these
+    # host listeners loopback-only; never expose plaintext management endpoints.

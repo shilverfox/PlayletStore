@@ -1,0 +1,24 @@
+{
+  "revision": "r3 explicit native scoped actions",
+  "scope": "OS key/latch primitive and mandatory proof seam only; no real source/P/R/glue business enable",
+  "sources": {
+    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyProviderV1.kt": "bf6505fff871a1cbd73a772e0192769b738904f4037fc06c0251006b746e21c9",
+    "packages/foundation-native-debug/android-candidate-key-provider.test.mjs": "ab8832771286c4468014016149ed4d3b7d15c5ab8663df693ca222824f43c0cf",
+    "docs/tasks/b15b-android-candidate-key-provider-r3.md": "7ae0bcd45785b3cde22e56412f1b7e3a863ae11d60a58863212314fadd5fc246"
+  },
+  "readOnlyInputs": {
+    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyPossessionV1.kt": "e5885e2627293fcb8e08b15840b2ff3e0729fc83db2c21410eafcbc0df0d2849",
+    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateCommitmentV3.kt": "02c185349e9846345d9d67a1aa378488635379b1c7dcc3529fdda36d622e497a",
+    "docs/tasks/b15b-candidate-key-enrollment-root-decisions.md": "3b4c1d673f3619640e27b0dd5ec28ec40df477ddbefe58a14c584be92d43a505",
+    "docs/tasks/b15b-candidate-key-possession-v1.md": "01e12b1c2acb26a079eacb80a5c0f27275d07dba6e2736f07eb57f439bb62380",
+    "packages/foundation-native-debug/test-cases/key-possession-v1.json": "7b32c01d7e0a3e983c335846df7b36dd751c0cfbc61d085be9dfebdf2d2c8d17",
+    "packages/foundation-native-debug/test-cases/candidate-commitment-v1.json": "9ae14ef9baacf101afcddb7b1f6fb6bff581eb7b86131c2b0914d909e8b20b85"
+  },
+  "tests": {
+    "nativeModel": 79,
+    "sdkCompile": true,
+    "osFileLockProcesses": 2,
+    "realAndroidKeyStore": false,
+    "newArtDeviceProbe": false
+  }
+}

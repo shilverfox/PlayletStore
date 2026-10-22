@@ -1,0 +1,32 @@
+# Exact control-plane runtime source and locked dependency manifests.
+# Deny every other input, including untracked state even with unknown filenames.
+# Update this list when a relative runtime import changes; Dockerfile imports
+# all entry modules at build time so an incomplete closure fails the build.
+**
+!package.json
+!ops/Dockerfile
+!ops/Dockerfile.dockerignore
+!packages/foundation-app-upgrade/src/schema.ts
+!packages/foundation-config/src/schema.ts
+!packages/foundation-core/src/index.ts
+!packages/foundation-debug/src/index.ts
+!packages/foundation-observability/src/index.ts
+!packages/module-contracts/artifact-manifest.mjs
+!packages/tooling/ops-check.mjs
+!packages/tooling/ops-deployment.mjs
+!packages/tooling/ops-health.mjs
+!packages/tooling/ops-rotation.mjs
+!packages/tooling/ops-supervisor.mjs
+!services/app-upgrade-api/service.mjs
+!services/config-api/service.mjs
+!services/debug-api/service.mjs
+!services/release-api/pagination.mjs
+!services/release-api/primitives.mjs
+!services/release-api/s3-store.mjs
+!services/release-api/service.mjs
+!services/release-api/store.mjs
+!services/telemetry-api/service.mjs
+!services/debug-api/package.json
+!services/debug-api/package-lock.json
+!services/telemetry-api/package.json
+!services/telemetry-api/package-lock.json

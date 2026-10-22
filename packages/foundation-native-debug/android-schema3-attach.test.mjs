@@ -1,0 +1,343 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
+import path from "node:path";
+const enabled = process.env.FOUNDATION_NATIVE_SCHEMA3_ATTACH_TESTS === "1";
+process.env.FOUNDATION_NATIVE_SCHEMA3_ATTACH_ONLY = "1";
+const { fixture, run, snapshot, asyncRun, untilFile, bounded } =
+  await import("./android-candidate-enrollment-gate.test.mjs");
+function t(name, fn) {
+  test(name, { skip: !enabled }, fn);
+}
+function enrolled() {
+  const f = bounded();
+  const r = run({ root: f.root, action: "enroll-publish", enabled: false });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return f;
+}
+function read(f) {
+  const r = run({ root: f.root, action: "typed-read", enabled: false });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return r;
+}
+function facts(value) {
+  const v = structuredClone(value);
+  delete v.state.fence;
+  if (v.pending?.kind === "refresh") v.pending = null;
+  return v;
+}
+function slots(f) {
+  const root = path.join(f.root, "no-backup/foundation-session-v2");
+  return readdirSync(root).filter(
+    (n) =>
+      n === "session-attach-prepare.enc" ||
+      n.startsWith(".foundation-session-attach-"),
+  );
+}
+for (const variant of [
+  "authenticated",
+  "anon",
+  "expired",
+  "refresh",
+  "transition",
+  "max-tokens",
+]) {
+  t(
+    `actual typed attach ${variant} preserves exact credentials/transition/heads/receipts and remains unavailable`,
+    () => {
+      const f = enrolled();
+      if (variant !== "authenticated")
+        assert.equal(
+          run({
+            root: f.root,
+            action: "typed-fixture",
+            variant,
+            enabled: false,
+          }).ok,
+          true,
+        );
+      const before = read(f);
+      const r = run({ root: f.root, action: "typed-callers" });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.calls[0].code, "E_SESSION_UNAVAILABLE", JSON.stringify(r));
+      assert.equal(r.calls[0].attached, false);
+      assert.equal(r.calls[1].code, "E_SESSION_UNAVAILABLE");
+      assert.equal(r.calls[1].hash, r.calls[0].hash);
+      assert.equal(r.calls[2].code, "E_SESSION");
+      assert.equal(r.calls[2].hash, r.calls[0].hash);
+      assert.equal(
+        r.payload.state.fence.revision,
+        before.payload.state.fence.revision + 1,
+      );
+      assert.equal(
+        r.payload.state.fence.generation,
+        before.payload.state.fence.generation,
+      );
+      assert.deepEqual(facts(r.payload), facts(before.payload));
+      assert.equal(r.floors.commit.version, before.floors.commit.version + 1);
+      assert.deepEqual(r.floors.debug, before.floors.debug);
+      assert.deepEqual(r.floors.network, before.floors.network);
+      assert.deepEqual(slots(f), []);
+    },
+  );
+}
+t(
+  "real same instance refuses new Boot while fresh instance commits exactly one native successor",
+  () => {
+    const f = enrolled();
+    const before = read(f);
+    const r = run({ root: f.root, action: "typed-callers", mode: "new-boot" });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.calls[3].code, "E_SESSION");
+    assert.equal(r.calls[4].code, "E_SESSION_UNAVAILABLE");
+    assert.equal(
+      r.payload.state.fence.revision,
+      before.payload.state.fence.revision + 2,
+    );
+    assert.equal(r.calls[3].hash, r.calls[0].hash);
+  },
+);
+for (const cut of [
+  "attach-instance-reserved",
+  "attach-instance-planned",
+  "witness-temp-file-sync",
+  "witness-temp-directory-sync",
+  "witness-renamed",
+  "witness-directory-sync",
+  "wal:prepared",
+  "wal:floor:commit",
+  "wal:candidate",
+  "wal:verified",
+  "attach-inner-gc",
+  "attach-witness-unlinked",
+  "attach-witness-gc-directory-sync",
+  "attach-instance-completed",
+]) {
+  t(
+    `same native slot retries unknown ${cut} without a second candidate/revision`,
+    () => {
+      const f = enrolled();
+      const before = read(f);
+      const r = run({ root: f.root, action: "typed-callers", cut });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.calls[0].code, "E_SESSION");
+      assert.equal(r.calls[1].code, "E_SESSION_UNAVAILABLE", JSON.stringify(r));
+      assert.equal(r.calls[2].code, "E_SESSION");
+      assert.equal(
+        r.payload.state.fence.revision,
+        before.payload.state.fence.revision + 1,
+      );
+      assert.deepEqual(facts(r.payload), facts(before.payload));
+      assert.deepEqual(slots(f), []);
+    },
+  );
+}
+for (const cut of [
+  "witness-temp-file-sync",
+  "witness-renamed",
+  "wal:prepared",
+  "wal:floor:commit",
+  "wal:candidate",
+  "attach-inner-gc",
+  "attach-witness-unlinked",
+]) {
+  t(
+    `actual child SIGKILL ${cut} preserves exact old attempt then current Boot successor`,
+    async () => {
+      const f = enrolled();
+      const before = read(f);
+      const a = asyncRun({
+        root: f.root,
+        action: "typed-callers",
+        cut,
+        pause: true,
+      });
+      await untilFile(path.join(f.root, "test-cut-paused"));
+      assert.equal(a.child.kill("SIGKILL"), true);
+      assert.equal((await a.completion).signal, "SIGKILL");
+      const hadWitness = slots(f).length > 0;
+      const r = run({ root: f.root, action: "typed-callers" });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.calls[0].code, "E_SESSION_UNAVAILABLE", JSON.stringify(r));
+      assert.equal(
+        r.payload.state.fence.revision,
+        before.payload.state.fence.revision +
+          (hadWitness || cut === "attach-witness-unlinked" ? 2 : 1),
+      );
+      assert.deepEqual(facts(r.payload), facts(before.payload));
+      assert.deepEqual(slots(f), []);
+    },
+  );
+}
+for (const kind of [
+  "unknown",
+  "version-bool",
+  "fraction",
+  "duplicate",
+  "trailing",
+  "utf8",
+  "reuse-enrollment-tx",
+  "before-refresh",
+  "generation",
+  "credential",
+  "new-refresh",
+  "transition-owner",
+]) {
+  t(
+    `AEAD-authenticated invalid typed witness ${kind} blocks before recovery and preserves exact files`,
+    () => {
+      const f = enrolled();
+      if (kind === "transition-owner")
+        assert.equal(
+          run({
+            root: f.root,
+            action: "typed-fixture",
+            variant: "transition",
+            enabled: false,
+          }).ok,
+          true,
+        );
+      const a = run({
+        root: f.root,
+        action: "typed-callers",
+        cut: "witness-renamed",
+        single: true,
+      });
+      assert.equal(a.calls[0].code, "E_SESSION");
+      assert.equal(slots(f).length, 1);
+      const forged = run({
+        root: f.root,
+        action: "typed-witness-forge",
+        kind,
+        enabled: false,
+      });
+      assert.equal(forged.ok, true, JSON.stringify(forged));
+      const before = snapshot(f);
+      const r = run({ root: f.root, action: "gate-noop" });
+      assert.ok(r.error, JSON.stringify(r));
+      assert.deepEqual(snapshot(f), before);
+    },
+  );
+}
+t(
+  "unknown stale bytes are charged before first typed witness and zero candidate/floor mutation",
+  () => {
+    const f = enrolled();
+    const before = read(f);
+    const junk = path.join(
+      f.root,
+      "no-backup/foundation-session-v2/unrelated-owned-stale",
+    );
+    writeFileSync(junk, Buffer.alloc(16 * 1024 * 1024));
+    const r = run({ root: f.root, action: "typed-callers", single: true });
+    assert.equal(r.calls[0].code, "E_SESSION");
+    assert.equal(r.calls[0].hash, before.floors.commit.digest);
+    assert.deepEqual(slots(f), []);
+    assert.deepEqual(read(f).floors, before.floors);
+    assert.equal(readFileSync(junk).length, 16 * 1024 * 1024);
+  },
+);
+t(
+  "actual native phase planner hits 16MiB exact and rejects +1 with same encoded candidate",
+  () => {
+    const f = enrolled();
+    const before = read(f);
+    const r = run({ root: f.root, action: "typed-budget", enabled: false });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.exactPeak, 16777216);
+    assert.equal(r.plusOneRejected, true);
+    assert.equal(r.beforeHash, before.floors.commit.digest);
+    assert.deepEqual(slots(f), []);
+    assert.deepEqual(read(f).floors, before.floors);
+  },
+);
+for (const mode of ["wrong-env", "wrong-boot"]) {
+  t(
+    `actual ${mode} after planned witness cannot recover or change another scope`,
+    () => {
+      const f = enrolled();
+      const r = run({
+        root: f.root,
+        action: "typed-callers",
+        cut: "witness-renamed",
+        mode,
+      });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.calls[0].code, "E_SESSION");
+      assert.equal(r.calls[1].code, "E_SESSION");
+      assert.equal(r.calls[1].hash, r.calls[0].hash);
+      assert.equal(r.calls[1].witnessHash, r.calls[0].witnessHash);
+      assert.equal(r.calls[2].code, "E_SESSION_UNAVAILABLE");
+      assert.deepEqual(slots(f), []);
+    },
+  );
+}
+t(
+  "eight actual native threads and two instance slots advance current Boot at most once",
+  () => {
+    const f = enrolled();
+    const before = read(f);
+    const r = run({
+      root: f.root,
+      action: "typed-callers",
+      mode: "threads",
+      single: true,
+    });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.calls.length, 8);
+    assert.equal(
+      r.calls.filter((c) => c.code === "E_SESSION_UNAVAILABLE").length,
+      4,
+    );
+    assert.equal(r.calls.filter((c) => c.code === "E_SESSION").length, 4);
+    assert.equal(
+      r.payload.state.fence.revision,
+      before.payload.state.fence.revision + 1,
+    );
+    assert.deepEqual(facts(r.payload), facts(before.payload));
+  },
+);
+t(
+  "short witness write retains partial evidence and never advances a native floor",
+  () => {
+    const f = enrolled();
+    const before = read(f);
+    writeFileSync(path.join(f.root, "test-short-write"), "synthetic");
+    const r = run({ root: f.root, action: "typed-callers", single: true });
+    assert.equal(r.calls[0].code, "E_SESSION");
+    assert.deepEqual(read(f).floors, before.floors);
+    assert.equal(r.calls[0].hash, before.floors.commit.digest);
+    assert.equal(slots(f).length, 1);
+    const snap = snapshot(f);
+    const denied = run({ root: f.root, action: "gate-noop" });
+    assert.ok(denied.error);
+    assert.deepEqual(snapshot(f), snap);
+  },
+);
+t(
+  "actual native caller same planned ciphertext rejects +1 before write then commits exact16MiB",
+  () => {
+    const f = enrolled();
+    const before = read(f);
+    const r = run({ root: f.root, action: "typed-budget-commit" });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.plusOneCode, "E_SESSION");
+    assert.equal(r.exactCode, "E_SESSION_UNAVAILABLE");
+    assert.equal(r.completed, true);
+    assert.equal(r.rawReleased, true);
+    assert.notEqual(r.targetHash, r.sourceHash);
+    assert.equal(
+      r.payload.state.fence.revision,
+      before.payload.state.fence.revision + 1,
+    );
+    assert.deepEqual(slots(f), []);
+    assert.deepEqual(facts(r.payload), facts(before.payload));
+  },
+);

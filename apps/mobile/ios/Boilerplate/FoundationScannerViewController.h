@@ -1,0 +1,6 @@
+#import <UIKit/UIKit.h>
+#import <AVFoundation/AVFoundation.h>
+@interface FoundationScannerViewController : UIViewController <AVCaptureMetadataOutputObjectsDelegate>
+- (instancetype)initWithCompletion:(void (^)(NSString *value, NSString *errorCode))completion;
+- (void)cancelWithCode:(NSString *)code;
+@end

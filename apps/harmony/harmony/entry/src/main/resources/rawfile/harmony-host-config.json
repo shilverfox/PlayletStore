@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "appId": "com.playlet.foundation.harmony",
+  "host": {
+    "platform": "harmony", "engineId": "", "bundleFormat": "metro-js", "runtimeId": "",
+    "runtimeScope": "build-inputs", "basePackageFingerprint": "", "sdkVersion": "1.0.0", "sdkCapabilities": [], "osApi": 24
+  },
+  "publicKeys": {},
+  "trustedSessionOrigins": [],
+  "trustedArtifactOrigins": [],
+  "artifactBaseUrl": "",
+  "orderedPaths": ["base.bundle.js", "a.bundle.js", "b.bundle.js"],
+  "expectedReadyIdentity": "A:v1|B:v1",
+  "allowHttp": false
+}

@@ -1,0 +1,47 @@
+{
+  "scope": {
+    "appId": "your-app",
+    "environment": "staging",
+    "channel": "internal",
+    "runId": "replace-with-immutable-ci-run-id"
+  },
+  "outputDirectory": "/srv/foundation-artifacts/replace-with-immutable-ci-run-id",
+  "installOhpm": null,
+  "platforms": {
+    "android": {
+      "buildHost": null,
+      "verifySigning": null,
+      "packageModules": null,
+      "binaryAppId": "replace-with-production-binary-app-id"
+    },
+    "ios": {
+      "buildHost": null,
+      "verifySigning": null,
+      "packageModules": null,
+      "binaryAppId": "replace-with-production-binary-app-id",
+      "candidateEnrollment": {
+        "historicallyEnabled": false,
+        "policy": null,
+        "pinnedPolicy": null
+      }
+    },
+    "harmony": {
+      "buildHost": null,
+      "verifySigning": null,
+      "packageModules": null,
+      "binaryAppId": "replace-with-production-binary-app-id"
+    }
+  },
+  "archiveKeyFile": "/run/secrets/archive-ed25519-private.pem",
+  "archiveKeyId": "archive-2026-01",
+  "archivePublicKeys": {},
+  "devicePublicKeys": {},
+  "release": {
+    "origin": "https://release.example.invalid/",
+    "tokenFile": "/run/secrets/release-ci-token",
+    "expectedGeneration": null,
+    "rolloutBps": null,
+    "specFile": "release-spec.json",
+    "artifacts": []
+  }
+}

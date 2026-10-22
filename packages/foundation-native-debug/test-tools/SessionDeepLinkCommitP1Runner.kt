@@ -1,0 +1,11 @@
+package com.boilerplate
+import java.io.File
+import java.util.Base64
+import org.json.JSONObject
+import org.json.JSONArray
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+private class Poison:SecretKey{var touches=0;override fun getAlgorithm():String{touches++;error("poison")};override fun getFormat():String{touches++;error("poison")};override fun getEncoded():ByteArray{touches++;error("poison")}}
+fun main(args:Array<String>){val input=JSONObject(File(args[0]).readText());val out=JSONArray();val cs=input.getJSONArray("cases");for(i in 0 until cs.length()){val c=cs.getJSONObject(i);val o=JSONObject().put("id",c.get("id"));val poison=Poison();try{val s=c.getJSONObject("scope");val scope=FoundationSessionDeepLinkFloorV1.Scope(s.getString("appId"),s.getString("sessionInstallation"),s.getString("inboxInstallation"));val key=if(c.optBoolean("poisonKey"))poison else SecretKeySpec(c.getString("keyHex").chunked(2).map{it.toInt(16).toByte()}.toByteArray(),"AES")
+ when(c.getString("op")){"namespace"->o.put("namespace",FoundationSessionDeepLinkFloorV1.namespace(scope));"seal"->{val frame=FoundationSessionDeepLinkCommitV1.seal(c.getJSONObject("plan"),scope,key);val p=FoundationSessionDeepLinkCommitV1.open(frame,scope,key);o.put("canonicalBase64",Base64.getEncoder().encodeToString(p.canonicalBytes())).put("frameBase64",Base64.getEncoder().encodeToString(frame))};else->{val p=FoundationSessionDeepLinkCommitV1.open(Base64.getDecoder().decode(c.getString("frameBase64")),scope,key);val first=p.canonicalBytes();first.fill(0);val plan=p.plan();plan.put("purpose","mutated");val cipher=p.candidateCipher();cipher.fill(0);o.put("defensiveCopies",p.plan().getString("purpose")=="session-deep-link-commit-v1"&&p.canonicalBytes().any{it!=0.toByte()}&&p.candidateCipher().any{it!=0.toByte()});o.put("canonicalBase64",Base64.getEncoder().encodeToString(p.canonicalBytes()));if(c.has("observation")){val d=p.assess(c.getJSONObject("observation"));o.put("publishRequired",d.publishRequired).put("enrollmentRequired",d.enrollmentRequired).put("remainingFloors",JSONArray(d.remainingFloors()))}}};o.put("ok",true)
+ }catch(e:Exception){o.put("ok",false).put("error",e.message?:e.javaClass.name)};o.put("keyTouches",poison.touches);out.put(o)};println(JSONObject().put("target","Kotlin/JCE pure commit").put("observations",out))}

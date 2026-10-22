@@ -1,0 +1,43 @@
+# Explicit control-plane image inputs; unknown files stay outside Docker.
+# Includes the unified five-service runtime and standalone API/console entries.
+# ops/Dockerfile.dockerignore narrows further on builders supporting per-file rules.
+**
+!.dockerignore
+!apps/release-console/api.mjs
+!apps/release-console/app.mjs
+!apps/release-console/index.html
+!apps/release-console/server.mjs
+!apps/release-console/style.css
+!ops/Dockerfile
+!ops/Dockerfile.dockerignore
+!package.json
+!packages/foundation-app-upgrade/src/schema.ts
+!packages/foundation-config/src/schema.ts
+!packages/foundation-core/src/index.ts
+!packages/foundation-debug/src/index.ts
+!packages/foundation-observability/src/index.ts
+!packages/module-contracts/artifact-manifest.mjs
+!packages/tooling/ops-check.mjs
+!packages/tooling/ops-deployment.mjs
+!packages/tooling/ops-health.mjs
+!packages/tooling/ops-rotation.mjs
+!packages/tooling/ops-supervisor.mjs
+!services/app-upgrade-api/service.mjs
+!services/config-api/package.json
+!services/config-api/server.mjs
+!services/config-api/service.mjs
+!services/debug-api/package-lock.json
+!services/debug-api/package.json
+!services/debug-api/server.mjs
+!services/debug-api/service.mjs
+!services/release-api/package.json
+!services/release-api/pagination.mjs
+!services/release-api/primitives.mjs
+!services/release-api/s3-store.mjs
+!services/release-api/server.mjs
+!services/release-api/service.mjs
+!services/release-api/store.mjs
+!services/telemetry-api/package-lock.json
+!services/telemetry-api/package.json
+!services/telemetry-api/server.mjs
+!services/telemetry-api/service.mjs

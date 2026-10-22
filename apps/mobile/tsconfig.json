@@ -1,0 +1,45 @@
+{
+  "extends": "@react-native/typescript-config",
+  "compilerOptions": {
+    "types": [
+      "react-native",
+      "jest",
+      "node"
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/jsx-runtime": [
+        "./node_modules/@types/react/jsx-runtime.d.ts"
+      ],
+      "react-native": [
+        "./node_modules/react-native"
+      ]
+    },
+    "noUnusedLocals": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "src/tests/**/*",
+    "./src/**/*",
+    "index.d.ts",
+    "*.mjs",
+    ".*.mjs",
+    "*.js",
+    ".*.js",
+    "*.ts",
+    ".prettierrc.mjs"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "_",
+    "android",
+    "ios",
+    "**/Pods",
+    "jest.setup.js"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@foundation/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./showcase": "./src/UIShowcase.tsx",
+    "./native-font": "./src/native-font.ts"
+  }
+}

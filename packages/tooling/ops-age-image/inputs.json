@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "platform": "linux/arm64",
+  "baseImage": "public.ecr.aws/docker/library/node@sha256:156e9bc7a0a267cc6ca77b4283e32b123479342df684ce297455d7b95ff5a6b5",
+  "baseManifestDigest": "sha256:156e9bc7a0a267cc6ca77b4283e32b123479342df684ce297455d7b95ff5a6b5",
+  "baseConfigDigest": "sha256:b3b84798a1d94a7e155f059b3a2f125725578d0738e404fd6d976cf2dcd11912",
+  "nodeVersion": "24.22.0",
+  "pythonSnapshot": "https://snapshot.debian.org/archive/debian/20261015T000000Z",
+  "pythonPackages": [
+    {
+      "Package": "libpython3-stdlib",
+      "Version": "3.11.2-1+b1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3-defaults/libpython3-stdlib_3.11.2-1+b1_arm64.deb",
+      "SHA256": "3ceea13a9d2eff6e850d47b4f03ebd0162acb2aa5646a84ccbe77783be104302",
+      "Depends": "libpython3.11-stdlib (>= 3.11.2-1~)"
+    },
+    {
+      "Package": "python3",
+      "Version": "3.11.2-1+b1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3-defaults/python3_3.11.2-1+b1_arm64.deb",
+      "SHA256": "d31a6f8bdea49711f221baee0e27197c314d0cbe748c020262d32650aca5f017",
+      "Depends": "python3.11 (>= 3.11.2-1~), libpython3-stdlib (= 3.11.2-1+b1)"
+    },
+    {
+      "Package": "python3-minimal",
+      "Version": "3.11.2-1+b1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3-defaults/python3-minimal_3.11.2-1+b1_arm64.deb",
+      "SHA256": "f01c94963ace8a6fec59300427c95fc4ac204d752567dd2e4b36ee930755110f",
+      "Depends": "dpkg (>= 1.13.20)"
+    },
+    {
+      "Package": "libpython3.11-minimal",
+      "Version": "3.11.2-6+deb12u8",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3.11/libpython3.11-minimal_3.11.2-6+deb12u8_arm64.deb",
+      "SHA256": "c48bac178c0fc43a2bf8ace784c762b5ee83e2b981894a991dc3ccfd3ec7cd4b",
+      "Depends": "libc6 (>= 2.17), libssl3 (>= 3.0.0)"
+    },
+    {
+      "Package": "libpython3.11-stdlib",
+      "Version": "3.11.2-6+deb12u8",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3.11/libpython3.11-stdlib_3.11.2-6+deb12u8_arm64.deb",
+      "SHA256": "e79876de55c6c2dca10d044b2fa69ccd863950ea01714220c1982d16008105f9",
+      "Depends": "libpython3.11-minimal (= 3.11.2-6+deb12u8), media-types | mime-support, libbz2-1.0, libc6 (>= 2.34), libcrypt1 (>= 1:4.1.0), libdb5.3, libffi8 (>= 3.4), liblzma5 (>= 5.1.1alpha+20120614), libncursesw6 (>= 6.1), libnsl2 (>= 1.0), libreadline8 (>= 7.0~beta), libsqlite3-0 (>= 3.36.0), libtinfo6 (>= 6), libtirpc3 (>= 1.0.2), libuuid1 (>= 2.20.1)"
+    },
+    {
+      "Package": "python3.11",
+      "Version": "3.11.2-6+deb12u8",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3.11/python3.11_3.11.2-6+deb12u8_arm64.deb",
+      "SHA256": "76b445c9428db92fb8f17a322a99e3e54b3f8d0eeac76d80d5d6fff95f5dd526",
+      "Depends": "python3.11-minimal (= 3.11.2-6+deb12u8), libpython3.11-stdlib (= 3.11.2-6+deb12u8), media-types | mime-support"
+    },
+    {
+      "Package": "python3.11-minimal",
+      "Version": "3.11.2-6+deb12u8",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3.11/python3.11-minimal_3.11.2-6+deb12u8_arm64.deb",
+      "SHA256": "6a07dd571f1a15af2f855d64571766fe44b73a57cc3b5ca79502bc89156a5e12",
+      "Depends": "libpython3.11-minimal (= 3.11.2-6+deb12u8), libexpat1 (>= 2.1~beta3), zlib1g (>= 1:1.2.0)"
+    }
+  ],
+  "age": {
+    "version": "1.3.2",
+    "archiveURL": "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-arm64.tar.gz",
+    "archiveSHA256": "6b8dc4333c53a5a57c9e5834e3a48f92605d7154014cd07269ff3327db5d37f4",
+    "binaries": {
+      "age": "41b072352f4561018949623c674d16ef704019b9108a9bbdbd21292efebfc94f",
+      "age-keygen": "00b549cebf68302893fc489830f37e706712689ca877f84d85439d700d2997c7"
+    },
+    "licenseURL": "https://raw.githubusercontent.com/FiloSottile/age/v1.3.2/LICENSE",
+    "licenseSHA256": "c5d65279d02955c0fc2294ae417c3add650d228f4f5c82bd6d531fc26c89cd96",
+    "license": "BSD-3-Clause",
+    "sigsumVerified": false
+  },
+  "sourceFiles": [
+    "packages/foundation-app-upgrade/src/schema.ts",
+    "packages/foundation-config/src/schema.ts",
+    "packages/foundation-core/src/index.ts",
+    "packages/foundation-debug/src/index.ts",
+    "packages/foundation-observability/src/index.ts",
+    "packages/module-contracts/artifact-manifest.mjs",
+    "packages/tooling/ops-age-archive.py",
+    "packages/tooling/ops-age-backup.mjs",
+    "packages/tooling/ops-age-backup.test.mjs",
+    "packages/tooling/ops-age-fixture.mjs",
+    "packages/tooling/ops-age-optin.test.mjs",
+    "packages/tooling/ops-deployment.mjs",
+    "services/app-upgrade-api/service.mjs",
+    "services/config-api/service.mjs",
+    "services/debug-api/package-lock.json",
+    "services/debug-api/package.json",
+    "services/debug-api/service.mjs",
+    "services/release-api/pagination.mjs",
+    "services/release-api/primitives.mjs",
+    "services/release-api/s3-store.mjs",
+    "services/release-api/service.mjs",
+    "services/release-api/store.mjs",
+    "services/telemetry-api/package-lock.json",
+    "services/telemetry-api/package.json",
+    "services/telemetry-api/service.mjs"
+  ],
+  "npmServices": ["debug-api", "telemetry-api"],
+  "buildFiles": [
+    "Dockerfile",
+    "inputs.json",
+    "build-support.mjs",
+    "test-entrypoint.mjs"
+  ],
+  "expectedTests": {
+    "realPass": 21,
+    "portablePass": 5,
+    "defaultRealSkip": 21
+  }
+}

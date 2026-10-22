@@ -1,0 +1,10 @@
+{
+  "name": "@foundation/routing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./deep-link-inbox": "./src/deep-link-inbox.ts"
+  }
+}

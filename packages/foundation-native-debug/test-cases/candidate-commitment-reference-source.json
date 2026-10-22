@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "task": "candidate-commitment-canonical-v1-reference",
+  "status": "test-only-source-frozen-native-unimplemented",
+  "canonicalVersion": 1,
+  "maxMessageBytes": 33882,
+  "publicSyntheticKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "verification": {
+    "nodeTests": {
+      "pass": 60,
+      "fail": 0
+    },
+    "goldens": 19,
+    "jsonNegativeCases": 35,
+    "independentPythonHmacGoldenMatches": 19,
+    "deterministicRegeneration": "passed",
+    "prettier": "passed",
+    "nodeSyntax": "passed"
+  },
+  "sourceHashes": {
+    "packages/foundation-native-debug/test-tools/candidate-commitment-reference.mjs": "035f33c8de021f3c418f045891ddb728493010a808e6ffacc2ce85d509c938ab",
+    "packages/foundation-native-debug/test-tools/generate-candidate-commitment-fixtures.mjs": "a1e1438e090a8fb2451afa6d94e4115f84cc498f76906c70ee13552c3223d30b",
+    "packages/foundation-native-debug/candidate-commitment-reference.test.mjs": "4669c5d22376f6beeb591b462325fd5bc90dfd08bd83de5b6ace6292f6ec4acd",
+    "packages/foundation-native-debug/test-cases/candidate-commitment-v1.json": "9ae14ef9baacf101afcddb7b1f6fb6bff581eb7b86131c2b0914d909e8b20b85",
+    "docs/tasks/session-lifecycle-v3-credential-commitment.md": "18a01febf75431e0521882fac8f1317fbe6efef6d95c2067f097c8c3906fe3f4"
+  },
+  "boundary": "Only test/case tools and own documentation. No production SDK exports, RN bridge, native key enrollment/mint/constant-time compare, A1/I1/WAL/device/service changes."
+}

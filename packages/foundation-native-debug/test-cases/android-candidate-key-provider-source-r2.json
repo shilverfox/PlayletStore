@@ -1,0 +1,37 @@
+{
+  "formatVersion": 2,
+  "status": "r2-source-frozen-pending-root-independent-review",
+  "fixes": [
+    "validate original native evidence canonical/hash/tag before clone",
+    "explicit Os.open owner finally closes non-owning Android FOS(fd) descriptor"
+  ],
+  "sourceFiles": {
+    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyProviderV1.kt": "3161d1429bbb994d8175ae27e598262c51b78f611c78a9c810b25692491c39b1",
+    "packages/foundation-native-debug/android-candidate-key-provider.test.mjs": "6791c1be5fec37c315b148774a905a3250e30d0c0f9eed13e198becdcea1e6b0",
+    "docs/tasks/b15b-android-candidate-key-provider-r2.md": "5c33d52c3d377e3f93b6a774294b698c1efbd00f8a5d39afad075857d8ad68b5",
+    "docs/tasks/b15b-android-candidate-key-provider-v1.md": "d3f025472e0f000a1cd96ac707d05417ef5928120605ef731b0f6601fb84f2eb"
+  },
+  "readOnlyInputs": {
+    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyPossessionV1.kt": "e5885e2627293fcb8e08b15840b2ff3e0729fc83db2c21410eafcbc0df0d2849",
+    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateCommitmentV3.kt": "02c185349e9846345d9d67a1aa378488635379b1c7dcc3529fdda36d622e497a",
+    "docs/tasks/b15b-candidate-key-enrollment-root-decisions.md": "3b4c1d673f3619640e27b0dd5ec28ec40df477ddbefe58a14c584be92d43a505",
+    "docs/tasks/b15b-candidate-key-possession-v1.md": "01e12b1c2acb26a079eacb80a5c0f27275d07dba6e2736f07eb57f439bb62380",
+    "packages/foundation-native-debug/test-cases/key-possession-v1.json": "7b32c01d7e0a3e983c335846df7b36dd751c0cfbc61d085be9dfebdf2d2c8d17",
+    "packages/foundation-native-debug/test-cases/candidate-commitment-v1.json": "9ae14ef9baacf101afcddb7b1f6fb6bff581eb7b86131c2b0914d909e8b20b85"
+  },
+  "r1Archive": "artifacts/p1-batch15b-android-candidate-key-provider-r1-source/archive-manifest.json",
+  "nativeModelCases": 63,
+  "nativeSuites": 2,
+  "artActualAndroidLock": {
+    "api": 34,
+    "uid": 2000,
+    "successIterations": 200,
+    "exceptionIterations": 200,
+    "r1OwnedFdDelta": 400,
+    "r2OwnedFdDelta": 0,
+    "systemKeyOperations": 0,
+    "report": "artifacts/p1-batch15b-android-key-provider-fd-art/report.json"
+  },
+  "productionKeyEnrollmentAccepted": false,
+  "testCommand": "FOUNDATION_ANDROID_CANDIDATE_KEY_PROVIDER_TESTS=1 node --test packages/foundation-native-debug/android-candidate-key-provider.test.mjs"
+}

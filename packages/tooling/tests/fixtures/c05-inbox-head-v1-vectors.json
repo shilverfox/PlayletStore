@@ -1,0 +1,2112 @@
+{
+  "formatVersion": 1,
+  "note": "Independent alias grammar/mask oracle; synthetic public tuples, not OS trust or an implementation result.",
+  "scope": {
+    "appId": "com.foundation.synthetic.head",
+    "inboxInstallation": "00000000-0000-4000-8000-000000000001",
+    "platform": "android"
+  },
+  "aliases": [
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.intent.00000000-0000-4000-8000-000000000001.88a7b1e6f9553b3c1e9006e24f9059a23fc40de752f81b2f70128f94e8fa873b",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.aes.00000000-0000-4000-8000-000000000001",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.auth.00000000-0000-4000-8000-000000000001",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.bound.3333333333333333333333333333333333333333333333333333333333333333",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.complete.3333333333333333333333333333333333333333333333333333333333333333",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.head-intent.00000000-0000-4000-8000-000000000001.1111111111111111111111111111111111111111111111111111111111111111",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.head-ready.1111111111111111111111111111111111111111111111111111111111111111",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.head.00000000-0000-4000-8000-000000000001.1.1111111111111111111111111111111111111111111111111111111111111111.00000000-0000-4000-8000-000000000001",
+    "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.head.00000000-0000-4000-8000-000000000001.2.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002"
+  ],
+  "masks": [
+    {
+      "mask": 0,
+      "expected": "UNSEEDED"
+    },
+    {
+      "mask": 1,
+      "expected": "UNSEEDED"
+    },
+    {
+      "mask": 2,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 3,
+      "expected": "UNSEEDED"
+    },
+    {
+      "mask": 4,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 5,
+      "expected": "UNSEEDED"
+    },
+    {
+      "mask": 6,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 7,
+      "expected": "UNSEEDED"
+    },
+    {
+      "mask": 8,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 9,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 10,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 11,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 12,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 13,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 14,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 15,
+      "expected": "UNSEEDED"
+    },
+    {
+      "mask": 16,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 17,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 18,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 19,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 20,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 21,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 22,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 23,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 24,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 25,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 26,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 27,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 28,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 29,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 30,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 31,
+      "expected": "UNSEEDED"
+    },
+    {
+      "mask": 32,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 33,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 34,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 35,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 36,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 37,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 38,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 39,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 40,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 41,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 42,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 43,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 44,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 45,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 46,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 47,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 48,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 49,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 50,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 51,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 52,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 53,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 54,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 55,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 56,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 57,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 58,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 59,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 60,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 61,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 62,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 63,
+      "expected": "SEED_INTENT"
+    },
+    {
+      "mask": 64,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 65,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 66,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 67,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 68,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 69,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 70,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 71,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 72,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 73,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 74,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 75,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 76,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 77,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 78,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 79,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 80,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 81,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 82,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 83,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 84,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 85,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 86,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 87,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 88,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 89,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 90,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 91,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 92,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 93,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 94,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 95,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 96,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 97,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 98,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 99,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 100,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 101,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 102,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 103,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 104,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 105,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 106,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 107,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 108,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 109,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 110,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 111,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 112,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 113,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 114,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 115,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 116,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 117,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 118,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 119,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 120,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 121,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 122,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 123,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 124,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 125,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 126,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 127,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 128,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 129,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 130,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 131,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 132,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 133,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 134,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 135,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 136,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 137,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 138,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 139,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 140,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 141,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 142,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 143,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 144,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 145,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 146,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 147,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 148,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 149,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 150,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 151,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 152,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 153,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 154,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 155,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 156,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 157,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 158,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 159,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 160,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 161,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 162,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 163,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 164,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 165,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 166,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 167,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 168,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 169,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 170,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 171,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 172,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 173,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 174,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 175,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 176,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 177,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 178,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 179,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 180,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 181,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 182,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 183,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 184,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 185,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 186,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 187,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 188,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 189,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 190,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 191,
+      "expected": "SEED_HEAD"
+    },
+    {
+      "mask": 192,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 193,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 194,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 195,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 196,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 197,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 198,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 199,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 200,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 201,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 202,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 203,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 204,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 205,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 206,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 207,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 208,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 209,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 210,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 211,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 212,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 213,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 214,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 215,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 216,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 217,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 218,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 219,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 220,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 221,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 222,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 223,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 224,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 225,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 226,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 227,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 228,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 229,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 230,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 231,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 232,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 233,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 234,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 235,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 236,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 237,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 238,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 239,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 240,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 241,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 242,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 243,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 244,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 245,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 246,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 247,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 248,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 249,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 250,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 251,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 252,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 253,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 254,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 255,
+      "expected": "READY_SINGLE"
+    },
+    {
+      "mask": 256,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 257,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 258,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 259,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 260,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 261,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 262,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 263,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 264,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 265,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 266,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 267,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 268,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 269,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 270,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 271,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 272,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 273,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 274,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 275,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 276,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 277,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 278,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 279,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 280,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 281,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 282,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 283,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 284,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 285,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 286,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 287,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 288,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 289,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 290,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 291,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 292,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 293,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 294,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 295,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 296,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 297,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 298,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 299,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 300,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 301,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 302,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 303,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 304,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 305,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 306,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 307,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 308,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 309,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 310,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 311,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 312,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 313,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 314,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 315,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 316,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 317,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 318,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 319,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 320,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 321,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 322,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 323,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 324,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 325,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 326,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 327,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 328,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 329,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 330,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 331,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 332,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 333,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 334,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 335,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 336,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 337,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 338,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 339,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 340,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 341,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 342,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 343,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 344,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 345,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 346,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 347,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 348,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 349,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 350,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 351,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 352,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 353,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 354,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 355,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 356,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 357,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 358,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 359,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 360,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 361,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 362,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 363,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 364,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 365,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 366,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 367,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 368,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 369,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 370,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 371,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 372,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 373,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 374,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 375,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 376,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 377,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 378,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 379,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 380,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 381,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 382,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 383,
+      "expected": "READY_SINGLE"
+    },
+    {
+      "mask": 384,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 385,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 386,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 387,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 388,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 389,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 390,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 391,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 392,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 393,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 394,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 395,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 396,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 397,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 398,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 399,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 400,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 401,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 402,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 403,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 404,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 405,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 406,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 407,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 408,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 409,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 410,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 411,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 412,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 413,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 414,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 415,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 416,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 417,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 418,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 419,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 420,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 421,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 422,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 423,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 424,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 425,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 426,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 427,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 428,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 429,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 430,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 431,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 432,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 433,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 434,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 435,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 436,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 437,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 438,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 439,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 440,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 441,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 442,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 443,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 444,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 445,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 446,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 447,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 448,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 449,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 450,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 451,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 452,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 453,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 454,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 455,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 456,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 457,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 458,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 459,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 460,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 461,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 462,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 463,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 464,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 465,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 466,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 467,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 468,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 469,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 470,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 471,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 472,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 473,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 474,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 475,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 476,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 477,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 478,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 479,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 480,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 481,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 482,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 483,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 484,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 485,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 486,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 487,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 488,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 489,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 490,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 491,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 492,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 493,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 494,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 495,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 496,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 497,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 498,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 499,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 500,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 501,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 502,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 503,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 504,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 505,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 506,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 507,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 508,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 509,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 510,
+      "expected": "BLOCKED"
+    },
+    {
+      "mask": 511,
+      "expected": "READY_PAIR"
+    }
+  ],
+  "invalidSuffixes": [
+    "",
+    "x",
+    ".head",
+    "..head",
+    ".unknown.x",
+    ".head.00000000-0000-4000-8000-000000000001.0.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+    ".head.00000000-0000-4000-8000-000000000001.01.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+    ".head.00000000-0000-4000-8000-000000000001.9007199254740992.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+    ".head.00000000-0000-4000-8000-000000000001.1e0.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+    ".head.00000000-0000-4000-8000-000000000001.1.0.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+    ".head.00000000-0000-4000-8000-000000000001.2.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002.extra",
+    ".head.00000000-0000-4000-8000-000000000001.2.A222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+    ".head-intent.00000000-0000-4000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    ".head-ready.4444444444444444444444444444444444444444444444444444444444444444",
+    ".head.00000000-0000-4000-8000-000000000001.4.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+    ".head.00000000-0000-4000-8000-000000000001.1.4444444444444444444444444444444444444444444444444444444444444444.00000000-0000-4000-8000-000000000001",
+    ".head.00000000-0000-4000-8000-000000000001.2.2222222222222222222222222222222222222222222222222222222222222222.BAD",
+    ".head.00000000-0000-4000-8000-000000000009.2.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002"
+  ],
+  "headMaxAlias": "foundation.c05.inbox.v1.9f45f89f1fd993515bc6c1db5e9b9eb2f1e9e2d41b860579fb10d78b2a083b02.head.00000000-0000-4000-8000-000000000001.9007199254740991.2222222222222222222222222222222222222222222222222222222222222222.00000000-0000-4000-8000-000000000002",
+  "quota": {
+    "global": 4096,
+    "unrelatedFresh": 4087,
+    "base": 5,
+    "anchors": 2,
+    "heads": 2,
+    "ownPeak": 9,
+    "stable": 8,
+    "maxAliasBytes": 249,
+    "maxOwnTextBytes": 1641
+  },
+  "bytePeaks": {
+    "active": 524326,
+    "prepared": 1049114,
+    "marker": 36,
+    "prepareTemp": 1573476,
+    "activeTemp": 2097802,
+    "fourLeaves": 3146916,
+    "root": 4194304
+  },
+  "sourceImportsNative": false
+}

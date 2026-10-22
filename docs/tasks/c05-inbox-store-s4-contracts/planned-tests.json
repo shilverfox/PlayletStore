@@ -1,0 +1,514 @@
+{
+  "schema": 2,
+  "plannedCount": 63,
+  "executedCount": 0,
+  "nativeHostRuns": 0,
+  "SDKRuns": 0,
+  "deviceRuns": 0,
+  "cases": [
+    {
+      "id": "T001",
+      "group": "schema/floor",
+      "case": "Legacy slot absent/new floor never existed",
+      "expected": "Old read unchanged, explicit migration allowed; no Debug write",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T002",
+      "group": "schema/floor",
+      "case": "Slot absent/new floor exists",
+      "expected": "Blocked preserve old bytes",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T003",
+      "group": "schema/floor",
+      "case": "Slot exists/new floor missing",
+      "expected": "Blocked unless exact authenticated new-journal legal prefix",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T004",
+      "group": "schema/floor",
+      "case": "Slot+floor present exact",
+      "expected": "Strict DLR1, actual digest/Scope; facts only",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T005",
+      "group": "schema/floor",
+      "case": "Other slot schema/extra root/extra key/null",
+      "expected": "Strict reject; old V1/Debug2 reject new keys",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T006",
+      "group": "schema/floor",
+      "case": "Claim/ACK/lineage only changes DLR",
+      "expected": "Original Debug body/hash/floor/legacyEmpty and network floor identical",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T007",
+      "group": "schema/floor",
+      "case": "RegisterHandoff changes Debug and DLR",
+      "expected": "One Session candidate; each floor digest only own original substructure",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T008",
+      "group": "schema/floor",
+      "case": "Rollback DLR with current Debug",
+      "expected": "Independent DL floor detects; no alias fallback",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T009",
+      "group": "schema/floor",
+      "case": "Floor query errors/multihead/missing protected source",
+      "expected": "Unknown/Blocked not notFound reset",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T010",
+      "group": "schema/floor",
+      "case": "Original legacy Debug no DLR",
+      "expected": "Original v2 behavior; new capability false",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T011",
+      "group": "attach/firstrestore",
+      "case": "Actual sole attach succeeds",
+      "expected": "Same operation writes exact lineage/cutoff; no secondattach/auth",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T012",
+      "group": "attach/firstrestore",
+      "case": "Repeated attach/another realm/source-check via attach",
+      "expected": "No second authority/create; actual old module semantics preserved",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T013",
+      "group": "attach/firstrestore",
+      "case": "Begin first T same A, pending/claimed records",
+      "expected": "Capacity before accepted begin; exact T/source/target/tuples persisted same candidate",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T014",
+      "group": "attach/firstrestore",
+      "case": "Fresh anonymous0 first T null→null",
+      "expected": "Exact source proof allowed; no temporary transitioning-null bind",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T015",
+      "group": "attach/firstrestore",
+      "case": "First T callback then commit A",
+      "expected": "Append real new token/seq/envelope tuple and seal; cold normal flow usable",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T016",
+      "group": "attach/firstrestore",
+      "case": "Same URL two callbacks in T",
+      "expected": "Distinct token/seq; both exact tuples, never URI dedupe",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T017",
+      "group": "attach/firstrestore",
+      "case": "Ingress-vs-commit both serializations",
+      "expected": "One pending T or ready epoch per callback, never neither/double",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T018",
+      "group": "attach/firstrestore",
+      "case": "Raw ingress durable before Session reference cut",
+      "expected": "No claim; exact same T/source/lineage repair or blocked, never next T",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T019",
+      "group": "attach/firstrestore",
+      "case": "Nonfirst T/T replaced/owner or realm mismatch",
+      "expected": "No journal enlarge or claim; bound candidates retire",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T020",
+      "group": "attach/firstrestore",
+      "case": "A→null/null→A/A→B/nonOK/incomplete cleanup",
+      "expected": "Retired/no adoption even JS says same account",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T021",
+      "group": "attach/firstrestore",
+      "case": "capacity MAX before first begin",
+      "expected": "No accepted transition/source loss; bytes unchanged",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T022",
+      "group": "attach/firstrestore",
+      "case": "sealed journal then OS callback",
+      "expected": "New ready epoch; no reopen/append oldT",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T023",
+      "group": "attach/firstrestore",
+      "case": "iOS actual six pending keys/Android mapped fields",
+      "expected": "No cross-platform parser widening; wrong platform key rejected",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T024",
+      "group": "claim/reclaim",
+      "case": "Claimed old claimant actually fenced-out, no dispatch/boundary, first committed sealed exact tuple",
+      "expected": "ReclaimUndispatchedAfterFirstRestore new native activeClaim; immutable sourceClaim/sourceIdentity",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T025",
+      "group": "claim/reclaim",
+      "case": "Old claimant still live, JS timeout/revision-only change",
+      "expected": "Reject no steal",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T026",
+      "group": "claim/reclaim",
+      "case": "Claimed wrong T/digest/seq/lineage/nonfirst/unsealed/expired",
+      "expected": "Reject preserve old evidence",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T027",
+      "group": "claim/reclaim",
+      "case": "Dispatched or boundary before cold restore",
+      "expected": "No reclaim/reconsume; outcome-unknown if no durable handoff",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T028",
+      "group": "claim/reclaim",
+      "case": "Repeated same successful reclaim",
+      "expected": "Fact idempotence; no third activeClaim",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T029",
+      "group": "claim/reclaim",
+      "case": "First consume after reclaimed claim",
+      "expected": "One dispatchReceipt for actual new activeClaim, logicalAttemptId=token",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T030",
+      "group": "claim/reclaim",
+      "case": "Recovered/replied-lost dispatch",
+      "expected": "already-dispatched false; no fresh grant",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T031",
+      "group": "handoff/debug/ACK",
+      "case": "Register exact handoff before boundary",
+      "expected": "Old Debug v2+exact sidecar same Session candidate; private link byteexact original",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T032",
+      "group": "handoff/debug/ACK",
+      "case": "Mismatched token/claim/scope/link/digest/expiry",
+      "expected": "Reject before effect",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T033",
+      "group": "handoff/debug/ACK",
+      "case": "First matching begin/prepare/commit then consume",
+      "expected": "One new native activeClaim; sourceClaim+dispatch unchanged, URL only fresh closed call",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T034",
+      "group": "handoff/debug/ACK",
+      "case": "consume repeated/recovered/replylost",
+      "expected": "already-consumed no URL",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T035",
+      "group": "handoff/debug/ACK",
+      "case": "Consumed then second reload/newrestore",
+      "expected": "No consume/newhandoff/newdispatch; preserve consumed binding",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T036",
+      "group": "handoff/debug/ACK",
+      "case": "legacy consume with sidecar",
+      "expected": "E_DELIVERY_CONTEXT_REQUIRED without touching escrow",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T037",
+      "group": "handoff/debug/ACK",
+      "case": "legacy clear/exit with exact unique sidecar",
+      "expected": "Same candidate clears old Debug and terminal-cancels DLR/outcome",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T038",
+      "group": "handoff/debug/ACK",
+      "case": "legacy clear ambiguous mapping/wrong current owner/digest",
+      "expected": "Reject no half-clear",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T039",
+      "group": "handoff/debug/ACK",
+      "case": "legacy no sidecar",
+      "expected": "Old v2 behavior unchanged",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T040",
+      "group": "handoff/debug/ACK",
+      "case": "postconsume registeredScope=null, old resource still active",
+      "expected": "handoffBinding lookup still guards legacy bypass/GC",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T041",
+      "group": "handoff/debug/ACK",
+      "case": "mark attemptB same realm/session as A already executing",
+      "expected": "Reject B; no old idempotence reuse",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T042",
+      "group": "handoff/debug/ACK",
+      "case": "ack conflict/module-ready without boundary/clear erases boundary",
+      "expected": "Reject, immutable history",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T043",
+      "group": "journal/lock",
+      "case": "New Session W durable all-before",
+      "expected": "Choose exact forward candidate then projection; no fresh replay",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T044",
+      "group": "journal/lock",
+      "case": "Each new floor advance/publish/fsync/readback cut",
+      "expected": "Recover exact same Session cipher/fixed legal prefix then Inbox; no reseal",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T045",
+      "group": "journal/lock",
+      "case": "Session after Inbox before / formal Inbox WAL / exact target",
+      "expected": "Rebuild only pre-formal from exact before, then recover formal exact frames; no duplicate token",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T046",
+      "group": "journal/lock",
+      "case": "Bad/missing W, third S/I, nonprefix vector, foreign scope",
+      "expected": "Blocked/Unknown retain bytes; no reset",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T047",
+      "group": "journal/lock",
+      "case": "Inbox projection failure after Session authority",
+      "expected": "Session journal remains; no grant until exactrepair; never rollback floors",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T048",
+      "group": "journal/lock",
+      "case": "GC cut and replylost after bothafter",
+      "expected": "Only cleanup; no duplicate dispatch/exec/URL",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T049",
+      "group": "journal/lock",
+      "case": "Boot/Session/Inbox wrapper close/unlock uncertain",
+      "expected": "Unknown no fresh receipt; preserve effects",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T050",
+      "group": "journal/lock",
+      "case": "Concurrent cleanup needs Module lock",
+      "expected": "Module→Boot→Session→Bootstrap→Inbox only; no Session wait Module",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T051",
+      "group": "journal/lock",
+      "case": "Byte budget maximums and one byte beyond",
+      "expected": "Preflight exact JSON/base64/AEAD/full frame before floor effects; Capacity, not reservation",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T052",
+      "group": "migration/negative",
+      "case": "V1 authenticated pending migration",
+      "expected": "Preserve token/source/link/TTL; no fabricated envelope/source permission",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T053",
+      "group": "migration/negative",
+      "case": "Legacy null-envelope entry with claimed external source proof",
+      "expected": "P0 no BindLegacyNativeEnvelope op: explicit unsupported/pending; future typed proof contract may admit, never fabricate now",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T054",
+      "group": "migration/negative",
+      "case": "Legacy proof absent, synthetic test ledger/caller true",
+      "expected": "No production admission; pending/blocked preserve data",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T055",
+      "group": "migration/negative",
+      "case": "V1 codec/crypto/prepared receives V2/unknown role",
+      "expected": "Old strict rejection before keytouch where structural gate applies",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T056",
+      "group": "migration/negative",
+      "case": "Malformed new envelope or projection digest references wrong DLR",
+      "expected": "Strict deny; crypto authenticity not authority",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T057",
+      "group": "migration/negative",
+      "case": "Pure facts booleans/caller-built Current/names/path/alias",
+      "expected": "No production lease constructor or factory; pure result cannot grant",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T058",
+      "group": "migration/negative",
+      "case": "TTL rollback/oldtoken reuse/terminal→pending/boundary erase",
+      "expected": "Reject; source immutable and dedup retained until resource+expiry safe",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T059",
+      "group": "migration/negative",
+      "case": "All old S1/S2/Files/S3abc/Debug/Session/Network vectors",
+      "expected": "Regression unchanged; source/host success separately scoped",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T060",
+      "group": "exact followup",
+      "case": "MigrateLegacySlot null registry with present or unknown floor",
+      "expected": "Denied; null does not prove never-created",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T061",
+      "group": "exact followup",
+      "case": "Existing DLR with wrong floor binding/never-created/unknown",
+      "expected": "Denied mismatch/proof required",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T062",
+      "group": "exact followup",
+      "case": "Same boot/realm RecordAttach with any field drift",
+      "expected": "Reject; exact full lineage only idempotence",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    },
+    {
+      "id": "T063",
+      "group": "exact followup",
+      "case": "RecordAttach closed prior journal with old-T handoff or unprojected authority",
+      "expected": "Reject no overwrite; resolved no-dependency clears old journal same candidate",
+      "executed": false,
+      "lane": "P0 synthetic model then P1/P2 host fake-owned IO; real OS later separate"
+    }
+  ]
+}

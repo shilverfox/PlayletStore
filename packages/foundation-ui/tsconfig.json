@@ -1,0 +1,18 @@
+{
+  "extends": "../../apps/mobile/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../..",
+    "types": [],
+    "strict": true,
+    "noUnusedParameters": true,
+    "paths": {
+      "react": ["apps/mobile/node_modules/@types/react"],
+      "react/jsx-runtime": [
+        "apps/mobile/node_modules/@types/react/jsx-runtime.d.ts"
+      ],
+      "react-native": ["apps/mobile/node_modules/react-native"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": []
+}

@@ -1,0 +1,26 @@
+{
+  "retrievedAt": "2026-10-15T16:09:32.735211+00:00",
+  "license": "Stint font unmodified SIL OFL-1.1; original PNG CC0",
+  "files": {
+    "StintUltraCondensed-Regular.ttf": {
+      "origin": "https://raw.githubusercontent.com/google/fonts/main/ofl/stintultracondensed/StintUltraCondensed-Regular.ttf",
+      "size": 40272,
+      "sha256": "1c32b77a50e960f9e88e29e1c65a0a15ffe277681ace0dbf207fafa7be23591e"
+    },
+    "OFL.txt": {
+      "origin": "https://raw.githubusercontent.com/google/fonts/main/ofl/stintultracondensed/OFL.txt",
+      "size": 4444,
+      "sha256": "fc1e501d419d84a8f1a800adae092045002d7141241f498237611dbb8ea763d7"
+    },
+    "METADATA.pb": {
+      "origin": "https://raw.githubusercontent.com/google/fonts/main/ofl/stintultracondensed/METADATA.pb",
+      "size": 715,
+      "sha256": "15e32f1cedfb18a9366b4f8cc293201b7ec9e7507b1c3550d7ce7fab1d479470"
+    },
+    "foundation-sample.png": {
+      "origin": "original geometric static diagnostic sample, authored in this package",
+      "size": 93,
+      "sha256": "30f4aec4ebc53ee890bf19b9cd05ff1d0433a91e3e8b39d186d1cff10c5302ff"
+    }
+  }
+}

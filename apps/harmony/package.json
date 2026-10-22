@@ -1,0 +1,23 @@
+{
+  "name": "foundation-harmony",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "bundle": "react-native bundle-harmony --entry-file index.js --dev false --bundle-output harmony/entry/src/main/resources/rawfile/bundle.harmony.js --assets-dest harmony/entry/src/main/resources/rawfile/assets",
+    "bundle:modules": "sh tooling/build-modules.sh",
+    "verify:modules": "node tooling/verify-modules.cjs"
+  },
+  "dependencies": {
+    "@react-native-oh/react-native-harmony": "0.84.4",
+    "react": "19.2.3",
+    "react-native": "0.84.1",
+    "react-native-url-polyfill": "4.0.0"
+  },
+  "devDependencies": {
+    "@babel/core": "7.28.0",
+    "@react-native-community/cli": "20.0.0",
+    "@react-native-oh/react-native-harmony-cli": "0.84.4",
+    "@react-native/babel-preset": "0.84.1",
+    "@react-native/metro-config": "0.84.1"
+  }
+}

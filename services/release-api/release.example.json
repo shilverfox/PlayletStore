@@ -1,0 +1,12 @@
+{
+  "publicOrigin": "https://release.example.invalid",
+  "dataDirectory": "./release-data",
+  "blobStore": "local",
+  "bootstrapTokenFile": "./bootstrap-token.txt",
+  "signingPrivateKeyFile": "./release-signing-key.pem",
+  "signingKeyId": "release-2026-01",
+  "artifactKeyFiles": { "example-app": { "modules-2026-01": "./modules-public.pem" } },
+  "port": 9500,
+  "bindHost": "127.0.0.1",
+  "allowHttp": false
+}

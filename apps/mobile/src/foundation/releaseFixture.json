@@ -1,0 +1,46 @@
+{
+  "enabled": false,
+  "scope": {
+    "appId": "foundation-diagnostic",
+    "environment": "development",
+    "channel": "internal"
+  },
+  "origin": "http://127.0.0.1:9500",
+  "provisionUrl": "http://127.0.0.1:9501/provision",
+  "releasePublicKeys": {
+    "local-release-test": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcHmq4eSEfBiR86WtFwK/s1dFvrDnE55lBXNZdwO0eP5UAs7y93OS7sPuu9p/W+Q7CdO6CWs7OOUGx2gXVG794w=="
+  },
+  "artifactPublicKeys": {
+    "local-release-test": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcHmq4eSEfBiR86WtFwK/s1dFvrDnE55lBXNZdwO0eP5UAs7y93OS7sPuu9p/W+Q7CdO6CWs7OOUGx2gXVG794w=="
+  },
+  "hosts": {
+    "android": {
+      "platform": "android",
+      "engineId": "hermes-config:0.14.1+250829098.0.7",
+      "bundleFormat": "repack-federation-js",
+      "runtimeId": "android:sha256:b6879b06bde0fae955b6581989e3328664117733278a23812f7c64b7489a4648",
+      "runtimeScope": "build-inputs",
+      "basePackageFingerprint": "7381dd77a67c30e90d1a195a1a2a3f55beedfea17b288953a4451e8df5b18dd8",
+      "sdkVersion": "1.0.0",
+      "sdkCapabilities": [],
+      "modules": {},
+      "osApi": 34
+    },
+    "ios": {
+      "platform": "ios",
+      "engineId": "hermes-config:0.14.1+250829098.0.7",
+      "bundleFormat": "repack-federation-js",
+      "runtimeId": "ios:sha256:e8ade143a50c8e309f0139c08e5655d1121d6a3909aca97c1d07d54228d23936",
+      "runtimeScope": "build-inputs",
+      "basePackageFingerprint": "7381dd77a67c30e90d1a195a1a2a3f55beedfea17b288953a4451e8df5b18dd8",
+      "sdkVersion": "1.0.0",
+      "sdkCapabilities": [],
+      "modules": {},
+      "osApi": 26
+    }
+  },
+  "expectedIdentities": {
+    "demo_a": "demo_a:v1",
+    "demo_b": "demo_b:v1"
+  }
+}

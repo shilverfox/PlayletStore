@@ -1,0 +1,1 @@
+{"name":"foundation-release-console","private":true,"type":"module","version":"0.0.1","scripts":{"start":"node server.mjs","test":"node --test *.test.mjs"},"devDependencies":{"linkedom":"0.18.12"}}

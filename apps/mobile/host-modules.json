@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "modules": {
+    "demo_a": {
+      "runtimeIdentity": "demo_a:v1",
+      "expose": "./App",
+      "entryRoute": "App",
+      "usages": ["release"]
+    },
+    "demo_b": {
+      "runtimeIdentity": "demo_b:v1",
+      "expose": "./App",
+      "entryRoute": "App",
+      "usages": ["release"]
+    }
+  }
+}

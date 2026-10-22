@@ -1,0 +1,10 @@
+{
+  "dataDirectory": "./data",
+  "signingPrivateKeyFile": "./secrets/config-signing.pem",
+  "signingKeyId": "config-key-v1",
+  "bootstrapTokenFile": "./secrets/config-bootstrap.txt",
+  "port": 9800,
+  "host": "127.0.0.1",
+  "maxTtlMs": 86400000,
+  "maxCredentialTtlMs": 86400000
+}

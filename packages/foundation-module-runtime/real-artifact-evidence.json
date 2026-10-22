@@ -1,0 +1,38 @@
+[
+  {
+    "source": "/Users/lee/workshop/ai/PlayletStore/artifacts/modules/android/demo_a",
+    "platform": "android",
+    "moduleId": "demo_a",
+    "files": 50,
+    "bytes": 8970521,
+    "offlineArtifactId": "sha256:c4150906fef900f47a2ad734fa313725e935eccf5d13c508915a06f15b908865",
+    "status": "verified-disk-install-not-executed"
+  },
+  {
+    "source": "/Users/lee/workshop/ai/PlayletStore/artifacts/modules/android/demo_b",
+    "platform": "android",
+    "moduleId": "demo_b",
+    "files": 50,
+    "bytes": 8970521,
+    "offlineArtifactId": "sha256:a8c46039dafb44c5a9a19d158bf0ee0db2f9dcdcc7b2233ed5c595620dd24078",
+    "status": "verified-disk-install-not-executed"
+  },
+  {
+    "source": "/Users/lee/workshop/ai/PlayletStore/artifacts/modules/ios/demo_a",
+    "platform": "ios",
+    "moduleId": "demo_a",
+    "files": 50,
+    "bytes": 8939030,
+    "offlineArtifactId": "sha256:c5243c25bdd4782fc5a53557a785b23a01918ace16cea9a2b8efb941d83d7d9c",
+    "status": "verified-disk-install-not-executed"
+  },
+  {
+    "source": "/Users/lee/workshop/ai/PlayletStore/artifacts/modules/ios/demo_b",
+    "platform": "ios",
+    "moduleId": "demo_b",
+    "files": 50,
+    "bytes": 8939030,
+    "offlineArtifactId": "sha256:913b97fd7cde674d39985186ad2c77cb3274d306abae92e9f9f61f1e034d3ad6",
+    "status": "verified-disk-install-not-executed"
+  }
+]

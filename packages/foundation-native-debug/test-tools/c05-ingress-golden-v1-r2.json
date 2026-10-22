@@ -1,0 +1,696 @@
+{
+  "schemaVersion": 1,
+  "purpose": "foundation-c05-ingress-golden-v1",
+  "syntheticOnly": true,
+  "notAuthority": true,
+  "vectors": [
+    {
+      "id": "android-empty",
+      "platform": "android",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "android"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbXSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6MSwicGxhdGZvcm0iOiJhbmRyb2lkIiwicHVycG9zZSI6Im5hdGl2ZS1kZWVwLWxpbmstaW5ncmVzcy12MSIsInJlY29yZHMiOltdLCJ0aW1lRmxvb3IiOjIwMDAsInZlcnNpb24iOjF9",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":1,\"platform\":\"android\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "2313ede0f9c58c7524f31ffa4335f29b7046bd72d8f916c34579092f03ac5ab6"
+    },
+    {
+      "id": "android-pending",
+      "platform": "android",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "android"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjEsInRhc2tJZCI6MX1dLCJmb3JtYXRWZXJzaW9uIjoxLCJpbmJveEluc3RhbGxhdGlvbiI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsIm5leHRJbmdyZXNzU2VxIjoyLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsia2luZCI6ImZyZXNoLXVuYm91bmQifSwic3RhdGUiOnsia2luZCI6InBlbmRpbmcifX1dLCJ0aW1lRmxvb3IiOjIwMDAsInZlcnNpb24iOjF9",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"taskId\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"android\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"kind\":\"fresh-unbound\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "0cf4c5fb2526bb1fbb5c3dbcd665ff4cc8d65785f52eaeaae547db98c3a2ed05"
+    },
+    {
+      "id": "android-identity",
+      "platform": "android",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "android"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjEsInRhc2tJZCI6MX1dLCJmb3JtYXRWZXJzaW9uIjoxLCJpbmJveEluc3RhbGxhdGlvbiI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsIm5leHRJbmdyZXNzU2VxIjoyLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsiaWRlbnRpdHkiOnsiYWNjb3VudElkIjoiYWNjb3VudC1BIiwiYXBwSWQiOiJjb20uZm91bmRhdGlvbi5zeW50aGV0aWMiLCJlbnZpcm9ubWVudCI6ImRldmVsb3BtZW50IiwiZ2VuZXJhdGlvbiI6NywiaW5zdGFsbGF0aW9uIjoic2Vzc2lvbi1pbnN0YWxsIn0sImtpbmQiOiJpZGVudGl0eSJ9LCJzdGF0ZSI6eyJraW5kIjoicGVuZGluZyJ9fV0sInRpbWVGbG9vciI6MjAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"taskId\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"android\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"identity\":{\"accountId\":\"account-A\",\"appId\":\"com.foundation.synthetic\",\"environment\":\"development\",\"generation\":7,\"installation\":\"session-install\"},\"kind\":\"identity\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "adbd9faacae55349f915506c10914da8ef36aec40618fb45c2be9268a2f79e7c"
+    },
+    {
+      "id": "android-restore-pending",
+      "platform": "android",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "android"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjEsInRhc2tJZCI6MX1dLCJmb3JtYXRWZXJzaW9uIjoxLCJpbmJveEluc3RhbGxhdGlvbiI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsIm5leHRJbmdyZXNzU2VxIjoyLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsia2luZCI6InJlc3RvcmUtcGVuZGluZyIsIm93bmVyQm9vdElkIjoiYm9vdC0xIiwib3duZXJSZWFsbUlkIjoicmVhbG0tMSIsInNvdXJjZUlkZW50aXR5Ijp7ImFjY291bnRJZCI6ImFjY291bnQtQSIsImFwcElkIjoiY29tLmZvdW5kYXRpb24uc3ludGhldGljIiwiZW52aXJvbm1lbnQiOiJkZXZlbG9wbWVudCIsImdlbmVyYXRpb24iOjcsImluc3RhbGxhdGlvbiI6InNlc3Npb24taW5zdGFsbCJ9LCJ0YXJnZXRHZW5lcmF0aW9uIjo4LCJ0aWNrZXQiOiJ0aWNrZXQtMSJ9LCJzdGF0ZSI6eyJraW5kIjoicGVuZGluZyJ9fV0sInRpbWVGbG9vciI6MjAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"taskId\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"android\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"kind\":\"restore-pending\",\"ownerBootId\":\"boot-1\",\"ownerRealmId\":\"realm-1\",\"sourceIdentity\":{\"accountId\":\"account-A\",\"appId\":\"com.foundation.synthetic\",\"environment\":\"development\",\"generation\":7,\"installation\":\"session-install\"},\"targetGeneration\":8,\"ticket\":\"ticket-1\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "bc001dd0cc32445b94cf55011da285e982db49526d37ebcaf865c732e0c7d7d9"
+    },
+    {
+      "id": "android-terminal",
+      "platform": "android",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "android"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjEsInRhc2tJZCI6MX1dLCJmb3JtYXRWZXJzaW9uIjoxLCJpbmJveEluc3RhbGxhdGlvbiI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsIm5leHRJbmdyZXNzU2VxIjoyLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsia2luZCI6ImZyZXNoLXVuYm91bmQifSwic3RhdGUiOnsiYXQiOjEwMTAwMCwia2luZCI6ImV4cGlyZWQifX1dLCJ0aW1lRmxvb3IiOjEwMTAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"taskId\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"android\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"kind\":\"fresh-unbound\"},\"state\":{\"at\":101000,\"kind\":\"expired\"}}],\"timeFloor\":101000,\"version\":1}",
+      "canonicalSha256": "01481210730f0941522039fac6c8fbbae8dbe71182d04d2fd1572966443cfa94"
+    },
+    {
+      "id": "android-safe-max-number",
+      "platform": "android",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "android"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbXSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6OTAwNzE5OTI1NDc0MDk5MSwicGxhdGZvcm0iOiJhbmRyb2lkIiwicHVycG9zZSI6Im5hdGl2ZS1kZWVwLWxpbmstaW5ncmVzcy12MSIsInJlY29yZHMiOltdLCJ0aW1lRmxvb3IiOjkwMDcxOTkyNTQ3NDA5OTEsInZlcnNpb24iOjkwMDcxOTkyNTQ3NDA5OTF9",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":9007199254740991,\"platform\":\"android\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[],\"timeFloor\":9007199254740991,\"version\":9007199254740991}",
+      "canonicalSha256": "59451a581ce6c0a7d2d3b81019c322e8d582418051510a765f52b742c51bd414"
+    },
+    {
+      "id": "android-unicode-url",
+      "platform": "android",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "android"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjEsInRhc2tJZCI6MX1dLCJmb3JtYXRWZXJzaW9uIjoxLCJpbmJveEluc3RhbGxhdGlvbiI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsIm5leHRJbmdyZXNzU2VxIjoyLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJG5Lit5paHJTNGeCUzROKckyIsInJlY2VpdmVkQXQiOjEwMDAsInNvdXJjZSI6eyJraW5kIjoiZnJlc2gtdW5ib3VuZCJ9LCJzdGF0ZSI6eyJraW5kIjoicGVuZGluZyJ9fV0sInRpbWVGbG9vciI6MjAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"taskId\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"android\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2F中文%3Fx%3D✓\",\"receivedAt\":1000,\"source\":{\"kind\":\"fresh-unbound\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "61901c9ce6e128f09e3ae9431cba0cd4af49dceb68e42c9d4193bacb243c5650"
+    },
+    {
+      "id": "ios-empty",
+      "platform": "ios",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "ios"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbXSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6MSwicGxhdGZvcm0iOiJpb3MiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W10sInRpbWVGbG9vciI6MjAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":1,\"platform\":\"ios\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "d9bdaf09ac88c908f2819e2ce95ea5bb105d7b835b6aa4a2ece8ff1625417c8b"
+    },
+    {
+      "id": "ios-pending",
+      "platform": "ios",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "ios"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjF9XSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6MiwicGxhdGZvcm0iOiJpb3MiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsia2luZCI6ImZyZXNoLXVuYm91bmQifSwic3RhdGUiOnsia2luZCI6InBlbmRpbmcifX1dLCJ0aW1lRmxvb3IiOjIwMDAsInZlcnNpb24iOjF9",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"ios\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"kind\":\"fresh-unbound\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "aa4ee877699e847ca6129b7bf0dff74b0450891e18927a01d1d41fa344ae2602"
+    },
+    {
+      "id": "ios-identity",
+      "platform": "ios",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "ios"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjF9XSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6MiwicGxhdGZvcm0iOiJpb3MiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsiaWRlbnRpdHkiOnsiYWNjb3VudElkIjoiYWNjb3VudC1BIiwiYXBwSWQiOiJjb20uZm91bmRhdGlvbi5zeW50aGV0aWMiLCJlbnZpcm9ubWVudCI6ImRldmVsb3BtZW50IiwiZ2VuZXJhdGlvbiI6NywiaW5zdGFsbGF0aW9uIjoic2Vzc2lvbi1pbnN0YWxsIn0sImtpbmQiOiJpZGVudGl0eSJ9LCJzdGF0ZSI6eyJraW5kIjoicGVuZGluZyJ9fV0sInRpbWVGbG9vciI6MjAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"ios\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"identity\":{\"accountId\":\"account-A\",\"appId\":\"com.foundation.synthetic\",\"environment\":\"development\",\"generation\":7,\"installation\":\"session-install\"},\"kind\":\"identity\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "92c9571bfc024770f513078ce44cdc05ea876b45cff02b312f2a721f5811b9a2"
+    },
+    {
+      "id": "ios-restore-pending",
+      "platform": "ios",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "ios"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjF9XSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6MiwicGxhdGZvcm0iOiJpb3MiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsia2luZCI6InJlc3RvcmUtcGVuZGluZyIsIm93bmVyQm9vdElkIjoiYm9vdC0xIiwib3duZXJSZWFsbUlkIjoicmVhbG0tMSIsInNvdXJjZUlkZW50aXR5Ijp7ImFjY291bnRJZCI6ImFjY291bnQtQSIsImFwcElkIjoiY29tLmZvdW5kYXRpb24uc3ludGhldGljIiwiZW52aXJvbm1lbnQiOiJkZXZlbG9wbWVudCIsImdlbmVyYXRpb24iOjcsImluc3RhbGxhdGlvbiI6InNlc3Npb24taW5zdGFsbCJ9LCJ0YXJnZXRHZW5lcmF0aW9uIjo4LCJ0aWNrZXQiOiJ0aWNrZXQtMSJ9LCJzdGF0ZSI6eyJraW5kIjoicGVuZGluZyJ9fV0sInRpbWVGbG9vciI6MjAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"ios\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"kind\":\"restore-pending\",\"ownerBootId\":\"boot-1\",\"ownerRealmId\":\"realm-1\",\"sourceIdentity\":{\"accountId\":\"account-A\",\"appId\":\"com.foundation.synthetic\",\"environment\":\"development\",\"generation\":7,\"installation\":\"session-install\"},\"targetGeneration\":8,\"ticket\":\"ticket-1\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "bdeeb789bb4bc54748619788184494338d65c5eaba1e3f4222cc90f32484704f"
+    },
+    {
+      "id": "ios-terminal",
+      "platform": "ios",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "ios"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjF9XSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6MiwicGxhdGZvcm0iOiJpb3MiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJGcyUzRnglM0QiLCJyZWNlaXZlZEF0IjoxMDAwLCJzb3VyY2UiOnsia2luZCI6ImZyZXNoLXVuYm91bmQifSwic3RhdGUiOnsiYXQiOjEwMTAwMCwia2luZCI6ImV4cGlyZWQifX1dLCJ0aW1lRmxvb3IiOjEwMTAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"ios\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D\",\"receivedAt\":1000,\"source\":{\"kind\":\"fresh-unbound\"},\"state\":{\"at\":101000,\"kind\":\"expired\"}}],\"timeFloor\":101000,\"version\":1}",
+      "canonicalSha256": "93d18a28b013a8f279e102085c00578d73f2b6165efdd0ae571d1878139323ec"
+    },
+    {
+      "id": "ios-safe-max-number",
+      "platform": "ios",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "ios"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbXSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6OTAwNzE5OTI1NDc0MDk5MSwicGxhdGZvcm0iOiJpb3MiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W10sInRpbWVGbG9vciI6OTAwNzE5OTI1NDc0MDk5MSwidmVyc2lvbiI6OTAwNzE5OTI1NDc0MDk5MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":9007199254740991,\"platform\":\"ios\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[],\"timeFloor\":9007199254740991,\"version\":9007199254740991}",
+      "canonicalSha256": "88c8b519ce65c22c8d61bfb300d9542db6a4b376b25db7b3bc7e1407d820fb1f"
+    },
+    {
+      "id": "ios-unicode-url",
+      "platform": "ios",
+      "scope": {
+        "appId": "com.foundation.synthetic",
+        "inboxInstallation": "11111111-1111-4111-8111-111111111111",
+        "platform": "ios"
+      },
+      "rawBase64": "eyJhcHBJZCI6ImNvbS5mb3VuZGF0aW9uLnN5bnRoZXRpYyIsImVwaXNvZGVzIjpbeyJkZWxpdmVyeVRva2VuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXBpc29kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwM2U5IiwiZXhwaXJlc0F0IjoxMDEwMDAsImluZ3Jlc3NTZXEiOjF9XSwiZm9ybWF0VmVyc2lvbiI6MSwiaW5ib3hJbnN0YWxsYXRpb24iOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJuZXh0SW5ncmVzc1NlcSI6MiwicGxhdGZvcm0iOiJpb3MiLCJwdXJwb3NlIjoibmF0aXZlLWRlZXAtbGluay1pbmdyZXNzLXYxIiwicmVjb3JkcyI6W3siY2FwdHVyZUJvb3RJZCI6ImJvb3QtMSIsImRlbGl2ZXJ5VG9rZW4iOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJlcGlzb2RlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAzZTkiLCJleHBpcmVzQXQiOjEwMTAwMCwiaW5ncmVzc1NlcSI6MSwibGluayI6ImZvdW5kYXRpb24tZGVidWc6Ly9zZXNzaW9uP3VybD1odHRwcyUzQSUyRiUyRmV4YW1wbGUuY29tJTJG5Lit5paHJTNGeCUzROKckyIsInJlY2VpdmVkQXQiOjEwMDAsInNvdXJjZSI6eyJraW5kIjoiZnJlc2gtdW5ib3VuZCJ9LCJzdGF0ZSI6eyJraW5kIjoicGVuZGluZyJ9fV0sInRpbWVGbG9vciI6MjAwMCwidmVyc2lvbiI6MX0=",
+      "canonicalUtf8": "{\"appId\":\"com.foundation.synthetic\",\"episodes\":[{\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1}],\"formatVersion\":1,\"inboxInstallation\":\"11111111-1111-4111-8111-111111111111\",\"nextIngressSeq\":2,\"platform\":\"ios\",\"purpose\":\"native-deep-link-ingress-v1\",\"records\":[{\"captureBootId\":\"boot-1\",\"deliveryToken\":\"00000000-0000-4000-8000-000000000001\",\"episodeId\":\"00000000-0000-4000-8000-0000000003e9\",\"expiresAt\":101000,\"ingressSeq\":1,\"link\":\"foundation-debug://session?url=https%3A%2F%2Fexample.com%2F中文%3Fx%3D✓\",\"receivedAt\":1000,\"source\":{\"kind\":\"fresh-unbound\"},\"state\":{\"kind\":\"pending\"}}],\"timeFloor\":2000,\"version\":1}",
+      "canonicalSha256": "880bfe9cbca5a8404f1c4fc92b5cf930d8537728e53184894ce1f98022c2c09c"
+    }
+  ],
+  "urls": [
+    {
+      "id": "https-dns",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fa",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "http-localhost",
+      "link": "foundation-debug://session?url=http%3A%2F%2Flocalhost%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "inner-case",
+      "link": "foundation-debug://session?url=HTTPS%3A%2F%2FEXAMPLE.COM%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "ipv4",
+      "link": "foundation-debug://session?url=http%3A%2F%2F127.0.0.1%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "ipv6",
+      "link": "foundation-debug://session?url=https%3A%2F%2F%5B%3A%3A1%5D%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "dns-trailing-dot",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com.%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "port-zero",
+      "link": "foundation-debug://session?url=http%3A%2F%2Flocalhost%3A0%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "port-leading-zero",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%3A00080%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "port-empty",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%3A%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "raw-unicode-path",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2F%E4%B8%AD%E6%96%87%3Fx%3D%E2%9C%93",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "uppercase-scheme",
+      "link": "FOUNDATION-DEBUG://session/?url=HTTPS%3A%2F%2Fexample.com",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "encoded-query-key",
+      "link": "foundation-debug://session?%75rl=https%3A%2F%2Fexample.com%2Fs%3Fx%3D",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "outer-port",
+      "link": "foundation-debug://session:123?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "query-brackets",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2F%3Fx%3D%5Ba%5D",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "zone-raw",
+      "link": "foundation-debug://session?url=http%3A%2F%2F%5Bfe80%3A%3A1%25en0%5D%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "zone-encoded",
+      "link": "foundation-debug://session?url=http%3A%2F%2F%5Bfe80%3A%3A1%2525en0%5D%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "ipv4-leading-zero",
+      "link": "foundation-debug://session?url=http%3A%2F%2F127.0.0.01%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "numeric-host-09",
+      "link": "foundation-debug://session?url=http%3A%2F%2F09%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "numeric-host-single",
+      "link": "foundation-debug://session?url=http%3A%2F%2F127%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "numeric-last-label",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.12%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "hex-last-label",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.0xff%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "hex-prefix-nonhex",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.0xgg%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "ipv4-short",
+      "link": "foundation-debug://session?url=http%3A%2F%2F127.1%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "ipv4-range",
+      "link": "foundation-debug://session?url=http%3A%2F%2F256.1.1.1%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "unicode-host",
+      "link": "foundation-debug://session?url=http%3A%2F%2F%E4%BE%8B%E5%AD%90.%E6%B5%8B%E8%AF%95%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "underscore-host",
+      "link": "foundation-debug://session?url=http%3A%2F%2Fa_b.com%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "leading-hyphen",
+      "link": "foundation-debug://session?url=http%3A%2F%2F-a.com%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "trailing-hyphen",
+      "link": "foundation-debug://session?url=http%3A%2F%2Fa-.com%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-fragment",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2F%23",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-userinfo",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fu%3Ap%40example.com%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "target-empty-userinfo",
+      "link": "foundation-debug://session?url=https%3A%2F%2F%40example.com%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-space",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fa%20b",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-bad-percent",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2F%25GG",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-backslash",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2F%5Cs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-repair",
+      "link": "foundation-debug://session?url=https%3Aexample.com",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-port-overflow",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%3A65536%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "target-path-brackets",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fa%5Bb%5D",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "target-Cf",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2F%E2%80%8B",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "outer-uppercase-host",
+      "link": "foundation-debug://SESSION?url=https%3A%2F%2Fexample.com",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "outer-empty-userinfo",
+      "link": "foundation-debug://@session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "empty-fragment",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D#",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "duplicate-query",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D&url=x",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "empty-query-part",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D&",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "unknown-query",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D&x=y",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "bad-percent",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D%GG",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "bad-percent-utf8",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D%C0%AF",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "double-encoding",
+      "link": "foundation-debug://session?url=https%253A%252F%252Fexample.com",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "raw-C1",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "raw-Cf",
+      "link": "foundation-debug://session?url=https%3A%2F%2Fexample.com%2Fs%3Fx%3D​",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "punycode-invalid-single",
+      "link": "foundation-debug://session?url=http%3A%2F%2Fxn--a%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "punycode-invalid-label",
+      "link": "foundation-debug://session?url=http%3A%2F%2Fa.xn--a%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "punycode-valid-unsupported",
+      "link": "foundation-debug://session?url=http%3A%2F%2Fxn--caf-dma.com%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "punycode-case-unsupported",
+      "link": "foundation-debug://session?url=http%3A%2F%2FXN--caf-dma.com%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "ipv6-embedded-leading-zero",
+      "link": "foundation-debug://session?url=http%3A%2F%2F%5B%3A%3Affff%3A192.168.001.1%5D%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": false
+    },
+    {
+      "id": "ipv6-embedded-canonical",
+      "link": "foundation-debug://session?url=http%3A%2F%2F%5B%3A%3Affff%3A192.168.1.1%5D%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "ipv6-expanded",
+      "link": "foundation-debug://session?url=https%3A%2F%2F%5B2001%3Adb8%3A0%3A0%3A0%3A0%3A0%3A1%5D%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "ipv4-trailing-dot",
+      "link": "foundation-debug://session?url=http%3A%2F%2F127.0.0.1.%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "single-digit-start-dns",
+      "link": "foundation-debug://session?url=http%3A%2F%2F123abc%2Fs",
+      "accept": true,
+      "error": null,
+      "legacyJsAccepted": true
+    },
+    {
+      "id": "multilabel-digit-start-final",
+      "link": "foundation-debug://session?url=http%3A%2F%2Fa.1a%2Fs",
+      "accept": false,
+      "error": "E_INVALID_REQUEST",
+      "legacyJsAccepted": true
+    }
+  ],
+  "numeric": [
+    {
+      "id": "zero",
+      "lexeme": "0",
+      "accept": true,
+      "canonicalDecimal": "0"
+    },
+    {
+      "id": "minus-zero",
+      "lexeme": "-0",
+      "accept": true,
+      "canonicalDecimal": "0"
+    },
+    {
+      "id": "decimal-one",
+      "lexeme": "1.000000000000000000000",
+      "accept": true,
+      "canonicalDecimal": "1"
+    },
+    {
+      "id": "safe-max",
+      "lexeme": "9007199254740991.0",
+      "accept": true,
+      "canonicalDecimal": "9007199254740991"
+    },
+    {
+      "id": "zero-positive-exponent-max",
+      "lexeme": "0e2147483647",
+      "accept": true,
+      "canonicalDecimal": "0"
+    },
+    {
+      "id": "zero-negative-exponent-max",
+      "lexeme": "0e-2147483647",
+      "accept": true,
+      "canonicalDecimal": "0"
+    },
+    {
+      "id": "zero-leading-exponent-zeros",
+      "lexeme": "0e000000000000000000000000000000001",
+      "accept": true,
+      "canonicalDecimal": "0"
+    },
+    {
+      "id": "zero-positive-exponent-overflow",
+      "lexeme": "0e2147483648",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "zero-negative-exponent-overflow",
+      "lexeme": "0e-2147483648",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "zero-scale-overflow",
+      "lexeme": "0.0e-2147483647",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "precision-fraction",
+      "lexeme": "1.000000000000000000001",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "negative",
+      "lexeme": "-1",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "safe-max-overflow",
+      "lexeme": "9007199254740992",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "huge-nonzero-exponent",
+      "lexeme": "1e999999999",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "boolean",
+      "lexeme": "true",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "leading-zero",
+      "lexeme": "01",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    },
+    {
+      "id": "not-json-infinity",
+      "lexeme": "Infinity",
+      "accept": false,
+      "error": "E_INVALID_REQUEST"
+    }
+  ],
+  "fixtureRevision": 2
+}

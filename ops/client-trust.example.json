@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "profiles": {
+    "release": {
+      "activeKeyId": "release-v1",
+      "keys": { "release-v1": "config/release-signing.pub.pem" }
+    },
+    "config": {
+      "activeKeyId": "config-v1",
+      "keys": { "config-v1": "config/config-signing.pub.pem" }
+    },
+    "upgrade": {
+      "activeKeyId": "upgrade-v1",
+      "keys": { "upgrade-v1": "config/upgrade-signing.pub.pem" }
+    }
+  },
+  "rotationAttestors": {
+    "fleet-controller-v1": "config/fleet-attestor-ed25519.pub.pem"
+  },
+  "enrollments": [
+    {
+      "id": "your-app-staging-android-fleet",
+      "appId": "your-app",
+      "environment": "staging",
+      "channels": ["internal"],
+      "platform": "android",
+      "runtimeId": "android:sha256:<actual-compiled-runtime-hash>",
+      "keys": {
+        "release": ["release-v1"],
+        "config": ["config-v1"],
+        "upgrade": ["upgrade-v1"]
+      }
+    }
+  ]
+}

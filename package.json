@@ -1,0 +1,25 @@
+{
+  "name": "mobile-foundation",
+  "private": true,
+  "scripts": {
+    "modules:create": "node packages/tooling/create-module.mjs",
+    "modules:build": "node packages/tooling/build-modules.mjs",
+    "modules:serve": "node packages/tooling/module-server.mjs",
+    "modules:check": "node packages/tooling/check-modules.mjs",
+    "foundation:verify": "node packages/tooling/verify-foundation.mjs",
+    "modules:manifest": "node packages/tooling/generate-module-manifests.mjs",
+    "modules:verify": "node packages/tooling/check-module-manifests.mjs",
+    "network:serve": "node packages/tooling/diagnostic-server.mjs",
+    "debug:serve": "node services/debug-api/server.mjs",
+    "debug:diagnostic": "node packages/tooling/debug-diagnostic-server.mjs",
+    "release:serve": "node services/release-api/server.mjs",
+    "release:diagnostic": "node packages/tooling/release-diagnostic-server.mjs",
+    "release:console": "node apps/release-console/server.mjs",
+    "telemetry:serve": "node services/telemetry-api/server.mjs",
+    "installation:fixtures": "node packages/tooling/generate-installation-fixtures.mjs",
+    "ios:simulator:build": "node packages/tooling/sign-ios-simulator.mjs"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

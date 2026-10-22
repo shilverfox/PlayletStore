@@ -1,0 +1,16 @@
+{
+  "credentials": [
+    {
+      "id": "client-ingest-v1",
+      "tokenHash": "<sha256-of-injected-service-token>",
+      "grants": [
+        {
+          "appId": "your-app",
+          "environment": "staging",
+          "runtimeId": "android:sha256:<actual-compiled-runtime-hash>",
+          "permissions": ["ingest"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+{
+  "schema": 2,
+  "status": "DESIGN_ALLOWLIST_PROPOSAL_NOT_PRODUCTION_AUTHORIZATION",
+  "implemented": false,
+  "baseline": "CI36/1089 selected 77 source inputs; no claim current whole Root",
+  "P0": {
+    "new": [
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStoreCodecV2.kt",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreCodecV2.h",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreCodecV2.mm",
+      "packages/foundation-native-debug/test-tools/c05-inbox-store-v2-reference.mjs",
+      "packages/foundation-native-debug/test-tools/c05-inbox-store-v2.json",
+      "packages/foundation-native-debug/test-tools/DeepLinkInboxStoreCodecRunner.kt",
+      "packages/foundation-native-debug/test-tools/DeepLinkInboxStoreCodecIOSRunner.mm",
+      "packages/foundation-native-debug/android-deep-link-inbox-store-codec.test.mjs",
+      "packages/foundation-native-debug/ios-deep-link-inbox-store-codec.test.mjs",
+      "docs/tasks/c05-inbox-store-s4a-codec-implementation-scope.md"
+    ],
+    "existingProductionModified": [],
+    "exactPurpose": "Pure Session DeepLinkRegistry1 + InboxProjection2 codec/typed planner, frozen wire v1 unchanged; no owner/crypto/IO factory",
+    "recommendedFreezeParameters": [
+      "DLR1 exact root/17-field record/private Claim four-field grammar",
+      "Native ingress envelope v1 canonical tuple; legacy envelope=null until actual native source proof",
+      "FDPT2 41-byte projection reference with mode0 local/mode1 migration/mode2 Session projection",
+      "Max one handoff consume per frozen149-151; Claimed firstrestore reclaim independently allowed"
+    ],
+    "firstDispatchRecommendation": "Freeze these specific new private grammars then assign only these ten NEW paths; original V1/Debug v2/Session remain byte-identical. Pure synthetic facts never authority."
+  },
+  "P1": {
+    "newAndroid": [
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionDeepLinkFloorV1.kt",
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionDeepLinkCommitV1.kt",
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStoreCryptoV2.kt",
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStorePreparedCodecV2.kt",
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStorePreparedCryptoV2.kt",
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStoreJournalV2.kt"
+    ],
+    "newIOS": [
+      "apps/mobile/ios/Boilerplate/FoundationSessionDeepLinkFloorV1.h",
+      "apps/mobile/ios/Boilerplate/FoundationSessionDeepLinkFloorV1.mm",
+      "apps/mobile/ios/Boilerplate/FoundationSessionDeepLinkCommitV1.h",
+      "apps/mobile/ios/Boilerplate/FoundationSessionDeepLinkCommitV1.mm",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreCryptoV2.h",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreCryptoV2.mm",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStorePreparedCodecV2.h",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStorePreparedCodecV2.mm",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStorePreparedCryptoV2.h",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStorePreparedCryptoV2.mm",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreJournalV2.h",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreJournalV2.mm"
+    ],
+    "existingMethods": [
+      {
+        "path": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionPackage.kt",
+        "only": [
+          "Explicit optional DLR1 root branch preserving old normalization/read behavior and schema3 business denial",
+          "Session-owned explicit new journal router/recovery barrier before all reads/writes; old FRC1 parser/vector unchanged",
+          "New fixed network/debug/deep-link/commit floor adapter and exact once-sealed candidate; metadata-only operation leaves public fence unchanged"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationSession.mm",
+        "only": [
+          "Explicit optional DLR1 root branch retaining old Debug/network legacy normalization",
+          "New Session-owned format route and fixed session-protected/deep-link/session-file-anchor adapter; old FMC1 parser/config unchanged",
+          "All old Session load/save paths participate in new-journal barrier once DLR/floor exists"
+        ]
+      },
+      {
+        "path": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxHeadProviderV1.kt",
+        "only": [
+          "Closed Store projection-active/prepared authentication fixed to real app/install/key; no generic AAD/key getter; V1 path unchanged"
+        ]
+      },
+      {
+        "path": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxHeadWriterV1.kt",
+        "only": [
+          "Private typed projection V2 single-lease commit/recovery path; no old Inbox-first abort decision"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxHeadV1.h",
+        "only": [
+          "Narrow Store friend/concrete owner declaration if required; no key getter/caller bool authority"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxHeadV1.mm",
+        "only": [
+          "Private Store projection V2 path preserving S3b material/attrs/inode/poison and both-wrapper closure checks"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationBoot.h",
+        "only": [
+          "Conditional new checked S4 gate declaration only if all-owner-wrapper closure is in grant contract"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationBoot.mm",
+        "only": [
+          "Conditional checked S4 gate; original Boot data/key/protocol unchanged"
+        ]
+      }
+    ],
+    "unchangedOriginals": [
+      "FoundationRecoverableCommit.kt V1 strict parser/vector/body",
+      "FoundationRecoverableMetadataCommit.h FMC1 strict parser/vector/body",
+      "FoundationDebugIdentityRegistry.kt/.h exact v2",
+      "FoundationDebugIdentityFilePolicy.kt v2 input",
+      "all Inbox Codec/Crypto/Prepared V1 bodies"
+    ]
+  },
+  "P2": {
+    "newAndroid": [
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionInboxV1.kt",
+      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStoreV2.kt"
+    ],
+    "newIOS": [
+      "apps/mobile/ios/Boilerplate/FoundationSessionInboxV1.h",
+      "apps/mobile/ios/Boilerplate/FoundationSessionInboxV1.mm",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreV2.h",
+      "apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreV2.mm"
+    ],
+    "existingMethods": [
+      {
+        "path": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionPackage.kt",
+        "only": [
+          "Original unique attach internal lineage hook before return, never second attach",
+          "execute begin first restore capacity/source/T journal in same generation bump candidate",
+          "execute commit/fail/noncontinuous retirement/cleanup ACK hooks with actual pending.kind/ownerBoot/ownerRealm/acknowledged",
+          "Existing-only Current/Restore/Ingress lease factory; no initialization when merely checking source"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationSession.mm",
+        "only": [
+          "Original unique attach internal hook before return",
+          "Original execute begin/commit/fail hooks with exact iOS pending ticket/intent/cleanupPrevious/acked/bootId/realmId",
+          "Checked existing-only Current/Restore/Ingress lease factory; lifecycle/schema3 denial unchanged"
+        ]
+      }
+    ],
+    "newMethods": [
+      "ClaimNext",
+      "ReclaimUndispatchedAfterFirstRestore",
+      "Consume",
+      "Ack",
+      "Inspect",
+      "AppendTicketBoundIngress internal hook",
+      "CommitFirstRestore/RetireTransition internal hook"
+    ],
+    "sourceRule": "All authority changes save Session DLR+independent floor via new same-Session journal; Inbox projection follows. OS ingress callback remains separate P4 enablement; no JS bool/timeout/JSON-nativeFacts authority."
+  },
+  "P3": {
+    "new": [],
+    "priorNewFilesOnly": [
+      "FoundationSessionInboxV1",
+      "FoundationDeepLinkInboxStoreV2",
+      "FoundationSessionDeepLinkCommitV1",
+      "FoundationSessionDeepLinkFloorV1"
+    ],
+    "existingMethods": [
+      {
+        "path": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionDebugIdentity.kt",
+        "only": [
+          "Delivery-aware exact new native wrappers invoke original Debug v2 policy internally",
+          "Legacy register/mark/handoff/consume uses DLR registeredScope+handoffBinding lookup; bound operations require typed delivery context",
+          "Legacy clear/exit exact unique match paired terminal-cancel, no-sidecar old v2 unchanged",
+          "Fresh cleanup plan/cancel choreography retains Module-first order"
+        ]
+      },
+      {
+        "path": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionPackage.kt",
+        "only": [
+          "Same Session candidate for old Debug v2 mutation and separate DLR/floor mutation; old five cleanup domains unchanged"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationSession.mm",
+        "only": [
+          "FoundationSessionDebugCommand and cleanup wrappers enforce independent DLR guard and paired cancel",
+          "New typed delivery register/mark/handoff consume use same Session candidate with old FDApply/FDTransition unchanged"
+        ]
+      },
+      {
+        "path": "apps/mobile/ios/Boilerplate/FoundationDebug.mm",
+        "only": [
+          "Only if necessary new fixed E_DELIVERY_CONTEXT_REQUIRED mapping and exact paired exit hook; no RN capability/exports/provider activation"
+        ]
+      }
+    ],
+    "explicitlyRevokedR1": [
+      "No FoundationDebugDeliveryRegistryV1 new schema3 layer",
+      "No deliveryDecision/deliveryContext in DebugRegistry",
+      "No DebugIdentityFilePolicy schema router",
+      "No mutation of old escrow exact fields",
+      "No Inbox-first pair authority/97-byte Session decision tail"
+    ]
+  },
+  "P4ExcludedUntilSeparateRootContract": [
+    "MainActivity.kt",
+    "AppDelegade.swift",
+    "DebugHost.tsx",
+    "host-session-debug.ts",
+    "foundation-debug/debug-controller.ts",
+    "foundation-routing wire/coordinator",
+    "React registry/capability activation",
+    "SDK/signing/device/real OS key execution"
+  ],
+  "testArtifactsRule": "Each later implementation slice needs separately fixed runners/reference vectors/wrappers/doc paths before dispatch; no unbounded wildcard allowlist. P0 already exact ten paths.",
+  "forbidden": [
+    "Root/old frozen documents or production modification in this design task",
+    "Ordinary file sidecar or standalone pairing transaction file",
+    "Reuse Session/Boot key for Inbox",
+    "Generic caller callback/bool/path/account/alias/key authority",
+    "Silent V1/Debug v2 decoder widening",
+    "Claim Host/SDK/device/certificate readiness from source/model"
+  ],
+  "regressionFrozenInputs": [
+    "all S1/S2a/S2b/Files/S3a/S3b/S3c source+fixed negative cases",
+    "legacy Debug v2 strict request/registry tests",
+    "Session lifecycle/restore/cleanup/enrollment/Network fence regression",
+    "old V1 crypto/header/unknown-field rejection"
+  ]
+}

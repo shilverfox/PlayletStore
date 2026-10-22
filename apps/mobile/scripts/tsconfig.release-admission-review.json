@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.host-session.json",
+  "include": ["release-admission-races.test.ts"]
+}

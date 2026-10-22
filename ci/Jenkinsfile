@@ -1,0 +1,25 @@
+// Self-managed Jenkins controller and an isolated, disposable macOS runner with
+// Android SDK + Xcode + DevEco toolchain. Never expose signing nodes to PR jobs.
+pipeline {
+  agent { label 'foundation-tri-release' }
+  options { disableConcurrentBuilds(); timestamps(); timeout(time: 4, unit: 'HOURS'); skipDefaultCheckout(true) }
+  parameters {
+    choice(name: 'ACTION', choices: ['validate', 'build', 'gate', 'upload', 'promote'], description: 'Explicit stage; upload and promotion are separate runs')
+    string(name: 'SITE_CONFIG', defaultValue: '/etc/foundation-ci/run.json', description: 'Trusted runner-local config; never a workspace or PR-controlled file')
+  }
+  stages {
+    stage('Trusted checkout') { steps { checkout scm } }
+    stage('Plan') { steps { sh 'node packages/tooling/ci-foundation.mjs plan "$SITE_CONFIG"' } }
+    stage('Frozen dependencies') { when { expression { params.ACTION in ['validate','build'] } } steps { sh 'node packages/tooling/ci-foundation.mjs install "$SITE_CONFIG"' } }
+    stage('Contracts and callers') { when { expression { params.ACTION in ['validate','build'] } } steps { sh 'node packages/tooling/ci-foundation.mjs validate "$SITE_CONFIG"' } }
+    stage('Android release and modules') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs build:android "$SITE_CONFIG"' } }
+    stage('iOS release and modules') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs build:ios "$SITE_CONFIG"' } }
+    stage('Harmony release and modules') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs build:harmony "$SITE_CONFIG"' } }
+    stage('Immutable private archive') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs archive "$SITE_CONFIG"' } }
+    stage('Physical device gates') { when { expression { params.ACTION == 'gate' } } steps { sh 'node packages/tooling/ci-foundation.mjs gate "$SITE_CONFIG"' } }
+    stage('Upload tested artifacts') { when { expression { params.ACTION == 'upload' } } steps { sh 'node packages/tooling/ci-foundation.mjs upload "$SITE_CONFIG"' } }
+    stage('Publish and channel CAS') { when { expression { params.ACTION == 'promote' } } steps { sh 'node packages/tooling/ci-foundation.mjs promote "$SITE_CONFIG"' } }
+  }
+  // Binaries, symbols and source maps remain in the private external archive.
+  // Jenkins build logs contain receipts only; restrict controller/log access.
+}

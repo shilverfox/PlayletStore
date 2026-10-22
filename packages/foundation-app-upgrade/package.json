@@ -1,0 +1,13 @@
+{
+  "name": "@foundation/app-upgrade",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./native": "./src/native.ts",
+    "./transport": "./src/transport.ts",
+    "./UpgradeGuide": "./src/UpgradeGuide.tsx"
+  }
+}

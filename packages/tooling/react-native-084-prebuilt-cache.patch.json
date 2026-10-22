@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 1,
+  "reactNativeVersion": "0.84.0",
+  "scope": "locked stable Maven artifacts; fail closed for other tar bytes",
+  "patches": [
+    {
+      "path": "scripts/replace-rncore-version.js",
+      "originalSha256": "a5b8915630a02160e02ee6d78a3b66733f9ffddd0a03e345f579173d85429c89",
+      "patchedSha256": "c1ad7bf90f94b3d40ba6b1823ea0d37fceecc48f4ccd12fb48607b0610524ce2",
+      "hunks": [
+        {
+          "original": "const LAST_BUILD_FILENAME = 'React-Core-prebuilt/.last_build_configuration';\n",
+          "replacement": "const LAST_BUILD_FILENAME = 'React-Core-prebuilt/.last_build_configuration';\n\nconst path = require('path');\nconst {createHash} = require('crypto');\n// Reviewed RN 0.84.0 Maven cache identities, not publisher signatures.\nconst CACHE_IDENTITIES = {\n  \"Debug\": {\n    \"tarSha256\": \"c1bcaa511a2ce935d2710a5cab9821c3d6b414ecd24d0054fc60016c207ba3ed\",\n    \"tarBytes\": 81419635,\n    \"files\": [\n      {\n        \"path\": \"React.xcframework/Info.plist\",\n        \"bytes\": 1643,\n        \"sha256\": \"31217d96f4b4fefb412a295cb6a975bdfb2d3fa96e5e911d393052650b5bdca0\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-simulator/React.framework/React\",\n        \"bytes\": 110817856,\n        \"sha256\": \"056dcd0761611231b95ad86bce34585f5f8af201ef154bb4df8048c0033bdd5c\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-simulator/React.framework/Info.plist\",\n        \"bytes\": 724,\n        \"sha256\": \"28463d9221a60ef8c50240d753c9f8fcae3c2a28b56edbc2f1c7db86a3dffae8\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/React\",\n        \"bytes\": 114967784,\n        \"sha256\": \"274f9d8744f8a0c16692c68cd6a33434b2420ae654b8a36afab3e44ee623937f\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/Resources/Info.plist\",\n        \"bytes\": 1361,\n        \"sha256\": \"772c56f61dfa6e4e0e2417d5b3c49f230030ff65297a1441e59ca8b48aa9b0d5\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64/React.framework/React\",\n        \"bytes\": 55324408,\n        \"sha256\": \"37986ff6f261e8537991049aeb0fbdff8ab1cb6a5f6acfd20c8c81847914a248\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64/React.framework/Info.plist\",\n        \"bytes\": 744,\n        \"sha256\": \"e685af7eda834380c393d68f6388f141265dfe62d5c207a6769812af09a92eb5\"\n      }\n    ]\n  },\n  \"Release\": {\n    \"tarSha256\": \"a944c53cbf77d3cff0d12156796e3af9a10e287fae593bb306fc29c828079501\",\n    \"tarBytes\": 26092778,\n    \"files\": [\n      {\n        \"path\": \"React.xcframework/Info.plist\",\n        \"bytes\": 1643,\n        \"sha256\": \"44f9c0344fbc7559dac641f57d4966b1b9b88e947a0cf62cf12e27cf04067d4a\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64/React.framework/React\",\n        \"bytes\": 10642192,\n        \"sha256\": \"737a63fe68f7d4b0c3a856462da59f2231f661b5eb22c522430bc785e4e5ee33\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64/React.framework/Info.plist\",\n        \"bytes\": 744,\n        \"sha256\": \"e685af7eda834380c393d68f6388f141265dfe62d5c207a6769812af09a92eb5\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-simulator/React.framework/React\",\n        \"bytes\": 21625968,\n        \"sha256\": \"fd587a43989285d363ab54526f14510eb43be8c49b522da0c66c3730286e25da\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-simulator/React.framework/Info.plist\",\n        \"bytes\": 724,\n        \"sha256\": \"28463d9221a60ef8c50240d753c9f8fcae3c2a28b56edbc2f1c7db86a3dffae8\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/React\",\n        \"bytes\": 22552376,\n        \"sha256\": \"1071195b9dc01e4f6470ca389ce5997118a8e3ed8a68badea2819f542e4e9921\"\n      },\n      {\n        \"path\": \"React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/Resources/Info.plist\",\n        \"bytes\": 1361,\n        \"sha256\": \"772c56f61dfa6e4e0e2417d5b3c49f230030ff65297a1441e59ca8b48aa9b0d5\"\n      }\n    ]\n  }\n};\nconst CACHE_ROOT = \"React-Core-prebuilt\";\nfunction digest(bytes) {\n  return createHash('sha256').update(bytes).digest('hex');\n}\nfunction cacheMatches(configuration) {\n  const root = path.resolve(CACHE_ROOT);\n  try {\n    if (!fs.lstatSync(root).isDirectory()) return false;\n    return CACHE_IDENTITIES[configuration].files.every(file => {\n      const target = path.join(root, file.path);\n      const resolved = fs.realpathSync(target);\n      if (!resolved.startsWith(root + path.sep)) return false;\n      const stat = fs.statSync(target);\n      return stat.isFile() && stat.size === file.bytes &&\n        digest(fs.readFileSync(target)) === file.sha256;\n    });\n  } catch (_) {\n    return false;\n  }\n}\nfunction assertPlainPath(target) {\n  const relative = path.relative(process.cwd(), path.resolve(target));\n  if (!relative || relative === '..' || relative.startsWith('..' + path.sep))\n    throw new Error('Prebuilt path outside Pods');\n  let current = process.cwd();\n  for (const part of relative.split(path.sep)) {\n    current = path.join(current, part);\n    try {\n      if (fs.lstatSync(current).isSymbolicLink())\n        throw new Error('Prebuilt symlink forbidden');\n    } catch (error) {\n      if (error.code === 'ENOENT') return;\n      throw error;\n    }\n  }\n}\nfunction validateTarball(file, configuration, podsRoot) {\n  if (fs.realpathSync(podsRoot) !== process.cwd())\n    throw new Error('Prebuilt script must run in the selected Pods root');\n  assertPlainPath(file);\n  assertPlainPath(CACHE_ROOT);\n  const stat = fs.lstatSync(file);\n  const expected = CACHE_IDENTITIES[configuration];\n  if (!stat.isFile() || stat.size !== expected.tarBytes ||\n      digest(fs.readFileSync(file)) !== expected.tarSha256)\n    throw new Error('Unreviewed prebuilt tar bytes');\n}\n\nfunction normalizePodsRoot(podsRoot) {\n  if (typeof podsRoot !== 'string' || !podsRoot ||\n      podsRoot.split(path.sep).includes('..'))\n    throw new Error('Invalid prebuilt Pods root');\n  let normalized = path.resolve(podsRoot);\n  if (process.platform === 'darwin') {\n    for (const [alias, target] of [['/tmp', '/private/tmp'], ['/var', '/private/var']]) {\n      if (normalized === alias || normalized.startsWith(alias + path.sep)) {\n        const stat = fs.lstatSync(alias);\n        if (!stat.isSymbolicLink() ||\n            path.resolve(path.dirname(alias), fs.readlinkSync(alias)) !== target ||\n            fs.realpathSync(alias) !== target)\n          throw new Error('Unreviewed system Pods path alias');\n        normalized = target + normalized.slice(alias.length);\n        break;\n      }\n    }\n  }\n  const canonical = fs.realpathSync(normalized);\n  if (normalized !== canonical)\n    throw new Error('Pods root contains inner symlink or unreviewed alias');\n  if (canonical !== process.cwd())\n    throw new Error('Prebuilt script must run in the selected Pods root');\n  return canonical;\n}\n"
+        },
+        {
+          "original": "if (version == null || version === '')",
+          "replacement": "if (version !== '0.84.0')"
+        },
+        {
+          "original": "throw new Error('Version cannot be empty');",
+          "replacement": "throw new Error('Only reviewed React Native 0.84.0 is supported');"
+        },
+        {
+          "original": "  const fileExists = fs.existsSync(LAST_BUILD_FILENAME);",
+          "replacement": "  let fileExists = false;\n  try {\n    const stat = fs.lstatSync(LAST_BUILD_FILENAME);\n    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16)\n      throw new Error('Invalid prebuilt configuration marker');\n    fileExists = true;\n  } catch (error) {\n    if (error.code !== 'ENOENT') throw error;\n  }"
+        },
+        {
+          "original": "if (oldConfiguration === configuration)",
+          "replacement": "if (oldConfiguration === configuration && cacheMatches(configuration))"
+        },
+        {
+          "original": "  // Assumption: if there is no stored last build, we assume that it was build for debug.\n  if (!fileExists && configuration === 'Debug') {\n    console.log(\n      'No previous build detected, but Debug Configuration. No need to replace React-Core-prebuilt',\n    );\n    return false;\n  }\n\n",
+          "replacement": ""
+        },
+        {
+          "original": "  const finalLocation = 'React-Core-prebuilt';\n",
+          "replacement": "  const finalLocation = 'React-Core-prebuilt';\n  // Validate immutable inputs before invalidating or removing the old cache.\n  validateTarball(tarballURLPath, configuration, podsRoot);\n  fs.rmSync(LAST_BUILD_FILENAME, {force: true});\n"
+        },
+        {
+          "original": "  spawnSync('tar', ['-xf', tarballURLPath, '-C', finalLocation], {\n    stdio: 'inherit',\n  });",
+          "replacement": "  const result = spawnSync('tar', ['-xf', tarballURLPath, '-C', finalLocation], {\n    stdio: 'inherit',\n  });\n  if (result.error || result.status !== 0)\n    throw new Error('Prebuilt tar extraction failed: ' + (result.error?.code || result.status));"
+        },
+        {
+          "original": "  updateLastBuildConfiguration(configuration);",
+          "replacement": "  if (!cacheMatches(configuration))\n    throw new Error('Extracted prebuilt images/Info do not match requested configuration');\n  updateLastBuildConfiguration(configuration);"
+        },
+        {
+          "original": "  validateVersion(version);",
+          "replacement": "  validateVersion(version);\n  const canonicalRoot = normalizePodsRoot(podsRoot);\n  // Validate all reserved path boundaries even when a known cache is reused.\n  assertPlainPath(CACHE_ROOT);\n  assertPlainPath(LAST_BUILD_FILENAME);\n  assertPlainPath(`${canonicalRoot}/ReactNativeCore-artifacts/reactnative-core-${version.toLowerCase()}-${configuration.toLowerCase()}.tar.gz`);"
+        },
+        {
+          "original": "  replaceRNCoreConfiguration(configuration, version, podsRoot);",
+          "replacement": "  replaceRNCoreConfiguration(configuration, version, canonicalRoot);"
+        }
+      ],
+      "reviewedArtifacts": {
+        "Debug": {
+          "tarSha256": "c1bcaa511a2ce935d2710a5cab9821c3d6b414ecd24d0054fc60016c207ba3ed",
+          "tarBytes": 81419635,
+          "files": [
+            {
+              "path": "React.xcframework/Info.plist",
+              "bytes": 1643,
+              "sha256": "31217d96f4b4fefb412a295cb6a975bdfb2d3fa96e5e911d393052650b5bdca0"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-simulator/React.framework/React",
+              "bytes": 110817856,
+              "sha256": "056dcd0761611231b95ad86bce34585f5f8af201ef154bb4df8048c0033bdd5c"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-simulator/React.framework/Info.plist",
+              "bytes": 724,
+              "sha256": "28463d9221a60ef8c50240d753c9f8fcae3c2a28b56edbc2f1c7db86a3dffae8"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/React",
+              "bytes": 114967784,
+              "sha256": "274f9d8744f8a0c16692c68cd6a33434b2420ae654b8a36afab3e44ee623937f"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/Resources/Info.plist",
+              "bytes": 1361,
+              "sha256": "772c56f61dfa6e4e0e2417d5b3c49f230030ff65297a1441e59ca8b48aa9b0d5"
+            },
+            {
+              "path": "React.xcframework/ios-arm64/React.framework/React",
+              "bytes": 55324408,
+              "sha256": "37986ff6f261e8537991049aeb0fbdff8ab1cb6a5f6acfd20c8c81847914a248"
+            },
+            {
+              "path": "React.xcframework/ios-arm64/React.framework/Info.plist",
+              "bytes": 744,
+              "sha256": "e685af7eda834380c393d68f6388f141265dfe62d5c207a6769812af09a92eb5"
+            }
+          ],
+          "sourceUrl": "https://repo1.maven.org/maven2/com/facebook/react/react-native-artifacts/0.84.0/react-native-artifacts-0.84.0-reactnative-core-debug.tar.gz",
+          "observedOrigin": "read-only copy of existing Root CocoaPods Maven artifact cache; no publisher signature or independent re-download claimed"
+        },
+        "Release": {
+          "tarSha256": "a944c53cbf77d3cff0d12156796e3af9a10e287fae593bb306fc29c828079501",
+          "tarBytes": 26092778,
+          "files": [
+            {
+              "path": "React.xcframework/Info.plist",
+              "bytes": 1643,
+              "sha256": "44f9c0344fbc7559dac641f57d4966b1b9b88e947a0cf62cf12e27cf04067d4a"
+            },
+            {
+              "path": "React.xcframework/ios-arm64/React.framework/React",
+              "bytes": 10642192,
+              "sha256": "737a63fe68f7d4b0c3a856462da59f2231f661b5eb22c522430bc785e4e5ee33"
+            },
+            {
+              "path": "React.xcframework/ios-arm64/React.framework/Info.plist",
+              "bytes": 744,
+              "sha256": "e685af7eda834380c393d68f6388f141265dfe62d5c207a6769812af09a92eb5"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-simulator/React.framework/React",
+              "bytes": 21625968,
+              "sha256": "fd587a43989285d363ab54526f14510eb43be8c49b522da0c66c3730286e25da"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-simulator/React.framework/Info.plist",
+              "bytes": 724,
+              "sha256": "28463d9221a60ef8c50240d753c9f8fcae3c2a28b56edbc2f1c7db86a3dffae8"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/React",
+              "bytes": 22552376,
+              "sha256": "1071195b9dc01e4f6470ca389ce5997118a8e3ed8a68badea2819f542e4e9921"
+            },
+            {
+              "path": "React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework/Resources/Info.plist",
+              "bytes": 1361,
+              "sha256": "772c56f61dfa6e4e0e2417d5b3c49f230030ff65297a1441e59ca8b48aa9b0d5"
+            }
+          ],
+          "sourceUrl": "https://repo1.maven.org/maven2/com/facebook/react/react-native-artifacts/0.84.0/react-native-artifacts-0.84.0-reactnative-core-release.tar.gz",
+          "observedOrigin": "read-only copy of existing Root CocoaPods Maven artifact cache; no publisher signature or independent re-download claimed"
+        }
+      }
+    },
+    {
+      "path": "third-party-podspecs/replace_dependencies_version.js",
+      "originalSha256": "7c6d13eacbce52b76c881f4539789b398aefa5ac700d82293e7f16f58a37b121",
+      "patchedSha256": "fa7dd17e702fdb564766f846cf8a3b837a997a31f31b68dd8d9d941d00befa38",
+      "hunks": [
+        {
+          "original": "const LAST_BUILD_FILENAME = 'ReactNativeDependencies/.last_build_configuration';\n",
+          "replacement": "const LAST_BUILD_FILENAME = 'ReactNativeDependencies/.last_build_configuration';\n\nconst path = require('path');\nconst {createHash} = require('crypto');\n// Reviewed RN 0.84.0 Maven cache identities, not publisher signatures.\nconst CACHE_IDENTITIES = {\n  \"Debug\": {\n    \"tarSha256\": \"11a411e63f3d6b0ee0e80826ae8767e5896c1383a46db18bdcf3669812445c28\",\n    \"tarBytes\": 18736716,\n    \"files\": [\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/Info.plist\",\n        \"bytes\": 4115,\n        \"sha256\": \"c7a3bb3e497a91b0fdd5c0bbd020320141fc26e0648bc50c8d8487f0a8748e06\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 7020688,\n        \"sha256\": \"c69a3ad1ab4e5934c2533f777ed56b301e281cf9f3961d1c846efaf6aa4a2135\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 761,\n        \"sha256\": \"e90203d52bd261979ff3069e1b2b766c7538de39e5ec34bc6f8bed91f0650a66\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 7002576,\n        \"sha256\": \"1dd1ec2ab984e2b6f9fa2407726d5d6809462d4530a37403402ae55926001b97\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 760,\n        \"sha256\": \"2b8800425d6027b11293d4d7a3d513542dba406bdb40062d831de86d1612793b\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 7035712,\n        \"sha256\": \"dfdfa0502cfe1eea5f5fab22e1f4888da3fe33927860427790e971dda840ebb3\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 730,\n        \"sha256\": \"52a7f5afcd48372cd5e0febe919ea98c70230a70c3f200ae33a6caf4bbe89ef1\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 3568232,\n        \"sha256\": \"81f6f19560e37f898c006d559c3649572fc9988f9fd2bc5b5da10593f1f9b62b\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 781,\n        \"sha256\": \"2379bb1253e85df77b09b2f63c0a36ec2d46a86e506bbf1440ce56413b043816\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 3581792,\n        \"sha256\": \"9ebd047708c78d238e047c1f08fd4edbc3080ca6f0d212c8cc7fcbdee89d6e30\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 709,\n        \"sha256\": \"75537f1de47186b6f81fcfa68cacd3291a4588d19972a87110440b102c2dac86\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 3566472,\n        \"sha256\": \"e2e2cac395fcdd6881d08509addd72005470179c9a8c66382ef43856666491d1\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 733,\n        \"sha256\": \"88ba323ff2fb7c815750dec5f8b62db178112bc2c70513d129fe41da22d7c5f1\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 6981560,\n        \"sha256\": \"40e1eb57cd2888ddd46fd51bdc4a6ce9014bbab93d45de5a75414c2b79d22f3e\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/Resources/Info.plist\",\n        \"bytes\": 1322,\n        \"sha256\": \"716fcb62dcc73c830b4d9c5fb2d35ac6b72417b5b33c60850b95de5a85aa3d72\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 6963960,\n        \"sha256\": \"f0280d68e40831fcedf9429b332e19675e9ac6d06fd84240a8c79e3c095dcb56\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/Resources/Info.plist\",\n        \"bytes\": 1414,\n        \"sha256\": \"1725877ce41e010b76dde53f90aaa8b80a44ca44f66c78106354e0799ae11f16\"\n      }\n    ]\n  },\n  \"Release\": {\n    \"tarSha256\": \"1045d8be28368781e8b82b35364b84f4598a340bbe7dd58974c972ae0b819a6b\",\n    \"tarBytes\": 10460572,\n    \"files\": [\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/Info.plist\",\n        \"bytes\": 4115,\n        \"sha256\": \"f4b37f1d49ad524b3728f4aaa9286fe7795473b61a0d47fc62d27880087fcb6f\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 2511936,\n        \"sha256\": \"d23aaf6005849b1d64a4c9587b4709fb45fcb3a1d8eed09f910e9208081b989d\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 761,\n        \"sha256\": \"e90203d52bd261979ff3069e1b2b766c7538de39e5ec34bc6f8bed91f0650a66\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 2472008,\n        \"sha256\": \"7b375b7314d82107b15c2f1add39dbc5bdbc90b30e439d537f5dccebf3c072e5\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/Resources/Info.plist\",\n        \"bytes\": 1322,\n        \"sha256\": \"716fcb62dcc73c830b4d9c5fb2d35ac6b72417b5b33c60850b95de5a85aa3d72\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 2502920,\n        \"sha256\": \"4cbd633fc3d14e5e9cd48a89c0aa6281c49c47d5a0d00817ef9f45645cdb03cf\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/Resources/Info.plist\",\n        \"bytes\": 1414,\n        \"sha256\": \"1725877ce41e010b76dde53f90aaa8b80a44ca44f66c78106354e0799ae11f16\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 2512896,\n        \"sha256\": \"9cfd2b1ecb0269b6efecc817c2aa12033a8a865ea3d7bc1468988a100175ec84\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 760,\n        \"sha256\": \"2b8800425d6027b11293d4d7a3d513542dba406bdb40062d831de86d1612793b\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 1257744,\n        \"sha256\": \"2e27c00037101aebcd8076f3cede0aab06b9b8d04b84bf3f60869d907f2d85e0\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 733,\n        \"sha256\": \"88ba323ff2fb7c815750dec5f8b62db178112bc2c70513d129fe41da22d7c5f1\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 1230448,\n        \"sha256\": \"a37946b8bed93ba135c64471a0ef10288f4aca42a928a1a1cbc5e3a6d54704b0\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 709,\n        \"sha256\": \"75537f1de47186b6f81fcfa68cacd3291a4588d19972a87110440b102c2dac86\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 2470640,\n        \"sha256\": \"1a6e72ef57b83ec846862226a7a096a34190cdf1b327bb65f1dd938f76283ae9\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 730,\n        \"sha256\": \"52a7f5afcd48372cd5e0febe919ea98c70230a70c3f200ae33a6caf4bbe89ef1\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/ReactNativeDependencies\",\n        \"bytes\": 1256800,\n        \"sha256\": \"de36d1771be432293563fd068b6ce279c8a2eb391c9c5dae41801b5784b46c66\"\n      },\n      {\n        \"path\": \"packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/Info.plist\",\n        \"bytes\": 781,\n        \"sha256\": \"2379bb1253e85df77b09b2f63c0a36ec2d46a86e506bbf1440ce56413b043816\"\n      }\n    ]\n  }\n};\nconst CACHE_ROOT = \"ReactNativeDependencies/framework\";\nfunction digest(bytes) {\n  return createHash('sha256').update(bytes).digest('hex');\n}\nfunction cacheMatches(configuration) {\n  const root = path.resolve(CACHE_ROOT);\n  try {\n    if (!fs.lstatSync(root).isDirectory()) return false;\n    return CACHE_IDENTITIES[configuration].files.every(file => {\n      const target = path.join(root, file.path);\n      const resolved = fs.realpathSync(target);\n      if (!resolved.startsWith(root + path.sep)) return false;\n      const stat = fs.statSync(target);\n      return stat.isFile() && stat.size === file.bytes &&\n        digest(fs.readFileSync(target)) === file.sha256;\n    });\n  } catch (_) {\n    return false;\n  }\n}\nfunction assertPlainPath(target) {\n  const relative = path.relative(process.cwd(), path.resolve(target));\n  if (!relative || relative === '..' || relative.startsWith('..' + path.sep))\n    throw new Error('Prebuilt path outside Pods');\n  let current = process.cwd();\n  for (const part of relative.split(path.sep)) {\n    current = path.join(current, part);\n    try {\n      if (fs.lstatSync(current).isSymbolicLink())\n        throw new Error('Prebuilt symlink forbidden');\n    } catch (error) {\n      if (error.code === 'ENOENT') return;\n      throw error;\n    }\n  }\n}\nfunction validateTarball(file, configuration, podsRoot) {\n  if (fs.realpathSync(podsRoot) !== process.cwd())\n    throw new Error('Prebuilt script must run in the selected Pods root');\n  assertPlainPath(file);\n  assertPlainPath(CACHE_ROOT);\n  const stat = fs.lstatSync(file);\n  const expected = CACHE_IDENTITIES[configuration];\n  if (!stat.isFile() || stat.size !== expected.tarBytes ||\n      digest(fs.readFileSync(file)) !== expected.tarSha256)\n    throw new Error('Unreviewed prebuilt tar bytes');\n}\n\nfunction normalizePodsRoot(podsRoot) {\n  if (typeof podsRoot !== 'string' || !podsRoot ||\n      podsRoot.split(path.sep).includes('..'))\n    throw new Error('Invalid prebuilt Pods root');\n  let normalized = path.resolve(podsRoot);\n  if (process.platform === 'darwin') {\n    for (const [alias, target] of [['/tmp', '/private/tmp'], ['/var', '/private/var']]) {\n      if (normalized === alias || normalized.startsWith(alias + path.sep)) {\n        const stat = fs.lstatSync(alias);\n        if (!stat.isSymbolicLink() ||\n            path.resolve(path.dirname(alias), fs.readlinkSync(alias)) !== target ||\n            fs.realpathSync(alias) !== target)\n          throw new Error('Unreviewed system Pods path alias');\n        normalized = target + normalized.slice(alias.length);\n        break;\n      }\n    }\n  }\n  const canonical = fs.realpathSync(normalized);\n  if (normalized !== canonical)\n    throw new Error('Pods root contains inner symlink or unreviewed alias');\n  if (canonical !== process.cwd())\n    throw new Error('Prebuilt script must run in the selected Pods root');\n  return canonical;\n}\n"
+        },
+        {
+          "original": "if (version == null || version === '')",
+          "replacement": "if (version !== '0.84.0')"
+        },
+        {
+          "original": "throw new Error('Version cannot be empty');",
+          "replacement": "throw new Error('Only reviewed React Native 0.84.0 is supported');"
+        },
+        {
+          "original": "  const fileExists = fs.existsSync(LAST_BUILD_FILENAME);",
+          "replacement": "  let fileExists = false;\n  try {\n    const stat = fs.lstatSync(LAST_BUILD_FILENAME);\n    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16)\n      throw new Error('Invalid prebuilt configuration marker');\n    fileExists = true;\n  } catch (error) {\n    if (error.code !== 'ENOENT') throw error;\n  }"
+        },
+        {
+          "original": "if (oldConfiguration === configuration)",
+          "replacement": "if (oldConfiguration === configuration && cacheMatches(configuration))"
+        },
+        {
+          "original": "  // Assumption: if there is no stored last build, we assume that it was build for debug.\n  if (!fileExists && configuration === 'Debug') {\n    console.log(\n      'No previous build detected, but Debug Configuration. No need to replace RNDeps',\n    );\n    return false;\n  }\n\n",
+          "replacement": ""
+        },
+        {
+          "original": "  const finalLocation = 'ReactNativeDependencies/framework';\n",
+          "replacement": "  const finalLocation = 'ReactNativeDependencies/framework';\n  // Validate immutable inputs before invalidating or removing the old cache.\n  validateTarball(tarballURLPath, configuration, podsRoot);\n  fs.rmSync(LAST_BUILD_FILENAME, {force: true});\n"
+        },
+        {
+          "original": "  spawnSync('tar', ['-xf', tarballURLPath, '-C', finalLocation], {\n    stdio: 'inherit',\n  });",
+          "replacement": "  const result = spawnSync('tar', ['-xf', tarballURLPath, '-C', finalLocation], {\n    stdio: 'inherit',\n  });\n  if (result.error || result.status !== 0)\n    throw new Error('Prebuilt tar extraction failed: ' + (result.error?.code || result.status));"
+        },
+        {
+          "original": "  updateLastBuildConfiguration(configuration);",
+          "replacement": "  if (!cacheMatches(configuration))\n    throw new Error('Extracted prebuilt images/Info do not match requested configuration');\n  updateLastBuildConfiguration(configuration);"
+        },
+        {
+          "original": "  validateVersion(version);",
+          "replacement": "  validateVersion(version);\n  const canonicalRoot = normalizePodsRoot(podsRoot);\n  // Validate all reserved path boundaries even when a known cache is reused.\n  assertPlainPath(CACHE_ROOT);\n  assertPlainPath(LAST_BUILD_FILENAME);\n  assertPlainPath(`${canonicalRoot}/ReactNativeDependencies-artifacts/reactnative-dependencies-${version.toLowerCase()}-${configuration.toLowerCase()}.tar.gz`);"
+        },
+        {
+          "original": "  replaceRNDepsConfiguration(configuration, version, podsRoot);",
+          "replacement": "  replaceRNDepsConfiguration(configuration, version, canonicalRoot);"
+        }
+      ],
+      "reviewedArtifacts": {
+        "Debug": {
+          "tarSha256": "11a411e63f3d6b0ee0e80826ae8767e5896c1383a46db18bdcf3669812445c28",
+          "tarBytes": 18736716,
+          "files": [
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/Info.plist",
+              "bytes": 4115,
+              "sha256": "c7a3bb3e497a91b0fdd5c0bbd020320141fc26e0648bc50c8d8487f0a8748e06"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 7020688,
+              "sha256": "c69a3ad1ab4e5934c2533f777ed56b301e281cf9f3961d1c846efaf6aa4a2135"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 761,
+              "sha256": "e90203d52bd261979ff3069e1b2b766c7538de39e5ec34bc6f8bed91f0650a66"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 7002576,
+              "sha256": "1dd1ec2ab984e2b6f9fa2407726d5d6809462d4530a37403402ae55926001b97"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 760,
+              "sha256": "2b8800425d6027b11293d4d7a3d513542dba406bdb40062d831de86d1612793b"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 7035712,
+              "sha256": "dfdfa0502cfe1eea5f5fab22e1f4888da3fe33927860427790e971dda840ebb3"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 730,
+              "sha256": "52a7f5afcd48372cd5e0febe919ea98c70230a70c3f200ae33a6caf4bbe89ef1"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 3568232,
+              "sha256": "81f6f19560e37f898c006d559c3649572fc9988f9fd2bc5b5da10593f1f9b62b"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 781,
+              "sha256": "2379bb1253e85df77b09b2f63c0a36ec2d46a86e506bbf1440ce56413b043816"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 3581792,
+              "sha256": "9ebd047708c78d238e047c1f08fd4edbc3080ca6f0d212c8cc7fcbdee89d6e30"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 709,
+              "sha256": "75537f1de47186b6f81fcfa68cacd3291a4588d19972a87110440b102c2dac86"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 3566472,
+              "sha256": "e2e2cac395fcdd6881d08509addd72005470179c9a8c66382ef43856666491d1"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 733,
+              "sha256": "88ba323ff2fb7c815750dec5f8b62db178112bc2c70513d129fe41da22d7c5f1"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 6981560,
+              "sha256": "40e1eb57cd2888ddd46fd51bdc4a6ce9014bbab93d45de5a75414c2b79d22f3e"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/Resources/Info.plist",
+              "bytes": 1322,
+              "sha256": "716fcb62dcc73c830b4d9c5fb2d35ac6b72417b5b33c60850b95de5a85aa3d72"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 6963960,
+              "sha256": "f0280d68e40831fcedf9429b332e19675e9ac6d06fd84240a8c79e3c095dcb56"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/Resources/Info.plist",
+              "bytes": 1414,
+              "sha256": "1725877ce41e010b76dde53f90aaa8b80a44ca44f66c78106354e0799ae11f16"
+            }
+          ],
+          "sourceUrl": "https://repo1.maven.org/maven2/com/facebook/react/react-native-artifacts/0.84.0/react-native-artifacts-0.84.0-reactnative-dependencies-debug.tar.gz",
+          "observedOrigin": "read-only copy of existing Root CocoaPods Maven artifact cache; no publisher signature or independent re-download claimed"
+        },
+        "Release": {
+          "tarSha256": "1045d8be28368781e8b82b35364b84f4598a340bbe7dd58974c972ae0b819a6b",
+          "tarBytes": 10460572,
+          "files": [
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/Info.plist",
+              "bytes": 4115,
+              "sha256": "f4b37f1d49ad524b3728f4aaa9286fe7795473b61a0d47fc62d27880087fcb6f"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 2511936,
+              "sha256": "d23aaf6005849b1d64a4c9587b4709fb45fcb3a1d8eed09f910e9208081b989d"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 761,
+              "sha256": "e90203d52bd261979ff3069e1b2b766c7538de39e5ec34bc6f8bed91f0650a66"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 2472008,
+              "sha256": "7b375b7314d82107b15c2f1add39dbc5bdbc90b30e439d537f5dccebf3c072e5"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/macos-arm64_x86_64/ReactNativeDependencies.framework/Resources/Info.plist",
+              "bytes": 1322,
+              "sha256": "716fcb62dcc73c830b4d9c5fb2d35ac6b72417b5b33c60850b95de5a85aa3d72"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 2502920,
+              "sha256": "4cbd633fc3d14e5e9cd48a89c0aa6281c49c47d5a0d00817ef9f45645cdb03cf"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64_x86_64-maccatalyst/ReactNativeDependencies.framework/Resources/Info.plist",
+              "bytes": 1414,
+              "sha256": "1725877ce41e010b76dde53f90aaa8b80a44ca44f66c78106354e0799ae11f16"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 2512896,
+              "sha256": "9cfd2b1ecb0269b6efecc817c2aa12033a8a865ea3d7bc1468988a100175ec84"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 760,
+              "sha256": "2b8800425d6027b11293d4d7a3d513542dba406bdb40062d831de86d1612793b"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 1257744,
+              "sha256": "2e27c00037101aebcd8076f3cede0aab06b9b8d04b84bf3f60869d907f2d85e0"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/tvos-arm64/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 733,
+              "sha256": "88ba323ff2fb7c815750dec5f8b62db178112bc2c70513d129fe41da22d7c5f1"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 1230448,
+              "sha256": "a37946b8bed93ba135c64471a0ef10288f4aca42a928a1a1cbc5e3a6d54704b0"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 709,
+              "sha256": "75537f1de47186b6f81fcfa68cacd3291a4588d19972a87110440b102c2dac86"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 2470640,
+              "sha256": "1a6e72ef57b83ec846862226a7a096a34190cdf1b327bb65f1dd938f76283ae9"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/xros-arm64_x86_64-simulator/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 730,
+              "sha256": "52a7f5afcd48372cd5e0febe919ea98c70230a70c3f200ae33a6caf4bbe89ef1"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/ReactNativeDependencies",
+              "bytes": 1256800,
+              "sha256": "de36d1771be432293563fd068b6ce279c8a2eb391c9c5dae41801b5784b46c66"
+            },
+            {
+              "path": "packages/react-native/ReactNativeDependencies.xcframework/ios-arm64/ReactNativeDependencies.framework/Info.plist",
+              "bytes": 781,
+              "sha256": "2379bb1253e85df77b09b2f63c0a36ec2d46a86e506bbf1440ce56413b043816"
+            }
+          ],
+          "sourceUrl": "https://repo1.maven.org/maven2/com/facebook/react/react-native-artifacts/0.84.0/react-native-artifacts-0.84.0-reactnative-dependencies-release.tar.gz",
+          "observedOrigin": "read-only copy of existing Root CocoaPods Maven artifact cache; no publisher signature or independent re-download claimed"
+        }
+      }
+    }
+  ]
+}

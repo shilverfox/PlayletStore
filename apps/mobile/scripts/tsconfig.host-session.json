@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": [
+    "host-session.test.ts",
+    "host-session-network.test.ts",
+    "../src/foundation/host-session.ts",
+    "../src/foundation/host-session-network.ts",
+    "../src/foundation/host-session-debug.ts",
+    "host-session-debug.test.ts"
+  ]
+}

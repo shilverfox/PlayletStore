@@ -1,0 +1,39 @@
+{
+  "dataDirectory": "./data/upgrade",
+  "signingPrivateKeyFile": "./secrets/upgrade-p256.pem",
+  "signingKeyId": "upgrade-2026",
+  "bootstrapTokenFile": "./secrets/bootstrap.token",
+  "port": 9900,
+  "host": "127.0.0.1",
+  "maxTtlMs": 86400000,
+  "maxCredentialTtlMs": 86400000,
+  "catalog": {
+    "targets": [
+      {
+        "id": "internal-android",
+        "appId": "playletstore",
+        "environment": "development",
+        "channel": "internal",
+        "platform": "android",
+        "distribution": "internal",
+        "label": "内部安装页",
+        "uri": "https://releases.example.invalid/android",
+        "binaryAppId": "com.boilerplate"
+      },
+      {
+        "id": "internal-ios",
+        "appId": "playletstore",
+        "environment": "development",
+        "channel": "internal",
+        "platform": "ios",
+        "distribution": "internal",
+        "label": "内部安装页",
+        "uri": "https://releases.example.invalid/ios",
+        "binaryAppId": "org.reactjs.native.example.Boilerplate"
+      }
+    ],
+    "reasons": {
+      "binary-compatibility": "当前宿主无法运行要求更新原生能力的模块。请升级应用后重新启动。"
+    }
+  }
+}

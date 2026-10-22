@@ -1,0 +1,22 @@
+
+> @foundation/release-api@0.1.0 test
+> node --test *.test.mjs
+
+✔ stream uploads remain unpublished until whole verified inventory completes, reject forgery/path/range/short/digest, persist restart (82.507041ms)
+✔ HTTP upload socket abort cleans partial file and remains retryable; second writer rejected (59.49675ms)
+✔ immutable release validates exact module dependencies, cycle and host compatibility; production gates separately enforced on all three platforms (371.397042ms)
+✔ channel concurrent CAS has one winner; idempotency retries persist; gray buckets stable, stop and historical rollback advance generations (145.844333ms)
+✔ RBAC environment isolation, uploader minimal permissions, scoped short artifact grants, revoked credentials, hash-only storage and audited denial (86.753292ms)
+✔ health receipts are deduplicated and require actual historical bucket decision; they never authorize promotion (64.206042ms)
+✔ source maps associate buildId, stream digest verification and immutable private reader-only retrieval (72.32825ms)
+✔ SIGKILL during streaming releases the OS process lock and drops uncommitted temp bytes across real process restart (95.89725ms)
+✔ OS-backed data-directory election rejects a live second process/service and upload cancellation cannot publish (23.539041ms)
+✔ revoked platform gate affects that platform independently; short download grant expiry and bytes tampering fail closed (94.511167ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1139.448583

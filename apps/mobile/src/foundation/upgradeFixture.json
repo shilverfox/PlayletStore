@@ -1,0 +1,47 @@
+{
+  "enabled": false,
+  "scope": {
+    "appId": "foundation-diagnostic",
+    "environment": "development",
+    "channel": "internal"
+  },
+  "audienceId": "foundation-upgrade-synthetic-v1",
+  "origin": "http://127.0.0.1:9900",
+  "provisionUrl": "http://127.0.0.1:9901/provision",
+  "publicKeys": {
+    "upgrade-diagnostic-v1": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkiK9vFNgCK36a/ulJZhJuI2X2m3Vj1S3ANTiiQP3Dx1bMsgRniol+8kH0L2420aK/g8nSf6FC7F6KL+boaps/g=="
+  },
+  "runtimeIds": {
+    "android": "android:sha256:b6879b06bde0fae955b6581989e3328664117733278a23812f7c64b7489a4648",
+    "ios": "ios:sha256:e8ade143a50c8e309f0139c08e5655d1121d6a3909aca97c1d07d54228d23936"
+  },
+  "catalog": {
+    "targets": [
+      {
+        "id": "diagnostic-android",
+        "appId": "foundation-diagnostic",
+        "binaryAppId": "com.boilerplate",
+        "environment": "development",
+        "channel": "internal",
+        "platform": "android",
+        "distribution": "internal",
+        "label": "系统打开测试页（不提供安装）",
+        "uri": "https://example.com/"
+      },
+      {
+        "id": "diagnostic-ios",
+        "appId": "foundation-diagnostic",
+        "binaryAppId": "org.reactjs.native.example.Boilerplate",
+        "environment": "development",
+        "channel": "internal",
+        "platform": "ios",
+        "distribution": "internal",
+        "label": "系统打开测试页（不提供安装）",
+        "uri": "https://example.com/"
+      }
+    ],
+    "reasons": {
+      "compatibility": "当前为内部宿主兼容性验收。测试页面不提供应用安装。"
+    }
+  }
+}

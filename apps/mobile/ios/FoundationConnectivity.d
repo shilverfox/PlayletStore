@@ -1,0 +1,20 @@
+FoundationConnectivity.o: \
+  /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk/SDKSettings.json \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Boilerplate/FoundationConnectivity.mm \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Boilerplate/FoundationConnectivity.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTEventEmitter.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTBridge.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTBridgeDelegate.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTJavaScriptLoader.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTDefines.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTInspectorDevServerHelper.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTPackagerConnection.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTBridgeModule.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTJSThread.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/RCTDeprecation/RCTDeprecation.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTBundleManager.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTBridgeModuleDecorator.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTFrameUpdate.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTInvalidating.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTBridgeConstants.h \
+  /Users/lee/workshop/ai/PlayletStore/apps/mobile/ios/Pods/Headers/Public/React-Core/React/RCTConstants.h

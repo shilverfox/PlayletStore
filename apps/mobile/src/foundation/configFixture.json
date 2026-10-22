@@ -1,0 +1,42 @@
+{
+  "enabled": false,
+  "scope": {
+    "appId": "foundation-diagnostic",
+    "environment": "development",
+    "channel": "internal"
+  },
+  "audienceId": "foundation-config-synthetic-v1",
+  "origin": "http://127.0.0.1:9800",
+  "provisionUrl": "http://127.0.0.1:9801/provision",
+  "publicKeys": {
+    "config-diagnostic-v1": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ28Ln6ZA7WH9RKkotuOwmGBOWlh6RY8YtoCKXTskN7BgFwV2UtiMg0R7CQOV8kCifxaBIzukohYOju08HhiX7w=="
+  },
+  "declaration": {
+    "features": {
+      "diagnosticBanner": {
+        "type": "boolean",
+        "default": false
+      },
+      "density": {
+        "type": "string",
+        "default": "normal",
+        "values": [
+          "compact",
+          "normal"
+        ]
+      }
+    },
+    "modules": [
+      "demo_a",
+      "demo_b",
+      "host-recovery"
+    ],
+    "protectedModules": [
+      "host-recovery"
+    ]
+  },
+  "runtimeIds": {
+    "android": "android:sha256:b6879b06bde0fae955b6581989e3328664117733278a23812f7c64b7489a4648",
+    "ios": "ios:sha256:e8ade143a50c8e309f0139c08e5655d1121d6a3909aca97c1d07d54228d23936"
+  }
+}

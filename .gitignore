@@ -1,0 +1,15 @@
+node_modules/
+Pods/
+build/
+.gradle/
+.cxx/
+*.xcworkspace/
+.xcode.env.local
+local.properties
+artifacts/
+research/
+.DS_Store
+oh_modules/
+.hvigor/
+*.hap
+*.app

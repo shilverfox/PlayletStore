@@ -1,0 +1,14 @@
+{
+  "publicOrigin": "https://debug.your-internal-domain.example",
+  "allowHttp": false,
+  "allowedOrigins": ["https://artifacts.your-internal-domain.example"],
+  "hosts": [
+    {
+      "appId": "com.yourcompany.internal",
+      "platform": "android",
+      "runtimeId": "replace-with-built-runtime-id",
+      "sdkVersion": "1.0.0"
+    }
+  ],
+  "maxTtlMs": 3600000
+}

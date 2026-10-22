@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "trustFile": "config/client-trust.json",
+  "services": {
+    "release": {
+      "dataDirectory": "data/release",
+      "signingPrivateKeyFile": "secrets/release-signing.pem",
+      "signingKeyId": "release-v1",
+      "bootstrapTokenFile": "secrets/release-bootstrap.token",
+      "artifactKeyFiles": {
+        "your-app": { "module-v1": "config/module-signing.pub.pem" }
+      },
+      "blobStore": "local",
+      "publicOrigin": "https://release.example.invalid",
+      "port": 9500,
+      "host": "0.0.0.0"
+    },
+    "config": {
+      "dataDirectory": "data/config",
+      "signingPrivateKeyFile": "secrets/config-signing.pem",
+      "signingKeyId": "config-v1",
+      "bootstrapTokenFile": "secrets/config-bootstrap.token",
+      "port": 9800,
+      "host": "0.0.0.0"
+    },
+    "upgrade": {
+      "dataDirectory": "data/upgrade",
+      "signingPrivateKeyFile": "secrets/upgrade-signing.pem",
+      "signingKeyId": "upgrade-v1",
+      "bootstrapTokenFile": "secrets/upgrade-bootstrap.token",
+      "catalog": {
+        "targets": [
+          {
+            "id": "internal-android",
+            "appId": "your-app",
+            "binaryAppId": "com.company.app",
+            "environment": "staging",
+            "channel": "internal",
+            "platform": "android",
+            "distribution": "internal",
+            "label": "Internal release",
+            "uri": "https://install.example.invalid/android"
+          }
+        ],
+        "reasons": { "compatibility": "Host upgrade required" }
+      },
+      "port": 9900,
+      "host": "0.0.0.0"
+    },
+    "debug": {
+      "databasePath": "data/debug/sessions.sqlite",
+      "adminTokenFile": "secrets/debug-admin.token",
+      "publicOrigin": "https://debug.example.invalid",
+      "allowedOrigins": ["https://artifacts.example.invalid"],
+      "hosts": [
+        {
+          "appId": "your-app",
+          "platform": "android",
+          "runtimeId": "android:sha256:<actual-compiled-runtime-hash>",
+          "sdkVersion": "1.0.0"
+        }
+      ],
+      "port": 9300,
+      "host": "0.0.0.0"
+    },
+    "telemetry": {
+      "databasePath": "data/telemetry/telemetry.sqlite",
+      "credentialsFile": "secrets/telemetry-policy.json",
+      "port": 9400,
+      "host": "0.0.0.0"
+    }
+  }
+}

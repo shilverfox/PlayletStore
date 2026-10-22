@@ -1,0 +1,4614 @@
+{
+  "format": 1,
+  "semantics": "private-design-relation-not-authority",
+  "cases": [
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "stable"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "discardedUnprepared"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "committed"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "before",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "committed"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "pair",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "stable"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "discardedUnprepared"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "committed"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "after",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "wrong",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "third",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "before",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "after",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "wrong",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "absent",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "exact",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "absent",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "absent",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "empty",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "partial",
+      "expected": "reject"
+    },
+    {
+      "head": "missing",
+      "active": "absent",
+      "wal": "invalid",
+      "prepareTemp": "bounded",
+      "activeTemp": "candidate",
+      "expected": "reject"
+    }
+  ]
+}

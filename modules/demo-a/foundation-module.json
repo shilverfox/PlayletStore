@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "demo_a",
+  "moduleVersion": "0.1.0",
+  "entry": "index.tsx",
+  "platforms": ["android", "ios"],
+  "runtimeIdentity": "demo_a:v1",
+  "sdkVersionRange": "*",
+  "sdkCapabilities": [],
+  "routes": ["App"],
+  "dependencies": {}
+}

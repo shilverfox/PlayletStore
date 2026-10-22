@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:foundation:artifact-manifest:1",
+  "title": "Foundation artifact manifest v1",
+  "description": "Unsigned immutable artifact inventory. Hash identity is not authenticity proof or a device runtime acceptance claim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "artifactId",
+    "moduleId",
+    "moduleVersion",
+    "buildId",
+    "platform",
+    "engineId",
+    "bundleFormat",
+    "runtimeId",
+    "runtimeScope",
+    "basePackageFingerprint",
+    "sdkVersionRange",
+    "sdkCapabilities",
+    "routes",
+    "entry",
+    "dependencies",
+    "files"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "artifactId": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "moduleId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "moduleVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "buildId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "platform": {
+      "enum": ["android", "ios", "harmony"]
+    },
+    "engineId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bundleFormat": {
+      "enum": ["repack-federation-js", "metro-js", "hermes-bytecode"]
+    },
+    "runtimeId": {
+      "type": "string",
+      "pattern": "^(android|ios|harmony):sha256:[a-f0-9]{64}$"
+    },
+    "runtimeScope": {
+      "const": "build-inputs"
+    },
+    "basePackageFingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "sdkVersionRange": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Supported stable semver subset: *, exact, ^, ~, comparator intersection. Procedural validator checks semantics."
+    },
+    "sdkCapabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "routes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*[\\\\%?#:\\u0000-\\u001f])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//).+[^/]$|^[^/\\\\%?#:\\u0000-\\u001f.]$"
+    },
+    "federationManifest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*[\\\\%?#:\\u0000-\\u001f])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//).+[^/]$|^[^/\\\\%?#:\\u0000-\\u001f.]$"
+    },
+    "dependencies": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+      }
+    },
+    "osApiRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min"],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "size", "sha256"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*[\\\\%?#:\\u0000-\\u001f])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//).+[^/]$|^[^/\\\\%?#:\\u0000-\\u001f.]$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "bundleFormat": {
+            "const": "repack-federation-js"
+          }
+        },
+        "required": ["bundleFormat"]
+      },
+      "then": {
+        "required": ["federationManifest"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "platform": {
+            "const": "android"
+          }
+        },
+        "required": ["platform"]
+      },
+      "then": {
+        "properties": {
+          "runtimeId": {
+            "pattern": "^android:sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "platform": {
+            "const": "ios"
+          }
+        },
+        "required": ["platform"]
+      },
+      "then": {
+        "properties": {
+          "runtimeId": {
+            "pattern": "^ios:sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "platform": {
+            "const": "harmony"
+          }
+        },
+        "required": ["platform"]
+      },
+      "then": {
+        "properties": {
+          "runtimeId": {
+            "pattern": "^harmony:sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "Use validateArtifactManifest and validateArtifactDirectory additionally: schema alone cannot check artifactId digest, canonical path inventory uniqueness, cross-file references, hash content, SDK range semantics, self dependency or min<=max."
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "reactNativeVersion": "0.84.0",
+  "patches": [
+    {
+      "path": "ReactApple/RCTSwiftUI/RCTSwiftUI.podspec",
+      "originalSha256": "0bf1bb7c09768be2148918f88181d1024fbbc2472ddbd76d33c8568269b51381",
+      "patchedSha256": "0a54c88ec29d4127d6722ef0c052d7152d6227a4e6ac2a59b83c7ca070b86407",
+      "original": "s.source_files           = \"*.{h,m,swift}\"",
+      "replacement": "s.source_files           = podspec_sources(\"*.{h,m,swift}\", \"\")",
+      "upstream": "https://github.com/react/react-native/commit/d21ffc9e322060c354b78da84d590cfc337c1de8",
+      "originalPodspecChecksum": "96986e49a4fdc2c2103929dee2641e1b57edf33d",
+      "patchedPodspecChecksum": "79526ed910962bd236c9c467c3c6cedebd42b730"
+    },
+    {
+      "path": "ReactApple/RCTSwiftUIWrapper/RCTSwiftUIWrapper.podspec",
+      "originalSha256": "73d28777f2cdcbe35d02b6cea9fb13b9514867836c67ef9c8ab0e8080537c0f8",
+      "patchedSha256": "28ac5e6e81cf610fa12ab10e9f28ff86cb6466eff72aad7b18feb5b88e263d97",
+      "original": "s.source_files           = \"*.{h,m}\"",
+      "replacement": "s.source_files           = podspec_sources(\"*.{h,m}\", \"*.{h}\")",
+      "upstream": "https://github.com/react/react-native/commit/3fad7dc13dc6a7e4a2e9f5e877561526f990e90d",
+      "originalPodspecChecksum": "55e482219b78c2c652123fea845a6b1716fa97e7",
+      "patchedPodspecChecksum": "5b57495215d138eabef32a08eb70282221f1e3db"
+    }
+  ]
+}
