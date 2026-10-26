@@ -7,7 +7,7 @@ import net from "node:net";
 import { isDeepStrictEqual } from "node:util";
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { prepare, service } from "./config.mjs";
+import { prepare, service } from "../../../tools/registry/config.mjs";
 import { createTestState, reuseTestState } from "./test-state.mjs";
 const [baseArg, patchArg, regressionArg, outputArg] = process.argv.slice(2);
 if (!outputArg)

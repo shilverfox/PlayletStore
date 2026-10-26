@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 KTFMT_SHA = "5b3d5286fd2defcc7dc8e28c21ddf156cc6b2d8682bdcd929ce4333e7a6201f2"
 STYLE = "{BasedOnStyle: LLVM, ColumnLimit: 100, IndentWidth: 2, SortIncludes: Never, SortUsingDeclarations: Never, ReflowComments: false, BreakStringLiterals: false, FixNamespaceComments: false, AllowShortFunctionsOnASingleLine: None, AllowShortIfStatementsOnASingleLine: Never, AllowShortLoopsOnASingleLine: false}"
 SUFFIXES = {".kt", ".h", ".mm", ".m", ".c", ".cpp", ".hpp", ".ets"}
-TOOL_FIXTURES = ROOT / "tools/native-consumer/session-runtime-fixture"
+TOOL_FIXTURES = ROOT / "tests/consumers/native-consumer/session-runtime-fixture"
 EXCLUDED = {
     "node_modules",
     "build",

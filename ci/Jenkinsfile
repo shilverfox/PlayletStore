@@ -35,7 +35,7 @@ pipeline {
           mkdir -p "$WORKSPACE/artifacts/federation-consumers"
           mkdir "$FEDERATION_EVIDENCE"
           node tools/delivery/pack-packages.mjs "$FEDERATION_EVIDENCE/packages" > "$FEDERATION_EVIDENCE/archives.json"
-          node tools/native-consumer/verify-federation.mjs --ledger "$FEDERATION_EVIDENCE/archives.json" --output "$FEDERATION_EVIDENCE/verification"
+          node tests/consumers/native-consumer/verify-federation.mjs --ledger "$FEDERATION_EVIDENCE/archives.json" --output "$FEDERATION_EVIDENCE/verification"
         '''
       }
       // External installed-package JS/Node evidence; not a native/device gate.

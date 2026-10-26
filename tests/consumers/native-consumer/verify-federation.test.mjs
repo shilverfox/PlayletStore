@@ -97,7 +97,7 @@ test("acceptance CLI requires explicit ledger and fresh output parameters", () =
   assert.notEqual(result.status, 0);
   assert.match(
     result.stderr,
-    /Usage: node tools\/native-consumer\/verify-federation.mjs/,
+    /Usage: node tests\/consumers\/native-consumer\/verify-federation.mjs/,
   );
 });
 

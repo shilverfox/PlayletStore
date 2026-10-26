@@ -4,7 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { generate } from "./generate.mjs";
+import { generate } from "../../../tools/native-consumer/generate.mjs";
 
 function run(command, args, cwd) {
   const result = spawnSync(command, args, {
@@ -24,7 +24,7 @@ export function verifyInstalled(archive) {
   );
   const receipts = [];
   const compiler = fileURLToPath(
-    new URL("../../node_modules/typescript/bin/tsc", import.meta.url),
+    new URL("../../../node_modules/typescript/bin/tsc", import.meta.url),
   );
   try {
     for (const name of ["ConsumerA", "ConsumerB"]) {

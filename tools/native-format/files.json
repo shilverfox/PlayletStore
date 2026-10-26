@@ -45,5 +45,5 @@
   "packages/foundation-native-session/ios/FoundationSessionPersistenceV3.h",
   "packages/foundation-native-storage/android/src/main/java/org/foundation/storage/FoundationRecoverableCommit.kt",
   "packages/foundation-native-storage/ios/FoundationRecoverableMetadataCommit.h",
-  "tools/native-consumer/session-runtime-fixture/SessionRuntimeHost.mm"
+  "tests/consumers/native-consumer/session-runtime-fixture/SessionRuntimeHost.mm"
 ]

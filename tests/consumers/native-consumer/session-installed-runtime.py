@@ -5,7 +5,7 @@ No Store/key/ledger implementation is copied, and old applications are untouched
 import argparse, base64, datetime, hashlib, json, os, shutil, subprocess, tempfile, tarfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).with_name("session-runtime-fixture")
 APP = "org.example.sessionruntimeconsumer"
 NAME = "NativeSessionRuntime"

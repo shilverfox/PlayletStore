@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { packPackages } from "./pack-packages.mjs";
-import { verifyInstalled } from "../native-consumer/verify-installed.mjs";
+import { verifyInstalled } from "../../tests/consumers/native-consumer/verify-installed.mjs";
 import { directInvocation, root } from "./catalog.mjs";
 
 /** Generator + installed JS profile check; it does not build or run native apps. */

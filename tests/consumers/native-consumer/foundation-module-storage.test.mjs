@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { generate } from "./generate.mjs";
+import { generate } from "../../../tools/native-consumer/generate.mjs";
 
 const enabled = process.env.FOUNDATION_BOOT_CONSUMER_PORTS === "1";
 const fixture = path.join(import.meta.dirname, "module-storage-fixture");

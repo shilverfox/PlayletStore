@@ -18,7 +18,7 @@ import subprocess
 import tarfile
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 APP = "org.example.nativebootconsumer"
 NAME = "NativeBootConsumer"
 BOOT_SHA = "8ab28d398b505e985a66ca6837f830a8fcb39e3812faca05189f71ebe150ecd2"

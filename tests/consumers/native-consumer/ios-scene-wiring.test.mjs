@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { iosFiles } from "./native-templates.mjs";
+import { iosFiles } from "../../../tools/native-consumer/native-templates.mjs";
 
 function parsedPlist(file) {
   const result = spawnSync(

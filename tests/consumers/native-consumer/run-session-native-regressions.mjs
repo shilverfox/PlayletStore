@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-const root = path.resolve(import.meta.dirname, "../..");
+const root = path.resolve(import.meta.dirname, "../../..");
 const files = [
   "tests/native/mobile-host/android-candidate-existing-root.test.mjs",
   "tests/native/mobile-host/android-candidate-enrollment-records.test.mjs",

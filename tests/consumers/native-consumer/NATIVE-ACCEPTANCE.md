@@ -5,7 +5,7 @@ frozen archive ledger and generates two fresh application identities through the
 real installed CLI. It never changes the public CLI or SDK sources.
 
 ```sh
-node tools/native-consumer/verify-federation-native.mjs \
+node tests/consumers/native-consumer/verify-federation-native.mjs \
   --ledger /absolute/frozen-pack-ledger.json \
   --output /absolute/new-evidence-directory \
   --java-home /absolute/jdk17 \
@@ -38,7 +38,7 @@ installed archive members, tracked input existence, explicit compiler error fiel
 and actual Core resource/map identities:
 
 ```sh
-node tools/native-consumer/verify-federation-native-postflight.mjs \
+node tests/consumers/native-consumer/verify-federation-native-postflight.mjs \
   --report /absolute/native-evidence/verification.json \
   --ledger /absolute/frozen-pack-ledger.json \
   --output /absolute/new-offline-qualified.json
@@ -49,7 +49,7 @@ it. This checks the actual Gradle task, the embedded APK asset against the task'
 Hermes bytecode output, and the task's public Core source map:
 
 ```sh
-node tools/native-consumer/verify-federation-android-release.mjs \
+node tests/consumers/native-consumer/verify-federation-android-release.mjs \
   --native-report /absolute/new-offline-qualified.json \
   --ledger /absolute/frozen-pack-ledger.json \
   --output /absolute/new-release-evidence-directory \

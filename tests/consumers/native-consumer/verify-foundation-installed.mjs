@@ -5,9 +5,9 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { readCatalog, root } from "../delivery/catalog.mjs";
-import { validatePublishedFiles } from "../delivery/pack-packages.mjs";
-import { sourceImports } from "../delivery/build-packages.mjs";
+import { readCatalog, root } from "../../../tools/delivery/catalog.mjs";
+import { validatePublishedFiles } from "../../../tools/delivery/pack-packages.mjs";
+import { sourceImports } from "../../../tools/delivery/build-packages.mjs";
 
 const destination = path.resolve(process.argv[2] ?? "");
 if (!process.argv[2] || fs.existsSync(destination))

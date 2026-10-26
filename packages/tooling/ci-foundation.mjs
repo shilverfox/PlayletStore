@@ -157,6 +157,7 @@ export function sourceDigest(base = root) {
     "packages",
     "tests/native/mobile-host",
     "tests/contracts/protocol-vectors",
+    "tests/consumers",
     "services",
     "modules",
     "ci",

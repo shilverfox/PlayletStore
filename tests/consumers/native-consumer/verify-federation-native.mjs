@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { validateSuppliedArchives } from "../delivery/consumer-smoke.mjs";
+import { validateSuppliedArchives } from "../../../tools/delivery/consumer-smoke.mjs";
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const readJSON = (file) => JSON.parse(fs.readFileSync(file, "utf8"));

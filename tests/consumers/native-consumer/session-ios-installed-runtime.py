@@ -3,7 +3,7 @@
 import argparse, datetime, hashlib, json, os, plistlib, re, shutil, subprocess, tarfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 NAME = "NativeSessionRuntime"
 APP = "org.example.sessionruntimeconsumer"
 FIXTURE = Path(__file__).with_name("session-runtime-fixture")

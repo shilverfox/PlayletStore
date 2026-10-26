@@ -5,7 +5,7 @@ from `@foundation/native-consumer`'s publication whitelist. It requires Node 24 
 the normal mobile JavaScript toolchain downloads/cache; SDK-only CI need not run it.
 
 ```sh
-node tools/native-consumer/verify-federation.mjs \
+node tests/consumers/native-consumer/verify-federation.mjs \
   --ledger /absolute/path/to/frozen-pack-ledger.json \
   --output /absolute/path/to/new-evidence-directory
 ```
@@ -52,5 +52,5 @@ shared caches.
 Portable tool-boundary tests (no Repack installation required):
 
 ```sh
-node --test tools/native-consumer/verify-federation.test.mjs
+node --test tests/consumers/native-consumer/verify-federation.test.mjs
 ```

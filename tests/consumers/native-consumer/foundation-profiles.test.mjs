@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import ts from "typescript";
-import { generate } from "./generate.mjs";
+import { generate } from "../../../tools/native-consumer/generate.mjs";
 
 const require = createRequire(import.meta.url);
 const React = require("react");
@@ -634,7 +634,7 @@ test("Harmony CMake resolves the NativeHTTP public header from its package inclu
       fs.existsSync(
         path.resolve(
           import.meta.dirname,
-          "../../packages/foundation-native-http/harmony",
+          "../../../packages/foundation-native-http/harmony",
           directory,
           "FoundationHttpPackage.h",
         ),
@@ -676,7 +676,7 @@ test(
         fs.readFileSync(
           path.resolve(
             import.meta.dirname,
-            "../../packages/foundation-native-http/harmony/include/FoundationHttpPackage.h",
+            "../../../packages/foundation-native-http/harmony/include/FoundationHttpPackage.h",
           ),
         ),
       );

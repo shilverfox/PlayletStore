@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { stripTypeScriptTypes } from "node:module";
-import { generate, parseArgs } from "./generate.mjs";
+import { generate, parseArgs } from "../../../tools/native-consumer/generate.mjs";
 
 function fixture(fn) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "foundation-shell-test-"));
@@ -107,7 +107,7 @@ test("rejects relative paths, ranges, directory packages and embedded registry c
   }));
 test("rejects repository destinations including symlink parents", () =>
   fixture((options) => {
-    const repository = path.resolve(import.meta.dirname, "../..");
+    const repository = path.resolve(import.meta.dirname, "../../..");
     const linked = path.join(options.root, "linked");
     fs.symlinkSync(repository, linked);
     assert.throws(
@@ -464,7 +464,7 @@ test("generated Harmony native callbacks execute against the actual shared HAR a
     const actual = fs.readFileSync(
       path.resolve(
         import.meta.dirname,
-        "../../packages/foundation-native-lifecycle/harmony/src/main/ets/FoundationLifecycle.ets",
+        "../../../packages/foundation-native-lifecycle/harmony/src/main/ets/FoundationLifecycle.ets",
       ),
       "utf8",
     );

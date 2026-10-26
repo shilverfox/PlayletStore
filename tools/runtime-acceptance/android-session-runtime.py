@@ -62,9 +62,10 @@ def main():
             for f in [
                 Path(__file__),
                 Path(__file__).with_name("session_auth_runtime.py"),
-                ROOT / "tools/native-consumer/session-runtime-fixture/session-probe.js",
                 ROOT
-                / "tools/native-consumer/session-runtime-fixture/auth-restoration-probe.js",
+                / "tests/consumers/native-consumer/session-runtime-fixture/session-probe.js",
+                ROOT
+                / "tests/consumers/native-consumer/session-runtime-fixture/auth-restoration-probe.js",
             ]
         },
         "buildReport": {"path": str(a.build_report), "sha256": sha(a.build_report)},
@@ -397,10 +398,15 @@ def main():
         ]
         if a.probe:
             probe = a.probe.resolve()
-            assert probe == ROOT / "tools/native-consumer/session-runtime-fixture" / (
-                "auth-restoration-probe.js"
-                if a.auth_restoration
-                else "session-probe.js"
+            assert (
+                probe
+                == ROOT
+                / "tests/consumers/native-consumer/session-runtime-fixture"
+                / (
+                    "auth-restoration-probe.js"
+                    if a.auth_restoration
+                    else "session-probe.js"
+                )
             )
             shutil.copy2(probe, app / "session-diagnostic.js")
             cfg = app / "session-diagnostic.metro.cjs"

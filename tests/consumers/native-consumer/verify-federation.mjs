@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { validateSuppliedArchives } from "../delivery/consumer-smoke.mjs";
+import { validateSuppliedArchives } from "../../../tools/delivery/consumer-smoke.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
@@ -582,7 +582,7 @@ if (
     rest.length
   )
     throw Error(
-      "Usage: node tools/native-consumer/verify-federation.mjs --ledger /absolute/pack-ledger.json --output /new/evidence-directory",
+      "Usage: node tests/consumers/native-consumer/verify-federation.mjs --ledger /absolute/pack-ledger.json --output /new/evidence-directory",
     );
   verifyFederation({ ledgerPath, outputDirectory });
 }

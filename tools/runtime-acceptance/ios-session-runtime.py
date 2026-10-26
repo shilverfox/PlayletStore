@@ -45,7 +45,7 @@ def main():
     app = Path(build["workspace"]) / NAME
     probe = (
         ROOT
-        / "tools/native-consumer/session-runtime-fixture"
+        / "tests/consumers/native-consumer/session-runtime-fixture"
         / ("auth-restoration-probe.js" if a.auth_restoration else "session-probe.js")
     )
     node = shutil.which("node")

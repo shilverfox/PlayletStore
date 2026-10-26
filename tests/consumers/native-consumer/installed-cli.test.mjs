@@ -25,12 +25,14 @@ test("packed generator installs without workspace links and its actual npm bin c
       run(
         "npm",
         ["pack", "--ignore-scripts", "--json", "--pack-destination", directory],
-        import.meta.dirname,
+        path.resolve(import.meta.dirname, "../../../tools/native-consumer"),
       ),
     )[0];
     const paths = packed.files.map((entry) => entry.path).sort();
     const manifest = JSON.parse(
-      fs.readFileSync(path.join(import.meta.dirname, "package.json")),
+      fs.readFileSync(
+        path.join(import.meta.dirname, "../../../tools/native-consumer/package.json"),
+      ),
     );
     assert.deepEqual(paths, [...manifest.files, "package.json"].sort());
     assert.equal(

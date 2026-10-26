@@ -13,7 +13,7 @@ test(
       process.platform !== "darwin",
   },
   () => {
-    const root = path.resolve(import.meta.dirname, "../..");
+    const root = path.resolve(import.meta.dirname, "../../..");
     const work = fs.mkdtempSync(
       path.join(os.tmpdir(), "foundation-boot-swift-types-"),
     );

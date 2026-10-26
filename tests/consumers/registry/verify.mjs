@@ -5,13 +5,13 @@ import crypto from "node:crypto";
 import net from "node:net";
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { service, prepare } from "./config.mjs";
+import { service, prepare } from "../../../tools/registry/config.mjs";
 import { createTestState } from "./test-state.mjs";
 import {
   verifyNodeConsumers,
   parseConsumerProfile,
 } from "./node-consumers.mjs";
-import { readCatalog } from "../delivery/catalog.mjs";
+import { readCatalog } from "../../../tools/delivery/catalog.mjs";
 const require = createRequire(path.join(service, "package.json"));
 const bcrypt = require("bcryptjs");
 const [packagesArg, outputArg, ...profileArgs] = process.argv.slice(2);
@@ -19,7 +19,7 @@ const { nodeConsumers, minimalSession, minimalBoot } =
   parseConsumerProfile(profileArgs);
 if (!packagesArg || !outputArg)
   throw Error(
-    "Usage: node tools/registry/verify.mjs PACKAGES_DIR EVIDENCE_DIR [--node-consumers | --minimal-session-consumers | --minimal-boot-consumers]",
+    "Usage: node tests/consumers/registry/verify.mjs PACKAGES_DIR EVIDENCE_DIR [--node-consumers | --minimal-session-consumers | --minimal-boot-consumers]",
   );
 const packages = path.resolve(packagesArg),
   output = path.resolve(outputArg);
