@@ -1,4 +1,6 @@
-# Federation 薄壳原生构建与运行
+# Federation 薄壳原生验收历史
+
+归档日期：2026-10-26。以下是 CLI `.5`／26 包截点的构建与运行记录，不是当前 SDK 的新增验收。当前接入使用[公开构建工具指南](../foundation-v2/federation-build-integration.md)，当前能力与待办见[整改看板](../foundation-v2/remediation-status.md)。
 
 本次验证使用已封存的 CLI `0.1.0-next.5`、Federation build `0.1.0-next.0`、Core `0.1.0-next.0` 和 Connectivity `0.1.0-next.1`。两个仓库外应用身份均正常安装实际归档，使用原生成入口与页面。构建策略和 fallback 来自版本依赖，没有复制到消费者。
 
@@ -32,4 +34,4 @@ iOS 仅为模拟器正常添加临时 adhoc 签名。JS、Info／ATS 与原 R3 �
 
 独立审查后已删除本批临时消费者工程。删除前再次核对 74 个消费者公共成员、37 个 CLI 成员、24 次远程响应以及四组 host 原始 MIME／JS 字节；离线证据均保留。共享缓存与应用数据保留，原验收报告未覆盖。见[最终清理记录](../../artifacts/foundation-v2/federation-native-consumers/cleanup-final-r1.json)及[主控封存核验](../../artifacts/foundation-v2/federation-native-consumers/primary-verification-r1.json)。
 
-[构建独审](../../artifacts/foundation-v2/federation-native-consumers/independent-build-review-r2.json) · [Android 运行独审](../../artifacts/foundation-v2/federation-native-consumers/independent-android-runtime-r1.json) · [iOS 运行独审](../../artifacts/foundation-v2/federation-native-consumers/independent-ios-runtime-r1.json) · [公开构建工具接入](federation-build-integration.md) · [整改看板](remediation-status.md)。
+[构建独审](../../artifacts/foundation-v2/federation-native-consumers/independent-build-review-r2.json) · [Android 运行独审](../../artifacts/foundation-v2/federation-native-consumers/independent-android-runtime-r1.json) · [iOS 运行独审](../../artifacts/foundation-v2/federation-native-consumers/independent-ios-runtime-r1.json) · [公开构建工具接入](../foundation-v2/federation-build-integration.md) · [整改看板](../foundation-v2/remediation-status.md)。

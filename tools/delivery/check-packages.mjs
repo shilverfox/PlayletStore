@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import { checkBom } from "./bom.mjs";
 import { sourceImports, packageBuildLayout } from "./build-packages.mjs";
 import { directInvocation, readCatalog, root } from "./catalog.mjs";
 import { validateVersionedDocuments } from "./versioned-documents.mjs";
@@ -38,6 +39,9 @@ export function validateNativeApiClosure(item) {
 }
 
 export function checkPackages({ updateApi = false } = {}) {
+  checkBom(
+    JSON.parse(fs.readFileSync(path.join(root, "foundation.bom.json"), "utf8")),
+  );
   checkCorePublicBoundary();
   checkSessionPublicBoundary();
   const catalog = readCatalog();

@@ -19,6 +19,30 @@ export function run(command, args, cwd) {
   return result.stdout;
 }
 
+/** Archive paths are immutable. In particular, never let npm truncate a file
+ * that may be hard-linked to another retained verification artifact. */
+export function publishArchive(candidate, target) {
+  const regular = (file) => {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.isSymbolicLink())
+      throw Error("Archive must be a regular file: " + file);
+  };
+  const digest = (file) =>
+    createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  regular(candidate);
+  try {
+    fs.linkSync(candidate, target);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    regular(target);
+    if (digest(candidate) !== digest(target))
+      throw Error(
+        "Refusing to overwrite immutable archive; use a new version/output: " +
+          target,
+      );
+  }
+}
+
 /** Native source is published only when each file is registered explicitly.
  * Development and generated build trees stay forbidden for every package.
  */
@@ -163,33 +187,41 @@ export function packPackages(
   buildPackages();
   checkPackages();
   fs.mkdirSync(destination, { recursive: true });
-  return readCatalog().packages.map((item) => {
-    validateVendoredInputs(item);
-    const output = JSON.parse(
-      run(
-        "npm",
-        [
-          "pack",
-          "--json",
-          "--ignore-scripts",
-          "--pack-destination",
-          destination,
-        ],
-        item.absoluteDirectory,
-      ),
-    );
-    const archive = output[0];
-    validatePublishedFiles(item, archive);
-    return {
-      name: item.name,
-      version: item.manifest.version,
-      path: path.join(destination, archive.filename),
-      bytes: archive.size,
-      unpackedBytes: archive.unpackedSize,
-      integrity: archive.integrity,
-      files: archive.files.map((file) => file.path),
-    };
-  });
+  const staging = fs.mkdtempSync(path.join(destination, ".pack-"));
+  try {
+    return readCatalog().packages.map((item) => {
+      validateVendoredInputs(item);
+      const output = JSON.parse(
+        run(
+          "npm",
+          ["pack", "--json", "--ignore-scripts", "--pack-destination", staging],
+          item.absoluteDirectory,
+        ),
+      );
+      const archive = output[0];
+      validatePublishedFiles(item, archive);
+      if (
+        typeof archive.filename !== "string" ||
+        path.basename(archive.filename) !== archive.filename
+      )
+        throw Error("npm returned an invalid archive filename");
+      publishArchive(
+        path.join(staging, archive.filename),
+        path.join(destination, archive.filename),
+      );
+      return {
+        name: item.name,
+        version: item.manifest.version,
+        path: path.join(destination, archive.filename),
+        bytes: archive.size,
+        unpackedBytes: archive.unpackedSize,
+        integrity: archive.integrity,
+        files: archive.files.map((file) => file.path),
+      };
+    });
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
 }
 
 if (directInvocation(import.meta.url))

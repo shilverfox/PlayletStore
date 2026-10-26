@@ -1,14 +1,19 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync, rmSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
-import {tmpdir} from 'node:os';
-import path from 'node:path';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-test('actual production Swift scene admission handles one owner, recovery before attachment, retained reconnect and stale retries', {skip: process.platform !== 'darwin'}, () => {
-  const work = mkdtempSync(path.join(tmpdir(), 'foundation-scene-state-'));
-  try {
-    writeFileSync(path.join(work, 'main.swift'), `import Foundation
+test(
+  "actual production Swift scene admission handles one owner, recovery before attachment, retained reconnect and stale retries",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const work = mkdtempSync(path.join(tmpdir(), "foundation-scene-state-"));
+    try {
+      writeFileSync(
+        path.join(work, "main.swift"),
+        `import Foundation
 func check(_ value: @autoclosure () -> Bool, _ label: String) { if !value() { fatalError(label) } }
 let healthy = FoundationSceneHostState()
 check(!healthy.beginReactNative(), "no JS before native preparation")
@@ -57,10 +62,29 @@ check(coldRecovery.prepare(recoveryRequired: true), "cold Boot recovery")
 check(coldRecovery.connect(owner: "cold") == .attached, "cold recovery owner")
 check(!coldRecovery.beginReactNative() && !coldRecovery.permitsDeveloperURL(internalHost: true), "cold recovery blocks RN and links")
 print("PASS actual production scene state: ownership, early recovery, retained realm, one-shot/stale retry, URL admission")
-`);
-    const compile = spawnSync('xcrun', ['swiftc', '-O', 'apps/mobile/ios/Boilerplate/FoundationSceneHostState.swift', path.join(work, 'main.swift'), '-o', path.join(work, 'scene-state')], {encoding: 'utf8'});
-    assert.equal(compile.status, 0, compile.stderr);
-    const run = spawnSync(path.join(work, 'scene-state'), [], {encoding: 'utf8', timeout: 10000});
-    assert.equal(run.status, 0, run.stderr); assert.match(run.stdout, /^PASS actual production scene state/);
-  } finally { rmSync(work, {recursive: true, force: true}); }
-});
+`,
+      );
+      const compile = spawnSync(
+        "xcrun",
+        [
+          "swiftc",
+          "-O",
+          "apps/mobile/ios/Boilerplate/FoundationSceneHostState.swift",
+          path.join(work, "main.swift"),
+          "-o",
+          path.join(work, "scene-state"),
+        ],
+        { encoding: "utf8" },
+      );
+      assert.equal(compile.status, 0, compile.stderr);
+      const run = spawnSync(path.join(work, "scene-state"), [], {
+        encoding: "utf8",
+        timeout: 10000,
+      });
+      assert.equal(run.status, 0, run.stderr);
+      assert.match(run.stdout, /^PASS actual production scene state/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  },
+);

@@ -1,3 +1,4 @@
+import { beforeNativeFormatting } from "../../../tools/native-format/preservation.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -81,7 +82,10 @@ test("Android full old implementation differs only in declared namespace/configu
     ),
     "utf8",
   );
-  assert.equal(actual, expected);
+  assert.equal(
+    beforeNativeFormatting("FoundationPermissionsPackage.kt", actual),
+    expected,
+  );
   assert.equal((actual.match(/@ReactMethod/g) || []).length, 4);
   assert.doesNotMatch(
     actual,
@@ -94,7 +98,10 @@ test("iOS full implementations are exact original bodies following variant guard
     ["production", "FoundationPermissionsProduction.mm"],
   ]) {
     const actual = fs.readFileSync(path.join(pkg, "ios", v, f), "utf8");
-    assert.equal(actual.split("\n").slice(3).join("\n"), read(oldIos + f));
+    assert.equal(
+      beforeNativeFormatting(f, actual).split("\n").slice(3).join("\n"),
+      read(oldIos + f),
+    );
     assert.match(actual, /^#if /);
     assert.equal((actual.match(/RCT_EXPORT_METHOD\(/g) || []).length, 4);
   }

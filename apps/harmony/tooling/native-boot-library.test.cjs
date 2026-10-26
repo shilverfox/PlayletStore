@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { stripTypeScriptTypes } = require("node:module");
+const { transpileEts } = require("./ets-test-loader.cjs");
 const root = path.resolve(__dirname, "../../..");
 const library = path.join(root, "packages/foundation-native-boot/harmony");
 const native = path.join(root, "apps/harmony/harmony/entry/src/main");
@@ -24,12 +24,10 @@ const names = [
   "ackHealth",
 ];
 function code(file) {
-  return stripTypeScriptTypes(
-    fs
-      .readFileSync(path.join(library, file), "utf8")
-      .replace(/^import[^;]+;\s*/gm, ""),
-    { mode: "transform" },
-  );
+  return transpileEts(fs.readFileSync(path.join(library, file), "utf8"), {
+    fileName: file,
+    keepExports: true,
+  });
 }
 function harness(t) {
   const directory = fs.mkdtempSync(
@@ -266,9 +264,11 @@ test("complete11 methods have unique ETS/C++ registration and normal/Production 
     "utf8",
   );
   assert.deepEqual(
-    [...header.matchAll(/ARK_ASYNC_METHOD_METADATA\((\w+),(\d+)\)/g)].map(
-      (m) => [m[1], +m[2]],
-    ),
+    [
+      ...header.matchAll(
+        /ARK_ASYNC_METHOD_METADATA\s*\(\s*(\w+)\s*,\s*(\d+)\s*\)/g,
+      ),
+    ].map((m) => [m[1], +m[2]]),
     expected,
   );
   assert.doesNotMatch(
@@ -287,7 +287,7 @@ test("complete11 methods have unique ETS/C++ registration and normal/Production 
     (
       fs
         .readFileSync(path.join(native, "ets/PackageProvider.ets"), "utf8")
-        .match(/new FoundationBootPackage\(ctx\)/g) || []
+        .match(/\bnew\s+FoundationBootPackage\s*\(\s*ctx\s*\)/g) || []
     ).length,
     1,
   );

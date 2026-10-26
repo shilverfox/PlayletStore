@@ -65,7 +65,7 @@
     "delivery:test": "node tools/delivery/run-tests.mjs",
     "delivery:smoke": "node tools/delivery/consumer-smoke.mjs",
     "delivery:verify": "npm run delivery:build && npm run delivery:check && npm run delivery:test && npm run delivery:smoke && npm run delivery:consumer-check && npm run delivery:image-check",
-    "delivery:format": "prettier --check tools/delivery tools/cli tools/native-consumer foundation.packages.json tools/release-boundary/*.mjs",
+    "delivery:format": "node tools/format-code.mjs --check",
     "delivery:pack": "node tools/delivery/pack-packages.mjs",
     "foundation:create": "node tools/cli/src/index.mjs create-consumer",
     "modules:create": "node packages/tooling/create-module.mjs",
@@ -97,9 +97,14 @@
     "delivery:app-store-native-test": "FOUNDATION_APP_STORE_ANDROID_TESTS=1 node --test packages/foundation-native-app-store/tests/*.test.mjs packages/foundation-native-app-store/harmony/src/test/native-app-store-library.test.cjs",
     "delivery:upgrade-check": "node tools/delivery/upgrade-consumer-check.mjs",
     "delivery:boot-native-test": "FOUNDATION_NATIVE_BOOT_PORTS=1 node --test packages/foundation-native-boot/tests/mobile-configuration.test.mjs",
-    "delivery:test:ci": "node tools/delivery/run-tests.mjs --junit artifacts/foundation-v2/delivery.junit.xml"
+    "delivery:test:ci": "node tools/delivery/run-tests.mjs --junit artifacts/foundation-v2/delivery.junit.xml",
+    "delivery:format:write": "node tools/format-code.mjs --write",
+    "delivery:format:native": "python3 tools/native-format/format.py --check",
+    "delivery:bom": "node tools/delivery/bom.mjs --check",
+    "delivery:retention:test": "python3 -m unittest discover -s tools/artifacts-retention -p test_*.py"
   },
   "engines": {
     "node": ">=24 <25"
-  }
+  },
+  "packageManager": "npm@11.12.1"
 }

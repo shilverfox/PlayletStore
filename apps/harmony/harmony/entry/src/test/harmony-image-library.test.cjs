@@ -2,15 +2,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { stripTypeScriptTypes } = require("node:module");
+const { transpileEts } = require("../../../../tooling/ets-test-loader.cjs");
 const base = path.resolve(
   __dirname,
   "../../../../../../packages/foundation-native-image/harmony/src/main/ets",
 );
 const compile = (name) =>
-  stripTypeScriptTypes(fs.readFileSync(path.join(base, name), "utf8"))
-    .replace(/^import .*;\s*$/gm, "")
-    .replace(/^export /gm, "");
+  transpileEts(fs.readFileSync(path.join(base, name), "utf8"), {
+    fileName: name,
+  });
 const policy = new Function(
   compile("FoundationImagePolicy.ets") + ";return {allowImageLoopback};",
 )();

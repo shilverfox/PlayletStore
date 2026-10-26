@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "status": "tested-local-release",
+  "sourceCommit": "4867a581bf88ca88b8505934c3a94ea0246859fe",
+  "archive": "foundation-sdk-20261025-tested-r3.tgz",
+  "sha256": "3b78c40ddc24991d6a018c188b21c097261f5583445ed099912b444ec9d5dd65",
+  "packageCount": 41,
+  "node": "24.19.0",
+  "npm": "11.12.1",
+  "remotePublished": false,
+  "scope": "Original 2026-10-25 RC3 archives; 2026-10-26 maintenance formatting is not repackaged as the same package versions. See testing-report.md and release-acceptance-20261026.md for exact verification boundaries."
+}

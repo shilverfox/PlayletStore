@@ -21,3 +21,7 @@ apps/harmony/harmony/entry/src/main/resources/rawfile/release/
 **/harmony/BuildProfile.ets
 __pycache__/
 *.pyc
+
+# Rebuildable release staging and local formatter environment
+.release-build/
+.venv-format/

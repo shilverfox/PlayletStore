@@ -1,17 +1,17 @@
 # 图片与原生持久化库接入
 
-2026-10-25。当前 `@foundation/native-image@0.1.0-next.2` 精确依赖
+2026-10-26。当前 `@foundation/native-image@0.1.0-next.2` 精确依赖
 `@foundation/native-storage@0.1.0-next.1`，并为 Harmony 的受保护身份账本依赖 NativeSecurity `.3`；这些原生包没有 JS 根入口。
 `@foundation/image@0.1.0-next.1` 已独立交付编译 ESM、React 组件、原生 adapter 与完整声明。
-第六批 `.0` 原生验收记录保留；本轮 `.1` 的 Storage JNI 变化与 HTTP 接入见[HTTP 指南](native-http-integration.md)。
+早期 `.0` 原生验收记录保留；Storage `.1` 的 JNI 变化与 HTTP 接入见[HTTP 指南](native-http-integration.md)。
 
 ## 依赖边界
 
-| 平台    | Image 库拥有                                            | Storage 库拥有                                                | 宿主保留                                                                            |
-| ------- | ------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Android | 图片模块、token view、缓存与身份账本、图片 payload 校验 | 受控文件操作、可恢复提交及 floor／anchor 接口                 | RN 初始化、原生安装身份 provider、构建传输策略、Session／网络与业务清理编排         |
-| iOS     | 图片模块、token view、缓存与身份账本、原生初始化配置    | 单份 CryptoKit 实现、原 ObjC crypto ABI、可恢复提交 primitive | App 初始化、既存安装 secret 的验证与只读提供、编译策略、Session／网络与业务清理编排 |
-| Harmony | URI 图片模块、身份 v2 账本与清理、缓存 planner、ETS／C++ 注册       | 当前不需要 Storage HAR                                        | RNOH／UIAbility 初始化、编译策略、原生 Session 锁内身份 provider                              |
+| 平台    | Image 库拥有                                                  | Storage 库拥有                                                | 宿主保留                                                                            |
+| ------- | ------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Android | 图片模块、token view、缓存与身份账本、图片 payload 校验       | 受控文件操作、可恢复提交及 floor／anchor 接口                 | RN 初始化、原生安装身份 provider、构建传输策略、Session／网络与业务清理编排         |
+| iOS     | 图片模块、token view、缓存与身份账本、原生初始化配置          | 单份 CryptoKit 实现、原 ObjC crypto ABI、可恢复提交 primitive | App 初始化、既存安装 secret 的验证与只读提供、编译策略、Session／网络与业务清理编排 |
+| Harmony | URI 图片模块、身份 v2 账本与清理、缓存 planner、ETS／C++ 注册 | 当前不需要 Storage HAR                                        | RNOH／UIAbility 初始化、编译策略、原生 Session 锁内身份 provider                    |
 
 Android 宿主的 Session、Inbox、Network 等改为引用同一 Storage library；iOS 宿主
 不再编译一份 Crypto 实现。旧 iOS 头和 Harmony 导出可以保留转发入口，不保留实现副本。
@@ -19,15 +19,15 @@ Android 宿主的 Session、Inbox、Network 等改为引用同一 Storage librar
 
 ## 平台能力差异
 
-| 行为                     | Android／iOS                                         | Harmony 当前实现                                                  |
-| ------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| 图片结果                 | 受控 token，由 `FoundationImageView` 渲染            | `resolve` 返回本地 URI、尺寸与缓存标记                            |
+| 行为                     | Android／iOS                                         | Harmony 当前实现                                                                   |
+| ------------------------ | ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 图片结果                 | 受控 token，由 `FoundationImageView` 渲染            | `resolve` 返回本地 URI、尺寸与缓存标记                                             |
 | 核心桥方法               | `load`、`query`、`release`、取消与缓存清理           | `resolve`、取消／缓存清理及 `prepareIdentity`、`selectIdentity`、`cleanupIdentity` |
-| durable identity cleanup | protocol 2：prepare／select／cleanup，保留原恢复语义 | protocol 2：prepare／select／cleanup；HUKS 认证账本／受保护 floor／WAL                                |
-| 私有身份准入             | 需要可信原生安装材料；缺失、异常或错误长度拒绝       | 可信 Session 原生 authority；私有 resolve 必须有 prepared／selected identity              |
-| 默认传输                 | HTTPS                                                | HTTPS；只有 native 编译配置明确允许才开放内部 loopback            |
+| durable identity cleanup | protocol 2：prepare／select／cleanup，保留原恢复语义 | protocol 2：prepare／select／cleanup；HUKS 认证账本／受保护 floor／WAL             |
+| 私有身份准入             | 需要可信原生安装材料；缺失、异常或错误长度拒绝       | 可信 Session 原生 authority；私有 resolve 必须有 prepared／selected identity       |
+| 默认传输                 | HTTPS                                                | HTTPS；只有 native 编译配置明确允许才开放内部 loopback                             |
 
-Harmony `.2` 声明 `durableIdentityCleanup: 2`，可使用公开 identity-cleanup 工厂；其图片加载仍返回 URI，未提供移动双端的 controlled tokenView／load 组件 API。旧桥缺失能力时仍拒绝 `E_IMAGE_IDENTITY_UNSUPPORTED`，不能退回 clearPrivate。新实现的系统行为测试按用户要求未执行。
+Harmony `.2` 声明 `durableIdentityCleanup: 2`，可使用公开 identity-cleanup 工厂；其图片加载仍返回 URI，未提供移动双端的 controlled tokenView／load 组件 API。旧桥缺失能力时仍拒绝 `E_IMAGE_IDENTITY_UNSUPPORTED`，不能退回 clearPrivate。当前已有系统身份清理与冷启证据：见[三端测试报告](testing-report.md)及[Harmony API23 运行](../../artifacts/foundation-v2/testing-20261025-harmony/runtime-r2/verification.json)。它们验证原生 prepare／select／cleanup 和真实 HUKS 账本配合 Session；不证明私有图片真实下载／解码、token 视图渲染或所有取消竞态。
 
 ## 安装与 Android 接线
 
@@ -75,10 +75,10 @@ provider 只读既有 32-byte 安装 secret；材料不跨 RN，也不为接入�
 完整说明见 [Image iOS 接入](../../packages/foundation-native-image/IOS.md)
 与 [Storage iOS 接入](../../packages/foundation-native-storage/IOS.md)。
 
-Harmony 可以消费版本化 npm 中的 HAR 源工程，或由其构建的二进制 HAR。宿主提供锁定的 RNOH
+Harmony 可以消费版本化 npm 中的 HAR 源工程，或由其构建的固定 HAR 归档；静态 HAR 中的 ETS 仍由消费者编译，并非预编译 ABC 库。宿主提供锁定的 RNOH
 0.84.4 依赖，添加 Image 的 ETS Package 与 C++ delegate，删除旧 factory／方法表的重复注册。
 策略来自真实编译的 `{production, debug, internal}`，Package 复制参数；Production 优先关闭 HTTP，
-RN 方法不接收此策略。第三个原生构造参数注入 `FoundationImageIdentityProvider`，在真实 Session 锁内传递当前 state／pending.previous／intent；prepare、清理、发布分别校验对应权威。旧未绑定缓存保留且拒绝猜测迁移。操作细节见 [Harmony HAR 接入](../../packages/foundation-native-image/harmony/README.md)。
+RN 方法不接收此策略。第三个原生构造参数注入 `FoundationImageIdentityProvider`，通过真实 Session 锁内回调提供当前安装／应用／环境／账号／generation，以及 phase／cleanupPending；prepare、清理、发布分别校验对应权威，不向 Image 传递凭据。旧未绑定缓存保留且拒绝猜测迁移。操作细节见 [Harmony HAR 接入](../../packages/foundation-native-image/harmony/README.md)。
 
 ## 版本、升级与验证边界
 
@@ -90,8 +90,8 @@ RN 方法不接收此策略。第三个原生构造参数注入 `FoundationImage
   二进制 HAR 也需检查实际成员，不能只检查 npm 源目录。
 - 当前已有真实原生库和宿主构建、原生配置／持久化回归，以及独立安装验证；最终输入、产物和范围
   见[本批主控记录](../../artifacts/foundation-v2/native-image/verification.json)。
-- 本批不提供图片设备解码／渲染、并发取消、私有缓存撤销、正式签名或原生修复升级的完成声明。
-  鸿蒙 controlled token API 尚未实现；新增身份协议已完成 HAR／主 default／Production 编译，设备／覆盖升级验收按用户要求未执行。
+- 当前三端独立测试宿主已有原生身份清理与首次／冷启证据；2026-10-26 的[认证状态恢复续验](release-acceptance-20261026.md)补充了移动双端认证冷启范围，不改写早期 `.0` 批次。
+- 上述身份协议证据不提供真实私有图片下载／解码、受控视图渲染、全部并发取消、旧生产安装覆盖升级或正式签名的完成声明。Harmony controlled tokenView API 仍未实现；URI 加身份清理 v2 不是受控 token 渲染的等价实现。
 
 长期包源与独立 runner 按用户要求暂不部署；本机打包、临时消费者与构建验证继续进行。
 
@@ -133,4 +133,4 @@ React、RN 与 native-image 是可选 peer，纯 adapter 用户可只安装 JS �
 
 `npm run delivery:image-check` 从真实 tarball 安装 SDK／React 依赖，重跑实际组件和 native-adapter
 端口回归，并通过全部公开子路径的下游类型检查；widget／native bridge 是显式测试端口，不能
-替代设备渲染。两个 SDK-only 消费者另各通过同一套 55 项原行为测试，不把重复运行相加。
+替代设备渲染。早期 HTTP／Image SDK 切片的两个 SDK-only 消费者各通过同一套 55 项原行为测试；这是历史范围，不改作当前新测试数量，也不把重复运行相加。

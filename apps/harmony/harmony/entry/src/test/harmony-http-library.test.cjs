@@ -2,22 +2,57 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path");
-const { stripTypeScriptTypes } = require("node:module");
+const { transpileEts } = require("../../../../tooling/ets-test-loader.cjs");
 const base = path.resolve(
   __dirname,
   "../../../../../../packages/foundation-native-http/harmony/src/main/ets",
 );
 function load(file, names, ports = {}) {
-  const source = stripTypeScriptTypes(
-    fs.readFileSync(path.join(base, file), "utf8"),
-  )
-    .replace(/^import .*;\s*$/gm, "")
-    .replace(/^export /gm, "");
+  const source = transpileEts(fs.readFileSync(path.join(base, file), "utf8"), {
+    fileName: file,
+  });
   return new Function(
     ...Object.keys(ports),
     source + ";return {" + names.join(",") + "};",
   )(...Object.values(ports));
 }
+test("AST port loader removes multiline module syntax without rewriting authored literals", async () => {
+  const source = `
+    // import fake from 'comment'; export const fake = 0;
+    import {
+      nativeValue as value
+    } from 'platform';
+    export
+    class Sample {
+      message: string = "import fake from 'literal'; export const keep = 1;";
+      read(): number { return value; }
+    }
+  `;
+  const Sample = new Function(
+    "value",
+    transpileEts(source) + ";return Sample;",
+  )(42);
+  assert.equal(new Sample().read(), 42);
+  assert.equal(
+    new Sample().message,
+    "import fake from 'literal'; export const keep = 1;",
+  );
+  const esm = transpileEts("export const value: number = 42;", {
+    keepExports: true,
+  });
+  assert.equal(
+    (
+      await import(
+        "data:text/javascript;base64," + Buffer.from(esm).toString("base64")
+      )
+    ).value,
+    42,
+  );
+});
+test("AST port loader rejects malformed source and unsupported export assignments", () => {
+  assert.throws(() => transpileEts("export class {"), SyntaxError);
+  assert.throws(() => transpileEts("export default 42;"), /export assignments/);
+});
 const policy = load("FoundationHttpPolicy.ets", [
   "allowUploadLoopback",
   "hasFencedMarkers",

@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-10-26",
+  "scope": "artifacts/foundation-v2 archive retention only; active release-readiness-20261026 excluded",
+  "status": "PASSED_ARCHIVE_RETENTION_WITH_REVIEWED_INTERMEDIATE_REMOVAL",
+  "before": {
+    "rootDuBytes": 13545955328,
+    "archivePaths": 1011,
+    "logicalArchiveBytes": 9227773120,
+    "uniqueArchiveInodes": 1011,
+    "uniqueAllocatedArchiveBytes": 9229836288
+  },
+  "after": {
+    "rootDuBytes": 11909222400,
+    "archivePaths": 1000,
+    "logicalArchiveBytes": 8413889452,
+    "uniqueArchiveInodes": 335,
+    "uniqueAllocatedArchiveBytes": 7590785024
+  },
+  "hardlinkReplacements": 665,
+  "deletedIntermediateBinaries": 11,
+  "allocatedArchiveBytesDecrease": 1639051264,
+  "rootDuBytesDecrease": 1636732928,
+  "rootDuCaveat": "Root du includes active excluded subtree and maintenance JSON; managed archive allocated-byte delta is the scoped measurement.",
+  "remainingReplaceableDuplicateBytes": 0,
+  "textEvidencePreservation": {
+    "files": 7732,
+    "beforeSha256": "26957536f6dd30315afc88c4157d14718fd0b6bfbf3f40824e254acfe4a57e8f",
+    "afterSha256": "26957536f6dd30315afc88c4157d14718fd0b6bfbf3f40824e254acfe4a57e8f",
+    "changes": []
+  },
+  "preserved": "Every remaining archive path has unchanged SHA256 and byte length; frozen RC3 is never a replacement target. Required upgrade old/new, current binary-reader inputs and SDK distribution outside managed root retained. No shared cache, user data or key touched.",
+  "removedBinaryAvailability": "Only reviewed same-capability/application/configuration intermediate APKs below were removed. Original logs/JSON/SHA remain; historical binary paths are intentionally offline, not exact-byte restorable promises.",
+  "removedBinaries": [
+    {
+      "path": "native-files/android/host-production-r1-intermediate-unsigned.apk",
+      "sha256": "5a19f1e9404be0745987ec5f88a8098be46d9863ca70477914f7510551cebf75",
+      "bytes": 81829890,
+      "supersededBy": "native-files/android/host-production-r3-final-unsigned.apk",
+      "replacementSha256": "0f43343f658724936fc9d0bd66539dd91798983f2f430e89d7a201c95d4e805f",
+      "applicationId": "com.boilerplate",
+      "configuration": "Production"
+    },
+    {
+      "path": "native-files/android/host-production-r2-final-unsigned.apk",
+      "sha256": "e76d9d3ae48f433c2898acf372aa69bc7ef20135df8b030cecda741f7e27da60",
+      "bytes": 81830462,
+      "supersededBy": "native-files/android/host-production-r3-final-unsigned.apk",
+      "replacementSha256": "0f43343f658724936fc9d0bd66539dd91798983f2f430e89d7a201c95d4e805f",
+      "applicationId": "com.boilerplate",
+      "configuration": "Production"
+    },
+    {
+      "path": "native-http/android/host-production-r2-unsigned.apk",
+      "sha256": "3d582fcad8a94877755d2536989a8b7ad9a49be1b1cd2d177145bec8796e7a55",
+      "bytes": 81829890,
+      "supersededBy": "native-http/android/host-production-r5-unsigned.apk",
+      "replacementSha256": "79f014e5cf462135abc6b8479c4acb793439a55f4cbbe2d55c913cc9177b298d",
+      "applicationId": "com.boilerplate",
+      "configuration": "Production"
+    },
+    {
+      "path": "native-http/android/host-production-r3-unsigned.apk",
+      "sha256": "7f9b6802f5759cfeef4d5696bed3384dc85257684f8903357eeefd59057b7c8f",
+      "bytes": 81829890,
+      "supersededBy": "native-http/android/host-production-r5-unsigned.apk",
+      "replacementSha256": "79f014e5cf462135abc6b8479c4acb793439a55f4cbbe2d55c913cc9177b298d",
+      "applicationId": "com.boilerplate",
+      "configuration": "Production"
+    },
+    {
+      "path": "native-http/android/host-production-r4-unsigned.apk",
+      "sha256": "abe16f6eee8ae1326025de75f04fb115a598c15bfbf777110c86b43650fb6f48",
+      "bytes": 81829890,
+      "supersededBy": "native-http/android/host-production-r5-unsigned.apk",
+      "replacementSha256": "79f014e5cf462135abc6b8479c4acb793439a55f4cbbe2d55c913cc9177b298d",
+      "applicationId": "com.boilerplate",
+      "configuration": "Production"
+    },
+    {
+      "path": "production-boundary/android/production-r3-unsigned.apk",
+      "sha256": "7ffbff6122a841bb7314a8cbb719cb888c847cf9b9db7cee778e74696bccab22",
+      "bytes": 81743361,
+      "supersededBy": "production-boundary/android/production-r5-unsigned.apk",
+      "replacementSha256": "19ada476f7bcfa0491ea481b8c35cf567c69f6e0a0401b9aa6f58bc6d36f3426",
+      "applicationId": "com.boilerplate",
+      "configuration": "Production"
+    },
+    {
+      "path": "production-boundary/android/production-r4-unsigned.apk",
+      "sha256": "2f8ffa96a2764453db0cabfe133d04c164d35df038adea4f1067824004259d67",
+      "bytes": 81743361,
+      "supersededBy": "production-boundary/android/production-r5-unsigned.apk",
+      "replacementSha256": "19ada476f7bcfa0491ea481b8c35cf567c69f6e0a0401b9aa6f58bc6d36f3426",
+      "applicationId": "com.boilerplate",
+      "configuration": "Production"
+    },
+    {
+      "path": "native-boot-consumers/installed-r2/android-debug.apk",
+      "sha256": "e0b0921df87ce776a025ebc760a54350b9ce2663fc5ca30e0cb449349db267f2",
+      "bytes": 60311731,
+      "supersededBy": "native-boot-consumers/installed-r6/android-debug.apk",
+      "replacementSha256": "2746a5732b26d7b5478f534b3d626194666a5eaced666c41c7e5982dd40334e3",
+      "applicationId": "org.example.nativebootconsumer",
+      "configuration": "Debug"
+    },
+    {
+      "path": "native-boot-consumers/installed-r3/android-debug.apk",
+      "sha256": "1fb1c51ba46366600a66be0fc7db48ceb146261ff785fca8d2c43e33904166b3",
+      "bytes": 60311731,
+      "supersededBy": "native-boot-consumers/installed-r6/android-debug.apk",
+      "replacementSha256": "2746a5732b26d7b5478f534b3d626194666a5eaced666c41c7e5982dd40334e3",
+      "applicationId": "org.example.nativebootconsumer",
+      "configuration": "Debug"
+    },
+    {
+      "path": "native-boot-consumers/installed-r4/android-debug.apk",
+      "sha256": "06b5ba8c6c37662d3deb0cd7551351c912b3d8ccc1a3adda7c22692d5e9f6c21",
+      "bytes": 60311731,
+      "supersededBy": "native-boot-consumers/installed-r6/android-debug.apk",
+      "replacementSha256": "2746a5732b26d7b5478f534b3d626194666a5eaced666c41c7e5982dd40334e3",
+      "applicationId": "org.example.nativebootconsumer",
+      "configuration": "Debug"
+    },
+    {
+      "path": "native-boot-consumers/installed-r5/android-debug.apk",
+      "sha256": "501fe1cea0117f84e90c43010e647a7ea7fa86bd138c4c0c8c10b04e4139ee02",
+      "bytes": 60311731,
+      "supersededBy": "native-boot-consumers/installed-r6/android-debug.apk",
+      "replacementSha256": "2746a5732b26d7b5478f534b3d626194666a5eaced666c41c7e5982dd40334e3",
+      "applicationId": "org.example.nativebootconsumer",
+      "configuration": "Debug"
+    }
+  ],
+  "fullLocalEvidence": [
+    {
+      "path": "artifacts/foundation-v2/maintenance-20261026/retention/plan.json",
+      "sha256": "a6de057a128e5fb7ff01ea52d26115ea3f4c9ba010d3b9100dfedb0d6969cbb9"
+    },
+    {
+      "path": "artifacts/foundation-v2/maintenance-20261026/retention/receipt.json",
+      "sha256": "b8ea0660a1932b013163905a63a7e2311b3160a0703cd0bed89c332ef88d20f3"
+    },
+    {
+      "path": "artifacts/foundation-v2/maintenance-20261026/retention/binary-inspection.json",
+      "sha256": "f2180a31d461a70b53653b374510df16a24d9672c0e6cbd368283a4168174317"
+    }
+  ],
+  "validation": {
+    "unitTests": 8,
+    "failed": 0,
+    "black": "25.1.0",
+    "managedBudgetBytes": 10737418240,
+    "replaceableDuplicateBudgetBytes": 16777216,
+    "retentionGate": "PASS exit 0; 1000 archive paths, 335 unique inodes, zero remaining replaceable bytes"
+  },
+  "futureGate": "python3 tools/artifacts-retention/retain.py check",
+  "noExternalBackupOrCompressedRestoreLibraryCreated": true
+}

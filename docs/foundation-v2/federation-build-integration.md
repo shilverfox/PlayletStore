@@ -45,7 +45,7 @@ npm run bundle:ios
 npm run bundle:remote:ios
 ```
 
-薄壳只包含应用入口、示例模块和本地声明，公共共享策略与回退实现来自已安装包。Repack 是应用的直接依赖，ScriptManager 使用正常 autolinking；Android Gradle 与 iOS 标准 RN bundle 环境选择 Repack。两个外部身份已完成六项实际原生构建与八项原入口首次／冷启运行，精确范围见[原生消费者验收](federation-native-consumers.md)，不能由模板存在推出其他平台或生产发布已通过。
+薄壳只包含应用入口、示例模块和本地声明，公共共享策略与回退实现来自已安装包。Repack 是应用的直接依赖，ScriptManager 使用正常 autolinking；Android Gradle 与 iOS 标准 RN bundle 环境选择 Repack。两个外部身份已完成六项实际原生构建与八项原入口首次／冷启运行，精确范围见[原生消费者历史验收](../history/foundation-federation-native-consumers-20261026.md)，不能由模板存在推出其他平台或生产发布已通过。
 
 本地调试另开终端执行 `npm start` 和 `npm run serve:modules`；后者需要 Python3。Android 需要转发 8081 与 9100。默认 localhost HTTP 仅为开发示例，部署远端模块需要明确的 HTTPS 传输策略。示例页面校验远程模块身份及 Core 构造器，fallback 页面不能冒充加载成功。
 

@@ -2,21 +2,22 @@
 
 面向 Android、iOS、HarmonyOS，提供 RN 宿主、基础能力和模块接入。短剧是首个消费场景；基座不包含短剧业务。
 
-## 当前交付（2026-10-25）
+## 当前交付（2026-10-26）
 
 基座以版本依赖交付，当前登记 41 个公开包。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
-实现交付后已恢复测试：当前全量回归 1209 项通过、零失败和跳过，41 包最终候选通过仓库外安装与公开契约检查。平台原生端口、独立薄壳系统运行和构建结果分别记录在[测试报告](docs/foundation-v2/testing-report.md)，不与历史批次累计。长期私有包源和远端 CI runner 按用户要求暂不部署。
+冻结 RC3 的回归为 1209 项通过；10 月 26 日交付维护后的回归为 1226 项通过、零失败和跳过，并完成两个仓库外消费者的新源码安装检查。41 包最终候选与本次维护源码的验证分开记录，维护约束见[当前看板](docs/foundation-v2/remediation-status.md)。平台原生端口、独立薄壳系统运行和构建结果分别记录在[测试报告](docs/foundation-v2/testing-report.md)，不与历史批次累计。长期私有包源和远端 CI runner 按用户要求暂不部署。
 
 - [本轮实现交付清单](docs/foundation-v2/implementation-delivery.md)
 - [本轮测试结果与复现](docs/foundation-v2/testing-report.md)
 - [10 月 26 日续验](docs/foundation-v2/release-acceptance-20261026.md)：双端认证状态冷启动、发布条件及接入文档修正。
-- [测试后 SDK 归档](artifacts/sdk-distribution/foundation-sdk-20261025-tested-r3.tgz)：41 个精确版本包，含清单与范围摘要。
+- [测试后 SDK 归档](releases/foundation-sdk-20261025-tested-r3/foundation-sdk-20261025-tested-r3.tgz)：41 个精确版本包，含清单与范围摘要；文件与校验清单已纳入 Git，未向远端发布。
 - [快速开始](docs/foundation-v2/quick-start.md)
 - [完整基座薄壳生成器](tools/native-consumer/README.md)：`--base foundation`，Android／iOS 与 Harmony 独立依赖树。
 - [NativeSession 接入](docs/foundation-v2/native-session-integration.md)：原生初始化、持久化、围栏与恢复边界。
 - [模块和发布运行时](docs/foundation-v2/module-release-runtime.md)：公开依赖、模块安装、健康确认和回退。
 - [全部能力与接入指南](docs/foundation-v2/README.md)
+- [精确版本组合 BOM](docs/foundation-v2/BOM.md)
 - [公开契约与兼容规则](docs/foundation-v2/public-contracts.md)
 - [整改实施状态](docs/foundation-v2/remediation-status.md)
 - [自部署包源](docs/foundation-v2/package-registry.md)与[发布服务](services/release-api/README.md)

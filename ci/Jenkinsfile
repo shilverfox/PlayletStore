@@ -1,5 +1,6 @@
 // Self-managed Jenkins controller and an isolated, disposable macOS runner with
-// Android SDK + Xcode + DevEco toolchain. Never expose signing nodes to PR jobs.
+// Android SDK + Xcode + DevEco + JDK17 + SHA-pinned ktfmt0.64 (see
+// tools/native-format/README.md). Never expose signing nodes to PR jobs.
 pipeline {
   agent { label 'foundation-tri-release' }
   options { disableConcurrentBuilds(); timestamps(); timeout(time: 4, unit: 'HOURS'); skipDefaultCheckout(true) }
@@ -11,10 +12,11 @@ pipeline {
     stage('Trusted checkout') { steps { checkout scm } }
     stage('Plan') { steps { sh 'node packages/tooling/ci-foundation.mjs plan "$SITE_CONFIG"' } }
     stage('Workspace SDK') { when { expression { params.ACTION in ['validate','build'] } } steps {
-      sh 'node -e "if(Number(process.versions.node.split(\".\")[0])!==24)process.exit(1)"'
-      sh 'python3 -c "import fcntl; import sys; assert sys.version_info.major == 3"'
+      sh 'node tools/verify-toolchain.mjs'
+      sh 'python3 -c "import fcntl; import sys; assert sys.version_info >= (3, 9)"'
       sh 'npm ci --ignore-scripts --no-audit --no-fund'
-      sh 'npm run delivery:build && npm run delivery:check'
+      sh 'python3 -m venv .venv-format && .venv-format/bin/pip install -r tools/format-requirements.txt'
+      sh 'npm run delivery:build && npm run delivery:check && npm run delivery:format && npm run delivery:format:native && npm run delivery:retention:test && python3 tools/artifacts-retention/retain.py check'
     } }
     stage('Frozen dependencies') { when { expression { params.ACTION in ['validate','build'] } } steps { sh 'node packages/tooling/ci-foundation.mjs install "$SITE_CONFIG"' } }
     stage('Federation sharing contract') {

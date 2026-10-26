@@ -1,6 +1,6 @@
-# Foundation v2 整改入口
+# Foundation v2 接入入口
 
-状态：2026-10-25 代码整合交付后已恢复并执行测试，具体范围见[测试报告](testing-report.md)。定位：通用 Android / iOS / HarmonyOS 基座，短剧是首个接入场景。
+状态：2026-10-26。当前能力与未完成开发见[整改看板](remediation-status.md)，执行范围见[测试报告](testing-report.md)。定位：通用 Android / iOS / HarmonyOS 基座，短剧是首个接入场景。
 
 ## 当前交付
 
@@ -13,7 +13,7 @@
 - [本轮实现交付清单](implementation-delivery.md)
 - [测试结果与复现](testing-report.md)：当前包版本、回归范围、原生端口与系统运行证据、已修复问题及剩余边界。
 - [发布前续验](release-acceptance-20261026.md)：移动双端已登录状态跨进程恢复、实际发布条件与接入文档修正。
-- [测试后 SDK 归档](../../artifacts/sdk-distribution/foundation-sdk-20261025-tested-r3.tgz)：CLI `.9`／NativeSession `.1`／SessionJS `.2`，共 41 个包。
+- [测试后 SDK 归档](../../releases/foundation-sdk-20261025-tested-r3/foundation-sdk-20261025-tested-r3.tgz)：CLI `.9`／NativeSession `.1`／SessionJS `.2`，共 41 个包。
 - [快速开始](quick-start.md)：干净 checkout、构建、打包、仓库外消费者与升级机制。
 - [模块和发布运行时](module-release-runtime.md)：可版本化安装的下载、事务安装、组合发布与健康回执能力。
 - [iOS 场景宿主迁移](ios-scene-migration.md)：新模板与既有工程迁移、Boot／Recovery 和链接门禁。
@@ -21,20 +21,20 @@
 - [Boot JavaScript SDK 接入](boot-sdk-integration.md)：八个协调方法、共享发布契约与最小安装闭包。
 - [iOS RN 桥声明合同](native-bridge-contract.md)：方法、模块名称与视图属性的独立基线和 CI 检查范围。
 - [公开契约与兼容规则](public-contracts.md)：允许的入口、预发布版本、API 基线、存储与行为保留。
-- [十项整改看板](remediation-status.md)：逐项实现、验证与待办。
+- [BOM 与支持组合](BOM.md)：当前精确包坐标、原生依赖关系和工具链边界。
+- [十项整改看板](remediation-status.md)：当前实现、功能真缺口与待验事项。
 - [第一轮完整消费者验收](consumer-acceptance.md)：一个原生能力、两个独立薄壳、三端运行及修复版本升级；当前 JS 消费者只是子项。
 - [Connectivity 接入与验收](connectivity-integration.md)：包依赖、三端薄壳、已验证组合及当前限制。
 - [Core 接入与实例边界](core-integration.md)：公开消费入口、取消与资源生命周期、实际类身份及多 bundle 共享边界。
 - [Federation Core 共享合同](federation-core.md)：宿主唯一 provider、remote 禁止本地 fallback、精确版本准入、构建身份与实际运行边界。
 - [Federation 构建工具与独立薄壳](federation-build-integration.md)：版本依赖、显式构建组合、正常 npm 安装与仓库外宿主／模块构建。
-- [Federation 薄壳原生验收](federation-native-consumers.md)：两身份六项原生构建、八项原入口首次／冷启运行及开发服务／Release 范围。
 - [Image／Storage 原生接入](native-image-integration.md)：独立库边界、可信配置、安装材料和三端协议差异。
 - [Files 与文件／网络 SDK 接入](native-files-integration.md)：原生文件／锁、平台检查器差异、公开 fenced 接入与版本图升级。
 - [Lifecycle 接入](lifecycle-integration.md)：三端生命周期、公开 RN 协调器、资源释放与原生准入边界。
 - [Security 接入](security-integration.md)：完整原生库、公开 RN SDK、既有密钥／记录 ABI 与平台差异。
 - [Permissions 接入](permissions-integration.md)：公开 SDK 与三端独立原生库、camera／qr-scan、可信配置、物理 broker 与各端 Production 差异。
 - [AppStore 原生接入](app-store-integration.md)：原生可信 catalog、平台渠道差异、三端实体消费构建及默认拒绝运行范围。
-- [Config／Upgrade 公开 SDK](config-upgrade-integration.md)：第 20 批的八个公开入口、可信存储／签名注入、实体消费与宿主图迁移验收。
+- [Config／Upgrade 公开 SDK](config-upgrade-integration.md)：八个公开入口、可信存储／签名注入、实体消费与宿主图迁移验收。
 - [Session／ScopedStorage 公开 SDK](session-integration.md)：完整协调器与清理入口、公开依赖闭包、旧记录保留和原生权威边界。
 - [NativeSession 原生库接入](native-session-integration.md)：三端 owner、可信初始化、持久化／围栏与恢复边界。
 - [AppInfo／Environment 接入](app-info-integration.md)：应用信息、安装身份、平台持久化边界与真实 FIFO 修复。
@@ -50,4 +50,8 @@
 - [目标架构](architecture.md)／[迁移计划](migration-plan.md)：渐进迁移与退出标准。
 - [ADR](adr/)：当前决策。原 2026-10-22 提案已原样归档在 [history](history/20261022/README.md)，不再作为删除实现或强制换栈的执行依据。
 
-现有平台验收范围继续参考 [原开发记录](../development-progress.md)；它们是相应源码截点的历史证据。
+## 历史记录
+
+- [整改批次归档](../history/foundation-v2-remediation-20261026.md)。
+- [Federation 薄壳原生验收归档](../history/foundation-federation-native-consumers-20261026.md)。
+- [原开发记录](../development-progress.md)：相应源码截点的历史证据。

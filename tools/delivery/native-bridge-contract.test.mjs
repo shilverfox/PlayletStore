@@ -15,6 +15,17 @@ const wrap = (declarations) =>
   `@implementation Example\nRCT_EXPORT_MODULE(Example)\n${declarations}\n@end`;
 const baseline = () => JSON.parse(fs.readFileSync(baselinePath, "utf8"));
 const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
+// These inputs contain declaration tokens only, never literals or bodies.
+// Match the same declaration across whitespace-only formatter changes while
+// still requiring a unique real mutation target before checking the contract.
+const declarationPattern = (text) =>
+  new RegExp(
+    text
+      .match(/[A-Za-z_][A-Za-z_0-9]*|[^\s]/g)
+      .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s*"),
+    "g",
+  );
 
 test("main package check rejects an actual Files remap change missing from the old header baseline", () => {
   const target = path.join(
@@ -24,7 +35,8 @@ test("main package check rejects an actual Files remap change missing from the o
   const read = fs.readFileSync;
   const original = read(target, "utf8");
   const before = "RCT_REMAP_METHOD(readText, readText:";
-  assert.equal(original.split(before).length, 2);
+  const pattern = declarationPattern(before);
+  assert.equal([...original.matchAll(pattern)].length, 1);
   let overlaid = 0;
   fs.readFileSync = function (file, ...args) {
     const value = read.call(this, file, ...args);
@@ -32,7 +44,7 @@ test("main package check rejects an actual Files remap change missing from the o
       overlaid++;
       assert.equal(typeof value, "string");
       return value.replace(
-        before,
+        pattern,
         "RCT_REMAP_METHOD(changedReadText, readText:",
       );
     }
@@ -95,16 +107,15 @@ export const mutationCases = [
 ];
 export function mutatedContract(item) {
   const original = source(item.file);
+  const pattern = declarationPattern(item.before);
   assert.equal(
-    original.split(item.before).length,
-    2,
+    [...original.matchAll(pattern)].length,
+    1,
     "Mutation must target exactly one actual declaration",
   );
   return collectNativeBridgeContract({
     readSource: (file) =>
-      file === item.file
-        ? original.replace(item.before, item.after)
-        : source(file),
+      file === item.file ? original.replace(pattern, item.after) : source(file),
   });
 }
 
@@ -229,9 +240,10 @@ test("actual image native module and view module are distinct and view propertie
       "resizeMode,NSNumber,FoundationImageTokenView",
     ],
   ]) {
-    assert.equal(text.split(before).length, 2);
+    const pattern = declarationPattern(before);
+    assert.equal([...text.matchAll(pattern)].length, 1);
     assert.notDeepEqual(
-      extractObjCBridges(text.replace(before, after)),
+      extractObjCBridges(text.replace(pattern, after)),
       original,
     );
   }

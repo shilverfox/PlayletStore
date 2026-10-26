@@ -213,7 +213,7 @@ test("production retains durable identity cleanup independently of the absent sc
       ),
       "utf8",
     ),
-    /val available=FoundationPermissionBroker\.hasCamera\(ctx\)/,
+    /val\s+available\s*=\s*FoundationPermissionBroker\.hasCamera\(ctx\)/,
   );
   const host = read("src/main/java/com/boilerplate/MainApplication.kt");
   assert.match(

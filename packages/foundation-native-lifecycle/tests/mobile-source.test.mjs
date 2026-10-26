@@ -1,3 +1,4 @@
+import { beforeNativeFormatting } from "../../../tools/native-format/preservation.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -15,7 +16,7 @@ test("mobile extraction preserves the recorded pre-extraction implementations", 
   );
   assert.equal(
     hash(
-      kotlin.replace(
+      beforeNativeFormatting("FoundationLifecyclePackage.kt", kotlin).replace(
         "package org.foundation.lifecycle\n",
         "package com.boilerplate\n",
       ),
@@ -27,7 +28,12 @@ test("mobile extraction preserves the recorded pre-extraction implementations", 
     "24cbae5eeef8dc46fc710df8145d6b22ccec7203af8f97360e39ce3dbfff0fe6",
   );
   assert.equal(
-    hash(read(`${base}/ios/FoundationLifecycle.mm`)),
+    hash(
+      beforeNativeFormatting(
+        "FoundationLifecycle.mm",
+        read(`${base}/ios/FoundationLifecycle.mm`),
+      ),
+    ),
     "77f89f0db384931c8135a9a91570f214987f889afd20eb16d53f32e607f5abaa",
   );
   assert.doesNotMatch(

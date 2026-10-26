@@ -41,16 +41,21 @@ test(
         `#import "${path.join(root, "packages/foundation-native-boot/ios/FoundationBoot.h")}"\n#import "${path.join(import.meta.dirname, "boot-fixture/FoundationFreshBootPolicy.h")}"\n`,
       );
       const source = path.join(work, "Startup.swift");
-      const builder = fs.readFileSync(
-        path.join(import.meta.dirname, "boot-installed-consumer.py"),
-        "utf8",
+      // Read the actual Python string value; quote style and layout are not
+      // part of the generated Swift contract. Do not execute the builder.
+      const extracted = spawnSync(
+        "python3",
+        [
+          "-c",
+          "import ast,json,sys; tree=ast.parse(open(sys.argv[1]).read()); print(json.dumps([n.value for n in ast.walk(tree) if isinstance(n,ast.Constant) and isinstance(n.value,str) and 'FoundationConfigureNativeBootPreflight {' in n.value]))",
+          path.join(import.meta.dirname, "boot-installed-consumer.py"),
+        ],
+        { encoding: "utf8" },
       );
-      const start = builder.indexOf(
-        "    FoundationConfigureNativeBootPreflight { FoundationFreshBootPolicy.check() }",
-      );
-      const end = builder.indexOf("\n''' + marker))", start);
-      assert.ok(start >= 0 && end > start);
-      const snippet = builder.slice(start, end);
+      assert.equal(extracted.status, 0, extracted.stderr);
+      const snippets = JSON.parse(extracted.stdout);
+      assert.equal(snippets.length, 1);
+      const snippet = snippets[0];
       fs.writeFileSync(
         source,
         "import Foundation\nfunc initializeNativeBoot() {\n" +

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "patterns": [
     "tools/delivery/*.test.mjs",
+    "tools/native-format/*.test.mjs",
     "tools/cli/test/*.test.mjs",
     "tools/native-consumer/*.test.mjs",
     "packages/foundation-core/core.test.ts",

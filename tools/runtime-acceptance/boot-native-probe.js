@@ -308,7 +308,10 @@ async function run() {
       initial.blockedReleaseIds.includes(blocked),
       "retained-test-release-history",
     );
-    if (control.phase === "external-cold" || control.phase === "main-new-cold") {
+    if (
+      control.phase === "external-cold" ||
+      control.phase === "main-new-cold"
+    ) {
       check(
         (await call("getPolicyCancellation", boot, scope)) === null,
         "cold-cancel-cleared",

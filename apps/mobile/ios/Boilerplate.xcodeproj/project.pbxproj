@@ -94,7 +94,6 @@
 		ABC000000000000000000007 /* FoundationDebug.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDebug.h; sourceTree = "<group>"; };
 		ABC000000000000000000008 /* FoundationScannerViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationScannerViewController.h; sourceTree = "<group>"; };
 		ABC000000000000000000010 /* FoundationBoot.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationBoot.h; sourceTree = "<group>"; };
-		ABC000000000000000000012 /* FoundationImage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationImage.h; sourceTree = "<group>"; };
 		ABC000000000000000000018 /* FoundationSession.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSession.h; sourceTree = "<group>"; };
 		ABC000000000000000000022 /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
 		ABC000000000000000000028 /* FoundationAppStoreTargets.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationAppStoreTargets.h; sourceTree = "<group>"; };
@@ -236,7 +235,6 @@
 				ABC000000000000000000010 /* FoundationBoot.h */,
 				FBC000000000000000000001 /* FoundationBootHostAdapter.m */,
 				FBC000000000000000000002 /* FoundationBootHostAdapter.h */,
-				ABC000000000000000000012 /* FoundationImage.h */,
 				ABC000000000000000000018 /* FoundationSession.h */,
 				F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */,
 				F5E510000000000000000003 /* FoundationSessionHostAdapter.h */,

@@ -1,3 +1,4 @@
+import { beforeNativeFormatting } from "../../../tools/native-format/preservation.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -130,12 +131,18 @@ test("original enrollment authority is single-owned by Session library and reach
 });
 
 test("native preflight stays after each OS lock before original work; host config precedes early begin", () => {
-  const ledger = read(path.join(android, "FoundationBootLedger.kt"));
+  const ledger = beforeNativeFormatting(
+    "FoundationBootLedger.kt",
+    read(path.join(android, "FoundationBootLedger.kt")),
+  );
   assert.match(
     ledger,
     /acquired\.use \{ FoundationBootHost\.preflight\(context\); work\(\) \}/,
   );
-  const ios = read(path.join(library, "ios/FoundationBoot.mm"));
+  const ios = beforeNativeFormatting(
+    "FoundationBoot.mm",
+    read(path.join(library, "ios/FoundationBoot.mm")),
+  );
   assert.match(
     ios,
     /while\(flock\(fd,LOCK_EX\|LOCK_NB\)[^]*?BootPreflightCheck\(\);return work\(\);/,

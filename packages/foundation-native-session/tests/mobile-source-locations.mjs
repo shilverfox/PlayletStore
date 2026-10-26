@@ -1,3 +1,4 @@
+import { beforeNativeFormatting } from "../../../tools/native-format/preservation.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -32,6 +33,7 @@ function replace(source, from, to) {
 /** Inverse only of reviewed package/config/IO call edges. Persistence, reducer,
  * format, error, key/AAD and lock bodies are compared without AST rewriting. */
 export function legacyEquivalent(file, source) {
+  source = beforeNativeFormatting(file, source);
   if (file.endsWith(".kt")) {
     source = replace(
       source,

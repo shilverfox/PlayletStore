@@ -1,3 +1,4 @@
+import { beforeNativeFormatting } from "../../../tools/native-format/preservation.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -64,7 +65,13 @@ export function checkSourceEquivalence(
             )
           : before;
       assert.ok(
-        after.equals(expected),
+        Buffer.from(
+          beforeNativeFormatting(
+            target,
+            after.toString("utf8"),
+            "Source differs beyond allowed package edge",
+          ),
+        ).equals(expected),
         "Source differs beyond allowed package edge: " + target,
       );
       if (platform === "android")

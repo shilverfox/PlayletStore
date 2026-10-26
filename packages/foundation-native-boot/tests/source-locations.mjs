@@ -1,3 +1,4 @@
+import { beforeNativeFormatting } from "../../../tools/native-format/preservation.mjs";
 import assert from "node:assert/strict";
 
 function once(source, from, to) {
@@ -12,6 +13,7 @@ function once(source, from, to) {
 /** Test-only inverse of explicitly declared extraction adaptations. No ledger,
  * crypto, persistence, recovery or bridge method body is otherwise normalized. */
 export function legacyEquivalentIOSBoot(source) {
+  source = beforeNativeFormatting("FoundationBoot.mm", source);
   source = once(
     source,
     '#import "FoundationBootConfiguration.h"',
@@ -31,6 +33,7 @@ export function legacyEquivalentIOSBoot(source) {
 }
 
 export function legacyEquivalentAndroidLedger(source) {
+  source = beforeNativeFormatting("FoundationBootLedger.kt", source);
   source = once(
     source,
     "package org.foundation.boot",
@@ -49,6 +52,7 @@ export function legacyEquivalentAndroidLedger(source) {
 }
 
 export function legacyEquivalentAndroidPackage(source) {
+  source = beforeNativeFormatting("FoundationBootPackage.kt", source);
   source = once(
     source,
     "package org.foundation.boot",
