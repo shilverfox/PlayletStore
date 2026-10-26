@@ -1,4 +1,4 @@
-// SDK/protocol PR job. Unprivileged Node24 runner; loopback fixtures only, no release secrets.
+// SDK/protocol PR job. Unprivileged Node24 + Python 3.9+ (fcntl) runner; loopback fixtures only, no release secrets.
 pipeline {
   agent { label 'foundation-node24' }
   options { disableConcurrentBuilds(); timestamps(); timeout(time: 15, unit: 'MINUTES') }
@@ -17,7 +17,7 @@ pipeline {
   }
   post {
     always {
-      junit testResults: 'artifacts/foundation-v2/delivery.junit.xml', allowEmptyResults: true
+      junit testResults: 'artifacts/foundation-v2/delivery.junit.xml,artifacts/foundation-v2/delivery.junit.python.xml', allowEmptyResults: true
       archiveArtifacts artifacts: 'artifacts/foundation-v2/guide-packages.json,artifacts/foundation-v2/guide-packages/*.tgz,artifacts/foundation-v2/upgrade-consumer-verification.json,artifacts/foundation-v2/upgrade-consumer-verification.json.inputs.json', allowEmptyArchive: true, fingerprint: true
     }
     success { archiveArtifacts artifacts: 'artifacts/foundation-v2/consumer-verification.json,artifacts/foundation-v2/consumer-profile-verification.json,artifacts/foundation-v2/image-consumer-verification.json,artifacts/foundation-v2/migration-inventory.json,artifacts/foundation-v2/packages/*.tgz', fingerprint: true }

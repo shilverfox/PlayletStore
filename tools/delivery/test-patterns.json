@@ -168,5 +168,10 @@
     "packages/tooling/host-acceptance.test.mjs",
     "packages/tooling/module-build-receipt.test.mjs",
     "packages/tooling/module-host-acceptance-lifecycle.test.mjs"
+  ],
+  "pythonPatterns": [
+    "tools/release-boundary/test_inventory.py",
+    "tools/runtime-acceptance/android-app-info-boundaries.test.py",
+    "tools/runtime-acceptance/core-federation-log.test.py"
   ]
 }
