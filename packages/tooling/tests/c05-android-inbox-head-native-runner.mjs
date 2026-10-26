@@ -240,7 +240,7 @@ fun main(args:Array<String>){
 let retained;
 export function environment(){if(retained)return retained;const e=baseEnvironment();const work=mkdtempSync(path.join(process.env.FOUNDATION_ANDROID_INBOX_HEAD_ARTIFACTS??tmpdir(),'c05-head-'));let count=0;
  function command(bin,args,timeout=900000){const id=++count;const r=spawnSync(bin,args,{cwd:ROOT,encoding:'utf8',timeout,maxBuffer:32*1024*1024});writeFileSync(path.join(work,'command-'+id+'.log'),JSON.stringify({bin,args,status:r.status,error:r.error?.message})+'\n'+(r.stdout??'')+'\nSTDERR\n'+(r.stderr??''));if(r.status!==0)throw Error('failed; retained '+path.join(work,'command-'+id+'.log'));return r.stdout.trim()}
- const hostInput=readFileSync(path.join(ROOT,'packages/foundation-native-debug/test-tools/DeepLinkInboxBootstrapRunner.kt'),'utf8');const prefix=hostInput.slice(0,hostInput.indexOf('fun main(args:Array<String>)')).replace('private val app = "com.foundation.synthetic.bootstrap"','private val app = System.getProperty("foundation.head.test.app") ?: "com.foundation.synthetic.bootstrap"');
+ const hostInput=readFileSync(path.join(ROOT,'tests/native/mobile-host/test-tools/DeepLinkInboxBootstrapRunner.kt'),'utf8');const prefix=hostInput.slice(0,hostInput.indexOf('fun main(args:Array<String>)')).replace('private val app = "com.foundation.synthetic.bootstrap"','private val app = System.getProperty("foundation.head.test.app") ?: "com.foundation.synthetic.bootstrap"');
  const harness=path.join(work,'HeadRunner.kt');writeFileSync(harness,prefix+EXTRA);const classes=path.join(work,'classes');command(e.java,[...e.compiler,'-classpath',e.cp,'-d',classes,...SOURCES.map(p=>path.join(ROOT,p)),harness]);return retained={...e,work,classes,command};
 }
 let result;

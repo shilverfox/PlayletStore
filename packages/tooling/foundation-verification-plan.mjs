@@ -31,9 +31,9 @@ const packages = [
   "foundation-ui",
   "module-contracts",
   "tooling",
-  "foundation-native-metadata",
 ];
 const extraRoots = [
+  "tests/native/mobile-host",
   "services/config-api",
   "services/app-upgrade-api",
   "services/debug-api",

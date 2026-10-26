@@ -47,7 +47,7 @@ test(
     const existing = fs.readFileSync(
       path.join(
         root,
-        "packages/foundation-native-debug/android-candidate-enrollment-gate.test.mjs",
+        "tests/native/mobile-host/android-candidate-enrollment-gate.test.mjs",
       ),
       "utf8",
     );

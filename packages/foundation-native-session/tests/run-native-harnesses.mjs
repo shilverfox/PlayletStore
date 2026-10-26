@@ -34,13 +34,13 @@ export function adaptHarness(original, shim) {
     }
   }
   const rootMatch = source.match(
-    /const ROOT\s*=\s*path\.resolve\(import\.meta\.dirname,\s*["']\.\.\/\.\.["']\);/,
+    /const ROOT\s*=\s*path\.resolve\(import\.meta\.dirname,\s*["']\.\.\/\.\.\/\.\.["']\);/,
   );
   assert.ok(rootMatch, "Harness ROOT lookup must be explicit");
   replace(rootMatch[0], "const ROOT = " + JSON.stringify(root) + ";", true);
   for (const quote of ['"', "'"]) {
     replace(
-      quote + "../tooling/tests/android-native-sources.mjs" + quote,
+      quote + "../../../packages/tooling/tests/android-native-sources.mjs" + quote,
       JSON.stringify(
         pathToFileURL(
           path.join(root, "packages/tooling/tests/android-native-sources.mjs"),
@@ -53,13 +53,13 @@ export function adaptHarness(original, shim) {
     );
     replace(
       quote +
-        "../foundation-native-session/tests/native-port-process.mjs" +
+        "../../../packages/foundation-native-session/tests/native-port-process.mjs" +
         quote,
       JSON.stringify(pathToFileURL(shim).href),
     );
     replace(
       quote +
-        "../foundation-native-session/tests/native-source-locator.mjs" +
+        "../../../packages/foundation-native-session/tests/native-source-locator.mjs" +
         quote,
       JSON.stringify(
         pathToFileURL(
@@ -147,7 +147,7 @@ function main() {
     sha256: digest(fs.readFileSync(path.join(root, file))),
   }));
   const snapshots = checkSourceEquivalence();
-  const sourceDir = path.join(root, "packages/foundation-native-debug");
+  const sourceDir = path.join(root, "tests/native/mobile-host");
   const inputs = [
     ...harnesses.map((f) => path.join(sourceDir, f)),
     ...[

@@ -25,7 +25,7 @@ for (const file of harnesses)
       file,
     () => {
       const source = fs.readFileSync(
-        path.join(root, "packages/foundation-native-debug", file),
+        path.join(root, "tests/native/mobile-host", file),
         "utf8",
       );
       const result = adaptHarness(source, "/tmp/candidate-record-child.mjs");
