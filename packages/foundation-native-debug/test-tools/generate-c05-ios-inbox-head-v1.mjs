@@ -1,4 +1,5 @@
 /** Independent public synthetic structural oracle. Imports no native parser. */
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { maximumLedger } from './c05-ios-inbox-prepared-reference.mjs';
@@ -18,7 +19,9 @@ for(let mask=0;mask<512;mask++){
  vectors.push({id:`namespace-subset-${mask}`,suffix:suffix.filter((_,i)=>bits[i]),accepted:Boolean(ok)});
 }
 const full=[...suffix.slice(0,8)];
-const malformed=['head.'+installation+'.0.'+genesis+'.'+installation,'head.'+installation+'.01.'+genesis+'.'+installation,'head.'+installation+'.9007199254740992.'+genesis+'.'+installation,'head.'+installation+'.18446744073709551615.'+genesis+'.'+installation,'head.'+installation+'.1.'+'A'.repeat(64)+'.'+installation,'head.'+installation+'.1.'+genesis+'.'+'A'+installation.slice(1),`head.${installation}.1.${genesis}.${installation}.trailing`,'head-ready.'+next,'head-intent.'+installation+'.'+next,'intent.'+installation+'.'+next,'other.future-role','head..1.'+genesis+'.'+installation];
+const tamperedInstallation=(installation[0]==='A'?'B':'A')+installation.slice(1);
+assert.notEqual(tamperedInstallation,installation);
+const malformed=['head.'+installation+'.0.'+genesis+'.'+installation,'head.'+installation+'.01.'+genesis+'.'+installation,'head.'+installation+'.9007199254740992.'+genesis+'.'+installation,'head.'+installation+'.18446744073709551615.'+genesis+'.'+installation,'head.'+installation+'.1.'+'A'.repeat(64)+'.'+installation,'head.'+installation+'.1.'+genesis+'.'+tamperedInstallation,`head.${installation}.1.${genesis}.${installation}.trailing`,'head-ready.'+next,'head-intent.'+installation+'.'+next,'intent.'+installation+'.'+next,'other.future-role','head..1.'+genesis+'.'+installation];
 for(let i=0;i<malformed.length;i++){
  const v=[...full];const r=malformed[i].split('.')[0];const at=v.findIndex(x=>x.startsWith(r+'.'));if(at>=0)v.splice(at,1);v.push(malformed[i]);vectors.push({id:`namespace-malformed-${i}`,suffix:v,accepted:false});
 }

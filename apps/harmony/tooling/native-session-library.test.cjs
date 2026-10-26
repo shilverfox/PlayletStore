@@ -315,7 +315,10 @@ test("actual store rejects authenticated rollback, tampered ciphertext, missing 
   assert.equal(h.state.generations, count);
   fs.writeFileSync(path.join(h.root, "session.enc"), latest);
   const envelope = JSON.parse(latest);
-  envelope.ciphertext = "A" + envelope.ciphertext.slice(1);
+  const originalCiphertext = envelope.ciphertext;
+  envelope.ciphertext =
+    (originalCiphertext[0] === "A" ? "B" : "A") + originalCiphertext.slice(1);
+  assert.notEqual(envelope.ciphertext, originalCiphertext);
   fs.writeFileSync(path.join(h.root, "session.enc"), JSON.stringify(envelope));
   await assert.rejects(recover(h));
   fs.writeFileSync(path.join(h.root, "session.enc"), latest);
