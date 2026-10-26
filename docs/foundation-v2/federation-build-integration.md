@@ -62,7 +62,7 @@ Core 的唯一 provider、严格精确版本与禁止本地 fallback 规则见[�
 仓库内的外部消费者验证工具读取冻结归档清单，输出目录必须为新的绝对路径，且位于已封存批次之外。下面的输出目录若已存在，应换一个新名称：
 
 ```sh
-node tools/native-consumer/verify-federation.mjs \
+node tests/consumers/native-consumer/verify-federation.mjs \
   --ledger "$PWD/artifacts/foundation-v2/federation-delivery/pack-ledger-r3.json" \
   --output "$PWD/artifacts/foundation-v2/federation-consumers-rerun-001"
 ```

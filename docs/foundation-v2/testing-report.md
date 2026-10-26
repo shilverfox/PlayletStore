@@ -101,9 +101,9 @@ node tools/delivery/run-tests.mjs --junit /absolute/results.junit.xml
 
 ```sh
 # 38 个保留故障 harness，579 项对应的命令；约需数分钟。
-node tools/native-consumer/run-session-native-regressions.mjs legacy
+node tests/consumers/native-consumer/run-session-native-regressions.mjs legacy
 # 当前 NativeSession／NativeBoot，33 项；新入口本次也已实际执行通过。
-node tools/native-consumer/run-session-native-regressions.mjs owner
+node tests/consumers/native-consumer/run-session-native-regressions.mjs owner
 ```
 
 两者需要同一原生工具链。设置 `JAVA_HOME` 指向 JDK17，或按 harness 支持配置 `FOUNDATION_NATIVE_TEST_JDK`；`legacy` 的各原生 opt-in 由该入口明确打开。`all` 合并两组，结果仍不能与统一回归重复相加。

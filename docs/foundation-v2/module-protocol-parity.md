@@ -25,7 +25,7 @@
 
 ## 本轮可执行证据
 
-入口：`node --test packages/foundation-protocol-vectors/parity.test.mjs`（Node 24）。初始观察为 129 项通过，但其中明确记录双方差异，不是完整一致性通过；历史结果和输入哈希原样保留在 `artifacts/foundation-v2/module-protocol-vectors/verification.json`。修复后的正式向量共 145 项通过、0 失败、0 跳过，4.149 秒；另有旧 portable validator 回归 1 项通过。当前结果和输入身份以 `conformance-verification.json` 为准，不能混用初始 SHA。
+入口：`node --test tests/contracts/protocol-vectors/parity.test.mjs`（Node 24）。初始观察为 129 项通过，但其中明确记录双方差异，不是完整一致性通过；历史结果和输入哈希原样保留在 `artifacts/foundation-v2/module-protocol-vectors/verification.json`。修复后的正式向量共 145 项通过、0 失败、0 跳过，4.149 秒；另有旧 portable validator 回归 1 项通过。当前结果和输入身份以 `conformance-verification.json` 为准，不能混用初始 SHA。
 
 | 范围           | 实际执行与断言                                                                                                  | 边界                                                               |
 | -------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |

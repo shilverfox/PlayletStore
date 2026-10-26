@@ -98,7 +98,7 @@ npm run test:contract
 npm ls @foundation/connectivity
 ```
 
-审查 `package.json` 和 lock 的差异；若只升级 Connectivity，其他包意外变化需要解释。重跑业务取消、订阅释放和网络状态相关回归；`test:contract` 本身没有覆盖本次全部重入缺陷。维护者可在 checkout 用 `node --test packages/foundation-connectivity/upgrade-regression.test.ts` 运行三条专项用例；验证已安装版本时应将测试 import 改为公开包名，不能仍读取仓库源码。已有[升级验证工具](../../tools/registry/upgrade.mjs)正是以已安装包运行这些用例。
+审查 `package.json` 和 lock 的差异；若只升级 Connectivity，其他包意外变化需要解释。重跑业务取消、订阅释放和网络状态相关回归；`test:contract` 本身没有覆盖本次全部重入缺陷。维护者可在 checkout 用 `node --test packages/foundation-connectivity/upgrade-regression.test.ts` 运行三条专项用例；验证已安装版本时应将测试 import 改为公开包名，不能仍读取仓库源码。已有[升级验证工具](../../tests/consumers/registry/upgrade.mjs)正是以已安装包运行这些用例。
 
 决定回退前，核对旧版本是否仍兼容当前宿主、原生依赖和数据，以及是否重新引入已知缺陷。核对通过后的依赖恢复命令形式为：
 

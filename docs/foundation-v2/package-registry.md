@@ -36,7 +36,7 @@ token 放在个人/CI 临时 npm userconfig，chmod 600，不提交源码或归�
 
 ```sh
 npm run delivery:pack
-node tools/registry/verify.mjs artifacts/foundation-v2/packages artifacts/foundation-v2/package-registry
+node tests/consumers/registry/verify.mjs artifacts/foundation-v2/packages artifacts/foundation-v2/package-registry
 ```
 
 脚本只启动随机 loopback 端口；密码随机生成，预置哈希，使用真实 HTTP 登录，所有请求和 npm 输出不记录凭证。它执行匿名 PUT 拒绝、自注册拒绝、当前目录登记包实际 npm publish（现16包；首轮6包），认证读取 Manifest 与 tarball SHA 校验、从 registry 安装真实生成器 bin、生成两个不同身份的 Android/iOS 薄壳、完整 npm 依赖安装和 mock 契约测试。lock 中的内部依赖必须指向当前 registry，拒绝 workspace links。完成后停止 registry、删除临时消费者及 token、删除本批测试状态。旧六包与升级历史批次曾保留受限 `~/.cache/foundation-registry-*` 包缓存，其具体路径记录在历史报告中；本轮不会操作这些历史目录。
@@ -53,12 +53,12 @@ node tools/registry/verify.mjs artifacts/foundation-v2/packages artifacts/founda
 
 ## 真实修复版本升级验证
 
-`tools/registry/upgrade.mjs` 使用**完整生成 App 的同一个 package.json 与依赖树**验证升级。它通过 registry 安装生成器与基线 `.0`；应用 ID 和原生/React 源码保持不变，安装真实 FIFO 重入修复 `.1`，再退回 `.0` 重现缺陷，最终恢复 `.1`。每阶段运行安装包中的公开接口回归，保留 npm 输出、测试输出和 lock。回退阶段预期重现旧错误，不宣称业务回退后安全。修复只涉及 JS Connectivity 观察器，原生实现和 HAR 不变；本轮不重新编译原生，不能据此证明原生二进制升级。
+`tests/consumers/registry/upgrade.mjs` 使用**完整生成 App 的同一个 package.json 与依赖树**验证升级。它通过 registry 安装生成器与基线 `.0`；应用 ID 和原生/React 源码保持不变，安装真实 FIFO 重入修复 `.1`，再退回 `.0` 重现缺陷，最终恢复 `.1`。每阶段运行安装包中的公开接口回归，保留 npm 输出、测试输出和 lock。回退阶段预期重现旧错误，不宣称业务回退后安全。修复只涉及 JS Connectivity 观察器，原生实现和 HAR 不变；本轮不重新编译原生，不能据此证明原生二进制升级。
 
 ```sh
 # 可复用已停止的本机测试 registry 的持久缓存；勿对运行中的服务并发操作此目录。
 FOUNDATION_REGISTRY_STATE=/absolute/retained/test-registry \
-node tools/registry/upgrade.mjs \
+node tests/consumers/registry/upgrade.mjs \
   artifacts/foundation-v2/registry-delivery/packages \
   artifacts/foundation-v2/registry-delivery/patch-packages/foundation-connectivity-0.1.0-next.1.tgz \
   packages/foundation-connectivity/upgrade-regression.test.ts \
@@ -76,7 +76,7 @@ node tools/registry/upgrade.mjs \
 Native HTTP 包携带已审查的 curl/mbedTLS 离线源归档，压缩后约 8.56 MB；npm publish 将归档按 base64 放入 JSON 请求，传输约 11.4 MB。默认请求上限实际导致 `E413`，失败原始日志见 `artifacts/foundation-v2/files-network-sdk/registry-body-limit-red/`。配置只增加显式 **`max_body_size: 20mb`**，没有无限放宽。正式代理若另设请求上限，须与此有界策略协调。验证同时发出大于 21 MiB 的已认证请求，要求继续返回 413。
 
 ```sh
-node tools/registry/verify.mjs \
+node tests/consumers/registry/verify.mjs \
   artifacts/foundation-v2/files-network-sdk/packages-final \
   artifacts/foundation-v2/files-network-sdk/registry
 ```
@@ -108,8 +108,8 @@ Permissions 完整交付新增 SDK／原生两个 .0 包，当前二十二包已
 已有冻结包可通过同一个正式验证工具检查普通 Node 接入，无需生成移动宿主：
 
 ```sh
-node tools/registry/verify.mjs /absolute/frozen-packages /absolute/new-evidence --node-consumers
-node tools/registry/verify.mjs /absolute/frozen-packages /absolute/new-minimal-evidence --minimal-session-consumers
+node tests/consumers/registry/verify.mjs /absolute/frozen-packages /absolute/new-evidence --node-consumers
+node tests/consumers/registry/verify.mjs /absolute/frozen-packages /absolute/new-minimal-evidence --minimal-session-consumers
 ```
 
 第一个 profile 的两独立消费者精确依赖全部候选包；第二个 profile 只执行普通 `npm install --save-exact @foundation/session@0.1.0-next.0 @foundation/scoped-storage@0.1.0-next.0 --registry <loopback>`，仅允许 Session、ScopedStorage、Core、Image 四包安装闭包。两个 profile 均正常运行 `npm install` 和 `npm ci`，没有 force、legacy-peer-deps、omit、ignore-scripts 或关闭 lock 的绕行。逐包检查 registry URL、精确版本、tarball SRI 和非 workspace 链接，`npm ci` 后锁文件必须字节不变。

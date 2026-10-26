@@ -1,6 +1,6 @@
 # 原生源码格式化
 
-`python3 tools/native-format/format.py --check` 检查已登记的生产长行文件，以及新增的超过 400 字符生产原生文件。`--write` 应用相同格式。也可显式传入包内生产源码路径。`--report <新JSON路径>` 保存逐文件哈希和语言结构证明。test-tools、生成源码和历史执行快照均排除；明确登记的测试原生源码范围是 `tools/native-consumer/session-runtime-fixture/`（本轮仅新增格式化 `SessionRuntimeHost.mm`）。工具不安装依赖、不构建 App、不操作设备。
+`python3 tools/native-format/format.py --check` 检查已登记的生产长行文件，以及新增的超过 400 字符生产原生文件。`--write` 应用相同格式。也可显式传入包内生产源码路径。`--report <新JSON路径>` 保存逐文件哈希和语言结构证明。test-tools、生成源码和历史执行快照均排除；明确登记的测试原生源码范围是 `tests/consumers/native-consumer/session-runtime-fixture/`（本轮仅新增格式化 `SessionRuntimeHost.mm`）。工具不安装依赖、不构建 App、不操作设备。
 
 ## 工具安装
 
