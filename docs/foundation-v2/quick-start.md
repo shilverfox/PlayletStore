@@ -43,7 +43,7 @@ npm run delivery:pack
 然后在新消费者目录运行 `npm install --ignore-scripts`，参数填写上一步输出的 Core、Network、SDK 三个绝对 tarball 路径，最后 `npm start`。已发布后可改用精确版本和组织私有源；不能复制 `packages/` 到消费者。
 
 示例的网络传输是明确的内存注入，仅验证策略接口，不连接生产服务。
-此 SDK CLI 的命令名是 `create-consumer`，不生成原生工程。独立的 `@foundation/native-consumer` 提供 Android／iOS 和单独 Harmony profile；按 [原生生成器说明](../../tools/native-consumer/README.md)安装其实际 tarball／精确 registry 版本。旧 `create-project.mjs` 仍是历史复制入口。
+此 SDK CLI 的命令名是 `create-consumer`，不生成原生工程。独立的 `@foundation/native-consumer` 提供 Android／iOS 和单独 Harmony profile；按 [原生生成器说明](../../tools/native-consumer/README.md)安装其实际 tarball／精确 registry 版本。历史复制式生成器已移除，新原生工程统一使用版本依赖入口。
 
 ## CI 与排障
 

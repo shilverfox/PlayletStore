@@ -35,7 +35,7 @@ npm run delivery:build
 
 `delivery:check` 检查公开契约，`delivery:test` 使用统一清单发现回归，`delivery:test:ci` 另生成 JUnit；原生编译端口和系统运行需要相应工具链，见[测试报告](docs/foundation-v2/testing-report.md)。`delivery:pack` 默认先构建并检查公开契约。版本清单为 `foundation.packages.json`，公开 API 位于 `docs/foundation-v2/api/`。
 
-`@foundation/native-consumer@0.1.0-next.9` 的 `foundation-native-consumer` 支持默认 Connectivity、Foundation Boot／Session／HTTP 基座、Android／iOS Federation 可选模式。生成身份、配置、入口与原生适配，能力实现从依赖取得。自部署 registry 或本地 `.tgz` 目录均可接入；业务鉴权、生产地址、签名和应用商店身份由消费方配置。历史复制式 `packages/tooling/create-project.mjs` 不再作为新版接入入口。
+`@foundation/native-consumer@0.1.0-next.9` 的 `foundation-native-consumer` 支持默认 Connectivity、Foundation Boot／Session／HTTP 基座、Android／iOS Federation 可选模式。生成身份、配置、入口与原生适配，能力实现从依赖取得。自部署 registry 或本地 `.tgz` 目录均可接入；业务鉴权、生产地址、签名和应用商店身份由消费方配置。历史复制式生成器已移除，新工程统一使用上述版本依赖入口。
 
 ## 原有工程与验证
 

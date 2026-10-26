@@ -17,8 +17,7 @@ import {
   acceptanceEntry,
 } from "./host-acceptance.mjs";
 import { compileHostAcceptance } from "./compile-host-acceptance.mjs";
-import { generateProject } from "./create-project.mjs";
-import { installGeneratedConfigDependency } from "./test-tools/generated-public-dependencies.mjs";
+
 const source = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
@@ -361,45 +360,6 @@ test("real Node child reader rejects disabled acceptance entry before Re.Pack bu
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /entry not allowed/);
 });
-test("fresh generated project copies actual reader/compiler/policy/default config/literal entry closure", async (t) => {
-  const root = temp(t),
-    target = path.join(root, "generated"),
-    out = path.join(target, "project");
-  await generateProject({
-    source,
-    target,
-    name: "acceptance-probe",
-    androidId: "com.foundation.acceptanceprobe",
-    iosId: "com.foundation.acceptanceprobe",
-    harmonyId: "com.foundation.acceptanceprobe",
-    environment: "development",
-  });
-  const installed = installGeneratedConfigDependency(out, source);
-  t.diagnostic(JSON.stringify(installed));
-  assert.equal(readHostAcceptance(out), undefined);
-  for (const rel of [
-    "packages/tooling/host-acceptance.mjs",
-    "packages/tooling/compile-host-acceptance.mjs",
-    "packages/foundation-module-runtime/src/host-acceptance.ts",
-    "apps/mobile/module-host-acceptance.json",
-    "apps/mobile/index.module-acceptance.js",
-  ])
-    assert.deepEqual(
-      fs.readFileSync(path.join(out, rel)),
-      fs.readFileSync(path.join(source, rel)),
-      rel,
-    );
-  const r = spawnSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `const {readHostAcceptance}=await import(${JSON.stringify("file://" + path.join(out, "packages/tooling/host-acceptance.mjs"))});if(readHostAcceptance(${JSON.stringify(out)})!==undefined)throw Error('enabled')`,
-    ],
-    { encoding: "utf8" },
-  );
-  assert.equal(r.status, 0, r.stderr);
-});
 
 test("raw compiled reader rejects missing, invalid UTF8, over-cap and symlink/special config without following external bytes", (t) => {
   const root = runtimeFixture(t),
@@ -420,12 +380,4 @@ test("raw compiled reader rejects missing, invalid UTF8, over-cap and symlink/sp
   assert.throws(() => readHostAcceptance(root));
   fs.writeFileSync(file, " ".repeat(65537));
   assert.throws(() => readHostAcceptance(root), /64KiB/);
-});
-
-test('new generated App never inherits enabled internal acceptance trust from its template',async t=>{
- const source=runtimeFixture(t),target=path.join(temp(t),'new-app');
- for(const rel of ['apps/harmony/package-lock.json','apps/harmony/harmony/AppScope/app.json5'])copy(source,rel);
- const out=await generateProject({source,target,name:'acceptance-probe',androidId:'com.foundation.acceptanceprobe',iosId:'com.foundation.acceptanceprobe',harmonyId:'com.foundation.acceptanceprobe',environment:'development'});
- assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out.directory,'apps/mobile/module-host-acceptance.json'))),{schemaVersion:1,enabled:false});assert.equal(readHostAcceptance(out.directory),undefined);
- const starter=fs.readFileSync(path.join(out.directory,'apps/mobile/src/GeneratedStarter.tsx'),'utf8');assert.match(starter,/runtime trust not configured/);assert.doesNotMatch(starter,/ModuleAcceptanceRoot/);
 });

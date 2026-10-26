@@ -8,4 +8,4 @@ or merges an existing directory. The destination parent must already exist.
 
 The `create-consumer` name is deliberate: native app generation, autolinking,
 application identities and native package extraction are subsequent milestones.
-Use the existing `create-project.mjs` only for the documented legacy host.
+The legacy copy-based generator has been removed; use `@foundation/native-consumer` for native projects.

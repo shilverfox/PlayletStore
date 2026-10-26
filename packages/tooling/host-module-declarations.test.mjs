@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
+
 import {
   validateHostModuleDeclarations,
   selectReleaseHostModules,
@@ -13,7 +13,7 @@ import {
 } from "../foundation-module-runtime/src/host-declarations.ts";
 import { readHostModuleDeclarations } from "./host-module-declarations.mjs";
 import { createModule } from "./create-module.mjs";
-import { generateProject } from "./create-project.mjs";
+
 const source = path.resolve(import.meta.dirname, "../..");
 const row = (id) => ({
   runtimeIdentity: id + ":v1",
@@ -216,52 +216,4 @@ test("Node reader validates exact descriptor identity/App routes and does not fo
     if (kind === "capacity") fs.writeFileSync(file, Buffer.alloc(65537, 32));
     assert.throws(() => readHostModuleDeclarations(root), kind);
   }
-});
-test("fresh generated project copies real Node reader, TS authority and declaration; actual Node24 child import resolves without dependency writes", async (t) => {
-  const root = fixture(t),
-    put = (rel, value) => {
-      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
-      fs.writeFileSync(path.join(root, rel), value);
-    };
-  for (const [rel, content] of Object.entries({
-    "package.json": "{}",
-    "apps/mobile/package.json": '{"dependencies":{}}',
-    "apps/mobile/yarn.lock": "# lock",
-    "apps/mobile/src/placeholder.tsx": "export {};",
-    "apps/mobile/android/app/build.gradle": 'namespace "com.boilerplate"',
-    "apps/mobile/ios/Boilerplate.xcodeproj/project.pbxproj":
-      'PRODUCT_BUNDLE_IDENTIFIER = "old";',
-    "apps/harmony/package-lock.json": "{}",
-    "apps/harmony/harmony/AppScope/app.json5":
-      '{"bundleName":"com.playlet.foundation.harmony"}',
-  }))
-    put(rel, content);
-  const target = path.join(path.dirname(root), path.basename(root) + "-output");
-  t.after(() => fs.rmSync(target, { recursive: true, force: true }));
-  const generated = await generateProject({
-    source: root,
-    target,
-    name: "host-probe",
-    androidId: "com.probe.android",
-    iosId: "com.probe.ios",
-    harmonyId: "com.probe.harmony",
-    environment: "development",
-  });
-  for (const rel of [
-    "apps/mobile/host-modules.json",
-    "packages/tooling/host-module-declarations.mjs",
-    "packages/foundation-module-runtime/src/host-declarations.ts",
-  ])
-    assert.deepEqual(
-      fs.readFileSync(path.join(generated.directory, rel)),
-      fs.readFileSync(path.join(root, rel)),
-    );
-  const code = `import {readHostModuleDeclarations} from ${JSON.stringify(pathToFileURL(path.join(generated.directory, "packages/tooling/host-module-declarations.mjs")).href)};console.log(JSON.stringify(Object.keys(readHostModuleDeclarations().modules)));`;
-  const result = spawnSync(
-    process.execPath,
-    ["--input-type=module", "-e", code],
-    { encoding: "utf8" },
-  );
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), ["demo_a", "demo_b"]);
 });
