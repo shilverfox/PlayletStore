@@ -713,7 +713,7 @@ Root继续整合与验收；源码config/release fixture已恢复enabled:false�
 - [ ] 完整 v3 Session codec、真实 native key 生命周期和生产接线仍待开发；现有 Session loader/候选 validator 仍严格 v2，不能直接接受 schema3。
 - [x] Root 在 Android API34 ART 上用真实 AndroidKeyStore 不可导出 HMAC key 独立验证生产 helper：19 组编码/HMAC、35 组非法输入和 608 组比较篡改通过，精确自有 alias 与临时目录已清理。这是 shell UID2000 导入公开测试密钥的隔离探针，不能证明正式 App 密钥入主、普通 App UID、物理硬件或 API24。
 
-证据：[Root prepared 验收](../artifacts/p1-batch15b-prepared-commit-validation.json)、[准确候选提交](tasks/b15b-android-prepared-commit-primitive.md)、[iOS 准确提交](tasks/b15b-ios-prepared-commit.md)、[native crypto 冻结](../packages/foundation-native-debug/test-cases/candidate-commitment-native-source.json)、[持久化预算](tasks/session-v3-persistence-budget.md)。以上均为有限范围子任务验收，正式二进制及完整 C/H 能力状态不变。
+证据：[Root prepared 验收](../artifacts/p1-batch15b-prepared-commit-validation.json)、[准确候选提交](tasks/b15b-android-prepared-commit-primitive.md)、[iOS 准确提交](tasks/b15b-ios-prepared-commit.md)、native crypto 冻结快照（已归档，仅 Git 历史；路径 `packages/foundation-native-debug/test-cases/candidate-commitment-native-source.json`，删除前版本 `41f55b5`）、[持久化预算](tasks/session-v3-persistence-budget.md)。以上均为有限范围子任务验收，正式二进制及完整 C/H 能力状态不变。
 
 原生凭证子原语的新增实际证据：[Root 验收](../artifacts/p1-batch15b-native-candidate-validation.json)、[真实 Keystore 探针](../artifacts/p1-batch15b-android-candidate-keystore/report.json)。iOS 此片为实际 CommonCrypto 与模拟器 SDK 编译，不新增 Keychain 生命周期或正式 Host 验收声明。
 
