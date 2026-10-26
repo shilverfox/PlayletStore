@@ -7,10 +7,10 @@ import crypto from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { createArtifactManifest, validateArtifactManifest, canonicalJson, sha256 } from '../module-contracts/artifact-manifest.mjs';
-import { createReleaseService } from '../../services/release-api/service.mjs';
-import { signedArtifact } from '../../services/release-api/primitives.mjs';
-import { assertPlatformArtifactPaths } from '../module-contracts/platform-artifact-policy.mjs';
+import { createArtifactManifest, validateArtifactManifest, canonicalJson, sha256 } from '../../../packages/module-contracts/artifact-manifest.mjs';
+import { createReleaseService } from '../../../services/release-api/service.mjs';
+import { signedArtifact } from '../../../services/release-api/primitives.mjs';
+import { assertPlatformArtifactPaths } from '../../../packages/module-contracts/platform-artifact-policy.mjs';
 
 const fixtures = JSON.parse(await fs.readFile(new URL('./fixtures/artifacts.json', import.meta.url), 'utf8'));
 const vectors = [
@@ -25,7 +25,7 @@ const vectors = [
 const planDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'platform-native-path-'));
 let nativePath;
 try {
-  await fs.copyFile(new URL('../../apps/harmony/harmony/entry/src/main/ets/foundation/HarmonyReleasePlan.ets', import.meta.url), path.join(planDirectory, 'Plan.ts'));
+  await fs.copyFile(new URL('../../../apps/harmony/harmony/entry/src/main/ets/foundation/HarmonyReleasePlan.ets', import.meta.url), path.join(planDirectory, 'Plan.ts'));
   nativePath = (await import(pathToFileURL(path.join(planDirectory, 'Plan.ts')).href)).releasePath;
 } finally { await fs.rm(planDirectory, { recursive: true, force: true }); }
 for (const vector of vectors) test(`publication-policy/native-plan-pure-parity/${vector.id}`, () => {

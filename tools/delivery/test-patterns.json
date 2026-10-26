@@ -12,7 +12,7 @@
     "packages/foundation-connectivity/native-source.test.ts",
     "packages/foundation-connectivity/upgrade-regression.test.ts",
     "tools/registry/*.test.mjs",
-    "packages/foundation-protocol-vectors/*.test.mjs",
+    "tests/contracts/protocol-vectors/*.test.mjs",
     "packages/module-contracts/artifact-manifest.test.mjs",
     "packages/foundation-module-runtime/runtime.test.ts",
     "services/release-api/service.test.mjs",

@@ -156,6 +156,7 @@ export function sourceDigest(base = root) {
   for (const relative of [
     "packages",
     "tests/native/mobile-host",
+    "tests/contracts/protocol-vectors",
     "services",
     "modules",
     "ci",

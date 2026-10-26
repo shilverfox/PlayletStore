@@ -5,7 +5,7 @@
 在仓库根目录使用 Node 24：
 
 ```sh
-node --test packages/foundation-protocol-vectors/parity.test.mjs
+node --test tests/contracts/protocol-vectors/parity.test.mjs
 ```
 
 `fixtures/cases.json` 保存预期结果；`fixtures/artifacts.json` 保存六个合法的磁盘产物合同样例（各平台两个修复版本）、完整文件内容、真实 ECDSA P-256 签名及仅用于测试的公钥。样例通过现有 `createArtifactManifest` 生成，其入口是合法的微型 JS 文件，不是 Metro/Re.Pack 编译产物，不能作为 RN 执行证据。没有保留私钥。无需服务、网络外网、SDK 或设备，测试期间只启动 loopback HTTP，临时目录和服务在退出时释放。
@@ -26,7 +26,7 @@ SDK range 当前属于正式一致性目标：单个裸 exact 合法，多项裸
 `platform-publication.test.mjs` 单独覆盖平台发布预检（当前 55 项），执行方式：
 
 ```sh
-node --test packages/foundation-protocol-vectors/platform-publication.test.mjs
+node --test tests/contracts/protocol-vectors/platform-publication.test.mjs
 ```
 
 Harmony 新创建/发布/激活按其 native Plan ASCII/512/32 策略拒绝不支持物理路径，遍历全部 files 库存及 entry/federationManifest；Android/iOS Unicode 保留。历史只读/验签函数保持可读，不放宽 native 安全门禁。真实 HTTP 与 SQLite 测试含旧 draft/已发布目标、灰度 baseline 和 stop 绕过检查；并用实际 signer 转发计数验证被拒 draft 没有签名副作用。此测试不证明设备能执行、旧 candidate native 早诊断或全局回退已完成。

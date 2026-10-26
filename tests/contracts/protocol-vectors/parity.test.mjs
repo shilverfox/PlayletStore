@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
-import { canonicalJson, sha256, validateArtifactDirectory, validateArtifactPath, satisfiesSdkRange } from '../module-contracts/artifact-manifest.mjs';
-import { ModuleInstaller, moduleNamespace, canonicalJson as runtimeCanonical, safePath } from '../foundation-module-runtime/src/index.ts';
-import { NodeModuleStorage, NodeDownloader, nodeManifestValidator, nodeSignatureVerifier } from '../foundation-module-runtime/src/node.ts';
-import { createPortableManifestValidator, satisfiesPortableRange } from '../foundation-module-runtime/src/portable-validator.ts';
+import { canonicalJson, sha256, validateArtifactDirectory, validateArtifactPath, satisfiesSdkRange } from '../../../packages/module-contracts/artifact-manifest.mjs';
+import { ModuleInstaller, moduleNamespace, canonicalJson as runtimeCanonical, safePath } from '../../../packages/foundation-module-runtime/src/index.ts';
+import { NodeModuleStorage, NodeDownloader, nodeManifestValidator, nodeSignatureVerifier } from '../../../packages/foundation-module-runtime/src/node.ts';
+import { createPortableManifestValidator, satisfiesPortableRange } from '../../../packages/foundation-module-runtime/src/portable-validator.ts';
 
 const fixtures = JSON.parse(await readFile(new URL('./fixtures/artifacts.json', import.meta.url), 'utf8'));
 const cases = JSON.parse(await readFile(new URL('./fixtures/cases.json', import.meta.url), 'utf8'));
@@ -19,7 +19,7 @@ const signal = () => new AbortController().signal;
 
 // Execute the exact existing pure .ets source. This is host JS semantics after
 // Node's TS erasure, NOT ArkTS compilation or a Harmony native bridge test.
-const harmonySource = new URL('../../apps/harmony/harmony/entry/src/main/ets/foundation/HarmonyReleasePlan.ets', import.meta.url);
+const harmonySource = new URL('../../../apps/harmony/harmony/entry/src/main/ets/foundation/HarmonyReleasePlan.ets', import.meta.url);
 const temporary = await mkdtemp(path.join(tmpdir(), 'protocol-harmony-plan-'));
 let harmony;
 try {
