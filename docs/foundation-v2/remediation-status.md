@@ -10,7 +10,7 @@
 - [x] 固定 Node 24.19.0／npm 11.12.1，已安装至持久工具链目录；[测试 SDK](../../releases/README.md)及 SHA 纳入 Git，未部署远端包源。
 - [x] [宿主边界与退出条件](native-host-retirement.md)按真实职责登记，移除两个无引用转发头；仍由宿主持有的 DeepLink/Inbox 等实现没有冒称已独立库化。
 - [x] [41 包 BOM](BOM.md)记录精确 npm／Gradle／Pod／OHPM 组合，公开包检查拒绝漂移；不要求接入方手动猜版本配对。
-- [x] JS/TS/Python 工具、原生长行源加入格式门禁；格式变化通过语言结构证明，旧源码保留测试维持精确迁移白名单及语义负例。未改写旧 SDK 为新源码构建。本次维护回归 1226 项全部通过、零失败和跳过；两个新源码仓库外消费者分别通过 266 项行为检查，留存工具 8 项通过。详见[维护验证](../../artifacts/foundation-v2/maintenance-20261026/verification.json)。
+- [x] JS/TS/Python 工具、原生长行源加入格式门禁；格式变化通过语言结构证明，旧源码保留测试维持精确迁移白名单及语义负例。未改写旧 SDK 为新源码构建。此前维护回归在开启原生 opt-in、具备 JDK17／Kotlin、Android SDK、Xcode 和真实 HTTP HAR 时 1226 项全通过；默认环境记录为 1180 通过、46 项原生 opt-in 跳过、0 失败。默认结果于 2026-10-26 复核，见[复现入口](testing-report.md#复现入口)；两个新源码仓库外消费者分别通过 266 项行为检查，留存工具 8 项通过。详见[维护验证](../../artifacts/foundation-v2/maintenance-20261026/verification.json)。
 
 ## 十项状态
 
@@ -44,7 +44,7 @@
 
 ## 当前测试与仍需验证
 
-- [x] RC3 41 包、644 个发布成员核验；统一回归 1209 项通过。独立 npm 消费者完成 191 项行为、22 项 UI 与公开声明检查。
+- [x] RC3 41 包、644 个发布成员核验；统一回归在开启原生 opt-in 并具备相应工具链及 HTTP HAR 时 1209 项通过。独立 npm 消费者完成 191 项行为、22 项 UI 与公开声明检查。
 - [x] Harmony 去除 14 个 wrapper 后，38 个原始测试文件、520 项通过；独立 inventory 守卫 15 项通过。移动双端原生端口、renderer 与统一回归存在重叠，组间不求和。
 - [x] 三端独立测试薄壳完成限定范围的首次／冷启；移动双端另补 authenticated 跨进程恢复。实际 RN／系统密钥与测试认证 fixture 的边界见测试报告，不当作真实业务认证。
 - [x] 主工程 Production 构建和公开依赖图已有证据；没有以 unsigned／Simulator 产物声称正式分发已验收。

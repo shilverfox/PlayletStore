@@ -8,7 +8,7 @@
 
 本轮测试后的候选采用 CLI `.9`、NativeBoot／BootJS／NativeHTTP／NativeNetworkJS `.1`、NativeImage `.2`、ImageJS `.1`、SessionJS `.2`、NativeSession `.1`；Security SDK／原生库为 `.3`，其余精确坐标以 `foundation.packages.json` 为准。生成器支持 `--base foundation` 的原生会话基座；完整说明见[生成器 README](../../tools/native-consumer/README.md)。
 
-全量回归 1209 项通过，41 个最终候选归档的 644 个成员与当前公开发布文件一致；原生端口与系统运行分开验收。历史封存验收保留原范围，长期包源及远端 runner 暂不部署。
+冻结 RC3 在开启原生 opt-in、具备相应原生工具链及 HTTP HAR 时完成 1209 项回归；默认回归与原生 opt-in 的执行前提见[复现入口](testing-report.md#复现入口)。41 个最终候选归档的 644 个成员与当前公开发布文件一致；原生端口与系统运行分开验收。历史封存验收保留原范围，长期包源及远端 runner 暂不部署。
 
 - [本轮实现交付清单](implementation-delivery.md)
 - [测试结果与复现](testing-report.md)：当前包版本、回归范围、原生端口与系统运行证据、已修复问题及剩余边界。

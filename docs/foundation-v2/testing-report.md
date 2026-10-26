@@ -50,6 +50,16 @@ Android 的 PID 为 2000／2214，installation 为同一个 `b905c072-...`，与
 
 ## 复现入口
 
+以下区分维护基线的执行环境，不能将原生 opt-in 记录写成默认命令结果：
+
+| 执行环境                                                             | tests | pass | skipped | fail | 来源与限制                                                                                                                                    |
+| -------------------------------------------------------------------- | ----: | ---: | ------: | ---: | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 默认命令，允许本机回环网络，原生开关关闭                             |  1226 | 1180 |      46 |    0 | 2026-10-26 正常环境复核结果；46 项为 AppStore、Session、Boot、fresh-policy、ModuleStorage、HTTP HAR 等原生 opt-in。                      |
+| 原生开关开启，JDK17／Kotlin、Android SDK、Xcode 与真实 HTTP HAR 齐备 |  1226 | 1226 |       0 |    0 | 2026-10-26 维护记录；与默认命令结果分开记录。                                                                           |
+
+
+默认命令：`tools/with-node24.sh npm run -s delivery:test`。
+
 需要 Node 24、锁定 npm 依赖及 [项目原生缓存约定](../../CLAUDE.md)。基础回归入口：
 
 ```sh
@@ -60,7 +70,7 @@ npm run delivery:format
 npm run delivery:test:ci
 ```
 
-`tools/delivery/test-patterns.json` 为本地和 Jenkins 共用的唯一回归清单；重复匹配去重，目录越界、符号链接或空匹配立即失败。默认无原生工具链环境会明确跳过 opt-in；本次零跳过运行使用以下开关，并提供已编译 HTTP HAR：
+`tools/delivery/test-patterns.json` 为本地和 Jenkins 共用的唯一回归清单；重复匹配去重，目录越界、符号链接或空匹配立即失败。默认无原生工具链环境会明确跳过 opt-in；上述历史零跳过运行使用以下开关，并提供已编译 HTTP HAR：
 
 ```sh
 FOUNDATION_APP_STORE_ANDROID_TESTS=1 \
