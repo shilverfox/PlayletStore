@@ -13,11 +13,11 @@ import { spawn } from "node:child_process";
 import { request as httpRequest } from "node:http";
 import { createAppUpgradeService } from "./service.mjs";
 import { createConfigService } from "../config-api/service.mjs";
-import { createAppUpgradeClient } from "../../packages/foundation-app-upgrade/src/index.ts";
-import { createUpgradeTransport } from "../../packages/foundation-app-upgrade/src/transport.ts";
-import { canonical } from "../../packages/foundation-config/src/schema.ts";
-import { upgradeDeclaration } from "../../packages/foundation-app-upgrade/src/schema.ts";
-import { createNativeConfigStore } from "../../packages/foundation-config/src/native-storage.ts";
+import { createAppUpgradeClient } from "@foundation/app-upgrade";
+import { createUpgradeTransport } from "@foundation/app-upgrade/transport";
+import { canonical } from "@foundation/config/schema";
+import { upgradeDeclaration } from "@foundation/app-upgrade/schema";
+import { createNativeConfigStore } from "@foundation/config/native-storage";
 import { TestFiles } from "../../packages/foundation-config/test-files.mjs";
 const BOOT = "b".repeat(48),
   runtimeId = "ios:sha256:" + "a".repeat(64),

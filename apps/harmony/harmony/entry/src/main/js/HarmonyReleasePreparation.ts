@@ -1,24 +1,24 @@
 import {
   canonicalJson,
   type HostCompatibility,
-} from "../../../../../../../packages/foundation-module-runtime/src/index.ts";
+} from "@foundation/module-runtime";
 import {
   NativeModuleStorage,
   type NativeModuleFileBinding,
-} from "../../../../../../../packages/foundation-module-runtime/src/native-storage.ts";
-import { createPortableManifestValidator } from "../../../../../../../packages/foundation-module-runtime/src/portable-validator.ts";
+} from "@foundation/module-runtime/native-storage";
+import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
 import {
   ReleaseRuntime,
   createReleaseValidator,
   type ComboStorage,
-} from "../../../../../../../packages/foundation-release-runtime/src/index.ts";
-import { NativeComboStorage } from "../../../../../../../packages/foundation-release-runtime/src/native-storage.ts";
-import { createNativeReleaseInstaller } from "../../../../../../../packages/foundation-release-runtime/src/native-installer.ts";
+} from "@foundation/release-runtime";
+import { NativeComboStorage } from "@foundation/release-runtime/native-storage";
+import { createNativeReleaseInstaller } from "@foundation/release-runtime/native-installer";
 import {
   createNativeNetworkTransport,
   type NativeNetworkBinding,
-} from "../../../../../../../packages/foundation-native-network/src/index.ts";
-import type { NativeDownloadBinding } from "../../../../../../../packages/foundation-native-network/src/download.ts";
+} from "@foundation/native-network";
+import type { NativeDownloadBinding } from "@foundation/native-network";
 import {
   createNativeDigest,
   createNativeIntegrity,
@@ -26,7 +26,7 @@ import {
   createSecureStore,
   type NativeSecurityBinding,
   type NativeIntegrityBinding,
-} from "../../../../../../../packages/foundation-security/src/index.ts";
+} from "@foundation/security";
 import {
   parseHarmonyReleasePolicy,
   PreparationError,

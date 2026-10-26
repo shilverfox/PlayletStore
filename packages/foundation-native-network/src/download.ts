@@ -1,4 +1,4 @@
-import { NetworkError } from "../../foundation-network/src/index.ts";
+import { NetworkError } from "@foundation/network";
 import type { NetworkOwner } from "./index.ts";
 export type NativeDownloadRequest = Readonly<{
   protocolVersion: 1;

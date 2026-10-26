@@ -1,0 +1,7 @@
+{
+  module: {
+    name: "foundation_native_app_store",
+    type: "har",
+    deviceTypes: ["default"],
+  },
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import { createPublicKey, verify } from "node:crypto";
-import { canonical } from "../foundation-config/src/schema.ts";
+import { canonical } from "@foundation/config/schema";
 import assert from "node:assert/strict";
 import {
   mkdtemp,

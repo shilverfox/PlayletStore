@@ -1,72 +1,104 @@
-# @foundation/app-upgrade · B12/C30
+# @foundation/app-upgrade
 
-独立可信宿主升级策略与React引导，复用现有ConfigClient P256/scope/TTL/revision/integrity/secure floor；对模块加载只提供可接线的准入与有界任务合同，没有修改正式Host或提供原生商店实现。
+可信宿主升级策略、模块准入、原生发行渠道适配与 React Native 引导。完整升级能力依赖宿主注入真实身份、签名验证、安全存储、网络和原生发行目录；安装此 JS 包不会自动赋予打开发行渠道、下载、安装或升级完成确认能力。
 
-## 生产接口
+<!-- foundation-current-packages:start -->
 
-`createAppUpgradeClient(options)`：现有ConfigOptions的scope/trustedKeyIds/digest/verifier/integrity/store/transport/now/timeout/signal，加编译catalog、`expectedHostAppId`、真实NativeAppInfo的host `{appId,platform,hostVersion,buildId}`及可选openAppStore/deferMs/openTimeoutMs/entryTimeoutMs。固定声明由包生成，不能从服务动态学习允许字段。
-
-逻辑scope.appId与真实package/bundle ID可能不同；expectedHostAppId必须宿主编译值，不能从远端补全。hostVersion接收合法1/1.0/1.0.0规范化，buildId接收规范十进制安全整数字符串。非数字build/版本标签/错误AppInfo必须由host稳定失败UI+恢复入口兜底，不降级忽略build。
-
-持久scopeKey为SHA256(canonical `{domain:'foundation-app-upgrade-v1',scope,declarationSha256}`)，与C29即使相同scope/声明也不同；服务signed declaration digest保持普通SHA256不改P256协议。生产store可复用NativeConfigStore实现，但必须独立adapter实例，以及 **app-upgrade-enrollment-v1/app-upgrade-watermark-v1** 安全provider namespace，key仍绑定完整scopeKey+AppInfo.installationId；不要复用或清除C29的secure记录。ConfigIntegrity同样使用升级隔离namespace，逐次验旧seal与原签名。memory/test HMAC不算原生安全持久证据。
-
-接口返回：`scopeKey/snapshot/subscribe/refresh/recoverTrusted/canEnterModules/runModuleEntry/open/cancelOpening/defer/dismiss/dispose`。
-
-| 状态        | 模块准入与界面                                                                   |
-| ----------- | -------------------------------------------------------------------------------- |
-| current     | 当前真实host版本与build均满足建议；准入                                          |
-| optional    | 满足最低但任一建议较新；准入，建议可延期/本次取消                                |
-| mandatory   | 任一最低版本/build未满足；业务入口阻断，不能通过取消/延期放行                    |
-| unavailable | 无可信策略、签名/声明/作用域/乱序/TTL/存储异常；业务阻断，重试与内置恢复保持可达 |
-| disposed    | scope/owner结束；取消owned工作，不可复活                                         |
-
-离线且未过期的最后可信cache仍逐次P256+seal+floor复验，minimum继续阻断；过期/缺坏文件/合法旧文件replay仍阻断，不从默认值恢复下载。`recoverTrusted()`只显式联网复验配置，沿用secure floor-first CAS合同，低revision/缺enrollment或floor绝不重建。服务旧备份不能解除mandatory。恢复为**更高有效revision**且明确降低最低版本是合法新政策，不回退持久revision。
-
-推荐延期默认1小时（1ms—24h），只在当前客户端会话/同revision有效；取消本次提醒同样会话内保持，较高revision重新展示。没有自动系统弹窗、没有持久化无签名“已升级/已兼容”标志；冷启动新会话可再次建议，不承诺跨重启的用户偏好保存。页面只是受控inline引导，host应复用唯一owner/client，不能每个render创建新client。
-
-`runModuleEntry(work,signal?)`在调用及物理派发前/后同步检查完整信任状态，单次派发无自动bundle retry；expiry/新revision/dispose中止signal并拒绝迟到结果。默认15s（1..60s），最多8个未物理settle的任务，逻辑timeout不能腾出物理quota。资源与实际SDK票据取消仍由host负责；本函数不能撤销已执行的顶层JS/已healthy ticket，也不是实际React mount gate。
-
-## HTTP 与打开能力
-
-`createUpgradeTransport({endpoint,credentialProvider,request,allowLoopbackHttp?})`使用固定编译HTTPS endpoint，internal明确选项才允许loopback HTTP。每次请求注入当前有限TTL安全credential；scope决定路径，bearer只在header，不返回/UI/log/URI。request注入现有跨端network adapter，数据仍由ConfigClient验P256。API命名路径参照 [自部署服务](../../services/app-upgrade-api/README.md)。
-
-`createNativeAppStoreOpener(binding?,compiledCatalog)`：缺方法返回undefined，controller显示`upgrade-native-unsupported`，没有普通Linking隐式降级。冻结native请求：
-
-```ts
-binding.openAppStore({
-  protocolVersion: 1,
-  appId,
-  binaryAppId,
-  environment,
-  platform,
-  channel,
-  targetId,
-  uri, // 全部来自精确匹配编译catalog
-}); // => {schemaVersion:1,opened:true,platform,channel,targetId}
-```
-
-原生必须再对自身platform/package与编译allowlist逐字段比对，使用对应OS打开发行渠道接口，OS实际接受请求才ack；拒绝/unsupported稳定码。`opened:true`只表示OS接受请求，不证明页面可达、下载完成、已安装、host满足最低版本。controller不会因此重新开启禁止的模块。默认打开10s（1..60s）、最多1物理操作；取消不能撤销已发生OS副作用，但迟到ack不能显示成功或改变准入。失败允许用户重试/recovery；raw native/provider错误被脱敏。
-
-`<UpgradeGuide client={client} onRecovery={hostBuiltInRecovery}/>`使用稳定external-store snapshot，真实按钮处理打开/取消/延期/检查，显示稳定错误，不自动打开或自动下载。mandatory无取消政策按钮，打开能力缺失有明确文案；所有阻断状态保留内置恢复按钮。Guide不是宿主升级事务负责人，不markHealthy。
-
-渠道原始文档核验2026-10-14：[Android官方Google Play](https://developer.android.com/distribute/marketing-tools/linking-to-google-play.html)确认HTTPS listing及指定Play package；[Apple QA1629](https://developer.apple.com/library/archive/qa/qa1629/_index.html)确认UIApplication/SKStoreProductViewController与官方HTTPS listing。当前public allowlist只采用这些精确格式，iOS storeID与bundle对应关系由可信发行配置明确维护。Harmony官方store-productview页面本轮正文不可读，公开scheme没有加入；内部静态HTTPS可登记，仍等待实际原生能力/设备渠道验收。
-
-## Root 接线任务
-
-1. 宿主完整scope/session owner创建唯一upgrade client，真实AppInfo不可用时先安全阻断；独立NativeSecurity namespace+NativeConfigStore，不污染C29 floor。dispose旧账户/环境owner，新scope再初始化。
-2. Release/static/debug/installation入口在metadata/bundle fetch前检查upgrade准入，组合A+B整体阻断，不能下载失败后无限重试。加载中subscribe禁止新入口并取消owned下载/安装票据；每次异步setState、真实render/onReady/healthy仍与已有module-policy gate及票据负责人同步复核。
-3. running policy变化需要真实unmount、owned resource cleanup与fresh realm指引；不能声称已经卸载顶层JS。host-recovery及安全页不走业务module gate，错误/离线也可达。
-4. 注册真正A/I/H native openAppStore allowlist/能力，验证OS拒绝与缺失商店、目标正确与错误渠道、取消、offline、外链失败后仍closed、真实升级后二次AppInfo检查。当前包与模拟Host测试均不算设备已打开。
-
-## 验证
+当前坐标：`@foundation/app-upgrade@0.1.0-next.0`。精确依赖 `@foundation/config@0.1.0-next.0`，共用其唯一的 scope、规范编码和声明校验实现，不在此包复制配置校验器。
 
 ```sh
-NODE24 --test packages/foundation-app-upgrade/upgrade.test.ts services/app-upgrade-api/service.test.mjs
-NODE24 apps/mobile/node_modules/jest/bin/jest.js --config packages/foundation-app-upgrade/jest.config.cjs --runInBand --silent
-NODE24 apps/mobile/node_modules/typescript/bin/tsc -p packages/foundation-app-upgrade/tsconfig.tests.json
-NODE24 apps/mobile/node_modules/typescript/bin/tsc -p packages/foundation-app-upgrade/tsconfig.react.json
-# cwd packages/foundation-app-upgrade
-NODE24 ../../apps/mobile/node_modules/eslint/bin/eslint.js src
+npm install @foundation/app-upgrade@0.1.0-next.0
+# 使用 React Native 引导时，由应用提供这一已验证组合
+npm install react@19.2.3 react-native@0.84.0
+# 使用已交付原生适配器时，还需按平台指南集成原生库
+npm install @foundation/native-app-store@0.1.0-next.0
 ```
 
-NODE24为 `/Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node`。23 Node（15共享，8服务/主机FS）+4 React caller通过，严格TS/typechecked ESLint/React hooks与Prettier检查。主机TestFiles是真实FS/POSIX flock，但secure provider是独立测试HMAC；不冒称NativeSecurity/设备高水位。B12来源未接Host/native/主verifier，B11APK/App不包含本实现。
+React `19.2.3`、React Native `0.84.0 || 0.84.1` 和 NativeAppStore `0.1.0-next.0` 是可选 peer。控制器和 schema 根入口不会加载 React Native；只有 `UpgradeGuide` 入口使用 React/RN。Harmony 应用按其已验证的 RN0.84.1/RNOH 工具链接入，不能仅凭 peer 版本范围宣称系统兼容。
+
+<!-- foundation-current-packages:end -->
+
+## 公开入口
+
+| 入口                                   | 内容                                                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@foundation/app-upgrade`              | `createAppUpgradeClient`、`createUpgradeController`、状态/控制器类型、`UpgradeError`、catalog 与升级声明 |
+| `@foundation/app-upgrade/schema`       | 版本/build、可信目录与升级策略校验、策略 feature 编解码及类型                                            |
+| `@foundation/app-upgrade/native`       | `createNativeAppStoreOpener` 与被注入的 `NativeAppStoreBinding` 类型                                     |
+| `@foundation/app-upgrade/transport`    | 凭证注入、固定 endpoint 与升级 HTTP transport                                                            |
+| `@foundation/app-upgrade/UpgradeGuide` | 受控内联 `UpgradeGuide` 组件                                                                             |
+
+以上入口均交付编译 ESM 与声明。发布包只包含十个 `dist` 文件及使用文档，不包含测试、源码副本、宿主工程或签名凭据。未列出的源码深路径不是公开契约。
+
+## 创建可信升级客户端
+
+`createAppUpgradeClient(options)` 接收 ConfigOptions 的 `scope/trustedKeyIds/digest/verifier/integrity/store/transport/now/timeoutMs/signal`，以及编译 catalog、`expectedHostAppId`、真实 NativeAppInfo 的 host `{appId,platform,hostVersion,buildId}`，可选的 `openAppStore/deferMs/openTimeoutMs/entryTimeoutMs`。固定声明由包生成，不能从服务动态学习允许字段。
+
+```ts
+import { createAppUpgradeClient } from "@foundation/app-upgrade";
+import { createNativeAppStoreOpener } from "@foundation/app-upgrade/native";
+import { UpgradeGuide } from "@foundation/app-upgrade/UpgradeGuide";
+
+// compiledCatalog / host / expectedHostAppId 由可信原生与编译配置确定。
+// trustedConfigOptions 包含真实签名验证、持久安全底座和 transport 注入。
+const openAppStore = createNativeAppStoreOpener(
+  nativeAppStoreBinding,
+  compiledCatalog,
+);
+const client = await createAppUpgradeClient({
+  ...trustedConfigOptions,
+  catalog: compiledCatalog,
+  expectedHostAppId,
+  host,
+  ...(openAppStore ? { openAppStore } : {}),
+});
+// UI owner 复用唯一 client；退出 owner 时调用 client.dispose()。
+// <UpgradeGuide client={client} onRecovery={hostBuiltInRecovery} />
+```
+
+示例中的宿主注入值不是默认实现。`createUpgradeController` 接收 `TrustedSource`，适用于已有可信 Config 客户端的宿主组合；普通未验证 JSON 不能作为生产可信源。客户端提供 `scopeKey/snapshot/subscribe/refresh/recoverTrusted/canEnterModules/runModuleEntry/open/cancelOpening/defer/dismiss/dispose`。
+
+逻辑 `scope.appId` 与实际 package/bundle ID 可以不同。`expectedHostAppId` 必须是宿主编译值，不能从远端补全。`hostVersion` 接收合法的 `1`／`1.0`／`1.0.0` 并规范化；`buildId` 必须是规范十进制安全整数字符串。身份或版本信息不可用时由宿主显示稳定失败 UI 与内置恢复入口，不能忽略 build 后继续业务。
+
+持久 `scopeKey` 是 SHA256(canonical `{domain:'foundation-app-upgrade-v1',scope,declarationSha256}`)，与普通 Config 的 `foundation-config-v1` 域隔离；签名声明 digest 与 P256 协议保持不变。复用 Config 安全存储适配器时必须使用独立实例及升级专属 `app-upgrade-enrollment-v1`／`app-upgrade-watermark-v1` provider namespace，记录仍绑定完整 scopeKey 与安装身份。升级 integrity seal 同样隔离 namespace；不要复用或清除普通 Config 的安全记录。测试 HMAC 或内存存储不构成原生持久安全验收。
+
+## 准入、取消与恢复
+
+| 状态          | 准入与引导                                                     |
+| ------------- | -------------------------------------------------------------- |
+| `current`     | 当前宿主满足最低与建议版本/build，允许模块准入                 |
+| `optional`    | 满足最低要求，允许准入；可以延期或仅本会话隐藏提醒             |
+| `mandatory`   | 低于最低版本或 build，阻断模块准入；不能取消强制策略           |
+| `unavailable` | 策略缺失、失效、存储错误或信任验证失败，阻断准入并保留恢复入口 |
+| `disposed`    | owner 已结束，阻断准入并取消逻辑等待                           |
+
+同 revision 的策略变化、revision 回退、scope 或发行目标不匹配不能放宽准入。推荐延期默认一小时，范围 1ms～24h，只在当前客户端会话与当前 revision 有效；较高 revision 重新展示。没有持久化的未签名“已升级”标记。
+
+`runModuleEntry(work, signal?)` 在派发前后检查完整信任状态，最多八个尚未物理 settle 的任务，默认超时 15 秒（1～60 秒）。expiry、新 revision 或 dispose 会中止 signal 并拒绝迟到结果；逻辑超时不提前释放物理 quota。宿主仍负责实际下载票据、资源、render/onReady/healthy 同步复核，以及运行中政策变化后的真实 unmount。该函数不能撤销已执行的顶层 JS，也不是完整 React mount gate。
+
+`dispose`、`cancelOpening`、延期或 revision 变化可以结束逻辑等待，但不能撤回已经发生的 OS 副作用。宿主必须按账户／环境／会话 owner 结束旧客户端，再创建新 owner；异步 setState、业务模块健康确认与已有模块策略门禁仍由宿主把关。恢复、安全页面应独立于业务模块门禁，离线或策略失败时也可达。
+
+## 网络与原生发行渠道
+
+`createUpgradeTransport` 只接受固定 HTTPS endpoint；明确的内部选项才允许 loopback HTTP。凭证必须符合约束并在每次请求时获取，Bearer 仅出现在 header，不放入 URI、返回值、UI 或日志。transport 的响应仍须由 Config 客户端校验签名与完整策略；网络层不成为可信策略源。
+
+`createNativeAppStoreOpener(binding?, compiledCatalog)` 精确固定已批准目标和完整 receipt。缺桥返回 undefined，控制器进入明确的 unsupported 提示，没有 `Linking` 隐式回退。宿主还必须原生集成 `@foundation/native-app-store` 并初始化同一份批准目录；JS catalog 不能提升默认原生空目录的权限。
+
+原生请求包含 `protocolVersion:1/appId/binaryAppId/environment/platform/channel/targetId/uri`；成功 receipt 必须精确包含 `schemaVersion:1/opened:true/platform/channel/targetId`。`opened:true` 仅表示 OS 接受打开请求，不代表网络可达、完成安装或宿主已满足最低版本。打开默认超时十秒（1～60秒），同时只允许一个未物理 settle 的打开操作；迟到 ack 不得显示为成功或重新放行业务。
+
+NativeAppStore 当前默认空目录在 Android 返回 `E_UNAVAILABLE`、iOS/Harmony 返回 `E_UNSUPPORTED`。适配器仅将明确的 `E_UNSUPPORTED` 映射为 `upgrade-native-unsupported`，其余原生异常脱敏为 `upgrade-opening-failed`，保留现有跨端差异。可信目录中的内部测试 URL 或构建成功不能算真实市场验收；公开发行渠道和实际版本升级仍需各平台独立验证。
+
+## React Native 引导
+
+`UpgradeGuide` 使用稳定 external-store snapshot，提供打开、取消逻辑等待、延期、重试和内置恢复按钮。mandatory 不显示取消策略按钮；打开能力缺失有明确文案。组件不自动外跳、不下载、不 markHealthy；`onRecovery` 由宿主提供。保留唯一 client，不能每次 render 都创建新的安全 owner。
+
+## 开发验证
+
+```sh
+node --test packages/foundation-app-upgrade/upgrade.test.ts
+node apps/mobile/node_modules/jest/bin/jest.js --config packages/foundation-app-upgrade/jest.config.cjs --runInBand
+node apps/mobile/node_modules/typescript/bin/tsc -p packages/foundation-app-upgrade/tsconfig.tests.json
+node apps/mobile/node_modules/typescript/bin/tsc -p packages/foundation-app-upgrade/tsconfig.react.json
+```
+
+使用 Node24，先通过工作区安装和交付构建得到精确依赖 Config 的公开入口。Node 回归与 renderer 使用显式测试端口，不能替代原生签名/持久化、实际 OS 发行渠道、干净 runner 或真实安装升级验证。

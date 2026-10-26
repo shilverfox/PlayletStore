@@ -1,0 +1,533 @@
+// android/src/main/java/org/foundation/files/FilesHostConfiguration.kt
+package org.foundation.files
+
+/** Trusted native host configuration. JS cannot enable namespace cleanup.
+ * Default consumers retain all file/installer/lock operations, with debug cleanup denied.
+ * The value is fixed for this package/module instance; no global configuration setter.
+ */
+class FilesHostConfiguration @JvmOverloads constructor(
+  val allowDebugNamespaceCleanup: Boolean = false,
+)
+
+// android/src/main/java/org/foundation/files/FoundationFilesModule.kt
+package org.foundation.files
+
+import org.foundation.storage.*
+
+import android.util.Base64
+import com.facebook.react.bridge.*
+import com.facebook.react.ReactPackage
+import com.facebook.react.uimanager.ViewManager
+import java.io.File
+import java.util.concurrent.Executors
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import android.system.Os
+import android.system.OsConstants
+import java.util.UUID
+import java.io.RandomAccessFile
+import java.nio.channels.FileLock
+import java.nio.channels.OverlappingFileLockException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+class FoundationFilesModule @JvmOverloads constructor(context: ReactApplicationContext, private val configuration: FilesHostConfiguration = FilesHostConfiguration()) : ReactContextBaseJavaModule(context) {
+  private val queue = Executors.newSingleThreadExecutor()
+  private val lockQueue = Executors.newFixedThreadPool(4)
+  private class HeldLock(val file: RandomAccessFile, val lock: FileLock)
+  private val locks = ConcurrentHashMap<String, HeldLock>()
+  private val closed = AtomicBoolean(false)
+  private val root = File(context.filesDir, "foundation").apply { mkdirs() }
+  override fun getName() = "FoundationFiles"
+  private fun target(path: String): File {
+    require(!FoundationCommitAndroidFiles.isSymbolicLink(root)) { "Symlink root forbidden" }
+    require(path.isNotEmpty() && path.split('/').all { it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]*")) && it != "." && it != ".." }) { "Invalid path" }
+    var node = root
+    path.split('/').forEach { part -> node = File(node, part); require(!FoundationCommitAndroidFiles.isSymbolicLink(node)) { "Symlink forbidden" } }
+    require(node.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Outside root" }
+    return node
+  }
+  private fun perform(promise: Promise, work: () -> Any?) {
+    try { queue.execute { try { promise.resolve(work()) } catch (error: Exception) { promise.reject("file", error.message, error) } } }
+    catch (error: Exception) { promise.reject("file", error.message, error) }
+  }
+  @ReactMethod fun writeBase64(path: String, value: String, promise: Promise) = perform(promise) {
+    require(value.length <= 1398104) { "Small-file limit" }
+    val bytes = Base64.decode(value, Base64.NO_WRAP); require(bytes.size <= 1048576) { "Small-file limit" }
+    val file = target(path); file.parentFile?.mkdirs(); target(path)
+    require(file.createNewFile()) { "File already exists" }
+    try { file.outputStream().use { stream -> stream.write(bytes); stream.flush() } } catch(error: Exception) { file.delete(); throw error }
+    null
+  }
+  @ReactMethod fun readBase64(path: String, promise: Promise) = perform(promise) {
+    val file = target(path); require(file.isFile && file.length() <= 1048576) { "Missing or oversized file" }
+    Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+  }
+  @ReactMethod fun remove(path: String, promise: Promise) = perform(promise) {
+    val file = target(path); require(!file.isDirectory) { "Directory removal forbidden" }; if(file.exists()) require(file.delete()) { "Remove failed" }; null
+  }
+  @ReactMethod fun commit(temp: String, destination: String, promise: Promise) = perform(promise) {
+    val from = target(temp); val to = target(destination); to.parentFile?.mkdirs(); target(destination)
+    FoundationCommitAndroidFiles.replace(from, to); null
+  }
+  @ReactMethod fun freeBytes(promise: Promise) = perform(promise) { root.usableSpace.toDouble() }
+  private fun syncDirectory(directory: File) {
+    require(directory.isDirectory) { "Expected directory" }
+    val descriptor = Os.open(directory.path, OsConstants.O_RDONLY, 0)
+    try { Os.fsync(descriptor) } finally { Os.close(descriptor) }
+  }
+  @ReactMethod fun mkdir(path: String, promise: Promise) = perform(promise) {
+    require(path.startsWith("staging/")) { "Only staging directories can be created" }
+    val file = target(path); file.parentFile?.mkdirs(); target(path)
+    require(file.mkdir()) { "Directory already exists or creation failed" }; null
+  }
+  @ReactMethod fun readText(path: String, promise: Promise) = perform(promise) {
+    val file = target(path)
+    if (!file.exists()) null else {
+      require(file.isFile && file.length() <= 1048576) { "Missing or oversized text" }
+      Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(file.readBytes())).toString()
+    }
+  }
+  @ReactMethod fun fileUrl(path: String, promise: Promise) = perform(promise) {
+    require(path.startsWith("installed/")) { "Only installed files can execute" }
+    val file = target(path); require(file.isFile) { "Missing installed file" }; android.net.Uri.fromFile(file).toString()
+  }
+  @ReactMethod fun writeTextAtomic(path: String, text: String, promise: Promise) = perform(promise) {
+    require(path.startsWith("pointers/") || path.startsWith("staging/") || path.matches(Regex("journals/[A-Za-z0-9][A-Za-z0-9._-]*\\.json")) || (path.startsWith("installed/") && path.endsWith("/signed-artifact.json"))) { "Text write outside installation metadata" }
+    val bytes = text.toByteArray(Charsets.UTF_8); require(bytes.size <= 1048576) { "Text limit" }
+    val to = target(path); to.parentFile?.mkdirs(); target(path)
+    val tempPath = path + "." + UUID.randomUUID().toString() + ".tmp"
+    val temp = target(tempPath); require(temp.createNewFile()) { "Temporary file conflict" }
+    try {
+      FileOutputStream(temp).use { stream -> stream.write(bytes); stream.fd.sync() }
+      FoundationCommitAndroidFiles.replace(temp, to)
+      syncDirectory(to.parentFile!!)
+    } finally { temp.delete() }; null
+  }
+  @ReactMethod fun moveDirectory(source: String, destination: String, promise: Promise) = perform(promise) {
+    require((source.startsWith("staging/") && destination.startsWith("installed/")) || (source.startsWith("installed/") && destination.startsWith("quarantine/")) || (source.startsWith("quarantine/") && destination.startsWith("installed/"))) { "Invalid installation move" }
+    val from = target(source); val to = target(destination)
+    require(from.isDirectory && !to.exists()) { "Missing stage or immutable destination exists" }
+    to.parentFile?.mkdirs(); target(destination)
+    FoundationFileTransactions.moveNoReplace(from.absolutePath, to.absolutePath)
+    syncDirectory(to.parentFile!!); syncDirectory(from.parentFile!!); null
+  }
+  @ReactMethod fun removeTree(path: String, promise: Promise) = perform(promise) {
+    require(((path.startsWith("staging/") || path.startsWith("quarantine/")) && path.split('/').size >= 2) || path.matches(Regex("journals/[A-Za-z0-9][A-Za-z0-9._-]*\\.json"))) { "Protected tree removal forbidden" }
+    val directory = target(path)
+    if (directory.exists()) {
+      if (path.startsWith("journals/")) { require(directory.isFile && directory.delete()) { "Journal removal failed" }; syncDirectory(directory.parentFile!!); return@perform null }
+      require(directory.isDirectory) { "Not a disposable directory" }
+      directory.walkTopDown().forEach { file -> target(file.relativeTo(root).invariantSeparatorsPath) }
+      require(directory.deleteRecursively()) { "Tree removal failed" }
+    }; null
+  }
+  @ReactMethod fun listChildren(path: String, promise: Promise) = perform(promise) {
+    val directory = target(path); val result = Arguments.createArray()
+    if (directory.exists()) {
+      require(directory.isDirectory) { "Not a directory" }
+      val entries = directory.listFiles() ?: throw IllegalStateException("Cannot list directory")
+      require(entries.size <= 10000) { "Directory inventory limit" }
+      entries.forEach { entry -> target(entry.relativeTo(root).invariantSeparatorsPath); result.pushMap(Arguments.createMap().apply { putString("name", entry.name); putBoolean("isDirectory", entry.isDirectory) }) }
+    }; result
+  }
+  @ReactMethod fun clearDebugNamespace(namespace: String, promise: Promise) = perform(promise) {
+    require(configuration.allowDebugNamespaceCleanup) { "Internal host required" }
+    val parts = namespace.split('/'); require(parts.size == 3 && parts[0] == "debug" && parts.drop(1).all { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*")) }) { "Invalid debug namespace" }
+    for (prefix in listOf("installed", "pointers")) {
+      val directory = target("$prefix/$namespace")
+      if (directory.exists()) {
+        require(directory.isDirectory) { "Not a debug directory" }
+        directory.walkTopDown().forEach { target(it.relativeTo(root).invariantSeparatorsPath) }
+        require(directory.deleteRecursively()) { "Debug cleanup failed" }; syncDirectory(directory.parentFile!!)
+      }
+    }; null
+  }
+  @ReactMethod fun acquireModuleLock(name: String, timeoutMs: Double, promise: Promise) {
+    if (!name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) || !timeoutMs.isFinite() || timeoutMs < 1 || timeoutMs > 60000 || timeoutMs % 1 != 0.0) { promise.reject("E_LOCK", "Invalid lock request"); return }
+    try { lockQueue.execute {
+      var file: RandomAccessFile? = null; var acquired: FileLock? = null; var transferred = false
+      try {
+        check(!closed.get()) { "Files provider closed" }
+        val lockFile = target("locks/$name.lock"); lockFile.parentFile?.mkdirs(); target("locks/$name.lock")
+        val openedFile = RandomAccessFile(lockFile, "rw"); file = openedFile
+        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs.toLong()
+        while (!closed.get() && android.os.SystemClock.elapsedRealtime() < deadline) {
+          acquired = try { openedFile.channel.tryLock() } catch (_: OverlappingFileLockException) { null }
+          if (acquired != null) break
+          Thread.sleep(20)
+        }
+        check(acquired != null && !closed.get()) { "Module lock unavailable or timed out" }
+        val token = UUID.randomUUID().toString()
+        val acquiredLock = acquired ?: throw IllegalStateException("Module lock missing")
+        synchronized(locks) { check(!closed.get()) { "Files provider closed" }; locks[token] = HeldLock(openedFile, acquiredLock); transferred = true }
+        promise.resolve(token)
+      } catch (error: Exception) { promise.reject("E_LOCK", error.message, error) }
+      finally { if (!transferred) { try { acquired?.release() } catch (_: Exception) {}; try { file?.close() } catch (_: Exception) {} } }
+    } } catch (error: Exception) { promise.reject("E_LOCK", "Files provider closed", error) }
+  }
+  @ReactMethod fun releaseModuleLock(token: String, promise: Promise) = perform(promise) {
+    val held = synchronized(locks) { locks.remove(token) } ?: throw IllegalArgumentException("Unknown lock token")
+    try { held.lock.release() } finally { held.file.close() }; null
+  }
+  @ReactMethod fun list(prefix: String, promise: Promise) = perform(promise) {
+    val start = target(prefix); val records = Arguments.createArray()
+    if(start.exists()) {
+      require(start.isDirectory) { "Not a directory" }
+      start.walkTopDown().forEach { file ->
+        require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) { "Symlink forbidden" }
+        if(file.isFile) records.pushMap(Arguments.createMap().apply { putString("path", file.relativeTo(root).invariantSeparatorsPath); putDouble("size", file.length().toDouble()) })
+      }
+    }; records
+  }
+  override fun invalidate() {
+    closed.set(true); lockQueue.shutdownNow(); queue.shutdown()
+    synchronized(locks) { locks.values.forEach { held -> try { held.lock.release() } catch (_: Exception) {}; try { held.file.close() } catch (_: Exception) {} }; locks.clear() }
+    super.invalidate()
+  }
+}
+class FoundationFilesPackage(private val configuration: FilesHostConfiguration = FilesHostConfiguration()) : ReactPackage {
+  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(FoundationFilesModule(context, configuration))
+  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
+}
+
+// ios/FoundationFiles.h
+#pragma once
+#import <Foundation/Foundation.h>
+#import <React/RCTBridgeModule.h>
+#import <React/RCTInvalidating.h>
+
+@interface FoundationFiles : NSObject <RCTBridgeModule,RCTInvalidating>
+@end
+
+// ios/FoundationFilesHostConfiguration.h
+#pragma once
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+@interface FoundationFilesHostConfiguration : NSObject
+@property(nonatomic,readonly) BOOL allowsDebugNamespaceCleanup;
+- (instancetype)initWithAllowsDebugNamespaceCleanup:(BOOL)allowsDebugNamespaceCleanup;
+- (instancetype)init;
+@end
+
+// Native-only, configure once before any Files instance/acquisition. Default NO.
+FOUNDATION_EXPORT BOOL FoundationFilesConfigureHost(FoundationFilesHostConfiguration *configuration);
+FOUNDATION_EXPORT FoundationFilesHostConfiguration *FoundationFilesAcquireHostConfiguration(void);
+NS_ASSUME_NONNULL_END
+
+// harmony/Index.ets
+export { FoundationFiles } from './src/main/ets/FoundationFiles';
+export { FoundationFilesPackage } from './src/main/ets/FoundationFilesPackage';
+export { FoundationFileError } from './src/main/ets/FoundationFileError';
+export { FilesBuildPolicy, allowDebugCleanup } from './src/main/ets/FilesBuildPolicy';
+
+// harmony/src/main/cpp/FoundationFilesPackage.h
+#pragma once
+#include "RNOH/Package.h"
+#include "RNOH/ArkTSTurboModule.h"
+namespace foundation::files {
+class FilesModule final : public rnoh::ArkTSTurboModule {
+ public:
+  explicit FilesModule(const rnoh::ArkTSTurboModule::Context ctx) : ArkTSTurboModule(ctx, "FoundationFiles") {
+    methodMap_ = {ARK_ASYNC_METHOD_METADATA(clearDebugNamespace,1),
+      ARK_ASYNC_METHOD_METADATA(listChildren,1),
+      ARK_ASYNC_METHOD_METADATA(acquireModuleLock,2),
+      ARK_ASYNC_METHOD_METADATA(releaseModuleLock,1),
+      ARK_ASYNC_METHOD_METADATA(writeBase64,2),
+      ARK_ASYNC_METHOD_METADATA(readBase64,1),
+      ARK_ASYNC_METHOD_METADATA(remove,1),
+      ARK_ASYNC_METHOD_METADATA(commit,2),
+      ARK_ASYNC_METHOD_METADATA(list,1),
+      ARK_ASYNC_METHOD_METADATA(freeBytes,0),
+      ARK_ASYNC_METHOD_METADATA(mkdir,1),
+      ARK_ASYNC_METHOD_METADATA(removeTree,1),
+      ARK_ASYNC_METHOD_METADATA(moveDirectory,2),
+      ARK_ASYNC_METHOD_METADATA(readText,1),
+      ARK_ASYNC_METHOD_METADATA(writeTextAtomic,2),
+      ARK_ASYNC_METHOD_METADATA(fileUrl,1),
+      ARK_ASYNC_METHOD_METADATA(inspectFile,1)};
+  }
+};
+class FilesDelegate final : public rnoh::TurboModuleFactoryDelegate {
+ public:
+  SharedTurboModule createTurboModule(Context ctx, const std::string& name) const override {
+    if (name == "FoundationFiles") return std::make_shared<FilesModule>(ctx);
+    return nullptr;
+  }
+};
+class FilesPackage final : public rnoh::Package {
+ public:
+  explicit FilesPackage(rnoh::Package::Context ctx) : Package(ctx) {}
+  std::unique_ptr<rnoh::TurboModuleFactoryDelegate> createTurboModuleFactoryDelegate() override { return std::make_unique<FilesDelegate>(); }
+};
+} // namespace foundation::files
+
+// harmony/src/main/ets/FilesBuildPolicy.ets
+/** Trusted native build configuration, never an RN method argument. */
+export interface FilesBuildPolicy { production: boolean; debug: boolean; internal: boolean; }
+export function allowDebugCleanup(policy: FilesBuildPolicy): boolean {
+  return policy.production === false && policy.debug === true && policy.internal === true;
+}
+
+// harmony/src/main/ets/FoundationFileError.ets
+export class FoundationFileError extends Error {
+  code: string;
+  constructor(code: string, message: string) { super(message); this.code = code; }
+}
+
+// harmony/src/main/ets/FoundationFiles.ets
+import { UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';
+import fs from '@ohos.file.fs';
+import statvfs from '@ohos.file.statvfs';
+import util from '@ohos.util';
+import crypto from '@ohos.security.cryptoFramework';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { FoundationFileError as FoundationError } from './FoundationFileError';
+import { FilesBuildPolicy, allowDebugCleanup } from './FilesBuildPolicy';
+interface ChildRecord { name: string; isDirectory: boolean; }
+interface FileInfo { size: number; sha256: string; }
+interface FileRecord { path: string; size: number; }
+export class FoundationFiles extends UITurboModule {
+  private readonly debugCleanup: boolean;
+  constructor(ctx: UITurboModuleContext, policy: FilesBuildPolicy = {production:true,debug:false,internal:false}) {
+    super(ctx); this.debugCleanup = allowDebugCleanup(policy);
+  }
+  private heldLocks: Map<string, fs.File> = new Map();
+  private disposed: boolean = false;
+  async acquireModuleLock(name: string, timeoutMs: number): Promise<string> {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(name) || !Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 60000) throw new FoundationError('E_INVALID_REQUEST', 'Invalid lock');
+    const dir = this.ctx.uiAbilityContext.filesDir + '/foundation-locks';
+    if (!this.exists(dir)) fs.mkdirSync(dir);
+    if (fs.lstatSync(dir).isSymbolicLink()) throw new FoundationError('E_FILE', 'Invalid lock root');
+    const file = fs.openSync(dir + '/' + name, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.NOFOLLOW);
+    const deadline = Date.now() + timeoutMs;
+    try {
+      while (!this.disposed) {
+        try { file.tryLock(true); const token = util.generateRandomUUID(false); this.heldLocks.set(token, file); return token; }
+        catch (error) { const code = (error as BusinessError).code; if (code !== 13900010 && code !== 13900034) throw new FoundationError('E_FILE', 'OS lock failed'); }
+        if (Date.now() >= deadline) throw new FoundationError('E_TIMEOUT', 'Module lock timeout');
+        await new Promise<void>((resolve) => setTimeout(resolve, Math.min(50, deadline - Date.now())));
+      }
+      throw new FoundationError('E_DISPOSED', 'File provider disposed');
+    } catch (error) { fs.closeSync(file); throw error as Error; }
+  }
+  async releaseModuleLock(token: string): Promise<void> {
+    const file = this.heldLocks.get(token);
+    if (!file) throw new FoundationError('E_OWNER', 'Unknown lock token');
+    this.heldLocks.delete(token);
+    try { file.unlock(); } finally { fs.closeSync(file); }
+  }
+  override __onDestroy__(): void {
+    this.disposed = true;
+    const files = Array.from(this.heldLocks.values());
+    this.heldLocks.clear();
+    let firstError: Error | undefined = undefined;
+    let failed = false;
+    for (const file of files) {
+      try { file.unlock(); }
+      catch (error) { if (!failed) { failed = true; firstError = error as Error; } }
+      finally {
+        try { fs.closeSync(file); }
+        catch (error) { if (!failed) { failed = true; firstError = error as Error; } }
+      }
+    }
+    if (failed) throw firstError as Error;
+  }
+  async clearDebugNamespace(namespace: string): Promise<void> {
+    if (!this.debugCleanup) throw new FoundationError('E_NOT_INTERNAL', 'Internal host required');
+    if (!/^debug\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(namespace)) throw new FoundationError('E_INVALID_REQUEST', 'Invalid debug namespace');
+    const remove = (handle: string, depth: number): void => {
+      if (depth > 32) throw new FoundationError('E_FILE', 'Depth limit');
+      const path = this.target(handle); if (!this.exists(path)) return;
+      const stat = fs.lstatSync(path);
+      if (stat.isDirectory()) { for (const child of fs.listFileSync(path)) remove(handle + '/' + child, depth + 1); fs.rmdirSync(path); }
+      else if (stat.isFile()) fs.unlinkSync(path);
+      else throw new FoundationError('E_FILE', 'Unsupported debug entry');
+    };
+    for (const prefix of ['installed','pointers']) { const handle = prefix + '/' + namespace; const path = this.target(handle); if (this.exists(path)) { remove(handle,0); this.syncParent(path); } }
+  }
+  async listChildren(path: string): Promise<ChildRecord[]> {
+    const full = this.target(path); if (!this.exists(full)) return [];
+    if (!fs.lstatSync(full).isDirectory()) throw new FoundationError('E_FILE', 'Not directory');
+    const names = fs.listFileSync(full); if (names.length > 10000) throw new FoundationError('E_FILE', 'Inventory limit');
+    return names.map((name: string): ChildRecord => { const info = fs.lstatSync(this.target(path + '/' + name)); if (!info.isFile() && !info.isDirectory()) throw new FoundationError('E_FILE', 'Unsupported entry'); return {name, isDirectory: info.isDirectory()}; });
+  }
+  private exists(path: string): boolean {
+    try { fs.lstatSync(path); return true; } catch (error) {
+      if ((error as BusinessError).code === 13900002) return false;
+      throw new FoundationError('E_FILE', 'File inspection failed');
+    }
+  }
+  root(): string {
+    const value = this.ctx.uiAbilityContext.filesDir + '/foundation';
+    if (!this.exists(value)) fs.mkdirSync(value);
+    if (fs.lstatSync(value).isSymbolicLink()) throw new FoundationError('E_FILE', 'Symlink root forbidden');
+    return value;
+  }
+  target(path: string, makeParent: boolean = false): string {
+    if (typeof path !== 'string' || path.length < 1 || path.length > 1024 || !path.split('/').every((part: string) => /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(part) && part !== '.' && part !== '..')) throw new FoundationError('E_FILE', 'Invalid relative path');
+    let node = this.root(); const parts = path.split('/');
+    for (let i = 0; i < parts.length; i++) {
+      node += '/' + parts[i];
+      if (this.exists(node)) {
+        const info = fs.lstatSync(node);
+        if (info.isSymbolicLink()) throw new FoundationError('E_FILE', 'Symlink forbidden');
+        if (i < parts.length - 1 && !info.isDirectory()) throw new FoundationError('E_FILE', 'Parent is not directory');
+      } else if (makeParent && i < parts.length - 1) fs.mkdirSync(node);
+    }
+    return node;
+  }
+  async writeBase64(path: string, value: string): Promise<void> {
+    if (value.length > 1398104 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) throw new FoundationError('E_FILE', 'Invalid or oversized base64');
+    const data = new util.Base64Helper().decodeSync(value);
+    if (data.length > 1048576) throw new FoundationError('E_FILE', 'Small file limit');
+    const name = this.target(path, true);
+    if (this.exists(name)) throw new FoundationError('E_FILE', 'File exists');
+    const file = fs.openSync(name, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.NOFOLLOW);
+    try {
+      let offset = 0;
+      while (offset < data.length) {
+        const count = fs.writeSync(file.fd, data.slice(offset).buffer, { });
+        if (count <= 0) throw new FoundationError('E_FILE', 'Short write');
+        offset += count;
+      }
+      fs.fsyncSync(file.fd);
+    } catch (error) { fs.closeSync(file); fs.unlinkSync(name); throw new FoundationError('E_FILE', 'Write failed'); }
+    fs.closeSync(file);
+  }
+  async readBase64(path: string): Promise<string> {
+    const name = this.target(path); const info = fs.lstatSync(name);
+    if (!info.isFile() || info.size > 1048576) throw new FoundationError('E_FILE', 'Missing or oversized file');
+    const data = new Uint8Array(info.size); const file = fs.openSync(name, fs.OpenMode.READ_ONLY | fs.OpenMode.NOFOLLOW);
+    try {
+      let offset = 0;
+      while (offset < data.length) {
+        const part = new ArrayBuffer(data.length - offset); const count = fs.readSync(file.fd, part, { });
+        if (count <= 0) throw new FoundationError('E_FILE', 'Short read');
+        data.set(new Uint8Array(part, 0, count), offset); offset += count;
+      }
+    } finally { fs.closeSync(file); }
+    return new util.Base64Helper().encodeToStringSync(data);
+  }
+  async remove(path: string): Promise<void> {
+    const name = this.target(path); if (!this.exists(name)) return;
+    if (!fs.lstatSync(name).isFile()) throw new FoundationError('E_FILE', 'Only files can be removed');
+    fs.unlinkSync(name);
+  }
+  async commit(temp: string, destination: string): Promise<void> {
+    const from = this.target(temp); const to = this.target(destination, true);
+    if (!fs.lstatSync(from).isFile()) throw new FoundationError('E_FILE', 'Source not file');
+    if (this.exists(to) && !fs.lstatSync(to).isFile()) throw new FoundationError('E_FILE', 'Destination not file');
+    fs.renameSync(from, to);
+  }
+
+  async mkdir(path: string): Promise<void> {
+    if (!path.startsWith('staging/')) throw new FoundationError('E_FILE', 'Only new staging directories allowed');
+    const target = this.target(path, true);
+    if (this.exists(target)) throw new FoundationError('E_FILE', 'Stage already exists');
+    fs.mkdirSync(target);
+  }
+  async removeTree(path: string): Promise<void> {
+    if (!path.startsWith('staging/') && !/^journals\/[A-Za-z0-9_][A-Za-z0-9._-]*\.json$/.test(path)) throw new FoundationError('E_FILE', 'Only staging or journal cleanup allowed');
+    const start = this.target(path);
+    if (!this.exists(start)) return;
+    if (path.startsWith('journals/')) { if (!fs.lstatSync(start).isFile()) throw new FoundationError('E_FILE', 'Invalid journal'); fs.unlinkSync(start); this.syncParent(start); return; }
+    if (!fs.lstatSync(start).isDirectory()) throw new FoundationError('E_FILE', 'Not a directory');
+    const remove = (relative: string, depth: number): void => {
+      if (depth > 32) throw new FoundationError('E_FILE', 'Directory depth limit');
+      for (const child of fs.listFileSync(this.target(relative))) {
+        const handle = relative + '/' + child; const full = this.target(handle); const info = fs.lstatSync(full);
+        if (info.isDirectory()) remove(handle, depth + 1);
+        else if (info.isFile()) fs.unlinkSync(full);
+        else throw new FoundationError('E_FILE', 'Unsupported file type');
+      }
+      fs.rmdirSync(this.target(relative));
+    };
+    remove(path, 0);
+  }
+  async moveDirectory(source: string, destination: string): Promise<void> {
+    if (!((source.startsWith('staging/') && destination.startsWith('installed/')) || (source.startsWith('installed/') && destination.startsWith('quarantine/')) || (source.startsWith('quarantine/') && destination.startsWith('installed/')))) throw new FoundationError('E_FILE', 'Invalid installation paths');
+    const from = this.target(source); const to = this.target(destination, true);
+    if (!fs.lstatSync(from).isDirectory() || this.exists(to)) throw new FoundationError('E_FILE', 'Missing stage or immutable destination exists');
+    fs.renameSync(from, to);
+    this.syncParent(to); this.syncParent(from);
+  }
+  syncParent(path: string): void {
+    const parent = path.slice(0, path.lastIndexOf('/'));
+    const file = fs.openSync(parent, fs.OpenMode.READ_ONLY | fs.OpenMode.DIR | fs.OpenMode.NOFOLLOW);
+    try { fs.fsyncSync(file.fd); } finally { fs.closeSync(file); }
+  }
+  async readText(path: string): Promise<string | null> {
+    const name = this.target(path); if (!this.exists(name)) return null;
+    const encoded = await this.readBase64(path);
+    return new util.TextDecoder('utf-8', { fatal: true }).decodeWithStream(new util.Base64Helper().decodeSync(encoded));
+  }
+  async writeTextAtomic(path: string, text: string): Promise<void> {
+    if (!path.startsWith('pointers/') && !path.startsWith('staging/') && !/^journals\/[A-Za-z0-9_][A-Za-z0-9._-]*\.json$/.test(path) && !/^installed\/(release\/[A-Za-z0-9][A-Za-z0-9._-]*|debug\/[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*)\/[a-f0-9]{64}\/signed-artifact\.json$/.test(path)) throw new FoundationError('E_FILE', 'Text write outside metadata');
+    const bytes = new util.TextEncoder().encodeInto(text);
+    if (bytes.length > 1048576) throw new FoundationError('E_FILE', 'Metadata size limit');
+    const temp = path + '.' + util.generateRandomUUID(true) + '.tmp';
+    try {
+      await this.writeBase64(temp, new util.Base64Helper().encodeToStringSync(bytes));
+      await this.commit(temp, path); this.syncParent(this.target(path));
+    } finally { await this.remove(temp); }
+  }
+  async fileUrl(handle: string): Promise<string> {
+    const name = this.target(handle);
+    if (!fs.lstatSync(name).isFile()) throw new FoundationError('E_FILE', 'Not a file');
+    return 'file://' + name.split('/').map((part: string) => encodeURIComponent(part)).join('/');
+  }
+
+  async inspectFile(handle: string): Promise<FileInfo> {
+    const name = this.target(handle);
+    const info = fs.lstatSync(name);
+    if (!info.isFile() || info.size > 536870912) throw new FoundationError('E_FILE', 'Not a file');
+    const file = fs.openSync(name, fs.OpenMode.READ_ONLY | fs.OpenMode.NOFOLLOW);
+    const md = crypto.createMd('SHA256'); let size = 0;
+    try {
+      while (size < info.size) {
+        const chunk = new ArrayBuffer(Math.min(65536, info.size - size));
+        const count = fs.readSync(file.fd, chunk, { });
+        if (count <= 0) throw new FoundationError('E_FILE', 'Short read');
+        await md.update({ data: new Uint8Array(chunk, 0, count) }); size += count;
+      }
+    } finally { fs.closeSync(file); }
+    const digest = md.digestSync().data;
+    return { size: size, sha256: Array.from(digest).map((b: number) => b.toString(16).padStart(2, '0')).join('') };
+  }
+  async freeBytes(): Promise<number> { return statvfs.getFreeSize(this.root()); }
+  async list(prefix: string): Promise<FileRecord[]> {
+    const start = this.target(prefix); const records: FileRecord[] = [];
+    if (!this.exists(start)) return records;
+    if (!fs.lstatSync(start).isDirectory()) throw new FoundationError('E_FILE', 'Not a directory');
+    const visit = (relative: string, depth: number): void => {
+      if (depth > 16 || records.length > 10000) throw new FoundationError('E_FILE', 'Inventory bound exceeded');
+      for (const name of fs.listFileSync(this.target(relative))) {
+        const child = relative + '/' + name; const info = fs.lstatSync(this.target(child));
+        if (info.isFile()) records.push({ path: child, size: info.size });
+        else if (info.isDirectory()) visit(child, depth + 1);
+        else throw new FoundationError('E_FILE', 'Unsupported file type');
+      }
+    };
+    visit(prefix, 0); return records;
+  }
+}
+
+// harmony/src/main/ets/FoundationFilesPackage.ets
+import { RNOHPackage, RNPackageContext, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';
+import { FoundationFiles } from './FoundationFiles';
+import { FilesBuildPolicy } from './FilesBuildPolicy';
+export class FoundationFilesPackage extends RNOHPackage {
+  private readonly production: boolean;
+  private readonly debug: boolean;
+  private readonly internal: boolean;
+  constructor(ctx: RNPackageContext, policy: FilesBuildPolicy = {production:true,debug:false,internal:false}) {
+    super(ctx); this.production = policy.production !== false; this.debug = policy.debug === true; this.internal = policy.internal === true;
+  }
+  override getUITurboModuleFactoryByNameMap(): Map<string, (ctx: UITurboModuleContext) => UITurboModule | null> {
+    return new Map<string, (ctx: UITurboModuleContext) => UITurboModule | null>()
+      .set('FoundationFiles', (ctx: UITurboModuleContext) => new FoundationFiles(ctx, {production:this.production,debug:this.debug,internal:this.internal}));
+  }
+}

@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import {
   canonicalJson,
   validateArtifactManifest,
-} from "../module-contracts/artifact-manifest.mjs";
+} from "@foundation/module-contracts";
 import { createReleaseService } from "../../services/release-api/service.mjs";
 
 const repository = path.resolve(

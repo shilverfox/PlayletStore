@@ -21,7 +21,7 @@ jest.mock("../../../packages/foundation-native-network/src/index.ts", () => ({
       { dispose: jest.fn(async () => {}) },
     ),
 }));
-jest.mock("../../../packages/foundation-security/src/index.ts", () => ({
+jest.mock("@foundation/security", () => ({
   createNativeSignatureVerifier: jest.fn(() => ({ verify: jest.fn() })),
 }));
 jest.mock("../src/foundation/native-policy-store", () => ({
@@ -31,7 +31,7 @@ jest.mock("../src/foundation/native-policy-store", () => ({
     store: { dispose: jest.fn(async () => {}) },
   }),
 }));
-jest.mock("../../../packages/foundation-config/src/index.ts", () => ({
+jest.mock("@foundation/config", () => ({
   createConfigClient: jest.fn(async (options) => {
     mockConfigOptions = options;
     await options.transport({ signal: options.signal });

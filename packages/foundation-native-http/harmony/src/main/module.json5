@@ -1,0 +1,9 @@
+{
+  "module": {
+    "name": "foundation_native_http",
+    "type": "har",
+    "deviceTypes": [
+      "default"
+    ]
+  }
+}

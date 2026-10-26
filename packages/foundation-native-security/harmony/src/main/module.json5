@@ -1,0 +1,9 @@
+{
+  "module": {
+    "name": "foundation_native_security",
+    "type": "har",
+    "deviceTypes": [
+      "default"
+    ]
+  }
+}

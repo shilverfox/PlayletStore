@@ -2,7 +2,7 @@ import {
   ScopedStorage,
   type Options,
   type Json,
-} from "../../foundation-storage/src/index.ts";
+} from "@foundation/scoped-storage";
 import type { FencedCleanupContext, PublicSessionV2 } from "./fenced-v2.ts";
 
 /** Must be durably resolved from the ORIGINAL identity, never the latest begin ticket. */

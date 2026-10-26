@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const {stripTypeScriptTypes} = require('node:module');
-const source = fs.readFileSync(path.join(__dirname,'../main/ets/foundation/ImageCachePolicy.ets'),'utf8');
+const source = fs.readFileSync(path.resolve(__dirname,'../../../../../../packages/foundation-native-image/harmony/src/main/ets/ImageCachePolicy.ets'),'utf8');
 const compiled = stripTypeScriptTypes(source).replace(/^export /gm,'') + '\nmodule.exports={planCache,cacheBudget,cacheTtl};';
 const policy = {exports:{}};
 new Function('module','exports',compiled)(policy,policy.exports);

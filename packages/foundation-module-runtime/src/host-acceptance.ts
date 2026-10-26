@@ -1,6 +1,6 @@
-import type { Declaration } from "../../foundation-config/src/schema.ts";
+import type { Declaration } from "@foundation/config/schema";
 import type { HostModuleDeclarations } from "./host-declarations.ts";
-import { declaration } from "../../foundation-config/src/schema.ts";
+import { declaration } from "@foundation/config/schema";
 import { selectReleaseHostModules } from "./host-declarations.ts";
 
 /** Public, compiled diagnostic policy. Validation never grants native/internal authority. */

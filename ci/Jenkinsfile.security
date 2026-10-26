@@ -1,0 +1,18 @@
+// Unprivileged macOS source-contract check; actual Foundation parsing/UTF-8,
+// explicit RN and Keychain ports, no device, signing key or publication.
+pipeline {
+  agent { label 'foundation-macos-node24' }
+  options { disableConcurrentBuilds(); timestamps(); timeout(time: 10, unit: 'MINUTES') }
+  stages {
+    stage('Toolchain') { steps { sh 'node -e "if(process.platform!==\"darwin\"||Number(process.versions.node.split(\".\")[0])!==24)process.exit(1)" && xcrun --sdk macosx clang --version' } }
+    stage('Frozen dependencies') { steps { sh 'npm ci --ignore-scripts --no-audit --no-fund' } }
+    stage('Security Foundation contracts') {
+      steps {
+        sh 'unset FOUNDATION_SECURITY_BOM_SOURCE; mkdir -p artifacts/foundation-v2/security-ci && node --test --test-reporter=junit --test-reporter-destination=artifacts/foundation-v2/security-ci/contracts.junit.xml tools/release-boundary/security-ios-bom.test.mjs'
+      }
+    }
+  }
+  post {
+    always { junit testResults: 'artifacts/foundation-v2/security-ci/contracts.junit.xml', allowEmptyResults: true }
+  }
+}

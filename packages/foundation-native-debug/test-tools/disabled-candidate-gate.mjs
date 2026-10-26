@@ -3,6 +3,7 @@
 export const disabledCandidateGateKotlin = String.raw`
 internal object FoundationCandidateEnrollmentGateV1 {
  private fun disabled(){check(!BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED){"Real native gate required"}}
+ fun preBootCheck(context:android.content.Context){disabled()}
  fun beforeSessionLock(context:android.content.Context){disabled()}
  fun beforeLegacyAccess(context:android.content.Context){disabled()}
  fun beforeFreshMaterial(context:android.content.Context){disabled()}

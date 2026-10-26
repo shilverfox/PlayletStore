@@ -4,8 +4,8 @@ import { AppState, Platform, Text } from 'react-native';
 import {
   initialize,
   ModuleScope,
-} from '../../../../packages/foundation-core/src/index.ts';
-import { FoundationClient } from '../../../../packages/foundation-sdk/src/index.ts';
+} from '@foundation/core';
+import { FoundationClient } from '@foundation/sdk';
 
 export default function CoreDiagnostics() {
   const [status, setStatus] = useState('initializing');

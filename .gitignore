@@ -13,3 +13,11 @@ oh_modules/
 .hvigor/
 *.hap
 *.app
+dist/
+*.tsbuildinfo
+
+# Generated Harmony bundles and library build metadata
+apps/harmony/harmony/entry/src/main/resources/rawfile/release/
+**/harmony/BuildProfile.ets
+__pycache__/
+*.pyc

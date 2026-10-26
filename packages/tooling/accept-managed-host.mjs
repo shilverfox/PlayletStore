@@ -4,8 +4,8 @@ import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { canonicalJson } from "../foundation-module-runtime/src/index.ts";
-import { validatePublicSessionV2 } from "../foundation-session/src/fenced-v2.ts";
+import { canonicalJson } from "@foundation/module-runtime";
+import { validatePublicSessionV2 } from "@foundation/session/fenced-v2";
 
 const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

@@ -12,7 +12,7 @@ const app = path.resolve(__dirname, ".."),
  * doubles. This proves code contracts, never a Harmony device/realm effect. */
 function loadEts(name, exports, bindings = {}) {
   let code = fs
-    .readFileSync(path.join(nativePath, name + ".ets"), "utf8")
+    .readFileSync(path.join(name === "BootPolicy" ? path.resolve(app,"../../packages/foundation-native-boot/harmony/src/main/ets") : nativePath, name + ".ets"), "utf8")
     .replace(/^import[^;]+;\s*/gm, "")
     .replace(/\bexport\s+/g, "");
   code = stripTypeScriptTypes(code, { mode: "transform" });

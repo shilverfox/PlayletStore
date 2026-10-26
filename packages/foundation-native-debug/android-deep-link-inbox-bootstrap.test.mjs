@@ -1,10 +1,11 @@
+import { androidNativeRelativeSource } from "../tooling/tests/android-native-sources.mjs";
 /** Full S2b TUs + real POSIX host files/JCA/JVM locks. OS KeyStore/FD metadata
  * remain explicit models, not Android ART/device/rollback evidence. */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { spawnSync, spawn } from 'node:child_process';
+import { spawnSync, spawn } from '../foundation-native-session/tests/native-port-process.mjs';
 import { once } from 'node:events';
 import path from 'node:path';
 import { homedir } from 'node:os';
@@ -13,7 +14,7 @@ const enabled=process.env.FOUNDATION_ANDROID_INBOX_BOOTSTRAP_TESTS==='1';
 const dir=path.join(ROOT,'artifacts');mkdirSync(dir,{recursive:true});
 const work=mkdtempSync(path.join(dir,'.c05-bootstrap-test-'));
 const prefix='apps/mobile/android/app/src/main/java/com/boilerplate/';
-const sources=['FoundationDeepLinkInboxNamespaceV1.kt','FoundationDeepLinkInboxProcessOwnerV1.kt','FoundationDeepLinkInboxCodecV1.kt','FoundationDeepLinkInboxCryptoV1.kt','FoundationDeepLinkInboxBootstrapCodecV1.kt','FoundationDeepLinkInboxKeyProviderV1.kt','FoundationDeepLinkInboxFilesV1.kt','FoundationCommitAndroidFiles.kt','FoundationSessionCandidateKeyProviderV1.kt','FoundationSessionCandidateKeyPossessionV1.kt','FoundationSessionCandidateCommitmentV3.kt','FoundationDeepLinkInboxBootstrapV1.kt','FoundationDeepLinkInboxBootstrapKeysV1.kt','FoundationDeepLinkInboxBootstrapFilesV1.kt'].map(p=>prefix+p);
+const sources=['FoundationDeepLinkInboxNamespaceV1.kt','FoundationDeepLinkInboxProcessOwnerV1.kt','FoundationDeepLinkInboxCodecV1.kt','FoundationDeepLinkInboxCryptoV1.kt','FoundationDeepLinkInboxBootstrapCodecV1.kt','FoundationDeepLinkInboxKeyProviderV1.kt','FoundationDeepLinkInboxFilesV1.kt','FoundationCommitAndroidFiles.kt','FoundationSessionCandidateKeyProviderV1.kt','FoundationSessionCandidateKeyPossessionV1.kt','FoundationSessionCandidateCommitmentV3.kt','FoundationDeepLinkInboxBootstrapV1.kt','FoundationDeepLinkInboxBootstrapKeysV1.kt','FoundationDeepLinkInboxBootstrapFilesV1.kt'].map(p=>androidNativeRelativeSource(p));
 const runner='packages/foundation-native-debug/test-tools/DeepLinkInboxBootstrapRunner.kt';
 const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
 const before=Object.fromEntries([...sources,runner].map(p=>[p,hash(path.join(ROOT,p))]));

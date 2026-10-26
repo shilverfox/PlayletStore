@@ -1,3 +1,4 @@
+import {sessionRelativeSource} from '../foundation-native-session/tests/native-source-locator.mjs';
 /** Actual Kotlin P/R implementation; host JCA AES + strict NIO files are explicit
  * test adapters. Android Os adapter is SDK compiled, not device-tested here. */
 import test, { after } from "node:test";
@@ -12,7 +13,7 @@ import {
   realpathSync,
   mkdirSync,
 } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
@@ -26,7 +27,7 @@ const inputs = [
   "FoundationSessionCandidateEnrollmentCodecV1.kt",
   "FoundationSessionCandidateEnrollmentSidecarsV1.kt",
   "FoundationSessionCandidateKeyPossessionV1.kt",
-].map((n) => base + n);
+].map((n) => sessionRelativeSource(base + n));
 const frozen = [
   "docs/tasks/b15b-candidate-enrollment-private-wire.md",
   "packages/foundation-native-debug/test-cases/key-possession-v1.json",
@@ -98,7 +99,7 @@ test(
     const source = path.join(work, "EnrollmentRecordsRunner.kt");
     writeFileSync(
       source,
-      String.raw`package com.boilerplate
+      String.raw`package org.foundation.session
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -211,7 +212,7 @@ fun main(args:Array<String>){
       run(java, [
         "-cp",
         [classes, classpath].join(":"),
-        "com.boilerplate.EnrollmentRecordsRunnerKt",
+        "org.foundation.session.EnrollmentRecordsRunnerKt",
         work,
         path.join(ROOT, frozen[1]),
       ]),
@@ -221,7 +222,7 @@ fun main(args:Array<String>){
         run(java, [
           "-cp",
           [classes, classpath].join(":"),
-          "com.boilerplate.EnrollmentRecordsRunnerKt",
+          "org.foundation.session.EnrollmentRecordsRunnerKt",
           work,
           path.join(ROOT, frozen[1]),
           mode,

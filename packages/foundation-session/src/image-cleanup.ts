@@ -2,7 +2,7 @@ import {
   createImageIdentityCleanup,
   type ImageIdentityBinding,
   validateImageIdentity,
-} from "../../foundation-image/src/identity-cleanup.ts";
+} from "@foundation/image/identity";
 import type { FencedCleanupContext } from "./fenced-v2.ts";
 /** The app ID is a trusted host constant, never a value from a module/link. */
 export function createNativeIdentityImageCleanup(

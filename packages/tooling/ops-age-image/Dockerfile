@@ -10,6 +10,9 @@ RUN apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=0 -o Acquire::htt
  && apt-get --no-download --no-install-recommends -y install python3=3.11.2-1+b1 python3-minimal=3.11.2-1+b1 libpython3-stdlib=3.11.2-1+b1 python3.11=3.11.2-6+deb12u8 python3.11-minimal=3.11.2-6+deb12u8 libpython3.11-minimal=3.11.2-6+deb12u8 libpython3.11-stdlib=3.11.2-6+deb12u8 \
  && node /build-context/build-support.mjs install-age
 COPY source /opt/candidate
+# Install the verified compiled first-party packages normally. install-links
+# produces physical public deliveries; exact local Config satisfies Upgrade.
+RUN npm install --prefix /opt/candidate --offline --install-links --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund --no-save --package-lock=false /opt/candidate/packages/foundation-config /opt/candidate/packages/foundation-app-upgrade
 RUN mkdir -p /opt/private-build-cache/debug /opt/private-build-cache/telemetry \
  && chmod 0700 /opt/private-build-cache \
  && touch /opt/private-build-cache/user.npmrc /opt/private-build-cache/global.npmrc \

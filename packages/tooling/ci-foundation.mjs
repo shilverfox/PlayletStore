@@ -19,7 +19,7 @@ import {
 import {
   canonicalJson,
   validateArtifactManifest,
-} from "../module-contracts/artifact-manifest.mjs";
+} from "@foundation/module-contracts";
 export const platforms = ["android", "ios", "harmony"];
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import React, { useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { UpgradeController } from "./index.ts";
 

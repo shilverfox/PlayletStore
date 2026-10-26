@@ -1,0 +1,613 @@
+// android/src/main/java/org/foundation/appstore/FoundationAppStorePackage.kt
+package org.foundation.appstore
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.*
+import com.facebook.react.common.LifecycleState
+import com.facebook.react.uimanager.ViewManager
+import java.util.concurrent.atomic.AtomicBoolean
+
+class FoundationAppStoreModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+  private val closed = AtomicBoolean(false)
+  private val configuration = FoundationAppStoreConfiguration.snapshot()
+  override fun getName() = "FoundationAppStore"
+  @ReactMethod fun openAppStore(input: ReadableMap, promise: Promise) {
+    val target = try {
+      if (closed.get()) { promise.reject("E_DISPOSED", "App store provider disposed"); return }
+      if (configuration.targets.isEmpty()) { promise.reject("E_UNAVAILABLE", "Distribution catalog unavailable"); return }
+      FoundationAppStorePolicy.authorize(input.toHashMap(), context.packageName, configuration.scope, configuration.targets)
+    } catch (error: AppStorePolicyException) { promise.reject(error.code, "App store request rejected"); return }
+      catch (_: Exception) { promise.reject("E_INVALID_ARGUMENT", "App store request rejected"); return }
+    if (!busy.compareAndSet(false, true)) { promise.reject("E_BUSY", "App store request busy"); return }
+    UiThreadUtil.runOnUiThread {
+      try {
+        if (closed.get() || !context.hasActiveReactInstance()) { promise.reject("E_DISPOSED", "App store provider disposed"); return@runOnUiThread }
+        val activity = context.currentActivity
+        if (context.lifecycleState != LifecycleState.RESUMED || activity == null || activity.isFinishing || activity.isDestroyed || activity.packageName != context.packageName) { promise.reject("E_BACKGROUND", "Foreground activity required"); return@runOnUiThread }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target.getValue("uri"))).addCategory(Intent.CATEGORY_BROWSABLE)
+        if (target["distribution"] == "public") intent.setPackage("com.android.vending")
+        // No preflight visibility query or browser fallback can masquerade as successful Play opening.
+        activity.startActivity(intent)
+        if (closed.get()) { promise.reject("E_DISPOSED", "App store provider disposed"); return@runOnUiThread }
+        promise.resolve(Arguments.createMap().apply { putInt("schemaVersion", 1); putBoolean("opened", true); putString("platform", "android"); putString("channel", target.getValue("channel")); putString("targetId", target.getValue("targetId")) })
+      } catch (_: ActivityNotFoundException) { promise.reject("E_UNAVAILABLE", "Distribution channel unavailable") }
+        catch (_: SecurityException) { promise.reject("E_UNAVAILABLE", "Distribution channel unavailable") }
+        catch (_: Exception) { promise.reject("E_UNAVAILABLE", "Distribution channel unavailable") }
+      finally { busy.set(false) }
+    }
+  }
+  override fun invalidate() { closed.set(true); super.invalidate() }
+  companion object { private val busy = AtomicBoolean(false) }
+}
+class FoundationAppStorePackage(private val configuration: AppStoreHostConfiguration? = null) : ReactPackage {
+  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> {
+    if (configuration == null) FoundationAppStoreConfiguration.snapshot() else FoundationAppStoreConfiguration.configure(configuration)
+    return listOf(FoundationAppStoreModule(context))
+  }
+  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
+}
+
+// android/src/main/java/org/foundation/appstore/FoundationAppStorePolicy.kt
+package org.foundation.appstore
+
+import java.net.URI
+
+internal class AppStorePolicyException(val code: String) : Exception(code)
+internal object FoundationAppStorePolicy {
+  private val scopeKeys = setOf("appId", "binaryAppId", "environment", "platform", "channel")
+  private val requestKeys = scopeKeys + setOf("protocolVersion", "targetId", "uri")
+  fun authorize(input: Map<String, Any?>, actualAppId: String, scope: Map<String, String>, targets: List<Map<String, String>>): Map<String, String> {
+    if (input.keys != requestKeys || input["protocolVersion"] !is Number || (input["protocolVersion"] as Number).toDouble() != 1.0) throw AppStorePolicyException("E_INVALID_ARGUMENT")
+    for (key in requestKeys - "protocolVersion") {
+      val value = input[key]
+      if (value !is String || value.isEmpty() || value.length > 256 || value.any { it.code < 32 }) throw AppStorePolicyException("E_INVALID_ARGUMENT")
+    }
+    if (targets.isEmpty()) throw AppStorePolicyException("E_UNSUPPORTED")
+    if (targets.size > 64 || scope.keys != scopeKeys || scope["platform"] != "android" || scope["binaryAppId"] != actualAppId || scopeKeys.any { input[it] != scope[it] }) throw AppStorePolicyException("E_TARGET_REJECTED")
+    val target = targets.singleOrNull { it["targetId"] == input["targetId"] } ?: throw AppStorePolicyException("E_TARGET_REJECTED")
+    if (scopeKeys.any { target[it] != input[it] } || target["uri"] != input["uri"]) throw AppStorePolicyException("E_TARGET_REJECTED")
+    try {
+      val uri = URI(target["uri"])
+      if (uri.scheme != "https" || uri.host.isNullOrEmpty() || uri.rawUserInfo != null || uri.rawFragment != null) throw AppStorePolicyException("E_TARGET_REJECTED")
+      when (target["distribution"]) {
+        "public" -> if (target["uri"] != "https://play.google.com/store/apps/details?id=$actualAppId") throw AppStorePolicyException("E_TARGET_REJECTED")
+        "internal" -> if (uri.rawQuery != null) throw AppStorePolicyException("E_TARGET_REJECTED")
+        else -> throw AppStorePolicyException("E_TARGET_REJECTED")
+      }
+    } catch (_: Exception) { throw AppStorePolicyException("E_TARGET_REJECTED") }
+    return target
+  }
+}
+
+// android/src/main/java/org/foundation/appstore/AppStoreHostConfiguration.kt
+package org.foundation.appstore
+
+import java.util.Collections
+
+/** Trusted native build input. No JS method accepts or changes this value. */
+class AppStoreHostConfiguration(
+  scope: Map<String, String> = emptyMap(),
+  targets: List<Map<String, String>> = emptyList()
+) {
+  val scope: Map<String, String> = Collections.unmodifiableMap(LinkedHashMap(scope))
+  val targets: List<Map<String, String>> = Collections.unmodifiableList(targets.map {
+    Collections.unmodifiableMap(LinkedHashMap(it))
+  })
+  override fun equals(other: Any?): Boolean = other is AppStoreHostConfiguration && scope == other.scope && targets == other.targets
+  override fun hashCode(): Int = 31 * scope.hashCode() + targets.hashCode()
+}
+
+/** One process policy. Native package creation or the first read freezes empty defaults. */
+object FoundationAppStoreConfiguration {
+  private var frozen = false
+  private var current = AppStoreHostConfiguration()
+  @Synchronized fun configure(configuration: AppStoreHostConfiguration) {
+    if (frozen && current != configuration) throw IllegalStateException("E_CONFIGURATION_FROZEN")
+    current = AppStoreHostConfiguration(configuration.scope, configuration.targets)
+    frozen = true
+  }
+  @Synchronized internal fun snapshot(): AppStoreHostConfiguration {
+    frozen = true
+    return current
+  }
+}
+
+// ios/FoundationAppStore.h
+#import <React/RCTBridgeModule.h>
+@interface FoundationAppStore : NSObject <RCTBridgeModule>
+@end
+
+// ios/FoundationAppStorePolicy.h
+#pragma once
+#import <Foundation/Foundation.h>
+static inline NSDictionary *FoundationAppStoreAuthorize(id raw, NSString *actualAppId, NSDictionary *scope, NSArray *targets, NSString **errorCode) {
+  *errorCode = @"E_INVALID_ARGUMENT";
+  NSSet *scopeKeys = [NSSet setWithArray:@[@"appId", @"binaryAppId", @"environment", @"platform", @"channel"]];
+  NSSet *keys = [scopeKeys setByAddingObjectsFromSet:[NSSet setWithArray:@[@"protocolVersion", @"targetId", @"uri"]]];
+  if (![raw isKindOfClass:NSDictionary.class]) return nil;
+  NSDictionary *input = raw;
+  if (![[NSSet setWithArray:input.allKeys] isEqual:keys]) return nil;
+  id protocol = input[@"protocolVersion"];
+  if (![protocol isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)protocol) == CFBooleanGetTypeID() || ![protocol isEqual:@1]) return nil;
+  for (NSString *key in keys) {
+    if ([key isEqual:@"protocolVersion"]) continue;
+    id value = input[key];
+    if (![value isKindOfClass:NSString.class] || [value length] == 0 || [value length] > 256 || [value rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location != NSNotFound) return nil;
+  }
+  if (targets.count == 0) { *errorCode = @"E_UNSUPPORTED"; return nil; }
+  *errorCode = @"E_TARGET_REJECTED";
+  if (targets.count > 64 || ![[NSSet setWithArray:scope.allKeys] isEqual:scopeKeys] || ![scope[@"platform"] isEqual:@"ios"] || ![scope[@"binaryAppId"] isEqual:actualAppId]) return nil;
+  for (NSString *key in scopeKeys) if (![input[key] isEqual:scope[key]]) return nil;
+  NSDictionary *selected = nil;
+  for (NSDictionary *target in targets) if ([target[@"targetId"] isEqual:input[@"targetId"]]) { if (selected) return nil; selected = target; }
+  if (!selected) return nil;
+  for (NSString *key in scopeKeys) if (![input[key] isEqual:selected[key]]) return nil;
+  if (![input[@"uri"] isEqual:selected[@"uri"]]) return nil;
+  NSURLComponents *uri = [NSURLComponents componentsWithString:selected[@"uri"]];
+  if (![uri.scheme isEqual:@"https"] || uri.host.length == 0 || uri.user || uri.password || uri.fragment) return nil;
+  if ([selected[@"distribution"] isEqual:@"internal"]) { if (uri.query) return nil; }
+  else if ([selected[@"distribution"] isEqual:@"public"]) {
+    NSString *text = selected[@"uri"];
+    NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:@"^https://itunes\\.apple\\.com/app/id[1-9][0-9]{0,19}$" options:0 error:nil];
+    if ([pattern numberOfMatchesInString:text options:0 range:NSMakeRange(0,text.length)] != 1) return nil;
+  } else return nil;
+  *errorCode = nil;
+  return selected;
+}
+
+// ios/FoundationAppStoreHostConfiguration.h
+#pragma once
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+/** Deep immutable string-only catalog supplied by trusted native initialization. */
+@interface FoundationAppStoreHostConfiguration : NSObject
+@property(nonatomic, copy, readonly) NSDictionary<NSString *, NSString *> *scope;
+@property(nonatomic, copy, readonly) NSArray<NSDictionary<NSString *, NSString *> *> *targets;
+- (instancetype)initWithScope:(NSDictionary<NSString *, NSString *> *)scope
+                     targets:(NSArray<NSDictionary<NSString *, NSString *> *> *)targets;
+@end
+/** First configure/read/module initialization freezes policy. Same values are idempotent. */
+FOUNDATION_EXPORT void FoundationConfigureAppStore(FoundationAppStoreHostConfiguration *configuration);
+/** Reading freezes the default empty catalog. Not a JS bridge method. */
+FOUNDATION_EXPORT FoundationAppStoreHostConfiguration *FoundationAppStoreConfigurationSnapshot(void);
+NS_ASSUME_NONNULL_END
+
+// ios/FoundationAppStore.mm
+#import "FoundationAppStore.h"
+#import "FoundationAppStoreHostConfiguration.h"
+#import "FoundationAppStorePolicy.h"
+#import <UIKit/UIKit.h>
+#include <atomic>
+static std::atomic_bool FoundationAppStoreBusy(false);
+@implementation FoundationAppStore { std::atomic_bool _closed; FoundationAppStoreHostConfiguration *_configuration; }
+RCT_EXPORT_MODULE(FoundationAppStore)
+- (instancetype)init { if ((self = [super init])) { _closed.store(false); _configuration = FoundationAppStoreConfigurationSnapshot(); } return self; }
++ (BOOL)requiresMainQueueSetup { return YES; }
+- (dispatch_queue_t)methodQueue { return dispatch_get_main_queue(); }
+RCT_EXPORT_METHOD(openAppStore:(NSDictionary *)input resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  if (_closed.load()) { reject(@"E_DISPOSED", @"App store provider disposed", nil); return; }
+  NSString *code = nil;
+  NSDictionary *target = FoundationAppStoreAuthorize(input, NSBundle.mainBundle.bundleIdentifier, _configuration.scope, _configuration.targets, &code);
+  if (!target) { reject(code ?: @"E_TARGET_REJECTED", @"App store request rejected", nil); return; }
+  if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { reject(@"E_BACKGROUND", @"Foreground application required", nil); return; }
+  bool expected = false;
+  if (!FoundationAppStoreBusy.compare_exchange_strong(expected, true)) { reject(@"E_BUSY", @"App store request busy", nil); return; }
+  NSURL *uri = [NSURL URLWithString:target[@"uri"]];
+  if (!uri) { FoundationAppStoreBusy.store(false); reject(@"E_TARGET_REJECTED", @"App store request rejected", nil); return; }
+  __weak FoundationAppStore *weak = self;
+  @try { [UIApplication.sharedApplication openURL:uri options:@{} completionHandler:^(BOOL accepted) {
+    FoundationAppStoreBusy.store(false);
+    FoundationAppStore *self = weak;
+    if (!self || self->_closed.load()) { reject(@"E_DISPOSED", @"App store provider disposed", nil); return; }
+    // Opening an external application normally backgrounds this process; acceptance is not installation.
+    if (!accepted) { reject(@"E_UNAVAILABLE", @"Distribution channel unavailable", nil); return; }
+    resolve(@{@"schemaVersion":@1, @"opened":@YES, @"platform":@"ios", @"channel":target[@"channel"], @"targetId":target[@"targetId"]});
+  }]; } @catch (NSException *exception) { FoundationAppStoreBusy.store(false); reject(@"E_UNAVAILABLE", @"Distribution channel unavailable", nil); }
+}
+- (void)invalidate { _closed.store(true); }
+@end
+
+// ios/FoundationAppStoreHostConfiguration.mm
+#import "FoundationAppStoreHostConfiguration.h"
+
+static NSDictionary<NSString *, NSString *> *FoundationCopyAppStoreMap(NSDictionary<NSString *, NSString *> *source) {
+  if (![source isKindOfClass:NSDictionary.class]) @throw [NSException exceptionWithName:@"E_INVALID_CONFIGURATION" reason:@"Native catalog must contain string maps" userInfo:nil];
+  for (id key in source) {
+    if (![key isKindOfClass:NSString.class] || ![source[key] isKindOfClass:NSString.class]) @throw [NSException exceptionWithName:@"E_INVALID_CONFIGURATION" reason:@"Native catalog must contain string maps" userInfo:nil];
+  }
+  return [[NSDictionary alloc] initWithDictionary:source copyItems:YES];
+}
+@implementation FoundationAppStoreHostConfiguration
+- (instancetype)initWithScope:(NSDictionary<NSString *, NSString *> *)scope targets:(NSArray<NSDictionary<NSString *, NSString *> *> *)targets {
+  if ((self = [super init])) {
+    _scope = FoundationCopyAppStoreMap(scope);
+    if (![targets isKindOfClass:NSArray.class]) @throw [NSException exceptionWithName:@"E_INVALID_CONFIGURATION" reason:@"Native targets must be an array" userInfo:nil];
+    NSMutableArray *copied = [NSMutableArray arrayWithCapacity:targets.count];
+    for (NSDictionary *target in targets) [copied addObject:FoundationCopyAppStoreMap(target)];
+    _targets = [copied copy];
+  }
+  return self;
+}
+@end
+static FoundationAppStoreHostConfiguration *FoundationAppStoreCurrentConfiguration;
+static BOOL FoundationAppStoreConfigurationFrozen = NO;
+void FoundationConfigureAppStore(FoundationAppStoreHostConfiguration *configuration) {
+  if (![configuration isKindOfClass:FoundationAppStoreHostConfiguration.class]) @throw [NSException exceptionWithName:@"E_INVALID_CONFIGURATION" reason:@"Native configuration required" userInfo:nil];
+  FoundationAppStoreHostConfiguration *copied = [[FoundationAppStoreHostConfiguration alloc] initWithScope:configuration.scope targets:configuration.targets];
+  @synchronized(FoundationAppStoreHostConfiguration.class) {
+    if (FoundationAppStoreConfigurationFrozen && (![FoundationAppStoreCurrentConfiguration.scope isEqual:copied.scope] || ![FoundationAppStoreCurrentConfiguration.targets isEqual:copied.targets])) @throw [NSException exceptionWithName:@"E_CONFIGURATION_FROZEN" reason:@"App store configuration is already frozen" userInfo:nil];
+    FoundationAppStoreCurrentConfiguration = copied;
+    FoundationAppStoreConfigurationFrozen = YES;
+  }
+}
+FoundationAppStoreHostConfiguration *FoundationAppStoreConfigurationSnapshot(void) {
+  @synchronized(FoundationAppStoreHostConfiguration.class) {
+    if (!FoundationAppStoreCurrentConfiguration) FoundationAppStoreCurrentConfiguration = [[FoundationAppStoreHostConfiguration alloc] initWithScope:@{} targets:@[]];
+    FoundationAppStoreConfigurationFrozen = YES;
+    return FoundationAppStoreCurrentConfiguration;
+  }
+}
+
+// harmony/Index.ets
+export {
+  FoundationAppStore,
+  AppStoreRequest,
+  AppStoreReceipt,
+  AppStoreError,
+} from "./src/main/ets/FoundationAppStore";
+export {
+  AppStoreScope,
+  AppStoreTarget,
+  TrustedAppStoreConfiguration,
+  FoundationAppStoreConfiguration,
+} from "./src/main/ets/FoundationAppStoreConfiguration";
+export { FoundationAppStorePackage } from "./src/main/ets/FoundationAppStorePackage";
+
+// harmony/src/main/cpp/FoundationAppStorePackage.h
+#pragma once
+#include "RNOH/Package.h"
+#include "RNOH/ArkTSTurboModule.h"
+namespace foundation::appstore {
+class AppStoreModule final : public rnoh::ArkTSTurboModule {
+ public:
+  explicit AppStoreModule(const rnoh::ArkTSTurboModule::Context ctx) : ArkTSTurboModule(ctx, "FoundationAppStore") {
+    methodMap_ = {ARK_ASYNC_METHOD_METADATA(openAppStore,1)};
+  }
+};
+class AppStoreDelegate final : public rnoh::TurboModuleFactoryDelegate {
+ public:
+  SharedTurboModule createTurboModule(Context ctx, const std::string& name) const override {
+    if (name == "FoundationAppStore") return std::make_shared<AppStoreModule>(ctx);
+    return nullptr;
+  }
+};
+class AppStorePackage final : public rnoh::Package {
+ public:
+  explicit AppStorePackage(rnoh::Package::Context ctx) : Package(ctx) {}
+  std::unique_ptr<rnoh::TurboModuleFactoryDelegate> createTurboModuleFactoryDelegate() override { return std::make_unique<AppStoreDelegate>(); }
+};
+} // namespace foundation::appstore
+
+// harmony/src/main/ets/FoundationAppStore.ets
+import {
+  UITurboModule,
+  UITurboModuleContext,
+} from "@rnoh/react-native-openharmony";
+import { HostLifecycle } from "@foundation/native-lifecycle";
+import {
+  AppStoreTarget,
+  TrustedAppStoreConfiguration,
+  FoundationAppStoreConfiguration,
+} from "./FoundationAppStoreConfiguration";
+export interface AppStoreRequest {
+  protocolVersion: number;
+  appId: string;
+  binaryAppId: string;
+  environment: string;
+  platform: string;
+  channel: string;
+  targetId: string;
+  uri: string;
+}
+export interface AppStoreReceipt {
+  schemaVersion: number;
+  opened: boolean;
+  platform: string;
+  channel: string;
+  targetId: string;
+}
+export class AppStoreError extends Error {
+  code: string;
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
+}
+export class FoundationAppStore extends UITurboModule {
+  private closed: boolean = false;
+  private static busy: boolean = false;
+  private readonly configuration: TrustedAppStoreConfiguration;
+  constructor(ctx: UITurboModuleContext) {
+    super(ctx);
+    this.configuration = FoundationAppStoreConfiguration.snapshot();
+  }
+  private foreground(): void {
+    if (this.closed) throw new AppStoreError("E_DISPOSED");
+    try {
+      HostLifecycle.capture(this.ctx.uiAbilityContext);
+    } catch (error) {
+      throw new AppStoreError("E_BACKGROUND");
+    }
+  }
+  private target(input: AppStoreRequest): AppStoreTarget {
+    const appStoreScope = this.configuration.scope;
+    const appStoreTargets = this.configuration.targets;
+    if (
+      !input ||
+      Object.keys(input).sort().join(",") !==
+        "appId,binaryAppId,channel,environment,platform,protocolVersion,targetId,uri" ||
+      input.protocolVersion !== 1
+    )
+      throw new AppStoreError("E_INVALID_ARGUMENT");
+    const strings: string[] = [
+      input.appId,
+      input.binaryAppId,
+      input.environment,
+      input.platform,
+      input.channel,
+      input.targetId,
+      input.uri,
+    ];
+    if (
+      strings.some(
+        (value: string) =>
+          typeof value !== "string" ||
+          value.length < 1 ||
+          value.length > 256 ||
+          /[\x00-\x1f]/.test(value),
+      )
+    )
+      throw new AppStoreError("E_INVALID_ARGUMENT");
+    if (appStoreTargets.length === 0) throw new AppStoreError("E_UNSUPPORTED");
+    if (
+      appStoreTargets.length > 64 ||
+      appStoreScope.platform !== "harmony" ||
+      appStoreScope.binaryAppId !==
+        this.ctx.uiAbilityContext.abilityInfo.bundleName ||
+      input.appId !== appStoreScope.appId ||
+      input.binaryAppId !== appStoreScope.binaryAppId ||
+      input.environment !== appStoreScope.environment ||
+      input.platform !== appStoreScope.platform ||
+      input.channel !== appStoreScope.channel
+    )
+      throw new AppStoreError("E_TARGET_REJECTED");
+    const matched: AppStoreTarget[] = appStoreTargets.filter(
+      (target: AppStoreTarget) => target.targetId === input.targetId,
+    );
+    if (matched.length !== 1) throw new AppStoreError("E_TARGET_REJECTED");
+    const target: AppStoreTarget = matched[0];
+    if (
+      target.appId !== input.appId ||
+      target.binaryAppId !== input.binaryAppId ||
+      target.environment !== input.environment ||
+      target.platform !== input.platform ||
+      target.channel !== input.channel ||
+      target.uri !== input.uri ||
+      target.distribution !== "internal" ||
+      !/^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[1-9]\d{0,4})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%-]*)*$/.test(
+        target.uri,
+      )
+    )
+      throw new AppStoreError("E_TARGET_REJECTED");
+    return target;
+  }
+  async openAppStore(input: AppStoreRequest): Promise<AppStoreReceipt> {
+    if (this.closed) throw new AppStoreError("E_DISPOSED");
+    const target: AppStoreTarget = this.target(input);
+    this.foreground();
+    if (FoundationAppStore.busy) throw new AppStoreError("E_BUSY");
+    FoundationAppStore.busy = true;
+    try {
+      await this.ctx.uiAbilityContext.openLink(target.uri, {
+        appLinkingOnly: false,
+      });
+      if (this.closed) throw new AppStoreError("E_DISPOSED");
+      return {
+        schemaVersion: 1,
+        opened: true,
+        platform: "harmony",
+        channel: target.channel,
+        targetId: target.targetId,
+      };
+    } catch (error) {
+      if (this.closed) throw new AppStoreError("E_DISPOSED");
+      throw new AppStoreError("E_UNAVAILABLE");
+    } finally {
+      FoundationAppStore.busy = false;
+    }
+  }
+  override __onDestroy__(): void {
+    this.closed = true;
+  }
+}
+
+// harmony/src/main/ets/FoundationAppStoreConfiguration.ets
+/** Trusted native configuration only; never registered as an RN method. */
+export interface AppStoreScope {
+  appId: string;
+  binaryAppId: string;
+  environment: string;
+  platform: string;
+  channel: string;
+}
+export interface AppStoreTarget extends AppStoreScope {
+  targetId: string;
+  uri: string;
+  distribution: string;
+}
+export interface TrustedAppStoreConfiguration {
+  scope: AppStoreScope;
+  targets: AppStoreTarget[];
+}
+export class FoundationAppStoreConfiguration {
+  private static value: TrustedAppStoreConfiguration = {
+    scope: {
+      appId: "",
+      binaryAppId: "",
+      environment: "",
+      platform: "",
+      channel: "",
+    },
+    targets: [],
+  };
+  private static frozen: boolean = false;
+  private static copyScope(scope: AppStoreScope): AppStoreScope {
+    return {
+      appId: scope.appId,
+      binaryAppId: scope.binaryAppId,
+      environment: scope.environment,
+      platform: scope.platform,
+      channel: scope.channel,
+    };
+  }
+  private static copy(
+    input: TrustedAppStoreConfiguration,
+  ): TrustedAppStoreConfiguration {
+    return {
+      scope: FoundationAppStoreConfiguration.copyScope(input.scope),
+      targets: input.targets.map(
+        (target: AppStoreTarget): AppStoreTarget => ({
+          appId: target.appId,
+          binaryAppId: target.binaryAppId,
+          environment: target.environment,
+          platform: target.platform,
+          channel: target.channel,
+          targetId: target.targetId,
+          uri: target.uri,
+          distribution: target.distribution,
+        }),
+      ),
+    };
+  }
+  private static validate(input: TrustedAppStoreConfiguration): void {
+    if (
+      !input ||
+      Object.keys(input).sort().join(",") !== "scope,targets" ||
+      !input.scope ||
+      Object.keys(input.scope).sort().join(",") !==
+        "appId,binaryAppId,channel,environment,platform" ||
+      !Array.isArray(input.targets) ||
+      input.targets.length > 64
+    )
+      throw new Error("E_INVALID_CONFIGURATION");
+    const scopeValues: string[] = [
+      input.scope.appId,
+      input.scope.binaryAppId,
+      input.scope.environment,
+      input.scope.platform,
+      input.scope.channel,
+    ];
+    if (
+      scopeValues.some(
+        (value: string) =>
+          typeof value !== "string" ||
+          value.length > 256 ||
+          /[\x00-\x1f]/.test(value),
+      )
+    )
+      throw new Error("E_INVALID_CONFIGURATION");
+    if (
+      input.targets.length > 0 &&
+      (scopeValues.some((value: string) => value.length === 0) ||
+        input.scope.platform !== "harmony")
+    )
+      throw new Error("E_INVALID_CONFIGURATION");
+    input.targets.forEach((target: AppStoreTarget): void => {
+      if (
+        !target ||
+        Object.keys(target).sort().join(",") !==
+          "appId,binaryAppId,channel,distribution,environment,platform,targetId,uri"
+      )
+        throw new Error("E_INVALID_CONFIGURATION");
+      const values: string[] = [
+        target.appId,
+        target.binaryAppId,
+        target.environment,
+        target.platform,
+        target.channel,
+        target.targetId,
+        target.uri,
+        target.distribution,
+      ];
+      if (
+        values.some(
+          (value: string) =>
+            typeof value !== "string" ||
+            value.length < 1 ||
+            value.length > 256 ||
+            /[\x00-\x1f]/.test(value),
+        )
+      )
+        throw new Error("E_INVALID_CONFIGURATION");
+    });
+  }
+  static configure(input: TrustedAppStoreConfiguration): void {
+    FoundationAppStoreConfiguration.validate(input);
+    const copied: TrustedAppStoreConfiguration =
+      FoundationAppStoreConfiguration.copy(input);
+    if (
+      FoundationAppStoreConfiguration.frozen &&
+      JSON.stringify(FoundationAppStoreConfiguration.value) !==
+        JSON.stringify(copied)
+    )
+      throw new Error("E_CONFIGURATION_FROZEN");
+    FoundationAppStoreConfiguration.value = copied;
+    FoundationAppStoreConfiguration.frozen = true;
+  }
+  static snapshot(): TrustedAppStoreConfiguration {
+    FoundationAppStoreConfiguration.frozen = true;
+    return FoundationAppStoreConfiguration.copy(
+      FoundationAppStoreConfiguration.value,
+    );
+  }
+}
+
+// harmony/src/main/ets/FoundationAppStorePackage.ets
+import {
+  RNOHPackage,
+  RNPackageContext,
+  UITurboModule,
+  UITurboModuleContext,
+} from "@rnoh/react-native-openharmony";
+import { FoundationAppStore } from "./FoundationAppStore";
+import {
+  FoundationAppStoreConfiguration,
+  TrustedAppStoreConfiguration,
+} from "./FoundationAppStoreConfiguration";
+export class FoundationAppStorePackage extends RNOHPackage {
+  constructor(
+    ctx: RNPackageContext,
+    configuration?: TrustedAppStoreConfiguration,
+  ) {
+    super(ctx);
+    if (configuration !== undefined)
+      FoundationAppStoreConfiguration.configure(configuration);
+    FoundationAppStoreConfiguration.snapshot();
+  }
+  override getUITurboModuleFactoryByNameMap(): Map<
+    string,
+    (ctx: UITurboModuleContext) => UITurboModule | null
+  > {
+    return new Map<
+      string,
+      (ctx: UITurboModuleContext) => UITurboModule | null
+    >().set(
+      "FoundationAppStore",
+      (ctx: UITurboModuleContext) => new FoundationAppStore(ctx),
+    );
+  }
+}

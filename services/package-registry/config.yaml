@@ -1,0 +1,35 @@
+# Canonical policy. start.mjs rewrites only absolute state paths and listen address.
+# Native HTTP source archive is ~8.56 MB; npm JSON base64 transport is ~11.4 MB.
+# Keep a finite 20 MB request ceiling (default 10 MB rejects the reviewed archive).
+max_body_size: 20mb
+storage: ./state/storage
+auth:
+  htpasswd:
+    file: ./state/htpasswd
+    max_users: -1
+    algorithm: bcrypt
+    rounds: 10
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+packages:
+  "@foundation/*":
+    access: $authenticated
+    publish: foundation-publisher
+    unpublish: nobody
+    # No proxy: a missing internal version must never fall through to public npm.
+  "**":
+    access: $all
+    publish: nobody
+    unpublish: nobody
+    proxy: npmjs
+listen: 127.0.0.1:4873
+web:
+  enable: false
+middlewares:
+  audit:
+    enabled: false
+log:
+  type: stdout
+  format: json
+  level: http

@@ -14,7 +14,7 @@ import {
   assertHostCompatibility,
   validateArtifactManifest,
   validateArtifactDirectory,
-} from "../../module-contracts/artifact-manifest.mjs";
+} from "@foundation/module-contracts";
 import { safePath, validatePointer } from "./index.ts";
 import type {
   ModuleStorage,
@@ -319,7 +319,7 @@ export function nodeSignatureVerifier(
       )
         return false;
       try {
-        const key = createPublicKey(keys[signature.keyId]);
+        const key = createPublicKey(keys[signature.keyId]!);
         if (
           key.asymmetricKeyType !== "ec" ||
           key.asymmetricKeyDetails?.namedCurve !== "prime256v1"

@@ -4,7 +4,7 @@ import {
   type ReleaseHostSelection,
   selectReleaseHostModules,
   validateHostModuleDeclarations,
-} from '../../../../packages/foundation-module-runtime/src/host-declarations.ts';
+} from "@foundation/module-runtime/host-declarations";
 import declarations from '../../host-modules.json';
 
 const compiled = validateHostModuleDeclarations(declarations);

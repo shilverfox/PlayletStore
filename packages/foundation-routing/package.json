@@ -1,10 +1,44 @@
 {
   "name": "@foundation/routing",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-next.0",
+  "description": "Mixed host/module routing and native deep-link inbox clients",
   "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./deep-link-inbox": "./src/deep-link-inbox.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./deep-link-inbox": {
+      "types": "./dist/deep-link-inbox.d.ts",
+      "import": "./dist/deep-link-inbox.js",
+      "default": "./dist/deep-link-inbox.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/deep-link-inbox.js",
+    "dist/deep-link-inbox.d.ts",
+    "dist/deep-link-inbox-types.js",
+    "dist/deep-link-inbox-types.d.ts",
+    "dist/deep-link-inbox-client.js",
+    "dist/deep-link-inbox-client.d.ts",
+    "dist/deep-link-inbox-codec.js",
+    "dist/deep-link-inbox-codec.d.ts",
+    "dist/deep-link-inbox-coordinator.js",
+    "dist/deep-link-inbox-coordinator.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
   }
 }

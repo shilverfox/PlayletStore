@@ -1,0 +1,71 @@
+# 实测支持组合与补丁退出机制
+
+状态：2026-10-24。下面区分依赖声明、已有构建证据和运行证据；本轮仅复核现有收据与补丁源码，不构建、不启动设备。不能把某一能力的模拟器验证推广为整套基座生产支持。
+
+## 当前组合及验证范围
+
+| 组合                                                                        | 锁定/配置来源                                                                                                                                                                                                                                                          | 已有可核对证据                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 尚不能宣称                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 工具交付 Node 24.19.0、TypeScript 5.9.3                                     | [root package](../../package.json)、[npm lock](../../package-lock.json)；Node engines 为 >=24 <25                                                                                                                                                                      | [SDK pilot verification](../../artifacts/foundation-v2/verification.json)、[Connectivity extraction](../../artifacts/foundation-v2/connectivity-extraction/verification.json)                                                                                                                                                                                                                                                                                     | 离线同机 npm cache 安装不等于独立 runner；其部署按用户要求暂缓                                                                                                                                                 |
+| Android 薄壳 RN 0.84.0 / React 19.2.3、Gradle 9.0.0 / Java 17               | [mobile package](../../apps/mobile/package.json)、[Gradle wrapper](../../apps/mobile/android/gradle/wrapper/gradle-wrapper.properties)、[build config](../../apps/mobile/android/build.gradle)；主宿主配置 compile/target 35、min 24、NDK 27.1.12297006、Kotlin 2.1.20 | [外部两个消费者构建收据](../../artifacts/foundation-v2/connectivity-external-mobile/verification.json) 报告 SDK installed 36；[汇总](../../artifacts/foundation-v2/connectivity-extraction/verification.json) 记录 API34 arm64 Debug+Metro，真实初次/冷启 Connectivity；记录 live disconnect 精确状态未观察成功                                                                                                                                                   | SDK 安装版本不等于 compileSdk；API24~35 全覆盖、Release 签名、全离线业务与所有网络切换未验证；Hermes 配置见 [gradle.properties](../../apps/mobile/android/gradle.properties)，独立二进制引擎版本未在该收据锁出 |
+| iOS 薄壳 RN 0.84.0 / React 19.2.3、arm64 Release simulator                  | [mobile package](../../apps/mobile/package.json)、[Pod lock](../../apps/mobile/ios/Podfile.lock)；原生依赖以实际消费者 lock 为准                                                                                                                                       | [外部构建收据](../../artifacts/foundation-v2/connectivity-external-mobile/verification.json)：两身份 build+embedded bundle、无 RN 私有 patch；[运行收据](../../artifacts/foundation-v2/connectivity-external-mobile/ios-runtime-verification.json)：iOS 26.5 模拟器、初次/冷启、无 Metro                                                                                                                                                                          | 全基座能力、真机签名、低系统版本、网络 disconnect/reconnect 与 observer unmount race 未证明。该运行收据没有完整 Xcode build 版本字段，不从系统版本反推工具链                                                   |
+| Harmony RN 0.84.1 / RNOH 0.84.4 / React 19.2.3；SDK 6.1.1(24)、BiSheng      | [JS package](../../apps/harmony/package.json)、[Connectivity HAR config](../../packages/foundation-connectivity/harmony/oh-package.json5)                                                                                                                              | [HAR/宿主收据](../../artifacts/foundation-v2/connectivity-harmony/verification.json)：arm64-v8a/x86_64 unsigned HAP 构建；[外部消费者](../../artifacts/foundation-v2/connectivity-harmony/consumer-verification.json)：两身份顺序构建、共享只读 JS 工具依赖；[device 收据](../../artifacts/foundation-v2/connectivity-harmony/device/verification.json) 与 [总汇](../../artifacts/foundation-v2/connectivity-extraction/verification.json) 限定实际模拟器运行范围 | compatibleSdkVersion 12 是 HAR 声明，不能由 API24 构建推导 API12 真机支持；不宣称真正不同机器双消费者安装、真机全能力或正式签名发布                                                                            |
+| 模块构建 RN0.84 mobile + Re.Pack5.4.2 / Rspack2.2.6；Harmony 官方 CLI0.84.4 | [mobile package](../../apps/mobile/package.json)、[Harmony package](../../apps/harmony/package.json)                                                                                                                                                                   | 两构建器是当前声明；协议适配/构建产物应各自有来源收据                                                                                                                                                                                                                                                                                                                                                                                                             | Connectivity 薄壳烟测不验证所有动态模块兼容；RN 版本字符串相近不能替代 native ABI、引擎/能力和健康/回退验证                                                                                                    |
+
+2026-10-25 补充：Connectivity JS `.1` 已在 Android／iOS 实际 Hermes 验证 FIFO、重入 dispose、取消订阅，且各自显示真实原生状态；[运行与输入证据](../../artifacts/foundation-v2/connectivity-patch-runtime/verification.json)。该补丁不改 16 个原生文件，复用 `.0` 原生二进制，不作为 RN 升级、原生二进制升级或真机支持证据。Android 薄壳 compile/target SDK36 与原宿主 SDK35 是不同构建配置，不能混写为同一支持组合。
+
+三端不同版本串是已知状态，不强制拉齐。兼容判定需 RN/RNOH、engine+ABI、架构、native API/能力、产物工具链与模块构建身份共同验证；不能只比较 SemVer。
+
+## 旧 iOS 27 启动缺口与修复
+
+2026-10-25：使用 iOS 27.1 SDK 构建的旧 Files R2 宿主归档，在专用 iOS 27 模拟器触发 `___UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`，尚未执行 AppInfo。旧原生二进制未改变即可复现，因此是已有宿主生命周期缺口，不能算成 AppInfo 新库回归，也不能把 iOS 26.5 的运行证据推广至 iOS 27。
+
+旧源码中的两份 plist 没有 `UIApplicationSceneManifest`，AppDelegate／Recovery 自行新建 frame-window。按 [Apple 的 UIScene 迁移说明](https://developer.apple.com/documentation/uikit/transitioning-to-the-uikit-scene-based-life-cycle)，修复需要迁移场景窗口，同时保留 Boot 一次初始化、Recovery／retry、冷暖链接门禁和 Session／Lifecycle 行为；生成器对应模板已独立升级为 `.1`；既有工程须显式迁移并重建，见[迁移步骤](ios-scene-migration.md)。
+
+当前明确不将旧宿主／旧模板声明为 iOS 27 运行可用。修复退出条件包括 26.5／27 的主宿主与独立薄壳真实启动、恢复／重试、前后台、冷暖 URL，以及同一窗口／RN实例不重复创建；编译成功或仅添加 plist 键不足以关闭该问题。详见[崩溃诊断与实施门槛](../../artifacts/foundation-v2/app-info-sdk/ios27-scene-review.json)。本批 AppInfo 的独立 RN 薄壳运行单独验收，不绕过旧宿主 Boot 来宣称整个主宿主已经通过。
+
+新增模板 `.1` 的运行证据已单独补齐：由已安装 CLI 生成两个应用身份，正常 npm／Pod 安装和 Release 编译，同一归档分别在 iOS26.5／27.0 运行；四组合的初启、前后台与冷启均通过，读取实际原生 Connectivity。前后台 PID／realm 不变，冷启更换；未注入 JS 或使用 Metro。[薄壳报告](../../artifacts/foundation-v2/ios-scene/consumer/verification.json)明确不包含自然场景断开／discard、链接、真机或原生版本升级。主宿主最终产物的恢复／链接验证另行记录，不能由该薄壳结果推导。
+
+主宿主最终修复现已另行实测：当前源码对应的 Production 原入口在 iOS26.5／27 通过启动，进入真实 RN 的配置缺失门禁。测试 JS 副本另在两端通过真实生命周期、冷暖链接、prepared reload 和原生故障／恢复按钮重试，后者窗口保持一致。原始 Production JS 与替换 probe、真实系统行为与 Swift ports 分开记录；[实际运行断言](../../artifacts/foundation-v2/ios-scene/main-host/runtime-assertions.json)保留输入身份及未覆盖项。旧归档仍不支持 iOS27，自然场景断开／真机及完整业务 Session 不由本次结果推导。
+
+## 已登记补丁
+
+| ID／类型                               | 实际修改与原因                                                                                                                                                                                                                                                                                                                                                           | 验证与限制                                                                                                                                                                                                                                                             | 上游／退出条件                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RN084-SWIFTUI／构建期 podspec backport | [spec](../../packages/tooling/react-native-084-swiftui.patch.json)、[applier](../../packages/tooling/patch-react-native-swiftui.mjs) 修改 RCTSwiftUI、RCTSwiftUIWrapper 的 source_files，改用 podspec_sources；针对 RN0.84.0 预编译 React 的重复符号与 header 生成选择                                                                                                   | [tests](../../packages/tooling/patch-react-native-swiftui.test.mjs) 覆盖应用/幂等、未知 bytes/version、symlink、写失败回退；每个原始/目标文件 SHA 固定，两文件预校验。不是 JS/原生业务运行时补丁；仍可能改变最终链接构成，需实际编译/包对照                            | 官方提交 [d21ffc9](https://github.com/react/react-native/commit/d21ffc9e322060c354b78da84d590cfc337c1de8)（duplicate symbols）与 [3fad7dc](https://github.com/react/react-native/commit/3fad7dc13dc6a7e4a2e9f5e877561526f990e90d)（header generator），2026-10-24 已核对页面。新 RN 含等效修复且 Debug/Release、源编译/预编译所用路径验证后移除；不能凭提交存在宣布当前依赖已包含 |
+| RN084-PREBUILT-CACHE／构建缓存完整性   | [spec](../../packages/tooling/react-native-084-prebuilt-cache.patch.json)、[applier](../../packages/tooling/patch-react-native-prebuilt-cache.mjs) 修改 replace-rncore-version.js 与 replace_dependencies_version.js：不盲信 configuration marker，校验已审核 tar 与展开 images/Info，异常停止、先验输入再失效 marker，限制保留路径与符号链接，抽取结果通过才更新 marker | [tests](../../packages/tooling/prebuilt-cache.test.mjs) 是可重复入口；spec 包含 reviewed Debug/Release tar/成员 hash。Hash 表示本项目已审核字节，不是发行者签名，也没有独立重新下载证明。该补丁不修改 app 中业务协议，但直接影响链接进来的二进制，须继续保留已验证保障 | 目前未登记具有相同缓存身份/路径保障的上游等效修复；不得编造已合入版本。退出需上游或替代构建流程通过现有 cache corruption/config switch/path/failure 用例，并核验 Debug/Release 实际二进制；或切换经过性能和产物验收的源编译路线                                                                                                                                                   |
+
+实际安装调用在 [create-project-prepare](../../packages/tooling/create-project-prepare.mjs)，宿主 postinstall 见 [mobile package](../../apps/mobile/package.json)。外部 Connectivity 消费者收据报告未应用这两个 patch，说明能力薄壳路径与大型原宿主路径不同；不能因此删除大型宿主补丁。
+
+本表登记项目自管的两个 RN patch manifest；没有对 node_modules、oh_modules、第三方 vendored 源码做全量 pristine diff，因此不能声称“全仓没有其他补丁”。发现手工改依赖时须升级为正式补丁条目，记录原始来源/锁/hash/变更范围/测试/负责人/退出条件。
+
+## 升级与退出演练
+
+1. 从支持组合复制新条目到独立升级分支，冻结当前 lock、应用身份、数据版本、产物 hash 和关键故障结果；补丁实名维护人待团队指定。
+2. 对目标上游源码核对每个 patch 的语义。禁止将旧 SHA manifest 改为接受任意新 bytes；若无等效修复，新版本单独审核并重新登记。
+3. 保留当前稳定线，验证 API baseline、安装消费者、两个薄壳应用身份、Android/iOS/Harmony 实际构建，分别检查 engine/ABI/native API 与不同构建器产物。
+4. 对涉及持久化/授权的变更运行旧格式读取、错误 key、退出/切账号、迁移中断恢复；对动态模块运行安装→启动→真实健康→冷启→故障回退。补丁移除需覆盖原补丁故障，不能只证明编译成功。
+5. 对照包内调试入口/权限、签名/校验、产物大小、启动/安装耗时；没有历史实测则先建基线，不编百分比收益。正式签名和真机仍是单独门禁。
+6. 新组合通过后更新本矩阵、锁和 CHANGELOG，记录移除补丁版本及恢复方案。失败先恢复依赖/补丁组合；不可逆数据变更另设回退限制。
+
+本轮完成的是库存和可执行验收入口；未执行 RN 升级或补丁移除演练，也未由这些文档证明第 8 项全部完成。
+
+## Security 原生修复版本演练（2026-10-25）
+
+Security 的 `.0→.2` 是能力库修复，不新增 RN 运行时补丁，也不代表 RN/RNOH 整体升级。
+`.0` 的移动字符串桥截断 NUL 输入、鸿蒙旧 decoder 将 NUL 读成空格；`.1` 加入移动
+ASCII 传输并修复鸿蒙解码，但实际 iOS Foundation 仍丢首 BOM。`.2` 保真解析 JSON
+字符串／Keychain UTF-8，SDK 实现和协议版本 1 保持 `.1`，精确 native peer 升到 `.2`。
+旧 `.0`／`.1` 归档、真实失败和退出依据均保留，不原位换包。
+
+移动双端以同 appId、实际已归档 `.0` 与 `.2` 产品完成四阶段升级／只读降级／恢复；
+鸿蒙以 native `0/2/2/0/2`、SDK `.2` 完成五阶段，检查旧密文只读 SHA、完整文本和 tag。
+[Android](../../artifacts/foundation-v2/native-security/mobile/android-published-native2-r1/runtime-report.json)、
+[iOS](../../artifacts/foundation-v2/native-security/mobile/ios-published-native2-r1/runtime-report.json)、
+[Harmony](../../artifacts/foundation-v2/native-security/harmony/runtime-next2-r6/verification.json)
+各自保存实际签名／产物／安装顺序与数据保留证据。
+
+这些是专用模拟器的 Security 范围：鸿蒙符号链接夹具被官方 API 拒绝（13900012），
+该 OS 负例明确 NOT_VERIFIED。未验证的 OS、真机、设备锁定、硬件密钥及正式签名不
+加入支持矩阵。降级仍保留各旧缺陷；Android 旧版可读新 NUL 内容、iOS 旧版返回 prefix、
+鸿蒙旧版读成空格且仍可验完整新 tag，不能用同一个“兼容”布尔值掩盖差异。

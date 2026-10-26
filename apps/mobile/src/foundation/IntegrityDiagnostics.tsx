@@ -1,14 +1,14 @@
 /* eslint-disable unicorn/no-null -- Persisted combo schema uses explicit null pointers. */
-import type { NativeModuleFileBinding } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import type { ComboState } from '../../../../packages/foundation-release-runtime/src/index.ts';
-import type { NativeIntegrityBinding, NativeSecurityBinding } from '../../../../packages/foundation-security/src/index.ts';
+import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { ComboState } from "@foundation/release-runtime";
+import type { NativeIntegrityBinding, NativeSecurityBinding } from '@foundation/security';
 
 import { useEffect, useState } from 'react';
 import { NativeModules, Text } from 'react-native';
 
-import { canonicalJson } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import { NativeComboStorage } from '../../../../packages/foundation-release-runtime/src/native-storage.ts';
-import { createNativeDigest, createNativeIntegrity } from '../../../../packages/foundation-security/src/index.ts';
+import { canonicalJson } from "@foundation/module-runtime";
+import { NativeComboStorage } from "@foundation/release-runtime/native-storage";
+import { createNativeDigest, createNativeIntegrity } from '@foundation/security';
 
 /** Probe persists only a harmless payload/tag, never a key. */
 export default function IntegrityDiagnostics() {

@@ -4,7 +4,8 @@ import fs from 'node:fs/promises';
 import { createReadStream, constants } from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { assertHostCompatibility, validateArtifactPath } from '../../packages/module-contracts/artifact-manifest.mjs';
+import { assertHostCompatibility, validateArtifactPath } from "@foundation/module-contracts";
+import { assertPlatformArtifactPaths } from "@foundation/module-contracts/platform-policy";
 import { createStore } from './store.mjs';
 import { createListPagination, paginationRoute } from './pagination.mjs';
 import { createS3Store, fileCredentialProvider } from './s3-store.mjs';
@@ -103,6 +104,9 @@ export async function createReleaseService(config) {
     const r = db.prepare('SELECT * FROM releases WHERE app=? AND env=? AND id=?').get(app, env, id(value));
     if (!r || published && r.status !== 'published') fail(409, 'release-unavailable'); return r;
   }
+  function platformPaths(manifest) {
+    try { assertPlatformArtifactPaths(manifest); } catch { fail(400, 'platform-path-incompatible'); }
+  }
   function validateRelease(app, env, spec, requireGates = true) {
     object(spec, ['schemaVersion', 'variants', 'buildSource']);
     if (spec.schemaVersion !== 1) fail(400, 'unsupported-schema'); text(spec.buildSource);
@@ -114,6 +118,7 @@ export async function createReleaseService(config) {
       const modules = {};
       const manifests = Object.entries(variant.artifacts).map(([module, value]) => {
         id(module); const signed = artifact(app, value, env); const m = signed.manifest;
+        platformPaths(m);
         if (m.platform !== platform || m.moduleId !== module || m.runtimeId !== variant.runtimeId) fail(400, 'variant-artifact-mismatch');
         modules[module] = m.moduleVersion;
         if (requireGates) {
@@ -308,6 +313,7 @@ export async function createReleaseService(config) {
       if (route === '/modules' && req.method === 'GET') { permit(acting, app, env, 'read'); return send(200, { modules: db.prepare('SELECT metadata FROM modules WHERE app=? ORDER BY id').all(app).map(r => JSON.parse(r.metadata)) }); }
       if (route === '/uploads' && req.method === 'POST') {
         permit(acting, app, env, 'upload'); const input = signedArtifact(await jsonBody(req), config.artifactKeys?.[app]);
+        platformPaths(input.manifest);
         if (!db.prepare('SELECT 1 FROM modules WHERE app=? AND id=?').get(app, input.manifest.moduleId)) fail(409, 'module-not-registered');
         const files = input.manifest.files.map(f => f.path).sort();
         if (files.some((f, n) => n && f.startsWith(`${files[n - 1]}/`))) fail(400, 'file-directory-conflict');
@@ -535,6 +541,7 @@ export async function createReleaseService(config) {
             const before = rowJson(c); let after;
             if (action === '/stop') {
               if (!before.current || !before.baseline || before.rolloutBps === 10000) fail(409, 'no-active-rollout');
+              validateRelease(app, env, JSON.parse(release(app, env, before.baseline).spec));
               after = { ...before, stopped: true };
             } else {
               const target = release(app, env, input.releaseId); validateRelease(app, env, JSON.parse(target.spec));
@@ -550,6 +557,7 @@ export async function createReleaseService(config) {
                 // Baseline must cover every platform of a partial target; no platform is silently routed to an incompatible target.
                 if (baseline) {
                   const b = JSON.parse(release(app, env, baseline).spec), t = JSON.parse(target.spec);
+                  validateRelease(app, env, b);
                   if (Object.keys(t.variants).some(p => !b.variants[p] || b.variants[p].runtimeId !== t.variants[p].runtimeId)) fail(409, 'incompatible-rollout-baseline');
                 }
                 after = { current: input.releaseId, previous: same ? before.previous : before.current, baseline, rolloutBps: input.rolloutBps, stopped: false };

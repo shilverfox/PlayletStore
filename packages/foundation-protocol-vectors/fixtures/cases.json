@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "ranges": [
+    {
+      "id": "caret-zero-patch-accept",
+      "actual": "0.0.1",
+      "range": "^0.0.1",
+      "node": true,
+      "portable": true
+    },
+    {
+      "id": "caret-zero-patch-reject",
+      "actual": "0.0.2",
+      "range": "^0.0.1",
+      "node": false,
+      "portable": false
+    },
+    {
+      "id": "tilde-minor-reject",
+      "actual": "1.1.0",
+      "range": "~1.0.0",
+      "node": false,
+      "portable": false
+    },
+    {
+      "id": "intersection",
+      "actual": "1.2.3",
+      "range": ">=1.0.0 <2.0.0",
+      "node": true,
+      "portable": true
+    },
+    {
+      "id": "repeated-bare-exact-rejected",
+      "actual": "1.0.0",
+      "range": "1.0.0 1.0.0",
+      "node": "reject-syntax",
+      "portable": "reject-syntax"
+    },
+    {
+      "id": "prerelease-unsupported",
+      "actual": "1.0.0-beta.1",
+      "range": "*",
+      "node": "reject-syntax",
+      "portable": "reject-syntax"
+    },
+    {
+      "id": "single-bare-exact",
+      "actual": "1.0.0",
+      "range": "1.0.0",
+      "node": true,
+      "portable": true
+    },
+    {
+      "id": "explicit-equals-intersection",
+      "actual": "1.0.0",
+      "range": "=1.0.0 =1.0.0",
+      "node": true,
+      "portable": true
+    },
+    {
+      "id": "first-bare-with-comparator",
+      "actual": "1.0.0",
+      "range": "1.0.0 >=1.0.0",
+      "node": "reject-syntax",
+      "portable": "reject-syntax"
+    },
+    {
+      "id": "comparator-with-final-bare",
+      "actual": "1.0.0",
+      "range": ">=1.0.0 1.0.0",
+      "node": "reject-syntax",
+      "portable": "reject-syntax"
+    },
+    {
+      "id": "different-bare-exacts",
+      "actual": "1.0.0",
+      "range": "1.0.0 2.0.0",
+      "node": "reject-syntax",
+      "portable": "reject-syntax"
+    },
+    {
+      "id": "invalid-tail-after-false-comparison",
+      "actual": "1.0.0",
+      "range": ">2.0.0 1.0.0",
+      "node": "reject-syntax",
+      "portable": "reject-syntax"
+    },
+    {
+      "id": "less-equal-and-greater",
+      "actual": "1.0.0",
+      "range": ">0.0.9 <=1.0.0",
+      "node": true,
+      "portable": true
+    },
+    {
+      "id": "equal-intersection-reject-version",
+      "actual": "1.0.1",
+      "range": "=1.0.0 =1.0.0",
+      "node": false,
+      "portable": false
+    }
+  ],
+  "compatibility": [
+    {
+      "id": "compatible",
+      "hostPatch": {},
+      "accepted": true
+    },
+    {
+      "id": "missing-capability",
+      "hostPatch": {
+        "sdkCapabilities": []
+      },
+      "accepted": false,
+      "diagnostic": "[Cc]apability"
+    },
+    {
+      "id": "sdk-incompatible",
+      "hostPatch": {
+        "sdkVersion": "2.0.0"
+      },
+      "accepted": false,
+      "diagnostic": "SDK"
+    },
+    {
+      "id": "engine-incompatible",
+      "hostPatch": {
+        "engineId": "other-engine"
+      },
+      "accepted": false,
+      "diagnostic": "engineId"
+    },
+    {
+      "id": "format-incompatible",
+      "hostPatch": {
+        "bundleFormat": "hermes-bytecode"
+      },
+      "accepted": false,
+      "diagnostic": "bundleFormat"
+    },
+    {
+      "id": "base-incompatible",
+      "hostPatch": {
+        "basePackageFingerprint": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "accepted": false,
+      "diagnostic": "basePackageFingerprint"
+    },
+    {
+      "id": "api-too-old",
+      "hostPatch": {
+        "osApi": 22
+      },
+      "accepted": false,
+      "diagnostic": "API"
+    },
+    {
+      "id": "api-too-new",
+      "hostPatch": {
+        "osApi": 36
+      },
+      "accepted": false,
+      "diagnostic": "API"
+    },
+    {
+      "id": "dependency-missing",
+      "hostPatch": {
+        "modules": {}
+      },
+      "accepted": false,
+      "diagnostic": "[Dd]ependency"
+    },
+    {
+      "id": "dependency-version",
+      "hostPatch": {
+        "modules": {
+          "dependency": "1.0.1"
+        }
+      },
+      "accepted": false,
+      "diagnostic": "[Dd]ependency"
+    }
+  ],
+  "canonical": [
+    {
+      "id": "sorted-nested",
+      "input": {
+        "z": null,
+        "a": {
+          "b": 2,
+          "a": 1
+        }
+      },
+      "expected": "{\"a\":{\"a\":1,\"b\":2},\"z\":null}"
+    },
+    {
+      "id": "array-unicode",
+      "input": [
+        "网络",
+        "🧩",
+        false,
+        0
+      ],
+      "expected": "[\"网络\",\"🧩\",false,0]"
+    }
+  ],
+  "paths": [
+    {
+      "id": "relative",
+      "input": "assets/icon.png",
+      "common": true,
+      "harmony": true
+    },
+    {
+      "id": "traversal",
+      "input": "../entry.js",
+      "common": false,
+      "harmony": false
+    },
+    {
+      "id": "absolute",
+      "input": "/entry.js",
+      "common": false,
+      "harmony": false
+    },
+    {
+      "id": "encoded",
+      "input": "%2e%2e/entry.js",
+      "common": false,
+      "harmony": false
+    },
+    {
+      "id": "query",
+      "input": "entry.js?q=1",
+      "common": false,
+      "harmony": false
+    },
+    {
+      "id": "unicode-platform-difference",
+      "input": "资源/icon.png",
+      "common": true,
+      "harmony": false
+    }
+  ],
+  "lifecycle": [
+    {
+      "id": "unconfirmed-candidate",
+      "action": "restart-unconfirmed",
+      "expectedVersion": "1.0.0"
+    },
+    {
+      "id": "reported-candidate-failure",
+      "action": "report-failure",
+      "expectedVersion": "1.0.0"
+    },
+    {
+      "id": "explicit-rollback",
+      "action": "healthy-then-rollback",
+      "expectedVersion": "1.0.0"
+    }
+  ]
+}

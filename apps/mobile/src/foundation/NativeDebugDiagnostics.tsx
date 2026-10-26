@@ -1,11 +1,11 @@
-import type { NativeModuleFileBinding } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import type { NativeDebugBinding } from '../../../../packages/foundation-native-debug/src/index.ts';
+import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NativeDebugBinding } from '@foundation/native-debug';
 
 import { useEffect, useRef, useState } from 'react';
 import { NativeModules, Pressable, Text, View } from 'react-native';
 
-import { ModuleScope } from '../../../../packages/foundation-core/src/index.ts';
-import { createNativeDebug } from '../../../../packages/foundation-native-debug/src/index.ts';
+import { ModuleScope } from '@foundation/core';
+import { createNativeDebug } from '@foundation/native-debug';
 
 type Props = { readonly onLink?: (link: string) => Promise<void> };
 const LOCK_TIMEOUT = 3000;

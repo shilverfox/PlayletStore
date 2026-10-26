@@ -1,7 +1,7 @@
 import type {
   ModulePolicyGate,
   MountLease,
-} from '../../../../packages/foundation-module-policy/src/index.ts';
+} from '@foundation/module-policy';
 import type { ComponentType } from 'react';
 
 import {

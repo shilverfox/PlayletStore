@@ -6,7 +6,7 @@ import { parseHarmonyReleasePolicy, need } from "./HarmonyReleasePolicy.ts";
 import type {
   LaunchTicket,
   PolicyCancellation,
-} from "../../../../../../../packages/foundation-release-runtime/src/index.ts";
+} from "@foundation/release-runtime";
 export interface ReleaseNative {
   status():Promise<{phase:string}>;
   finishAttempt(input: {

@@ -312,6 +312,7 @@ function prepare() {
   writeFileSync(
     kotlinRunner,
     `package com.boilerplate
+import org.foundation.http.*
 fun main(){
  val rows=${kotlin(rows)}
  for(raw in rows){ val c=raw as Map<String,Any?>;val identity=c["identity"] as Map<String,Any?>;val state=c["state"] as Map<String,Any?>;var result="";
@@ -348,7 +349,7 @@ fun main(){
     classes,
     path.join(
       ROOT,
-      "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationNetworkFenceGuard.kt",
+      "packages/foundation-native-http/android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt",
     ),
     kotlinRunner,
   ]);
@@ -389,7 +390,7 @@ int main(int argc,char **argv){@autoreleasepool{ @try {
     "-framework",
     "Foundation",
     "-I",
-    path.join(ROOT, "apps/mobile/ios/Boilerplate"),
+    path.join(ROOT, "packages/foundation-native-http/ios"),
     objc,
     "-o",
     binary,

@@ -1,3 +1,5 @@
+require_relative '../../../packages/foundation-native-permissions/ios/configure-host-variants'
+
 # Resolve react_native_pods.rb with node to allow for hoisting
 require Pod::Executable.execute_command('node', ['-p',
   'require.resolve(
@@ -6,6 +8,7 @@ require Pod::Executable.execute_command('node', ['-p',
   )', __dir__]).strip
 
 platform :ios, min_ios_version_supported
+project 'Boilerplate', 'Debug' => :debug, 'Release' => :release, 'Production' => :release
 prepare_react_native_project!
 
 linkage = ENV['USE_FRAMEWORKS']
@@ -15,6 +18,18 @@ if linkage != nil
 end
 
 target 'Boilerplate' do
+  pod 'FoundationNativeSession', :path => '../../../packages/foundation-native-session'
+  pod 'FoundationNativeBoot', :path => '../../../packages/foundation-native-boot'
+  pod 'FoundationNativeAppStore', :path => '../../../packages/foundation-native-app-store'
+  pod 'FoundationNativePermissions/HostVariants', :path => '../../../packages/foundation-native-permissions'
+  pod 'FoundationNativeStorage', :path => '../../../packages/foundation-native-storage'
+  pod 'FoundationNativeAppInfo', :path => '../../../packages/foundation-native-app-info'
+  pod 'FoundationNativeSecurity', :path => '../../../packages/foundation-native-security'
+  pod 'FoundationNativeLifecycle', :path => '../../../packages/foundation-native-lifecycle'
+  pod 'FoundationNativeFiles', :path => '../../../packages/foundation-native-files'
+  pod 'FoundationNativeHttp', :path => '../../../packages/foundation-native-http'
+  pod 'FoundationNativeImage', :path => '../../../packages/foundation-native-image'
+  pod 'FoundationConnectivity', :path => '../../../packages/foundation-connectivity'
   config = use_native_modules!
 
   use_react_native!(
@@ -35,5 +50,6 @@ target 'Boilerplate' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+    FoundationPermissionsHostVariants.configure(installer, camera_configurations: ['Debug', 'Release'])
   end
 end

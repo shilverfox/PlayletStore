@@ -5,7 +5,7 @@ jest.mock("../../apps/mobile/src/foundation/native-policy-store", () => ({
 jest.mock("../foundation-native-network/src/index.ts", () => ({
   createNativeNetworkTransport: jest.fn(),
 }));
-jest.mock("../foundation-security/src/index.ts", () => ({
+jest.mock("@foundation/security", () => ({
   createNativeSignatureVerifier: jest.fn(() => ({ verify: async () => false })),
 }));
 const {
@@ -14,7 +14,7 @@ const {
 const {
   initializationLifetime,
 } = require("../../apps/mobile/src/foundation/initialization-lifetime");
-const { ModuleScope } = require("../foundation-core/src/index.ts");
+const { ModuleScope } = require("@foundation/core");
 const {
   createNativePolicyPersistence,
 } = require("../../apps/mobile/src/foundation/native-policy-store");

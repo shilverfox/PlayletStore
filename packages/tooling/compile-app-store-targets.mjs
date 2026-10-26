@@ -8,12 +8,12 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { catalog } from "../foundation-app-upgrade/src/schema.ts";
+import { catalog } from "@foundation/app-upgrade/schema";
 import {
   canonical,
   identifier,
   record,
-} from "../foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
 const fail = () => {
   throw Error("app-store-targets-rejected");
 };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DebugSessionController } from "./src/debug-controller.ts";
 import type { DebugControllerOptions } from "./src/debug-controller.ts";
 import { createDebugLink } from "./src/index.ts";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 const host = {
   appId: "app",
   platform: "android",

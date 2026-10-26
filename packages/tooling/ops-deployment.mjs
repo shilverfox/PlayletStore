@@ -13,8 +13,8 @@ import { createAppUpgradeService } from "../../services/app-upgrade-api/service.
 import { createDebugService } from "../../services/debug-api/service.mjs";
 import { createTelemetryService } from "../../services/telemetry-api/service.mjs";
 import { signedArtifact } from "../../services/release-api/primitives.mjs";
-import { canonicalJson } from "../module-contracts/artifact-manifest.mjs";
-import { catalog } from "../foundation-app-upgrade/src/schema.ts";
+import { canonicalJson } from "@foundation/module-contracts";
+import { catalog } from "@foundation/app-upgrade/schema";
 export const services = ["release", "config", "upgrade", "debug", "telemetry"];
 const volatile = (relative, stat, config) => {
   const locks = ["release", "config", "upgrade"].map((name) =>

@@ -1,0 +1,72 @@
+{
+  "name": "@foundation/federation-build",
+  "version": "0.1.0-next.0",
+  "description": "Reusable React Native Re.Pack federation configuration, exact Core sharing and remote fallback",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs",
+      "default": "./index.mjs"
+    },
+    "./shared": {
+      "types": "./shared.d.mts",
+      "import": "./shared.mjs",
+      "default": "./shared.mjs"
+    },
+    "./config": {
+      "types": "./config.d.mts",
+      "import": "./config.mjs",
+      "default": "./config.mjs"
+    },
+    "./runtime-plugin": {
+      "types": "./runtime-plugin.d.cts",
+      "require": "./runtime-plugin.cjs",
+      "default": "./runtime-plugin.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "shared.mjs",
+    "config.mjs",
+    "runtime-plugin.cjs",
+    "index.d.mts",
+    "shared.d.mts",
+    "config.d.mts",
+    "runtime-plugin.d.cts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "@foundation/core": "0.1.0-next.0"
+  },
+  "peerDependencies": {
+    "react": "19.2.3",
+    "react-native": "0.84.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "license": "UNLICENSED",
+  "foundationBuildPeers": {
+    "@callstack/repack": "5.4.2",
+    "@rspack/core": "2.2.6",
+    "@module-federation/enhanced": "2.9.1",
+    "@module-federation/rspack": "2.9.1"
+  }
+}

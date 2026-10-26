@@ -1,6 +1,6 @@
 // Host-only crash fixture. Never receives or exports mobile sealing keys.
 import { createHash, createHmac } from "node:crypto";
-import { NodeModuleStorage } from "../../foundation-module-runtime/src/node.ts";
+import { NodeModuleStorage } from "@foundation/module-runtime/node";
 import { NativeComboStorage } from "../src/native-storage.ts";
 import { ReleaseRuntime, createHttpHealthReporter } from "../src/index.ts";
 let input = "";

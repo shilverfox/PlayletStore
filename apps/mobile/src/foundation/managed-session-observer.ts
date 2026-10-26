@@ -1,8 +1,8 @@
-import type { PublicSessionV2 } from '../../../../packages/foundation-session/src/fenced-v2.ts';
+import type { PublicSessionV2 } from '@foundation/session/fenced-v2';
 import type { HostServices } from './HostContext';
 
-import { canonicalJson } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import { validatePublicSessionV2 } from '../../../../packages/foundation-session/src/fenced-v2.ts';
+import { canonicalJson } from "@foundation/module-runtime";
+import { validatePublicSessionV2 } from '@foundation/session/fenced-v2';
 import { createHostModuleAdmission } from './host-module-admission';
 
 const SNAPSHOT_LIMIT = 64;

@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 /** Complete candidate TU + explicit host backend. No device/Android Os execution,
  * crypto/bootstrap/Session/WAL or React capability. Two JVMs use real OS locks. */
 import test, { after } from "node:test";
@@ -13,7 +18,7 @@ import {
   chmodSync,
   existsSync,
 } from "node:fs";
-import { spawnSync, spawn } from "node:child_process";
+import { spawnSync, spawn } from "../foundation-native-session/tests/native-port-process.mjs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -47,7 +52,7 @@ const native = [
   "FoundationDeepLinkInboxStorePreparedCodecV2.kt",
   "FoundationDeepLinkInboxStorePreparedCryptoV2.kt",
   "FoundationDeepLinkInboxStoreJournalV2.kt",
-].map((x) => base + x);
+].map((x) => androidNativeRelativeSource(x));
 const runner =
   "packages/foundation-native-debug/test-tools/DeepLinkInboxFilesRunner.kt";
 const hash = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");

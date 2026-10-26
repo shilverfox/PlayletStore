@@ -20,7 +20,7 @@ import {
   nodeManifestValidator,
   nodeSignatureVerifier,
 } from "../foundation-module-runtime/src/node.ts";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 import { DebugSessionController } from "./src/debug-controller.ts";
 import { createDebugLink } from "./src/index.ts";
 test("self-hosted debug API to signed HTTP artifact to isolated disk installation", async (t) => {

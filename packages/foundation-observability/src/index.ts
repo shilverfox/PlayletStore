@@ -1,4 +1,4 @@
-import type { ModuleScope } from "../../foundation-core/src/index.ts";
+import type { ModuleScope } from "@foundation/core";
 export type Level = "debug" | "info" | "warn" | "error" | "critical";
 export type Context = {
   appId: string;
@@ -102,7 +102,7 @@ export function redact(input: unknown): unknown {
       for (const key of keys) {
         if (key.length > 64 || !/^[A-Za-z][A-Za-z0-9_.-]*$/.test(key))
           fail("invalid-data-key");
-        const property = descriptors[key];
+        const property = descriptors[key]!;
         if (!("value" in property)) fail("accessor-data");
         result[key] =
           /(authorization|cookie|token|password|secret|credential|header|email|phone|account|user)/i.test(
@@ -123,7 +123,7 @@ export type Options = {
   storage: Storage;
   sink: Sink;
   id: () => string;
-  owner?: ModuleScope;
+  owner?: ModuleScope | undefined;
   now?: () => number;
   random?: () => number;
   sampleRate?: number;

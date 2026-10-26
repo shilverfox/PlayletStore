@@ -2,7 +2,7 @@ import {
   NetworkError,
   type NetworkTransport,
   type TransportResponse,
-} from "../../foundation-network/src/index.ts";
+} from "@foundation/network";
 export type NetworkOwner = Readonly<{ moduleId: string; sessionId: string }>;
 export type NativeNetworkRequest = Readonly<{
   protocolVersion: 1;
@@ -232,3 +232,10 @@ export type {
   NativeUploadResult,
   NativeUploadBinding,
 } from "./upload.ts";
+
+export { networkSessionIdentityKey } from "./session-contract.ts";
+export type {
+  NetworkSessionFence,
+  NetworkSessionIdentity,
+  FencedSessionNetworkProvider,
+} from "./session-contract.ts";

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
-import { canonicalJson } from "../module-contracts/artifact-manifest.mjs";
+import { canonicalJson } from "@foundation/module-contracts";
 export const digest = (raw) => createHash("sha256").update(raw).digest("hex");
 export function exact(value, keys) {
   if (

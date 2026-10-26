@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -9,7 +14,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const enabled = process.env.FOUNDATION_NATIVE_LIFECYCLE_V3_TESTS === "1";
 const java =
@@ -53,7 +58,8 @@ function prepare() {
   const runner = path.join(work, "LifecycleRunner.kt");
   writeFileSync(
     runner,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
+import org.foundation.storage.*
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
@@ -134,8 +140,8 @@ fun main(args:Array<String>){
     cp,
     "-d",
     classes,
-    path.join(native, "FoundationSessionLifecyclePolicyV3.kt"),
-    path.join(native, "FoundationRecoverableCommit.kt"),
+    androidNativeSource(native, "FoundationSessionLifecyclePolicyV3.kt"),
+    ...androidNativeCompileSources(native, "FoundationRecoverableCommit.kt"),
     runner,
   ]);
 }
@@ -155,7 +161,7 @@ function call(input) {
   return JSON.parse(
     run(
       java,
-      ["-cp", `${classes}:${cp}`, "com.boilerplate.LifecycleRunnerKt", file],
+      ["-cp", `${classes}:${cp}`, "org.foundation.session.LifecycleRunnerKt", file],
       300000,
     ),
   );

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "scope": {
+    "appId": "com.playlet.foundation.harmony",
+    "environment": "production",
+    "channel": "stable",
+    "platform": "harmony",
+    "audienceId": "foundation-harmony-config"
+  },
+  "declaration": {
+    "features": {},
+    "modules": [
+      "foundation-host",
+      "foundation-recovery",
+      "module-a",
+      "module-b"
+    ],
+    "protectedModules": [
+      "foundation-host",
+      "foundation-recovery"
+    ]
+  },
+  "publicKeys": {},
+  "maxTtlMs": 86400000,
+  "minForegroundReadyMs": 1000
+}

@@ -1,4 +1,4 @@
-import { canonicalJson } from "../../foundation-module-runtime/src/index.ts";
+import { canonicalJson } from "@foundation/module-runtime";
 import { fail, object, type Scope } from "./validator.ts";
 import { validateHealthCommit, type HealthCommit } from "./health-commit.ts";
 import type { ComboState } from "./index.ts";

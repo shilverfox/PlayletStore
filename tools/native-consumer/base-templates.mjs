@@ -1,0 +1,787 @@
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { applyFoundationHarmony } from "./foundation-harmony-templates.mjs";
+import { applyFederationFiles } from "./federation-templates.mjs";
+import { androidFiles, iosFiles } from "./native-templates.mjs";
+
+const fixedPackages = {
+  "@foundation/boot": "0.1.0-next.1",
+  "@foundation/session": "0.1.0-next.2",
+  "@foundation/native-network": "0.1.0-next.1",
+  "@foundation/native-boot": "0.1.0-next.1",
+  "@foundation/native-session": "0.1.0-next.1",
+  "@foundation/native-http": "0.1.0-next.1",
+  "@foundation/native-storage": "0.1.0-next.1",
+  "@foundation/native-security": "0.1.0-next.3",
+  "@foundation/native-files": "0.1.0-next.0",
+};
+const nativeModules = [
+  "boot",
+  "session",
+  "http",
+  "storage",
+  "security",
+  "files",
+];
+const exact = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+/** Only immutable npm archives are read; never install, link or reference workspace source. */
+function packageDependencies(options, requiredPackages = fixedPackages) {
+  const directory = options["foundation-packages-dir"];
+  if (options.registry) {
+    const registry = new URL(options.registry);
+    if (
+      !["http:", "https:"].includes(registry.protocol) ||
+      registry.username ||
+      registry.password ||
+      registry.search ||
+      registry.hash
+    )
+      throw Error(
+        "Invalid registry; configure credentials outside the generated app",
+      );
+  }
+  if (!directory) {
+    if (!options.registry)
+      throw Error(
+        "--base foundation requires --registry or --foundation-packages-dir",
+      );
+    return {
+      dependencies: { ...requiredPackages },
+      inputs: Object.entries(requiredPackages).map(([name, version]) => ({
+        name,
+        version,
+        source: "registry",
+      })),
+    };
+  }
+  if (!path.isAbsolute(directory) || !fs.statSync(directory).isDirectory())
+    throw Error(
+      "--foundation-packages-dir must be an existing absolute archive directory",
+    );
+  const archives = new Map();
+  for (const filename of fs.readdirSync(directory).sort()) {
+    if (!filename.endsWith(".tgz")) continue;
+    const archive = fs.realpathSync(path.join(directory, filename));
+    if (!fs.statSync(archive).isFile())
+      throw Error("Invalid package archive: " + filename);
+    const metadata = JSON.parse(
+      execFileSync("tar", ["-xOf", archive, "package/package.json"], {
+        encoding: "utf8",
+        maxBuffer: 1024 * 1024,
+      }),
+    );
+    const key = `${metadata.name}@${metadata.version}`;
+    if (archives.has(key))
+      throw Error("Duplicate package coordinate in archive directory: " + key);
+    archives.set(key, { archive, metadata });
+  }
+  const dependencies = {},
+    inputs = [],
+    queue = Object.entries(requiredPackages);
+  for (let index = 0; index < queue.length; index++) {
+    const [name, version] = queue[index];
+    if (Object.hasOwn(dependencies, name)) {
+      if (inputs.find((input) => input.name === name).version !== version)
+        throw Error("Conflicting exact package requirements: " + name);
+      continue;
+    }
+    if (!exact.test(version))
+      throw Error(
+        "Foundation archives require exact internal dependency versions: " +
+          name,
+      );
+    const item = archives.get(`${name}@${version}`);
+    if (!item)
+      throw Error("Missing foundation archive: " + name + "@" + version);
+    dependencies[name] = "file:" + item.archive;
+    inputs.push({ name, version, source: "archive", archive: item.archive });
+    for (const [dependency, required] of Object.entries(
+      item.metadata.dependencies ?? {},
+    ))
+      if (dependency.startsWith("@foundation/"))
+        queue.push([dependency, required]);
+  }
+  return { dependencies, inputs };
+}
+
+function androidFoundation(files, name, identity) {
+  const folder = `android/app/src/main/java/${identity.replaceAll(".", "/")}`;
+  files.set(
+    "android/settings.gradle",
+    files.get("android/settings.gradle") +
+      nativeModules
+        .map(
+          (module) =>
+            `include ':foundation-native-${module}'\nproject(':foundation-native-${module}').projectDir = file('../node_modules/@foundation/native-${module}/android')\n`,
+        )
+        .join(""),
+  );
+  files.set(
+    "android/app/build.gradle",
+    files
+      .get("android/app/build.gradle")
+      .replace(
+        "defaultConfig {",
+        "buildFeatures { buildConfig true }\n  defaultConfig {",
+      )
+      .replace(
+        "dependencies {",
+        "dependencies {\n" +
+          nativeModules
+            .map(
+              (module) =>
+                `  implementation project(':foundation-native-${module}')`,
+            )
+            .join("\n") +
+          "\n",
+      ),
+  );
+  files.set(
+    `${folder}/MainApplication.kt`,
+    `package ${identity}
+import android.app.Application
+import com.facebook.react.PackageList
+import com.facebook.react.ReactApplication
+import com.facebook.react.ReactHost
+import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
+import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import org.foundation.boot.BootHostConfiguration
+import org.foundation.boot.FoundationBootHost
+import org.foundation.boot.FoundationBootLedger
+import org.foundation.boot.FoundationBootPackage
+import org.foundation.session.FoundationSessionHost
+import org.foundation.session.SessionHostConfiguration
+import org.foundation.session.FoundationSessionPackage
+import org.foundation.session.FoundationSessionHttpService
+import org.foundation.http.FoundationNetworkPackage
+import org.foundation.http.HttpHostConfiguration
+import org.foundation.http.HttpsOnlyHttpTransportPolicy
+import org.foundation.security.FoundationSecurityPackage
+import org.foundation.files.FoundationFilesPackage
+
+class MainApplication : Application(), ReactApplication {
+  lateinit var bootSnapshot: org.json.JSONObject
+  private val sessionConfiguration = SessionHostConfiguration(
+    applicationId = "${identity}", internalHost = false,
+    candidateKeyProviderEnabled = false, candidateKeySigningPolicyHash = "",
+    moduleStorage = FoundationModuleStoragePort(),
+  )
+  private val bootConfiguration = BootHostConfiguration(
+    preflight = { context -> FoundationSessionHost.preBootCheck(context) },
+    binaryIdentity = { context -> "\u0024{BuildConfig.VERSION_NAME}:\u0024{BuildConfig.VERSION_CODE}:\u0024{context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime}" },
+    snapshotObserver = { snapshot -> bootSnapshot = snapshot },
+  )
+  override val reactHost: ReactHost by lazy {
+    getDefaultReactHost(applicationContext, PackageList(this).packages.apply {
+      add(FoundationBootPackage())
+      add(FoundationSessionPackage())
+      add(FoundationNetworkPackage(HttpHostConfiguration(FoundationSessionHttpService(this@MainApplication), HttpsOnlyHttpTransportPolicy)))
+      add(FoundationSecurityPackage())
+      add(FoundationFilesPackage())
+    }, useDevSupport = BuildConfig.DEBUG)
+  }
+  override fun onCreate() {
+    super.onCreate()
+    FoundationSessionHost.configure(sessionConfiguration)
+    FoundationBootHost.configure(bootConfiguration)
+    bootSnapshot = FoundationBootLedger.beginHostBoot(this)
+    loadReactNative(this)
+  }
+}
+`,
+  );
+  files.set(
+    `${folder}/FoundationModuleStoragePort.kt`,
+    `package ${identity}
+import android.content.Context
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.channels.OverlappingFileLockException
+import org.foundation.session.SessionModuleStoragePort
+
+/** No dynamic module writer is installed in this base. Unknown inventory fails
+ * closed; adopting an existing app requires its real ModuleStorage adapter. */
+internal class FoundationModuleStoragePort : SessionModuleStoragePort {
+  private fun fingerprint(stat: android.system.StructStat): List<Long> =
+    listOf(stat.st_dev, stat.st_ino, stat.st_uid.toLong(), stat.st_gid.toLong(), stat.st_mode.toLong())
+  private fun directoryIdentity(file: File): List<Long> {
+    val stat = Os.lstat(file.path)
+    check(OsConstants.S_ISDIR(stat.st_mode) && stat.st_uid == Os.getuid()) { "E_DEBUG_MIGRATION_REQUIRED" }
+    return fingerprint(stat)
+  }
+  /** Only Context-selected bases may have a canonical OS alias. Private children
+   * keep their exact path and must never resolve through a symbolic link. */
+  private inner class DirectoryAnchor(private val original: File, trustedBase: Boolean = false) {
+    val path: File = if (trustedBase) original.canonicalFile else original.absoluteFile
+    private val identity = directoryIdentity(path)
+    init { verify() }
+    fun verify() {
+      check(original.canonicalFile == path && directoryIdentity(original) == identity && directoryIdentity(path) == identity) { "E_DEBUG_MIGRATION_REQUIRED" }
+    }
+  }
+  private fun absentOrDirectory(file: File): Boolean = try {
+    check(OsConstants.S_ISDIR(Os.lstat(file.path).st_mode)) { "E_DEBUG_MIGRATION_REQUIRED" }; false
+  } catch (error: ErrnoException) { if (error.errno == OsConstants.ENOENT) true else throw error }
+  private fun root(base: DirectoryAnchor): DirectoryAnchor {
+    base.verify()
+    val directory = File(base.path, "foundation")
+    if (absentOrDirectory(directory)) check(directory.mkdir()) { "E_DEBUG_IDENTITY_UNAVAILABLE" }
+    return DirectoryAnchor(directory).also { base.verify() }
+  }
+  private fun directory(base: DirectoryAnchor, relative: String, anchors: MutableList<DirectoryAnchor>): File? {
+    var current = base.path
+    for (part in relative.split('/')) {
+      current = File(current, part)
+      if (absentOrDirectory(current)) return null
+      anchors.add(DirectoryAnchor(current))
+    }
+    return current
+  }
+  override fun <T> withExclusiveLock(context: Context, work: () -> T): T {
+    val trusted = DirectoryAnchor(context.filesDir, true)
+    val base = root(trusted)
+    val locks = File(base.path, "locks")
+    if (absentOrDirectory(locks)) check(locks.mkdir()) { "E_DEBUG_IDENTITY_UNAVAILABLE" }
+    val lockDirectory = DirectoryAnchor(locks)
+    val file = File(locks, "foundation-modules.lock")
+    try { check(OsConstants.S_ISREG(Os.lstat(file.path).st_mode)) { "E_DEBUG_MIGRATION_REQUIRED" } }
+    catch (error: ErrnoException) { if (error.errno != OsConstants.ENOENT) throw error }
+    return RandomAccessFile(file, "rw").use { opened ->
+      val descriptor = Os.fstat(opened.fd)
+      check(OsConstants.S_ISREG(descriptor.st_mode) && descriptor.st_uid == Os.getuid()) { "E_DEBUG_MIGRATION_REQUIRED" }
+      fun verify() {
+        trusted.verify(); base.verify(); lockDirectory.verify()
+        check(fingerprint(Os.lstat(file.path)) == fingerprint(descriptor) && fingerprint(Os.fstat(opened.fd)) == fingerprint(descriptor)) { "E_DEBUG_MIGRATION_REQUIRED" }
+      }
+      verify()
+      var lock: java.nio.channels.FileLock? = null
+      val deadline = android.os.SystemClock.elapsedRealtime() + 3000
+      while (lock == null) {
+        lock = try { opened.channel.tryLock() } catch (_: OverlappingFileLockException) { null }
+        if (lock == null) {
+          check(android.os.SystemClock.elapsedRealtime() < deadline) { "E_DEBUG_IDENTITY_UNAVAILABLE" }
+          Thread.sleep(10)
+        }
+      }
+      lock.use { try { verify(); work() } finally { verify() } }
+    }
+  }
+  override fun validateEmptyLegacyInventory(context: Context) {
+    val trusted = DirectoryAnchor(context.filesDir, true)
+    val base = root(trusted)
+    val secureBase = DirectoryAnchor(context.noBackupFilesDir, true)
+    val anchors = mutableListOf(trusted, base, secureBase)
+    try {
+      for (relative in listOf("installed/debug", "pointers/debug", "staging", "quarantine", "journals")) {
+        val area = directory(base, relative, anchors) ?: continue
+        check(area.list()?.isEmpty() == true) { "E_DEBUG_MIGRATION_REQUIRED" }
+      }
+      val secure = File(secureBase.path, "foundation-secure")
+      if (!absentOrDirectory(secure)) {
+        anchors.add(DirectoryAnchor(secure))
+        check(secure.list()?.isEmpty() == true) { "E_DEBUG_MIGRATION_REQUIRED" }
+      }
+    } finally { anchors.forEach { it.verify() } }
+  }
+}
+`,
+  );
+  files.set(
+    `${folder}/MainActivity.kt`,
+    `package ${identity}
+import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.facebook.react.ReactActivity
+import com.facebook.react.ReactActivityDelegate
+import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
+import com.facebook.react.defaults.DefaultReactActivityDelegate
+import org.foundation.boot.FoundationBootLedger
+class MainActivity : ReactActivity() {
+  override fun getMainComponentName(): String? = if ((application as MainApplication).bootSnapshot.getBoolean("recoveryRequired")) null else "${name}"
+  override fun createReactActivityDelegate(): ReactActivityDelegate = object : DefaultReactActivityDelegate(this, "${name}", fabricEnabled) {
+    override fun getMainComponentName(): String? = this@MainActivity.mainComponentName
+  }
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    val app = application as MainApplication
+    if (!app.bootSnapshot.getBoolean("recoveryRequired")) return
+    val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 64, 32, 32) }
+    val detail = TextView(this).apply { text = "Foundation native recovery: " + app.bootSnapshot.toString() }
+    layout.addView(detail)
+    layout.addView(Button(this).apply {
+      text = "Retry startup"; isEnabled = app.bootSnapshot.getString("reason") != "storage-unavailable"
+      setOnClickListener { try { app.bootSnapshot = FoundationBootLedger.retryHost(this@MainActivity, app.bootSnapshot.getString("bootId")); recreate() } catch (_: Exception) { detail.text = "Native startup unavailable; existing data retained." } }
+    })
+    setContentView(layout)
+  }
+}
+`,
+  );
+}
+
+function iosFoundation(files, name) {
+  const host = `ios/${name}/FoundationBaseHost`;
+  files.set(
+    host + ".h",
+    `#import <UIKit/UIKit.h>
+NS_ASSUME_NONNULL_BEGIN
+@interface FoundationBaseHost : NSObject
++ (NSDictionary *)prepare;
++ (NSDictionary *)retry;
++ (UIViewController *)recoveryControllerWithRetry:(void (^)(void))retry NS_SWIFT_NAME(recoveryController(retry:));
+@end
+NS_ASSUME_NONNULL_END
+`,
+  );
+  files.set(
+    host + ".mm",
+    `#import "FoundationBaseHost.h"
+#import <FoundationNativeBoot/FoundationBoot.h>
+#import <FoundationNativeSession/FoundationSessionHostConfiguration.h>
+#import <FoundationNativeSession/FoundationCandidateEnrollmentGate.h>
+#import <FoundationNativeSession/FoundationSessionNativeServices.h>
+#import <FoundationNativeSession/FoundationDebugIdentityRegistry.h>
+#import <FoundationNativeHttp/FoundationNetworkHostConfiguration.h>
+#include <sys/stat.h>
+#include <sys/file.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+
+static void BaseRequire(BOOL ok) { if (!ok) @throw [NSException exceptionWithName:@"FoundationBaseInventory" reason:@"E_DEBUG_MIGRATION_REQUIRED" userInfo:nil]; }
+static NSString *BaseRoot(void) {
+  NSString *support = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
+  BaseRequire(support != nil);
+  NSString *root = [support stringByAppendingPathComponent:@"foundation"];
+  struct stat st;
+  if (lstat(root.fileSystemRepresentation, &st) != 0) {
+    BaseRequire(errno == ENOENT);
+    BaseRequire([NSFileManager.defaultManager createDirectoryAtPath:root withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil]);
+    BaseRequire(lstat(root.fileSystemRepresentation, &st) == 0);
+  }
+  BaseRequire(S_ISDIR(st.st_mode)); return root;
+}
+static NSString *BaseDirectory(NSString *root, NSString *relative) {
+  NSString *current = root; struct stat st;
+  for (NSString *part in [relative componentsSeparatedByString:@"/"]) {
+    current = [current stringByAppendingPathComponent:part];
+    if (lstat(current.fileSystemRepresentation, &st) != 0) { BaseRequire(errno == ENOENT); return nil; }
+    BaseRequire(S_ISDIR(st.st_mode));
+  }
+  return current;
+}
+@interface FoundationBaseModuleStorage : NSObject<FoundationSessionModuleStoragePort>
+@end
+@implementation FoundationBaseModuleStorage
+- (id)withExclusiveLock:(id (^)(void))work {
+  NSString *root = BaseRoot(); NSString *locks = [root stringByAppendingPathComponent:@"locks"]; struct stat st;
+  if (lstat(locks.fileSystemRepresentation, &st) != 0) { BaseRequire(errno == ENOENT && mkdir(locks.fileSystemRepresentation, 0700) == 0); }
+  else BaseRequire(S_ISDIR(st.st_mode));
+  NSString *path = [locks stringByAppendingPathComponent:@"foundation-modules.lock"];
+  int fd = open(path.fileSystemRepresentation, O_CREAT|O_RDWR|O_NOFOLLOW, 0600); BaseRequire(fd >= 0);
+  @try {
+    BaseRequire(fstat(fd, &st) == 0 && S_ISREG(st.st_mode));
+    struct stat named; BaseRequire(lstat(path.fileSystemRepresentation, &named) == 0 && named.st_dev == st.st_dev && named.st_ino == st.st_ino);
+    double deadline = NSProcessInfo.processInfo.systemUptime + 3;
+    while (flock(fd, LOCK_EX|LOCK_NB) != 0) { BaseRequire((errno == EWOULDBLOCK || errno == EAGAIN || errno == EINTR) && NSProcessInfo.processInfo.systemUptime < deadline); usleep(10000); }
+    return work();
+  } @finally { flock(fd, LOCK_UN); close(fd); }
+}
+- (void)validateDebugInventory:(id)registry {
+  // This thin base has no dynamic module writer. Unknown/registered Debug state
+  // requires an application's full inventory adapter, never an invented empty result.
+  if (registry && registry != NSNull.null) {
+    FDValidateRegistry(registry);
+    BaseRequire([registry isKindOfClass:NSDictionary.class] && [registry[@"records"] isKindOfClass:NSArray.class]);
+    for (NSDictionary *record in registry[@"records"]) {
+      BaseRequire([record isKindOfClass:NSDictionary.class] && [record[@"sessions"] isKindOfClass:NSArray.class]);
+      BaseRequire([record[@"sessions"] count] == 0);
+    }
+  }
+  NSString *root = BaseRoot();
+  for (NSString *relative in @[@"installed/debug", @"pointers/debug", @"staging", @"quarantine", @"journals"]) {
+    NSString *directory = BaseDirectory(root, relative); if (!directory) continue;
+    NSError *error = nil; NSArray *children = [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory error:&error];
+    BaseRequire(children != nil && error == nil && children.count == 0);
+  }
+}
+@end
+@interface FoundationBaseSessionFence : NSObject<FoundationNetworkSessionFenceProvider>
+@end
+@implementation FoundationBaseSessionFence
+- (id)withNetworkFence:(NSDictionary *)identity fence:(NSDictionary *)fence authentication:(NSString *)authentication work:(id (^)(NSString *))work { return FoundationSessionWithNetworkFence(identity, fence, authentication, work); }
+- (id)retireNetworkIdentity:(NSDictionary *)identity work:(id (^)(void))work { return FoundationSessionRetireNetworkIdentity(identity, work); }
+@end
+static NSDictionary *BaseBootSnapshot;
+@implementation FoundationBaseHost
++ (NSDictionary *)prepare {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    BaseRequire(FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc] initWithModuleStorage:[FoundationBaseModuleStorage new]]));
+    FoundationConfigureNativeBootPreflight(^{ FoundationCandidateEnrollmentPreBootCheck(); });
+    BaseRequire(FoundationNetworkConfigureHost([[FoundationNetworkHostConfiguration alloc] initWithTransportPolicy:FoundationNetworkTransportHTTPSOnly sessionFenceProvider:[FoundationBaseSessionFence new]]));
+    BaseBootSnapshot = [FoundationBootLedger beginHostBoot];
+  });
+  return BaseBootSnapshot;
+}
++ (NSDictionary *)retry {
+  NSError *error = nil; NSDictionary *next = [FoundationBootLedger retryHostBoot:BaseBootSnapshot[@"bootId"] error:&error];
+  if (next) BaseBootSnapshot = next;
+  return BaseBootSnapshot;
+}
++ (UIViewController *)recoveryControllerWithRetry:(void (^)(void))retry { return [FoundationBootLedger recoveryControllerWithSnapshot:BaseBootSnapshot retry:retry]; }
+@end
+`,
+  );
+  let delegate = files.get(`ios/${name}/AppDelegate.swift`);
+  delegate = delegate.replace(
+    "  private(set) var delegate:",
+    "  private var foundationBootSnapshot: [AnyHashable: Any]?\n  private(set) var delegate:",
+  );
+  delegate = delegate.replace(
+    "    let delegate = ReactNativeDelegate()",
+    "    foundationBootSnapshot = FoundationBaseHost.prepare()\n    let delegate = ReactNativeDelegate()",
+  );
+  delegate = delegate.replace(
+    "    if let root = retainedRootViewController {",
+    `    if (foundationBootSnapshot?["recoveryRequired"] as? Bool) != false {
+      window.rootViewController = FoundationBaseHost.recoveryController(retry: { [weak self, weak window] in
+        guard let self, let window else { return }
+        self.foundationBootSnapshot = FoundationBaseHost.retry()
+        _ = self.attachReactNative(to: window, sessionIdentifier: sessionIdentifier)
+      })
+      window.makeKeyAndVisible()
+      return true
+    }
+    if let root = retainedRootViewController {`,
+  );
+  files.set(`ios/${name}/AppDelegate.swift`, delegate);
+  let project = files.get(`ios/${name}.xcodeproj/project.pbxproj`);
+  project = project.replace(
+    "children = (000000000000000000000007, 000000000000000000000008, 000000000000000000000020)",
+    "children = (000000000000000000000007, 000000000000000000000008, 000000000000000000000020, 000000000000000000000030, 000000000000000000000031)",
+  );
+  project = project.replace(
+    "files = (000000000000000000000009, 000000000000000000000021)",
+    "files = (000000000000000000000009, 000000000000000000000021, 000000000000000000000032)",
+  );
+  project = project.replaceAll(
+    "SWIFT_VERSION = 5.0;",
+    `SWIFT_VERSION = 5.0; SWIFT_OBJC_BRIDGING_HEADER = "${name}/FoundationBaseHost.h";`,
+  );
+  project = project.replace(
+    "}; rootObject =",
+    `000000000000000000000030 = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = FoundationBaseHost.mm; sourceTree = "<group>";};
+000000000000000000000031 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FoundationBaseHost.h; sourceTree = "<group>";};
+000000000000000000000032 = {isa = PBXBuildFile; fileRef = 000000000000000000000030;};
+}; rootObject =`,
+  );
+  files.set(`ios/${name}.xcodeproj/project.pbxproj`, project);
+  files.set(
+    `ios/${name}/Info.plist`,
+    files
+      .get(`ios/${name}/Info.plist`)
+      .replace(
+        "<key>LSRequiresIPhoneOS</key>",
+        "<key>FoundationInternalHost</key><string>NO</string>\n<key>FoundationCandidateKeyProviderEnabled</key><false/>\n<key>LSRequiresIPhoneOS</key>",
+      ),
+  );
+}
+
+export function generateFoundation({
+  options,
+  name,
+  identity,
+  platforms,
+  destination,
+}) {
+  if (
+    options.package ||
+    options["connectivity-har"] ||
+    options["lifecycle-har"]
+  )
+    throw Error(
+      "Connectivity profile options cannot be combined with --base foundation",
+    );
+  if (options["federation-package"] || options["core-package"])
+    throw Error(
+      "Foundation selects exact Core/Federation coordinates through --registry or --foundation-packages-dir; omit profile-specific package overrides",
+    );
+  const bundler = options.bundler ?? "metro";
+  if (!["metro", "federation"].includes(bundler))
+    throw Error("Supported bundlers: metro,federation");
+  const federation = bundler === "federation";
+  const harmony = platforms.includes("harmony");
+  if (harmony && federation)
+    throw Error(
+      "Foundation Harmony uses its separate Metro/RNOH toolchain; Federation requires Android/iOS",
+    );
+  if (options["storage-har"])
+    throw Error(
+      "Harmony Foundation uses the Files HAR; no Storage HAR input exists",
+    );
+  if (
+    !harmony &&
+    [
+      "rnoh-har",
+      "boot-har",
+      "session-har",
+      "http-har",
+      "security-har",
+      "files-har",
+    ].some((option) => options[option])
+  )
+    throw Error("Foundation HAR inputs require --platforms harmony");
+  const { dependencies, inputs } = packageDependencies(
+    options,
+    federation
+      ? {
+          ...fixedPackages,
+          "@foundation/core": "0.1.0-next.0",
+          "@foundation/federation-build": "0.1.0-next.0",
+        }
+      : fixedPackages,
+  );
+  const manifest = {
+    name: name.toLowerCase(),
+    version: "0.0.0",
+    private: true,
+    scripts: { start: "react-native start", typecheck: "tsc --noEmit" },
+    dependencies: {
+      ...dependencies,
+      react: "19.2.3",
+      "react-native": harmony ? "0.84.1" : "0.84.0",
+    },
+    devDependencies: {
+      "@babel/core": "7.25.2",
+      "@react-native/babel-preset": harmony ? "0.84.1" : "0.84.0",
+      "@react-native/metro-config": harmony ? "0.84.1" : "0.84.0",
+      "@react-native-community/cli": "20.1.0",
+      "@react-native-community/cli-platform-android": "20.1.0",
+      "@react-native-community/cli-platform-ios": "20.1.0",
+      "@types/react": "19.2.0",
+      typescript: "5.8.3",
+    },
+    engines: { node: ">=24 <25" },
+  };
+  if (federation) {
+    const buildDependency =
+      manifest.dependencies["@foundation/federation-build"];
+    delete manifest.dependencies["@foundation/federation-build"];
+    Object.assign(manifest.dependencies, {
+      "@callstack/repack": "5.4.2",
+      "@swc/helpers": "0.5.23",
+      "@module-federation/enhanced": "2.9.1",
+    });
+    Object.assign(manifest.devDependencies, {
+      "@foundation/federation-build": buildDependency,
+      "@module-federation/rspack": "2.9.1",
+      "@rspack/core": "2.2.6",
+    });
+    Object.assign(manifest.scripts, {
+      start: "react-native start --config rspack.config.mjs",
+      "bundle:android":
+        "react-native bundle --platform android --dev false --config rspack.config.mjs --bundle-output dist/host/android/index.bundle --sourcemap-output dist/host/android/index.map --assets-dest dist/host/android/assets",
+      "bundle:ios":
+        "react-native bundle --platform ios --dev false --config rspack.config.mjs --bundle-output dist/host/ios/index.bundle --sourcemap-output dist/host/ios/index.map --assets-dest dist/host/ios/assets",
+      "bundle:remote:android": "node federation/bundle-remote.mjs android",
+      "bundle:remote:ios": "node federation/bundle-remote.mjs ios",
+      "serve:modules":
+        "python3 -m http.server 9100 --bind 127.0.0.1 --directory dist/federation",
+    });
+  }
+  const files = new Map();
+  for (const filename of [
+    "tsconfig.json",
+    "babel.config.cjs",
+    "metro.config.cjs",
+  ])
+    files.set(
+      filename,
+      fs.readFileSync(
+        new URL("./templates/" + filename, import.meta.url),
+        "utf8",
+      ),
+    );
+  files.set(
+    "consumer.ts",
+    `import { createNativeBoot, type NativeBootBinding } from '@foundation/boot';
+import { validatePublicSessionV2, type NativeSessionV2 } from '@foundation/session/fenced-v2';
+export async function attachBase(bootBinding: NativeBootBinding, session: NativeSessionV2) {
+  const boot = createNativeBoot(bootBinding);
+  const state = await boot.attach();
+  if (state.recoveryRequired) throw Error('Native Boot requires recovery');
+  const capabilities = await session.getCapabilities({ protocolVersion: 2 });
+  const flags = capabilities as Record<string, unknown>;
+  if (!flags || flags.protocolVersion !== 2 || flags.atomicFence !== true || flags.secureTombstone !== true || flags.operationReceipts !== true)
+    return { boot: state, capabilities, session: null, sessionStatus: 'unsupported' };
+  const attached = validatePublicSessionV2(await session.attach({ protocolVersion: 2, bootId: state.bootId, environment: 'production' }));
+  return { boot: await boot.markHostReady(), capabilities, session: attached, sessionStatus: attached.phase };
+}
+`,
+  );
+  files.set(
+    "App.tsx",
+    `import React, { useEffect, useState } from 'react';
+import { NativeModules, ScrollView, Text } from 'react-native';
+import { attachBase } from './consumer';
+export default function App({ onReady, onUnavailable }: { onReady?: () => void; onUnavailable?: () => void } = {}) {
+  const [status, setStatus] = useState('Reading real native Boot and Session…');
+  useEffect(() => {
+    let active = true;
+    onUnavailable?.();
+    attachBase(NativeModules.FoundationBoot, NativeModules.FoundationSession)
+      .then(value => {
+        if (!active) return;
+        setStatus(JSON.stringify(value, null, 2));
+        if (value.session && !value.session.cleanupPending && ['anonymous', 'authenticated'].includes(value.session.phase) && !value.boot.recoveryRequired && !value.boot.hostPending)
+          onReady?.();
+        else onUnavailable?.();
+      })
+      .catch(error => { if (active) { onUnavailable?.(); setStatus('Native capability unavailable: ' + String(error?.message ?? error)); } });
+    return () => { active = false; onUnavailable?.(); };
+  }, [onReady, onUnavailable]);
+  return <ScrollView contentContainerStyle={{ padding: 24 }}><Text accessibilityRole="header">Foundation Base</Text><Text selectable>{status}</Text></ScrollView>;
+}
+`,
+  );
+  files.set(
+    "index.js",
+    `import { AppRegistry } from 'react-native';\nimport App from './App';\nAppRegistry.registerComponent('${name}', () => App);\n`,
+  );
+  files.set(
+    "app.json",
+    JSON.stringify({ name, displayName: name }, null, 2) + "\n",
+  );
+  files.set(
+    "consumer.json",
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        base: "foundation",
+        name,
+        applicationId: identity,
+        platforms,
+        ...(federation ? { bundler } : {}),
+        packageInputs: inputs,
+        nativeRuntimeVerified: false,
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+  files.set(
+    ".gitignore",
+    "node_modules/\nandroid/.gradle/\nandroid/local.properties\nandroid/**/build/\nios/Pods/\nios/build/\n*.xcworkspace/xcuserdata/\n",
+  );
+  if (options.registry)
+    files.set(
+      ".npmrc",
+      "@foundation:registry=" + new URL(options.registry).href + "\n",
+    );
+  if (platforms.includes("android")) {
+    for (const entry of androidFiles(name, identity)) files.set(...entry);
+    androidFoundation(files, name, identity);
+  }
+  if (platforms.includes("ios")) {
+    for (const entry of iosFiles(name, identity)) files.set(...entry);
+    iosFoundation(files, name);
+  }
+  if (platforms.includes("android"))
+    files.set(
+      "react-native.config.cjs",
+      "module.exports = " +
+        JSON.stringify(
+          {
+            dependencies: Object.fromEntries(
+              nativeModules.map((module) => [
+                `@foundation/native-${module}`,
+                { platforms: { android: null } },
+              ]),
+            ),
+          },
+          null,
+          2,
+        ) +
+        ";\n",
+    );
+  if (harmony)
+    applyFoundationHarmony(files, { options, name, identity, manifest });
+  files.set("package.json", JSON.stringify(manifest, null, 2) + "\n");
+  files.set(
+    "README.md",
+    `# ${name}\n\nFoundation base for ${identity}: public Boot, Session and HTTP libraries, with exact package versions. Only native initialization, fixed HTTPS policy, conservative ModuleStorage IO and App entry are generated. Session store, cryptography, Candidate and Boot algorithms remain owned by installed libraries.\n\nRun npm install with Node 24; retain package-lock.json and use npm ci thereafter. Archive inputs are absolute .tgz dependencies, never workspace source aliases or links. Registry credentials belong in your external npm configuration.\n\nAndroid: install JDK17 / Android SDK36, use shared ~/.gradle with Gradle9.0.0; run gradle -p android assembleDebug. iOS: cd ios && pod install, then open ${name}.xcworkspace. Release iOS embeds the normal Metro bundle. Device signing belongs to the application team.\n\nSession is configured before Boot native preflight and early beginHostBoot. NativeHTTP uses the real Session fence service and HTTPS-only policy. Native recovery pauses RN startup. Candidate key enrollment is disabled by fixed native build policy; enabling it requires a reviewed signed application policy, never JS input.\n\nThe App reads actual Boot state and Session capabilities, performs one production-environment Session attach, and marks the host ready after successful attach. New data starts anonymous; existing state is displayed unchanged. It does not create credentials, simulate authentication or reset existing data. Unsupported platform capabilities are displayed as unsupported.\n\nThe generated ModuleStorage adapter takes the real OS lock and inspects real filesystem inventory. It intentionally rejects unknown/non-empty debug, staging, quarantine, journal or legacy secure inventory rather than guessing ownership. This base has no dynamic-module writer or Debug RN bridge. An existing app with such data must provide its actual inventory adapter before migration; no data is deleted.\n\nGenerated files are implementation scaffolding, not a build, install or OS verification receipt. consumer.json leaves nativeRuntimeVerified false.\n`,
+  );
+  if (federation) {
+    // The generic helper supplies only public build/native CLI glue. Restore
+    // Foundation's explicit Android native ownership instead of auto-registering it twice.
+    applyFederationFiles(files, { name, identity });
+    if (platforms.includes("android"))
+      files.set(
+        "react-native.config.cjs",
+        "module.exports = { commands: require('@callstack/repack/commands'), dependencies: " +
+          JSON.stringify(
+            Object.fromEntries(
+              nativeModules.map((module) => [
+                `@foundation/native-${module}`,
+                { platforms: { android: null } },
+              ]),
+            ),
+            null,
+            2,
+          ) +
+          " };\n",
+      );
+    files.set(
+      "federation/host.js",
+      fs
+        .readFileSync(
+          new URL("./templates/foundation/federation-host.js", import.meta.url),
+          "utf8",
+        )
+        .replaceAll("__APP_NAME__", name),
+    );
+    files.set(
+      "federation/README.md",
+      `# Foundation base with Federation\n\nThis is the same Boot/Session/HTTP thin shell with the public @foundation/federation-build factory and exact Core dependency. Keep development dependencies in native build CI. The Foundation App remains mounted as the host child. Its actual Boot/Session attach and markHostReady must succeed before the remote button is enabled; unsupported, blocked, transitioning or cleanup-pending Session state grants no remote load. The handler also checks live local readiness before importing the loader and immediately before loadRemote. No remote prefetch is requested.\n\nRun npm install and retain the lock. Use npm start for Repack; npm run bundle:android and bundle:remote:android (or their ios equivalents) generate host and remote; npm run serve:modules serves the local example. Android development needs adb reverse tcp:8081 tcp:8081 and tcp:9100 tcp:9100. Native Android registration stays explicit and unique; ScriptManager alone uses its normal autolinking. iOS keeps normal CocoaPods discovery and its configured native Session fence service.\n\nThe button validates the exposed remote identity and shared public Core constructors, then disposes the example scope. The HTTP loopback origin is a local development example; use reviewed HTTPS origins for deployed modules. NativeHTTP's HTTPS policy remains unchanged and does not authorize Repack scripts. This sample does not implement signed module admission, rollout, full OTA, rollback, auth or a fresh-runtime safety policy. Cancellation after script evaluation starts cannot unexecute it. No generated file claims native build or OS acceptance. Harmony remains Metro.\n`,
+    );
+    files.set(
+      "README.md",
+      files
+        .get("README.md")
+        .replace(
+          "Release iOS embeds the normal Metro bundle.",
+          "Release iOS embeds the Repack host bundle through its standard native bundle phase.",
+        ) +
+        "\nFoundation + Federation is a combined base: npm start starts Repack, and the Foundation child App must finish native Boot/Session attach before Load local remote becomes available. See federation/README.md.\n",
+    );
+  }
+  fs.mkdirSync(destination);
+  try {
+    for (const [relative, content] of files) {
+      const output = path.join(destination, relative);
+      fs.mkdirSync(path.dirname(output), { recursive: true });
+      fs.writeFileSync(output, content, { flag: "wx" });
+    }
+  } catch (error) {
+    fs.rmSync(destination, { recursive: true, force: true });
+    throw error;
+  }
+  return {
+    destination,
+    name,
+    applicationId: identity,
+    platforms,
+    base: "foundation",
+    ...(federation ? { bundler } : {}),
+    files: [...files.keys()].sort(),
+    nativeRuntimeVerified: false,
+  };
+}

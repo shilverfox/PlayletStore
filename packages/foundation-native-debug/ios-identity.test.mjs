@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { spawnSync, spawn } from "node:child_process";
+import { spawnSync, spawn } from "../foundation-native-session/tests/native-port-process.mjs";
 import { createHash } from "node:crypto";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -1129,7 +1129,7 @@ native(
         "-F",
         "apps/mobile/ios/Pods/React-Core-prebuilt/React.xcframework/ios-arm64_x86_64-simulator",
         "-c",
-        `apps/mobile/ios/Boilerplate/${name}.mm`,
+        name === "FoundationNetwork" ? "packages/foundation-native-http/ios/FoundationNetwork.mm" : name === "FoundationSession" ? "packages/foundation-native-session/ios/FoundationSession.mm" : "apps/mobile/ios/Boilerplate/FoundationDebug.mm",
         "-o",
         path.join(work, `${name}.o`),
       ]);

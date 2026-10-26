@@ -1,0 +1,9 @@
+{
+  "module": {
+    "name": "foundation_native_app_info",
+    "type": "har",
+    "deviceTypes": [
+      "default"
+    ]
+  }
+}

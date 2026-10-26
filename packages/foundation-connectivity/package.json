@@ -1,1 +1,53 @@
-{"name":"@foundation/connectivity","version":"1.0.0","private":true,"type":"module","exports":"./src/index.ts"}
+{
+  "name": "@foundation/connectivity",
+  "version": "0.1.0-next.1",
+  "description": "Connectivity snapshots and observation with independent Android, iOS and Harmony bindings",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "android/build.gradle",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/connectivity/FoundationConnectivityPackage.kt",
+    "ios/FoundationConnectivity.h",
+    "ios/FoundationConnectivity.mm",
+    "FoundationConnectivity.podspec",
+    "react-native.config.cjs",
+    "harmony/Index.ets",
+    "harmony/oh-package.json5",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/src/main/module.json5",
+    "harmony/src/main/ets/FoundationConnectivity.ets",
+    "harmony/src/main/ets/FoundationConnectivityPackage.ets",
+    "harmony/src/main/cpp/FoundationConnectivityPackage.h",
+    "harmony/README.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

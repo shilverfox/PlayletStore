@@ -1,25 +1,25 @@
 /* Session/native protocols encode anonymous account and credentials as explicit null. */
 /* eslint-disable unicorn/no-null */
-import type { NativeBootBinding } from '../../../../packages/foundation-boot/src/index.ts';
+import type { NativeBootBinding } from "@foundation/boot";
 import type {
   ImageBinding,
   ImageRequest,
 } from '../../../../packages/foundation-image/src/controlled.ts';
-import type { ImageSessionIdentity } from '../../../../packages/foundation-image/src/identity-cleanup.ts';
+import type { ImageSessionIdentity } from '@foundation/image/identity';
 import type {
   NativeSessionV2,
   PublicSessionV2,
   SessionReceipt,
   SessionV2Request,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
 
 import { useEffect, useRef, useState } from 'react';
 import { NativeModules, Platform, Text, View } from 'react-native';
 import { z } from 'zod';
 
-import { createNativeBoot } from '../../../../packages/foundation-boot/src/index.ts';
-import { ModuleScope } from '../../../../packages/foundation-core/src/index.ts';
-import { FoundationImageTokenView } from '../../../../packages/foundation-image/src/FoundationImage';
+import { createNativeBoot } from "@foundation/boot";
+import { ModuleScope } from '@foundation/core';
+import { FoundationImageTokenView } from '@foundation/image/FoundationImage';
 import {
   type ImageIdentityCheckpoint,
   validateImageIdentityCheckpoint,
@@ -28,11 +28,11 @@ import {
 import {
   createNativeImageIdentityService,
   createScopedNativeImageLoader,
-} from '../../../../packages/foundation-image/src/native';
+} from '@foundation/image/native';
 import {
   CLEANUP_DOMAINS,
   validatePublicSessionV2,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
 import { useHostServices } from './HostContext';
 
 const SIDE = 64,

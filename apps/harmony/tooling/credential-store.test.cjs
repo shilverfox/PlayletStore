@@ -1,3 +1,4 @@
+// API23 OH util ignoreBOM:true removes the marker; Node uses the opposite option.
 // Host execution of the actual ArkTS source. Node AES/FS doubles are not HUKS device evidence.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -6,7 +7,7 @@ const os=require('node:os');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {stripTypeScriptTypes}=require('node:module');
-const sourcePath=path.join(__dirname,'../harmony/entry/src/main/ets/foundation/HuksCredentialStore.ets');
+const sourcePath=path.resolve(__dirname,'../../../packages/foundation-native-security/harmony/src/main/ets/HuksCredentialStore.ets');
 function harness(t){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'h20-credentials-'));
  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
@@ -39,12 +40,12 @@ function harness(t){
  };
  const nativeCrypto={createMd(){const hash=crypto.createHash('sha256');return {updateSync:({data})=>hash.update(data),digestSync:()=>({data:new Uint8Array(hash.digest())})};},createRandom(){return {async generateRandom(size){event('random',size);return {data:new Uint8Array(crypto.randomBytes(size))};}};}};
  class Encoder{encodeInto(value){if(value===''&&faults.emptyCodecUnavailable)return undefined;const a=new TextEncoder().encode(value);encoded.push({value,a});return a;}}
- class Decoder{constructor(encoding,options){this.decoder=new TextDecoder(encoding,options);}decodeWithStream(a){if(a.length===0&&faults.emptyCodecUnavailable)throw Error('Empty decoder unavailable');return this.decoder.decode(a);}}
+ class Decoder{constructor(encoding,options){this.decoder=new TextDecoder(encoding,{...options,ignoreBOM:!options?.ignoreBOM});}decodeWithStream(a){if(a.length===0&&faults.emptyCodecUnavailable)throw Error('Empty decoder unavailable');return this.decoder.decode(a);}decodeToString(a){if(a.length===0&&faults.emptyCodecUnavailable)throw Error('Empty decoder unavailable');return this.decoder.decode(a);}}
  class Base64{encodeToStringSync(a){return Buffer.from(a).toString('base64');}decodeSync(s){return new Uint8Array(Buffer.from(s,'base64'));}}
  class FoundationError extends Error{constructor(code,message){super(message);this.code=code;}}
  const nativeUtil={TextEncoder:Encoder,TextDecoder:Decoder,Base64Helper:Base64,generateRandomUUID:()=>crypto.randomUUID()};
  const raw=fs.readFileSync(sourcePath,'utf8').replace(/^import .*;\n/gm,'').replace('export class HuksCredentialStore','class HuksCredentialStore');
- const C=new Function('huks','crypto','fs','util','FoundationError',stripTypeScriptTypes(raw)+'\nreturn HuksCredentialStore;')(huks,nativeCrypto,nativeFs,nativeUtil,FoundationError);
+ const C=new Function('huks','crypto','fs','util','FoundationError','const defaultSecurityErrorFactory=(code,message)=>new FoundationError(code,message);\n'+stripTypeScriptTypes(raw)+'\nreturn HuksCredentialStore;')(huks,nativeCrypto,nativeFs,nativeUtil,FoundationError);
  const store=new C(directory),record=()=>{const files=fs.existsSync(directory+'/foundation-secure')?fs.readdirSync(directory+'/foundation-secure'):[];return files.filter(f=>f.endsWith('.json')).map(f=>directory+'/foundation-secure/'+f);};
  return {store,keys,calls,faults,encoded,plains,decrypted,sessions,directory,record,reset(){calls.length=0;},count:name=>calls.filter(c=>c.name===name).length};
 }

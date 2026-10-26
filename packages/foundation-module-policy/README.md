@@ -1,4 +1,6 @@
-# Foundation module policy admission
+# @foundation/module-policy
+
+Version `0.1.0-next.0`, ESM with declarations at the public root. Exact dependency: `@foundation/config@0.1.0-next.0`. Import `createModulePolicyGate` and its types from `@foundation/module-policy`; source paths, diagnostic callers, renderers and tests are not published.
 
 This package implements **policy-only** admission. It does not mount React views, stop executed JavaScript, cancel a release ledger, unload Federation modules, or dispose native resources. The host must implement those boundaries. A trusted configuration client and its secure storage are prerequisites; passing an unsigned remote snapshot is outside this contract.
 

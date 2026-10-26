@@ -1,0 +1,55 @@
+{
+  "name": "@foundation/native-boot",
+  "version": "0.1.0-next.1",
+  "description": "Independent native Boot ledger, recovery, scoped release health and cancellation authority for Android, iOS and Harmony",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "ANDROID.md",
+    "IOS.md",
+    "FoundationNativeBoot.podspec",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/boot/BootHostConfiguration.kt",
+    "android/src/main/java/org/foundation/boot/FoundationBootLedger.kt",
+    "android/src/main/java/org/foundation/boot/FoundationBootPackage.kt",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/cpp/FoundationBootPackage.h",
+    "harmony/src/main/ets/BootPolicy.ets",
+    "harmony/src/main/ets/FoundationBoot.ets",
+    "harmony/src/main/ets/FoundationBootPackage.ets",
+    "harmony/src/main/module.json5",
+    "ios/FoundationBoot.h",
+    "ios/FoundationBoot.mm",
+    "ios/FoundationBootConfiguration.h",
+    "react-native.config.cjs"
+  ],
+  "dependencies": {
+    "@foundation/native-storage": "0.1.0-next.1",
+    "@foundation/native-security": "0.1.0-next.3"
+  },
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

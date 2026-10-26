@@ -10,8 +10,8 @@ import {
   startConfigDiagnostic,
   mutateDiagnostic,
 } from "./config-diagnostic-server.mjs";
-import { createConfigClient } from "../foundation-config/src/index.ts";
-import { canonical } from "../foundation-config/src/schema.ts";
+import { createConfigClient } from "@foundation/config";
+import { canonical } from "@foundation/config/schema";
 const installations = JSON.parse(
   await readFile(
     new URL(

@@ -1,7 +1,7 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,readdirSync,rmSync,lstatSync,existsSync,realpathSync,symlinkSync,openSync,closeSync,ftruncateSync,chmodSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {spawnSync} from '../foundation-native-session/tests/native-port-process.mjs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -10,9 +10,9 @@ const enabled=process.platform==='darwin'&&process.env.FOUNDATION_IOS_CANDIDATE_
 const native=(n,f)=>test(n,{skip:!enabled,timeout:30000},f);
 let work,binary,serial=0;
 function cmd(p,a){const r=spawnSync(p,a,{cwd:ROOT,encoding:'utf8'});assert.equal(r.status,0,r.stderr||r.stdout);return r.stdout.trim();}
-function prepare(){if(work)return;work=realpathSync(mkdtempSync(path.join(tmpdir(),'b15-ios-candidate-enrollment-chain-')));const app=path.join(work,'Enrollment.app/Contents');mkdirSync(path.join(app,'MacOS'),{recursive:true});writeFileSync(path.join(app,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.CandidateEnrollmentTest</string><key>CFBundleExecutable</key><string>enrollment</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');binary=path.join(app,'MacOS/enrollment');const lib=path.join(work,'libEnrollmentCrypto.dylib');cmd('xcrun',['swiftc','-emit-library',path.join(NATIVE,'FoundationSessionCrypto.swift'),'-o',lib]);
+function prepare(){if(work)return;work=realpathSync(mkdtempSync(path.join(tmpdir(),'b15-ios-candidate-enrollment-chain-')));const app=path.join(work,'Enrollment.app/Contents');mkdirSync(path.join(app,'MacOS'),{recursive:true});writeFileSync(path.join(app,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.CandidateEnrollmentTest</string><key>CFBundleExecutable</key><string>enrollment</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');binary=path.join(app,'MacOS/enrollment');const lib=path.join(work,'libEnrollmentCrypto.dylib');cmd('xcrun',['swiftc','-emit-library',path.join(process.cwd(),'packages/foundation-native-storage/ios/FoundationSessionCrypto.swift'),'-o',lib]);
 const old=readFileSync(path.join(ROOT,'packages/foundation-native-metadata/ios-commit.test.mjs'),'utf8'),prefix=old.slice(old.indexOf('String.raw`')+11,old.indexOf('` +\n    s +')),functions=old.slice(old.indexOf('static id TestSession'),old.indexOf('int main(int argc'));
-const s=readFileSync(path.join(NATIVE,'FoundationSession.mm'),'utf8'),i=readFileSync(path.join(NATIVE,'FoundationImage.mm'),'utf8'),s3=readFileSync(path.join(ROOT,'packages/foundation-native-metadata/ios-session-v3-persistence.test.mjs'),'utf8'),s3functions=s3.slice(s3.indexOf('static NSString *S3SavedSource'),s3.indexOf('int main(int argc',s3.indexOf('static NSString *S3SavedSource')));
+const s=readFileSync(path.join(ROOT, 'packages/foundation-native-session/ios/FoundationSession.mm'),'utf8'),i=readFileSync(path.join(process.cwd(),'packages/foundation-native-image/ios/FoundationImage.mm'),'utf8'),s3=readFileSync(path.join(ROOT,'packages/foundation-native-metadata/ios-session-v3-persistence.test.mjs'),'utf8'),s3functions=s3.slice(s3.indexOf('static NSString *S3SavedSource'),s3.indexOf('int main(int argc',s3.indexOf('static NSString *S3SavedSource')));
 const source=prefix+String.raw`
 static void ECut(NSString *phase){
  if([NSProcessInfo.processInfo.environment[@"ENROLLMENT_CUT"]isEqual:phase])kill(getpid(),SIGKILL);

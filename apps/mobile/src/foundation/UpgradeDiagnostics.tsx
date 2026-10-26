@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Pressable, Text, View } from 'react-native';
 
-import { UpgradeGuide } from '../../../../packages/foundation-app-upgrade/src/UpgradeGuide';
+import { UpgradeGuide } from '@foundation/app-upgrade/UpgradeGuide';
 import { useHostServices } from './HostContext';
 
 export default function UpgradeDiagnostics() {

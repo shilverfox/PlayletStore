@@ -1,0 +1,1190 @@
+// android/src/main/java/org/foundation/http/HttpHostConfiguration.kt
+package org.foundation.http
+
+import okhttp3.HttpUrl
+
+/** Trusted native configuration only. No RN method can replace or relax these services. */
+class HttpHostConfiguration(
+  val sessionService: NativeHttpSessionService? = null,
+  val transportPolicy: HttpTransportPolicy = HttpsOnlyHttpTransportPolicy,
+)
+
+fun interface HttpTransportPolicy {
+  fun allows(url: HttpUrl): Boolean
+}
+
+object HttpsOnlyHttpTransportPolicy : HttpTransportPolicy {
+  override fun allows(url: HttpUrl): Boolean = url.isHttps
+}
+
+// android/src/main/java/org/foundation/http/NativeHttpSessionService.kt
+package org.foundation.http
+
+/** Trusted native admission service. Implementations execute work synchronously,
+ * exactly once under Boot -> Session locks, on the calling thread. Never retain
+ * the callback or return an authorization snapshot for later use. The callback
+ * may only enqueue/resume a call or publish its terminal result, never wait for IO.
+ * Failures must throw before dispatch/publication; credential material stays native. */
+interface NativeHttpSessionService {
+  fun <T> withFence(
+    identity: Map<String, Any?>,
+    fence: Map<String, Any?>,
+    authentication: String,
+    work: (authorization: String?) -> T,
+  ): T
+
+  /** Persist retirement before executing work under the same Session gate. */
+  fun <T> retireIdentity(identity: Map<String, Any?>, work: () -> T): T
+}
+
+/** Detects integration mistakes, not ownership of a host's private Session lock. */
+internal class NativeHttpCallbackScope(private val invalid: () -> Unit = {}) {
+  private val thread = Thread.currentThread()
+  private var active = true
+  private var entered = false
+  private var completed = false
+  private var violated = false
+  fun enter() {
+    val rejected = synchronized(this) {
+      if (!active || Thread.currentThread() !== thread || entered) { violated = true; true }
+      else { entered = true; false }
+    }
+    if (rejected) reject()
+  }
+  fun workReturned() { synchronized(this) { completed = true } }
+  fun complete() {
+    val rejected = synchronized(this) { active = false; !entered || !completed || violated }
+    if (rejected) reject()
+  }
+  fun close() { synchronized(this) { active = false } }
+  private fun reject(): Nothing {
+    try { invalid() } finally { throw NetworkFenceException("E_SESSION_UNAVAILABLE") }
+  }
+}
+
+// android/src/main/java/org/foundation/http/FoundationNetworkPackage.kt
+package org.foundation.http
+
+import com.facebook.react.BaseReactPackage
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.module.model.ReactModuleInfo
+import com.facebook.react.module.model.ReactModuleInfoProvider
+
+/** Classic module exposed through the new-architecture legacy interop path. */
+class FoundationNetworkPackage(private val configuration: HttpHostConfiguration = HttpHostConfiguration()) : BaseReactPackage() {
+  override fun getModule(name: String, context: ReactApplicationContext): NativeModule? =
+    if (name == FoundationNetworkModule.NAME) FoundationNetworkModule(context, configuration) else null
+  override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = ReactModuleInfoProvider {
+    mapOf(FoundationNetworkModule.NAME to ReactModuleInfo(
+      FoundationNetworkModule.NAME,
+      FoundationNetworkModule::class.java.name,
+      false, false, false, false,
+    ))
+  }
+}
+
+// ios/FoundationNetwork.h
+#import <Foundation/Foundation.h>
+#import <React/RCTBridgeModule.h>
+#import <React/RCTInvalidating.h>
+#import <React/RCTEventEmitter.h>
+
+@interface FoundationNetwork : RCTEventEmitter <RCTBridgeModule, RCTInvalidating, NSURLSessionDataDelegate>
+// Internal native-only retirement API. Not exported to React and never returns task handles to JS.
+// Caller captures under Session gate; cancellation occurs after releasing that gate.
+- (NSArray *)captureDebugOwnerCancellation:(NSArray<NSDictionary *> *)owners;
+- (void)cancelCapturedDebugOwnerTasks:(NSArray *)captured;
+@end
+
+// ios/FoundationNetworkHostConfiguration.h
+#pragma once
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, FoundationNetworkTransportPolicy) {
+  FoundationNetworkTransportHTTPSOnly = 0,
+  FoundationNetworkTransportInternalLoopback = 1,
+};
+
+// Native-only trust boundary. Implementations execute work synchronously, once,
+// under their original Session authorization/retirement transaction. Block types
+// deliberately permit heap retention so runtime misuse guards can safely refuse
+// a broken provider's late callback. They must not
+// dispatch work elsewhere, retain work, or wait for network IO while holding locks.
+@protocol FoundationNetworkSessionFenceProvider <NSObject>
+- (id)withNetworkFence:(NSDictionary *)identity
+                fence:(NSDictionary *)fence
+       authentication:(NSString *)authentication
+                 work:(id (^)(NSString * _Nullable authorization))work;
+- (id)retireNetworkIdentity:(NSDictionary *)identity
+                      work:(id (^)(void))work;
+@end
+
+@interface FoundationNetworkHostConfiguration : NSObject
+@property(nonatomic,readonly) FoundationNetworkTransportPolicy transportPolicy;
+@property(nonatomic,strong,readonly,nullable) id<FoundationNetworkSessionFenceProvider> sessionFenceProvider;
+- (instancetype)initWithTransportPolicy:(FoundationNetworkTransportPolicy)policy
+                  sessionFenceProvider:(nullable id<FoundationNetworkSessionFenceProvider>)provider;
+- (instancetype)init;
+@end
+
+// Configuration is native-only, accepted once before first acquire, then frozen.
+FOUNDATION_EXPORT BOOL FoundationNetworkConfigureHost(FoundationNetworkHostConfiguration *configuration);
+FOUNDATION_EXPORT FoundationNetworkHostConfiguration *FoundationNetworkAcquireHostConfiguration(void);
+FOUNDATION_EXPORT BOOL FoundationNetworkAllowsSchemeHost(NSString * _Nullable scheme, NSString * _Nullable host, FoundationNetworkTransportPolicy policy);
+FOUNDATION_EXPORT void FoundationNetworkValidateLegacyInput(id input);
+FOUNDATION_EXPORT id FoundationNetworkWithSessionFence(FoundationNetworkHostConfiguration *configuration, NSDictionary *identity, NSDictionary *fence, NSString *authentication, id (^work)(NSString * _Nullable authorization));
+FOUNDATION_EXPORT id FoundationNetworkRetireSessionIdentity(FoundationNetworkHostConfiguration *configuration, NSDictionary *identity, id (^work)(void));
+NS_ASSUME_NONNULL_END
+
+// harmony/Index.ets
+export { FoundationNetwork } from './src/main/ets/FoundationNetwork';
+export { FoundationHttpPackage } from './src/main/ets/FoundationHttpPackage';
+export { FoundationHttpError } from './src/main/ets/FoundationHttpError';
+export { FoundationHttpBuildPolicy, allowUploadLoopback, hasFencedMarkers } from './src/main/ets/FoundationHttpPolicy';
+export { TransferFilesAccess, TransferFilesFactory } from './src/main/ets/TransferFilesAccess';
+export { UploadSpec, UploadBody, TransferProgress, TransferProgressGate, validateUpload } from './src/main/ets/TransferPolicy';
+export { Snapshot, createUploadSnapshot } from './src/main/ets/UploadSnapshot';
+export { isFoundationTransportUrlAllowed } from './src/main/ets/TransportUrlPolicy';
+
+// harmony/src/main/ets/FoundationHttpPolicy.ets
+export interface FoundationHttpBuildPolicy { production: boolean; debug: boolean; internal: boolean; }
+/** Native initialization only. No RN method accepts build policy. */
+export function allowUploadLoopback(policy: FoundationHttpBuildPolicy): boolean {
+  return policy.production === false && policy.debug === true && policy.internal === true;
+}
+/** Presence, including false/undefined, must never downgrade a fenced request to v1. */
+export function hasFencedMarkers(input: Object): boolean {
+  const keys = Object.keys(input);
+  return ['nativeSession','identity','fence','authentication'].some((key: string) => keys.includes(key));
+}
+
+// harmony/src/main/ets/TransferFilesAccess.ets
+import { UITurboModuleContext } from '@rnoh/react-native-openharmony';
+/** Trusted native service. Never exposed through the RN method table. */
+export interface TransferFilesAccess {
+  target(handle: string, makeParent?: boolean): string;
+  syncParent(path: string): void;
+  uploadSnapshotRoot(): string;
+}
+export type TransferFilesFactory = (ctx: UITurboModuleContext) => TransferFilesAccess;
+
+// harmony/src/main/ets/FoundationHttpPackage.ets
+import { RNOHPackage, RNPackageContext, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';
+import { FoundationNetwork } from './FoundationNetwork';
+import { FoundationHttpBuildPolicy } from './FoundationHttpPolicy';
+import { TransferFilesFactory } from './TransferFilesAccess';
+export class FoundationHttpPackage extends RNOHPackage {
+  private readonly production: boolean;
+  private readonly debug: boolean;
+  private readonly internal: boolean;
+  private readonly filesFactory: TransferFilesFactory | undefined;
+  constructor(ctx: RNPackageContext, filesFactory?: TransferFilesFactory, policy: FoundationHttpBuildPolicy = {production:true,debug:false,internal:false}) {
+    super(ctx); this.filesFactory = filesFactory;
+    this.production = policy.production !== false; this.debug = policy.debug === true; this.internal = policy.internal === true;
+  }
+  override getUITurboModuleFactoryByNameMap(): Map<string, (ctx: UITurboModuleContext) => UITurboModule | null> {
+    return new Map<string, (ctx: UITurboModuleContext) => UITurboModule | null>()
+      .set('FoundationNetwork', (ctx: UITurboModuleContext) => new FoundationNetwork(ctx, this.filesFactory?.(ctx), {production:this.production,debug:this.debug,internal:this.internal}));
+  }
+}
+
+// harmony/src/main/ets/FoundationHttpError.ets
+export class FoundationHttpError extends Error {
+  code: string;
+  constructor(code: string, message: string) { super(message); this.code = code; }
+}
+
+// harmony/include/FoundationHttpPackage.h
+#pragma once
+#include "RNOH/Package.h"
+#include "RNOH/ArkTSTurboModule.h"
+namespace foundation::http {
+class HttpModule final : public rnoh::ArkTSTurboModule {
+ public:
+  explicit HttpModule(const rnoh::ArkTSTurboModule::Context ctx) : ArkTSTurboModule(ctx, "FoundationNetwork") {
+    methodMap_ = {ARK_ASYNC_METHOD_METADATA(request,1), ARK_ASYNC_METHOD_METADATA(download,1), ARK_ASYNC_METHOD_METADATA(upload,1),
+      ARK_ASYNC_METHOD_METADATA(cancel,1), ARK_ASYNC_METHOD_METADATA(cancelScope,1),
+      ARK_ASYNC_METHOD_METADATA(getCapabilities,1), ARK_ASYNC_METHOD_METADATA(requestFenced,1), ARK_ASYNC_METHOD_METADATA(retireIdentity,1)};
+  }
+};
+class HttpDelegate final : public rnoh::TurboModuleFactoryDelegate {
+ public:
+  SharedTurboModule createTurboModule(Context ctx, const std::string& name) const override {
+    if (name == "FoundationNetwork") return std::make_shared<HttpModule>(ctx);
+    return nullptr;
+  }
+};
+class HttpPackage final : public rnoh::Package {
+ public:
+  explicit HttpPackage(rnoh::Package::Context ctx) : Package(ctx) {}
+  std::unique_ptr<rnoh::TurboModuleFactoryDelegate> createTurboModuleFactoryDelegate() override { return std::make_unique<HttpDelegate>(); }
+};
+} // namespace foundation::http
+
+// android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt
+package org.foundation.http
+
+import java.security.MessageDigest
+
+/** Pure policy shared by the actual dispatch/publication gate and host-JVM adversarial tests. */
+class NetworkFenceException(val code: String) : IllegalStateException(code)
+object FoundationNetworkFenceGuard {
+  private fun check(value:Boolean,code:String="E_INVALID_REQUEST") { if(!value)throw NetworkFenceException(code) }
+  private fun identifier(value:Any?):String {check(value is String && value.isNotEmpty() && value.length<=256 && value.none{it.code<32 || it.code==127});return value as String}
+  private fun integer(value:Any?):Long {check(value is Number && value.toDouble().isFinite() && value.toDouble()%1.0==0.0 && value.toDouble() in 0.0..9007199254740991.0);return (value as Number).toLong()}
+  fun headers(raw:Map<String,Any?>) {check(raw.size<=100 && raw.all{(key,value)->!key.equals("authorization",true) && value is String})}
+  fun identity(raw:Map<String,Any?>):Map<String,Any?> {
+    check(raw.keys==setOf("installation","appId","environment","accountId","generation"))
+    val environment=identifier(raw["environment"]);check(environment in setOf("development","staging","production"))
+    return mapOf("installation" to identifier(raw["installation"]),"appId" to identifier(raw["appId"]),"environment" to environment,"accountId" to raw["accountId"]?.let{identifier(it)},"generation" to integer(raw["generation"]))
+  }
+  fun fence(raw:Map<String,Any?>):Map<String,Any?> {
+    check(raw.keys==setOf("installation","bootId","realmId","environment","generation","revision"))
+    val environment=identifier(raw["environment"]);check(environment in setOf("development","staging","production"))
+    return mapOf("installation" to identifier(raw["installation"]),"bootId" to identifier(raw["bootId"]),"realmId" to identifier(raw["realmId"]),"environment" to environment,"generation" to integer(raw["generation"]),"revision" to integer(raw["revision"]))
+  }
+  private fun quote(value:String)="\""+value.replace("\\","\\\\").replace("\"","\\\"")+"\""
+  fun key(raw:Map<String,Any?>):String {
+    val normalized=identity(raw)
+    val canonical=normalized.keys.sorted().joinToString(",","{","}"){ key->quote(key)+":"+when(val value=normalized[key]){null->"null";is String->quote(value);else->value.toString()} }
+    return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+  }
+  fun matchesPublic(identity:Map<String,Any?>,state:Map<String,Any?>,binaryAppId:String):Boolean {
+    val f=fence(state["fence"] as? Map<String,Any?> ?: throw NetworkFenceException("E_SESSION_UNAVAILABLE"))
+    return identity["appId"]==binaryAppId && identity["installation"]==f["installation"] && identity["environment"]==f["environment"] && identity["generation"]==f["generation"] && identity["accountId"]==state["accountId"]
+  }
+  fun retirementDigest(rows:List<String>):String {
+    check(rows.size<=12000 && rows.toSet().size==rows.size && rows.all{it.matches(Regex("[a-f0-9]{64}"))},"E_SESSION_UNAVAILABLE")
+    val canonical=rows.joinToString(",","[","]"){quote(it)}
+    return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+  }
+  fun verifyRetirementFloor(rows:List<String>,digest:String?) {
+    val actual=retirementDigest(rows)
+    check(if(digest==null)rows.isEmpty() else digest.matches(Regex("[a-f0-9]{64}")) && actual==digest,"E_SESSION_UNAVAILABLE")
+  }
+  fun retirementIsNew(raw:Map<String,Any?>,state:Map<String,Any?>,previous:Map<String,Any?>?,retired:Set<String>,binaryAppId:String):Boolean {
+    val identity=identity(raw);val current=fence(state["fence"] as? Map<String,Any?> ?: throw NetworkFenceException("E_SESSION_UNAVAILABLE"))
+    check(identity["appId"]==binaryAppId && identity["installation"]==current["installation"] && identity["environment"]==current["environment"],"E_STALE_FENCE")
+    if(retired.contains(key(identity)))return false
+    check(previous!=null && matchesPublic(identity,previous,binaryAppId),"E_STALE_FENCE")
+    return true
+  }
+  fun authorize(rawIdentity:Map<String,Any?>,rawFence:Map<String,Any?>,authentication:String,state:Map<String,Any?>,credentials:Map<String,Any?>?,retired:Set<String>,binaryAppId:String,now:Long):String? {
+    val identity=identity(rawIdentity);val incoming=fence(rawFence)
+    check(authentication in setOf("native-session","none"))
+    check(identity["appId"]==binaryAppId,"E_STALE_FENCE")
+    check(!retired.contains(key(identity)),"E_IDENTITY_RETIRED")
+    val current=fence(state["fence"] as? Map<String,Any?> ?: throw NetworkFenceException("E_SESSION_UNAVAILABLE"))
+    check(incoming==current && matchesPublic(identity,state,binaryAppId),"E_STALE_FENCE")
+    check(state["phase"] in setOf("anonymous","authenticated") && state["cleanupPending"]==false,"E_STALE_FENCE")
+    if(state["phase"]=="authenticated") check(integer(state["expiresAt"])>now,"E_SESSION_EXPIRED")
+    if(authentication=="none")return null
+    check(state["phase"]=="authenticated" && identity["accountId"]!=null && credentials!=null,"E_AUTH_REQUIRED")
+    check(integer(credentials!!["expiresAt"])>now,"E_SESSION_EXPIRED")
+    val token=credentials["accessToken"]
+    check(token is String && token.length in 1..16384 && token.all{it.code in 33..126},"E_AUTH_REQUIRED")
+    return "Bearer "+token
+  }
+}
+
+// android/src/main/java/org/foundation/http/FoundationOwnedTaskSnapshot.kt
+package org.foundation.http
+
+/** The native task-map lock must protect capture and isCurrent checks. The
+ * snapshot owns object references, never a scope lookup performed after rebind. */
+internal object FoundationOwnedTaskSnapshot {
+ fun <T:Any> capture(tasks:Collection<T>,cancel:(T)->Unit):()->Unit {
+  val captured=tasks.toList()
+  return {for(task in captured)cancel(task)}
+ }
+ fun <T:Any> isCurrent(tasks:Map<String,T>,id:String,task:T):Boolean=tasks[id]===task
+}
+
+// android/src/main/java/org/foundation/http/FoundationNetworkModule.kt
+package org.foundation.http
+
+import org.foundation.storage.*
+
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.ReadableType
+import com.facebook.react.module.annotations.ReactModule
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.net.SocketTimeoutException
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.util.ArrayDeque
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.CookieJar
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.RequestBody
+import okio.BufferedSink
+import java.util.concurrent.Executors
+import com.facebook.react.modules.core.DeviceEventManagerModule
+
+@ReactModule(name = FoundationNetworkModule.NAME)
+class FoundationNetworkModule(context: ReactApplicationContext, private val configuration: HttpHostConfiguration = HttpHostConfiguration()) : ReactContextBaseJavaModule(context) {
+  companion object {
+    const val NAME = "FoundationNetwork"
+    private const val MAX_BYTES = 8 * 1024 * 1024
+    private const val MAX_ACTIVE = 64
+    private const val HISTORY_SIZE = 10000
+  }
+  private class Task(val id: String, val moduleId: String, val sessionId: String, var call: Call?, val promise: Promise, val maxBytes: Int, val destination: File? = null, val partial: File? = null, val expectedSize: Long? = null) {
+    var fencedIdentity: Map<String,Any?>? = null
+    var fencedSession: Map<String,Any?>? = null
+    var authentication = "none"
+    val finished = AtomicBoolean(false)
+    var downloadOperation = "prepare"
+    var uploadFile: File? = null
+    var uploadSize = 0L
+    var uploadHash: String? = null
+    var lastProgress = 0L
+  }
+  private val lock = Any()
+  private val uploads = Executors.newFixedThreadPool(2)
+  private val tasks = mutableMapOf<String, Task>()
+  private val retired = mutableSetOf<String>()
+  private val history = ArrayDeque<String>()
+  private var closed = false
+  private val destinations = mutableSetOf<String>()
+  // Dedicated transport: no shared RN cookies, cache, redirect, authenticator or policy retry.
+  private val client = OkHttpClient.Builder()
+    .retryOnConnectionFailure(false)
+    .followRedirects(false)
+    .followSslRedirects(false)
+    .cookieJar(CookieJar.NO_COOKIES)
+    .cache(null)
+    .connectTimeout(30, TimeUnit.SECONDS)
+    .readTimeout(60, TimeUnit.SECONDS)
+    .writeTimeout(60, TimeUnit.SECONDS)
+    .callTimeout(60, TimeUnit.SECONDS)
+    .build()
+  override fun getName(): String = NAME
+
+  private fun text(input: ReadableMap, key: String): String {
+    require(input.hasKey(key) && input.getType(key) == ReadableType.String) { "Missing string" }
+    val value = input.getString(key) ?: throw IllegalArgumentException("Missing string")
+    require(value.isNotBlank() && value.length <= 256 && !value.any { it.code < 32 }) { "Invalid identity" }
+    return value
+  }
+  private fun finishRaw(task: Task, code: String? = null, value: Any? = null, errorMessage: String? = null, error: Throwable? = null): Boolean {
+    synchronized(lock) {
+      if (!FoundationOwnedTaskSnapshot.isCurrent(tasks,task.id,task) || !task.finished.compareAndSet(false, true)) return false
+      task.uploadFile?.delete()
+      tasks.remove(task.id)
+      task.destination?.let { destinations.remove(it.absolutePath) }
+      if (code != null) task.partial?.delete()
+      retired.add(task.id)
+      history.addLast(task.id)
+      while (history.size > HISTORY_SIZE) retired.remove(history.removeFirst())
+    }
+    if (code == null) task.promise.resolve(value) else task.promise.reject(code, errorMessage ?: "Native network request failed", error)
+    return true
+  }
+  private fun finish(task:Task,code:String?=null,value:Any?=null,errorMessage:String?=null,error:Throwable?=null):Boolean {
+    if(task.finished.get())return false
+    val identity=task.fencedIdentity ?: return finishRaw(task,code,value,errorMessage,error)
+    return try {withSessionFence(identity,task.fencedSession!!,task.authentication){finishRaw(task,code,value,errorMessage,error)}}
+    catch(e:Exception){finishRaw(task,if(e is NetworkFenceException)e.code else "E_SESSION_UNAVAILABLE")}
+  }
+  private fun sessionService(): NativeHttpSessionService = configuration.sessionService ?: throw NetworkFenceException("E_SESSION_UNAVAILABLE")
+  private fun <T> withSessionFence(identity: Map<String,Any?>, fence: Map<String,Any?>, authentication: String, invalid: () -> Unit = {}, work: (String?) -> T): T {
+    val scope = NativeHttpCallbackScope(invalid)
+    var captured: (() -> T)? = null
+    try {
+      sessionService().withFence(identity, fence, authentication) { authorization -> scope.enter(); val value = work(authorization); captured = { value }; scope.workReturned(); value }
+      scope.complete()
+      return checkNotNull(captured).invoke()
+    } finally { scope.close() }
+  }
+  private fun <T> withRetirement(identity: Map<String,Any?>, work: () -> T): T {
+    val scope = NativeHttpCallbackScope()
+    var captured: (() -> T)? = null
+    try {
+      sessionService().retireIdentity(identity) { scope.enter(); val value = work(); captured = { value }; scope.workReturned(); value }
+      scope.complete()
+      return checkNotNull(captured).invoke()
+    } finally { scope.close() }
+  }
+  private fun requireLegacyInput(input: ReadableMap) {
+    require(input.toHashMap().keys.none { it in setOf("nativeSession", "identity", "fence", "authentication") }) { "Reserved fenced request fields" }
+  }
+  private data class FencedInput(val identity:Map<String,Any?>,val fence:Map<String,Any?>,val authentication:String)
+  @ReactMethod fun getCapabilities(input:ReadableMap,promise:Promise) {
+    try {require(input.toHashMap().keys==setOf("protocolVersion") && input.getType("protocolVersion")==ReadableType.Number && input.getDouble("protocolVersion")==2.0)
+      sessionService()
+      promise.resolve(Arguments.makeNativeMap(mapOf("protocolVersion" to 2,"nativeRequestFence" to true,"durableIdentityRetirement" to true,"credentialInjection" to "native")))
+    }catch(e:Exception){promise.reject(if(e is NetworkFenceException)e.code else "E_INVALID_REQUEST","Invalid network capability request")}
+  }
+  @ReactMethod fun requestFenced(input:ReadableMap,promise:Promise) {
+    try {
+      val keys=setOf("protocolVersion","requestId","taskId","moduleId","sessionId","url","method","headers","maxResponseBytes","identity","fence","authentication")
+      require(input.toHashMap().keys==keys || input.toHashMap().keys==keys+"body")
+      require(input.getType("protocolVersion")==ReadableType.Number && input.getDouble("protocolVersion")==2.0)
+      val identity=FoundationNetworkFenceGuard.identity(input.getMap("identity")!!.toHashMap())
+      val fence=FoundationNetworkFenceGuard.fence(input.getMap("fence")!!.toHashMap())
+      val authentication=text(input,"authentication");require(authentication in setOf("native-session","none"))
+      FoundationNetworkFenceGuard.headers(input.getMap("headers")!!.toHashMap())
+      require(input.getType("method")==ReadableType.String && input.getType("url")==ReadableType.String && input.getType("maxResponseBytes")==ReadableType.Number)
+      if(input.hasKey("body"))require(input.getType("body")==ReadableType.String && !input.isNull("body"))
+      performRequest(input,promise,FencedInput(identity,fence,authentication))
+    }catch(e:Exception){promise.reject(if(e is NetworkFenceException)e.code else "E_INVALID_REQUEST","Fenced network request rejected")}
+  }
+  @ReactMethod fun retireIdentity(input:ReadableMap,promise:Promise) {
+    val settled = AtomicBoolean(false)
+    try {
+      require(input.toHashMap().keys==setOf("protocolVersion","identity") && input.getType("protocolVersion")==ReadableType.Number && input.getDouble("protocolVersion")==2.0)
+      val identity=FoundationNetworkFenceGuard.identity(input.getMap("identity")!!.toHashMap());val key=FoundationNetworkFenceGuard.key(identity)
+      val receipt = withRetirement(identity){
+        val owned=synchronized(lock){tasks.values.filter{it.fencedIdentity?.let{target->FoundationNetworkFenceGuard.key(target)==key}==true}}
+        for(task in owned){finishRaw(task,"E_IDENTITY_RETIRED");task.call?.cancel()}
+        Arguments.makeNativeMap(mapOf("protocolVersion" to 2,"identity" to identity,"status" to "retired"))
+      }
+      if(settled.compareAndSet(false,true))promise.resolve(receipt)
+    }catch(e:Exception){if(settled.compareAndSet(false,true))promise.reject(if(e is NetworkFenceException)e.code else "E_SESSION_UNAVAILABLE","Network identity retirement rejected")}
+  }
+  private fun tlsFailure(error: Throwable): Boolean {
+    var current: Throwable? = error
+    repeat(8) { if(current is javax.net.ssl.SSLException || current is java.security.cert.CertificateException) return true; current=current?.cause }
+    return false
+  }
+  private fun cancelTask(task: Task): Boolean {
+    val won = finish(task, "E_CANCELLED")
+    if (won) task.call?.cancel()
+    return won
+  }
+  @ReactMethod
+  fun request(input: ReadableMap, promise: Promise) = performRequest(input,promise,null)
+  private fun performRequest(input:ReadableMap,promise:Promise,fenced:FencedInput?) {
+    var task: Task? = null
+    try {
+      if(fenced==null)requireLegacyInput(input)
+      require(input.hasKey("protocolVersion") && input.getType("protocolVersion")==ReadableType.Number && input.getDouble("protocolVersion") == (if(fenced==null)1.0 else 2.0)) { "Unsupported protocol" }
+      val id = text(input, "requestId")
+      text(input, "taskId")
+      val moduleId = text(input, "moduleId")
+      val sessionId = text(input, "sessionId")
+      val urlText = input.getString("url") ?: throw IllegalArgumentException("Missing URL")
+      require(urlText.length <= 4096) { "URL too long" }
+      val url = urlText.toHttpUrlOrNull() ?: throw IllegalArgumentException("Invalid URL")
+      require(url.username.isEmpty() && url.password.isEmpty() && url.fragment == null) { "URL credentials invalid" }
+      require(configuration.transportPolicy.allows(url)) { "URL not permitted" }
+      val method = (input.getString("method") ?: "GET").uppercase(Locale.ROOT)
+      require(method in setOf("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE")) { "Unsupported method" }
+      val limitNumber = if (input.hasKey("maxResponseBytes")) input.getDouble("maxResponseBytes") else 1024.0 * 1024.0
+      require(limitNumber.isFinite() && limitNumber >= 1 && limitNumber <= MAX_BYTES && limitNumber % 1 == 0.0) { "Invalid response limit" }
+      val builder = Request.Builder().url(url)
+      val headers = input.getMap("headers") ?: throw IllegalArgumentException("Missing headers")
+      val keys = headers.keySetIterator()
+      var count = 0
+      var contentType: String? = null
+      while (keys.hasNextKey()) {
+        require(++count <= 100) { "Too many headers" }
+        val key = keys.nextKey()
+        require(headers.getType(key) == ReadableType.String) { "Invalid header" }
+        val value = headers.getString(key) ?: throw IllegalArgumentException("Invalid header")
+        require(key.length <= 256 && value.length <= 8192 && !value.any { it == '\r' || it == '\n' || it.code == 0 }) { "Invalid header" }
+        builder.header(key, value)
+        if (key.equals("content-type", ignoreCase = true)) contentType = value
+      }
+      val bodyText = if (input.hasKey("body") && !input.isNull("body")) input.getString("body") else null
+      val bytes = bodyText?.toByteArray(Charsets.UTF_8)
+      require(bytes == null || bytes.size <= MAX_BYTES) { "Request body too large" }
+      require(!(method in setOf("GET", "HEAD") && bytes != null)) { "Body not permitted" }
+      val body = if (bytes != null) bytes.toRequestBody(contentType?.toMediaTypeOrNull()) else if (method in setOf("POST", "PUT", "PATCH")) ByteArray(0).toRequestBody(null) else null
+      val dispatch:(String?)->Unit = dispatch@{ authorization ->
+      if(authorization!=null)builder.header("Authorization",authorization)
+      val call = client.newCall(builder.method(method, body).build())
+      val candidate = Task(id, moduleId, sessionId, call, promise, limitNumber.toInt())
+      candidate.fencedIdentity=fenced?.identity;candidate.fencedSession=fenced?.fence;candidate.authentication=fenced?.authentication ?: "none"
+      synchronized(lock) {
+        if (closed) { promise.reject("E_DISPOSED", "Native module disposed"); return@dispatch }
+        if (tasks.containsKey(id) || retired.contains(id)) { promise.reject("E_DUPLICATE", "Duplicate request identifier"); return@dispatch }
+        if (tasks.size >= MAX_ACTIVE) { promise.reject("E_BUSY", "Too many active requests"); return@dispatch }
+        tasks[id] = candidate
+      }
+      task = candidate
+      call.enqueue(object : Callback {
+        override fun onFailure(call: Call, error: IOException) {
+          finish(candidate, if (call.isCanceled()) "E_CANCELLED" else if (tlsFailure(error)) "E_TLS" else if (error is SocketTimeoutException || error.message == "timeout") "E_TIMEOUT" else "E_CONNECTION")
+        }
+        override fun onResponse(call: Call, response: Response) {
+          response.use {
+            try {
+              val responseBody = it.body
+              if ((responseBody?.contentLength() ?: 0L) > candidate.maxBytes) {
+                finish(candidate, "E_RESPONSE_TOO_LARGE"); call.cancel(); return
+              }
+              val output = ByteArrayOutputStream()
+              responseBody?.byteStream()?.use { stream ->
+                val buffer = ByteArray(8192)
+                while (!candidate.finished.get()) {
+                  val read = stream.read(buffer)
+                  if (read < 0) break
+                  if (output.size().toLong() + read > candidate.maxBytes) {
+                    finish(candidate, "E_RESPONSE_TOO_LARGE"); call.cancel(); return
+                  }
+                  output.write(buffer, 0, read)
+                }
+              }
+              if (candidate.finished.get()) return
+              val decoded = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(output.toByteArray())).toString()
+              val result = Arguments.createMap()
+              result.putString("requestId", candidate.id)
+              result.putInt("status", it.code)
+              val resultHeaders = Arguments.createMap()
+              for (name in it.headers.names()) resultHeaders.putString(name.lowercase(Locale.ROOT), it.headers.values(name).joinToString(", "))
+              result.putMap("headers", resultHeaders)
+              result.putString("bodyText", decoded)
+              finish(candidate, value = result)
+            } catch (_: java.nio.charset.CharacterCodingException) { finish(candidate, "E_DECODE") }
+            catch (_: Exception) { finish(candidate, if (call.isCanceled()) "E_CANCELLED" else "E_CONNECTION") }
+          }
+        }
+      })
+      }
+      if(fenced==null)dispatch(null) else withSessionFence(fenced.identity,fenced.fence,fenced.authentication, invalid = {
+        task?.let { finishRaw(it,"E_SESSION_UNAVAILABLE"); it.call?.cancel() }
+      }){authorization->dispatch(authorization)}
+    } catch (error: Exception) {
+      val code=if(error is NetworkFenceException)error.code else if(fenced!=null && error !is IllegalArgumentException)"E_SESSION_UNAVAILABLE" else "E_INVALID_REQUEST"
+      if (task != null) { finishRaw(task, code); task.call?.cancel() }
+      else promise.reject(code, "Invalid native network request")
+    }
+  }
+  private fun controlledFile(handle: String): File {
+    require(handle.length <= 1024 && handle.startsWith("staging/") && handle.split('/').all { it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]*")) && it != "." && it != ".." }) { "Invalid staging handle" }
+    val root = File(reactApplicationContext.filesDir, "foundation").apply { mkdirs() }
+    require(!FoundationCommitAndroidFiles.isSymbolicLink(root)) { "Invalid root" }
+    var file = root
+    handle.split('/').forEach { part -> file = File(file, part); require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) { "Symlink forbidden" } }
+    require(file.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Outside root" }
+    return file
+  }
+  @ReactMethod
+  fun download(input: ReadableMap, promise: Promise) {
+    var owned: Task? = null
+    try {
+      requireLegacyInput(input)
+      require(input.getDouble("protocolVersion") == 1.0) { "Unsupported protocol" }
+      val id = text(input, "requestId")
+      text(input, "taskId")
+      val moduleId = text(input, "moduleId")
+      val sessionId = text(input, "sessionId")
+      val urlText = input.getString("url") ?: throw IllegalArgumentException("Missing URL")
+      require(urlText.length <= 4096) { "URL too long" }
+      val url = urlText.toHttpUrlOrNull() ?: throw IllegalArgumentException("Invalid URL")
+      require(url.username.isEmpty() && url.password.isEmpty() && url.fragment == null && (configuration.transportPolicy.allows(url))) { "URL not permitted" }
+      val handle = input.getString("destinationHandle") ?: throw IllegalArgumentException("Missing destination")
+      require(handle.length <= 1024) { "Handle too long" }
+      val destination = controlledFile(handle)
+      val expected = input.getDouble("expectedSize")
+      val maximum = input.getDouble("maxBytes")
+      require(expected.isFinite() && maximum.isFinite() && expected >= 0 && expected % 1 == 0.0 && maximum >= 1 && maximum % 1 == 0.0 && maximum <= 512.0 * 1024 * 1024 && expected <= maximum) { "Invalid download size" }
+      val builder = Request.Builder().url(url).get()
+      val headers = if (input.hasKey("headers")) input.getMap("headers") else null
+      if (headers != null) {
+        val keys = headers.keySetIterator(); var count = 0
+        while (keys.hasNextKey()) {
+          require(++count <= 100) { "Too many headers" }
+          val key = keys.nextKey(); require(headers.getType(key) == ReadableType.String) { "Invalid header" }
+          val value = headers.getString(key) ?: throw IllegalArgumentException("Invalid header")
+          require(key.length <= 256 && value.length <= 8192) { "Header too long" }
+          builder.header(key, value)
+        }
+      }
+      val suffix = MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
+      val partial = File(destination.parentFile, destination.name + "." + suffix + ".partial")
+      val call = client.newCall(builder.build())
+      val candidate = Task(id, moduleId, sessionId, call, promise, maximum.toInt(), destination, partial, expected.toLong())
+      synchronized(lock) {
+        if (closed) { promise.reject("E_DISPOSED", "Native module disposed"); return }
+        if (tasks.containsKey(id) || retired.contains(id)) { promise.reject("E_DUPLICATE", "Duplicate request identifier"); return }
+        if (tasks.size >= MAX_ACTIVE) { promise.reject("E_BUSY", "Too many active requests"); return }
+        require(!destinations.contains(destination.absolutePath) && !destination.exists()) { "Destination is not fresh" }
+        require(destination.parentFile?.mkdirs() == true || destination.parentFile?.isDirectory == true) { "Cannot create staging directory" }
+        controlledFile(handle)
+        require(!FoundationCommitAndroidFiles.isSymbolicLink(partial) && partial.createNewFile()) { "Partial already exists" }
+        tasks[id] = candidate; destinations.add(destination.absolutePath)
+      }
+      owned = candidate
+      candidate.downloadOperation = "connect-response"
+      call.enqueue(object : Callback {
+        override fun onFailure(call: Call, error: IOException) {
+          val errno = (error.cause as? android.system.ErrnoException)?.errno
+          val causeClass = error.cause?.javaClass?.simpleName ?: "none"
+          val message = "Native download operation=${candidate.downloadOperation} error=${error.javaClass.simpleName} causeClass=$causeClass" + (if (errno == null) "" else " errno=$errno")
+          val safe = IOException(message).apply { stackTrace = error.stackTrace }
+          android.util.Log.e(NAME, message, safe)
+          finish(candidate, if (call.isCanceled()) "E_CANCELLED" else if (tlsFailure(error)) "E_TLS" else if (error is SocketTimeoutException || error.message == "timeout") "E_TIMEOUT" else "E_CONNECTION", errorMessage = message, error = safe)
+        }
+        override fun onResponse(call: Call, response: Response) {
+          response.use {
+            try {
+              if (candidate.finished.get()) return
+              if (it.code !in 200..299) { finish(candidate, "E_HTTP"); return }
+              val body = it.body ?: throw IOException("No download body")
+              if (body.contentLength() > candidate.maxBytes) { finish(candidate, "E_RESPONSE_TOO_LARGE"); call.cancel(); return }
+              val digest = MessageDigest.getInstance("SHA-256")
+              var count = 0L
+              candidate.downloadOperation = "open-partial"
+              FileOutputStream(partial, false).use { output ->
+                body.byteStream().use { stream ->
+                  val buffer = ByteArray(65536)
+                  while (!candidate.finished.get()) {
+                    candidate.downloadOperation = "read-response"
+                    val read = stream.read(buffer); if (read < 0) break
+                    count += read
+                    if (count > candidate.maxBytes || count > candidate.expectedSize!!) { finish(candidate, "E_RESPONSE_TOO_LARGE"); call.cancel(); return }
+                    candidate.downloadOperation = "write-partial"
+                    output.write(buffer, 0, read); digest.update(buffer, 0, read)
+                    progress(candidate, "download", count, candidate.expectedSize!!)
+                  }
+                }
+                if (candidate.finished.get()) return
+                candidate.downloadOperation = "sync-partial"
+                output.flush(); output.fd.sync()
+              }
+              if (count != candidate.expectedSize) { finish(candidate, "E_SIZE"); return }
+              val hash = digest.digest().joinToString("") { "%02x".format(it) }
+              progress(candidate, "download", count, candidate.expectedSize!!)
+              synchronized(lock) {
+                if (candidate.finished.get()) return
+                candidate.downloadOperation = "validate-destination"
+                controlledFile(handle)
+                candidate.downloadOperation = "publish-rename-noreplace"
+                // Atomic no-overwrite publication on the same private filesystem.
+                FoundationFileTransactions.moveNoReplace(partial.absolutePath, destination.absolutePath)
+                partial.delete()
+                val result = Arguments.createMap().apply { putString("requestId", id); putString("handle", handle); putDouble("size", count.toDouble()); putString("sha256", hash) }
+                finish(candidate, value = result)
+              }
+            } catch (error: Exception) {
+              val errno = (error.cause as? android.system.ErrnoException)?.errno
+              val atomicDetail = error.message?.takeIf { it.matches(Regex("Atomic no-replace rename [a-z-]+ errno=[0-9]+")) }
+              val message = "Native download operation=${candidate.downloadOperation} error=${error.javaClass.simpleName}" + (if (errno == null) "" else " errno=$errno") + (if (atomicDetail == null) "" else " detail=$atomicDetail")
+              val safe = IOException(message).apply { stackTrace = error.stackTrace }
+              android.util.Log.e(NAME, message, safe)
+              finish(candidate, if (call.isCanceled()) "E_CANCELLED" else "E_FILE", errorMessage = message, error = safe)
+            }
+            finally { partial.delete() }
+          }
+        }
+      })
+    } catch (_: Exception) { if (owned != null) { finish(owned, "E_FILE"); owned.call?.cancel() } else promise.reject("E_INVALID_REQUEST", "Invalid native download") }
+  }
+
+  @ReactMethod fun addListener(eventName: String) { }
+  @ReactMethod fun removeListeners(count: Double) { }
+  private fun progress(task: Task, direction: String, transferred: Long, total: Long) {
+    synchronized(lock) {
+      if (task.finished.get()) return
+      val now = android.os.SystemClock.elapsedRealtime()
+      if (transferred != total && now - task.lastProgress < 100) return
+      task.lastProgress = now
+      val event = Arguments.createMap().apply {
+        putString("requestId", task.id); putString("moduleId", task.moduleId); putString("sessionId", task.sessionId)
+        putString("direction", direction); putDouble("transferredBytes", transferred.toDouble()); putDouble("totalBytes", total.toDouble())
+      }
+      reactApplicationContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("FoundationNetworkProgress", event)
+    }
+  }
+  @ReactMethod
+  fun upload(input: ReadableMap, promise: Promise) {
+    var owned: Task? = null
+    try {
+      requireLegacyInput(input)
+      require(input.getDouble("protocolVersion") == 1.0)
+      val id=text(input,"requestId"); text(input,"taskId")
+      val moduleId=text(input,"moduleId"); val sessionId=text(input,"sessionId")
+      val urlText=input.getString("url") ?: throw IllegalArgumentException()
+      require(urlText.length<=4096)
+      val url=urlText.toHttpUrlOrNull() ?: throw IllegalArgumentException()
+      require(url.username.isEmpty() && url.password.isEmpty() && url.fragment==null && (configuration.transportPolicy.allows(url)))
+      val method=input.getString("method") ?: "POST"; require(method in setOf("POST","PUT","PATCH"))
+      val source=controlledFile(input.getString("sourceHandle") ?: throw IllegalArgumentException())
+      val expected=input.getDouble("expectedSize"); val maximum=input.getDouble("maxBytes"); val responseLimit=input.getDouble("maxResponseBytes")
+      require(expected.isFinite() && maximum.isFinite() && expected>=0 && expected%1==0.0 && maximum>=1 && maximum<=512.0*1024*1024 && maximum%1==0.0 && expected<=maximum)
+      require(responseLimit.isFinite() && responseLimit>=1 && responseLimit<=MAX_BYTES && responseLimit%1==0.0)
+      val expectedHash=input.getString("expectedSha256") ?: ""; require(expectedHash.matches(Regex("[a-f0-9]{64}")))
+      val description=input.getMap("body") ?: throw IllegalArgumentException()
+      val kind=description.getString("kind"); require(kind=="raw" || kind=="multipart")
+      val contentType=description.getString("contentType") ?: "application/octet-stream"
+      require(contentType.length<=128 && contentType.matches(Regex("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+")))
+      val boundary="foundation-"+java.util.UUID.randomUUID().toString()
+      var prefix=ByteArray(0); var suffix=ByteArray(0)
+      if(kind=="multipart") {
+        val field=description.getString("fieldName") ?: ""; val filename=description.getString("fileName") ?: ""
+        val safe=Regex("[A-Za-z0-9_.-]{1,128}"); require(field.matches(safe) && filename.matches(safe))
+        val fields=description.getMap("fields") ?: throw IllegalArgumentException()
+        val body=StringBuilder(); val iterator=fields.keySetIterator(); var count=0; var bytes=0
+        while(iterator.hasNextKey()) {
+          val key=iterator.nextKey(); require(++count<=32 && key.matches(safe) && fields.getType(key)==ReadableType.String)
+          val value=fields.getString(key) ?: ""; bytes+=value.toByteArray(Charsets.UTF_8).size; require(bytes<=65536)
+          require(!value.contains(boundary))
+          body.append("--$boundary\r\nContent-Disposition: form-data; name=\"$key\"\r\n\r\n$value\r\n")
+        }
+        body.append("--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"$filename\"\r\nContent-Type: $contentType\r\n\r\n")
+        prefix=body.toString().toByteArray(Charsets.UTF_8); suffix="\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8)
+      }
+      val builder=Request.Builder().url(url)
+      val headers=input.getMap("headers") ?: throw IllegalArgumentException(); val keys=headers.keySetIterator(); var count=0
+      while(keys.hasNextKey()) { val key=keys.nextKey();require(++count<=100 && headers.getType(key)==ReadableType.String);val value=headers.getString(key) ?: "";require(key.length<=256 && value.length<=8192 && key.lowercase(Locale.ROOT) !in setOf("content-length","transfer-encoding","content-type"));builder.header(key,value) }
+      val candidate=Task(id,moduleId,sessionId,null,promise,responseLimit.toInt())
+      synchronized(lock) {
+        if(closed){promise.reject("E_DISPOSED","Native module disposed");return}
+        if(tasks.containsKey(id)||retired.contains(id)){promise.reject("E_DUPLICATE","Duplicate request identifier");return}
+        if(tasks.size>=MAX_ACTIVE){promise.reject("E_BUSY","Too many active requests");return}
+        tasks[id]=candidate
+      }
+      owned=candidate
+      val uploadPrefix=prefix;val uploadSuffix=suffix
+      uploads.execute {
+        var snapshot:File?=null
+        try {
+          if(candidate.finished.get()) return@execute
+          val dir=File(reactApplicationContext.cacheDir,"foundation-uploads").apply{mkdirs()}
+          require(!FoundationCommitAndroidFiles.isSymbolicLink(dir))
+          snapshot=File.createTempFile("upload-",".body",dir)
+          synchronized(lock){if(candidate.finished.get()) {snapshot.delete();return@execute};candidate.uploadFile=snapshot}
+          val digest=MessageDigest.getInstance("SHA-256"); var size=0L
+          // NOFOLLOW rejects replacement of the source leaf by a symlink; parent validation is controlledFile.
+          FoundationCommitAndroidFiles.openRegularRead(source).use { inputStream ->
+            val channel = inputStream.channel
+            FileOutputStream(snapshot).use { output ->
+              output.write(uploadPrefix); val buffer=ByteBuffer.allocate(65536)
+              while(true){if(candidate.finished.get())throw IOException("cancelled");buffer.clear();val read=channel.read(buffer);if(read<0)break;if(read==0)continue;size+=read;require(size<=expected.toLong());digest.update(buffer.array(),0,read);output.write(buffer.array(),0,read)}
+              output.write(uploadSuffix);output.fd.sync()
+            }
+          }
+          val hash=digest.digest().joinToString(""){"%02x".format(it)}
+          if(size!=expected.toLong()||hash!=expectedHash){finish(candidate,"E_SIZE");return@execute}
+          candidate.uploadSize=size;candidate.uploadHash=hash
+          val file=snapshot
+          val body=object:RequestBody(){
+            override fun contentType()=(if(kind=="multipart")"multipart/form-data; boundary=$boundary" else contentType).toMediaTypeOrNull()
+            override fun contentLength()=file.length()
+            override fun isOneShot()=true
+            override fun writeTo(sink:BufferedSink){file.inputStream().use {stream->val buffer=ByteArray(65536);var sent=0L;while(true){if(candidate.finished.get())throw IOException("cancelled");val read=stream.read(buffer);if(read<0)break;sink.write(buffer,0,read);sent+=read;progress(candidate,"upload",sent,contentLength())}}}
+          }
+          val call=client.newCall(builder.method(method,body).build())
+          synchronized(lock){if(candidate.finished.get())return@execute;candidate.call=call}
+      call.enqueue(object : Callback {
+        override fun onFailure(call: Call, error: IOException) {
+          finish(candidate, if (call.isCanceled()) "E_CANCELLED" else if (tlsFailure(error)) "E_TLS" else if (error is SocketTimeoutException || error.message == "timeout") "E_TIMEOUT" else "E_CONNECTION")
+        }
+        override fun onResponse(call: Call, response: Response) {
+          response.use {
+            try {
+              val responseBody = it.body
+              if ((responseBody?.contentLength() ?: 0L) > candidate.maxBytes) {
+                finish(candidate, "E_RESPONSE_TOO_LARGE"); call.cancel(); return
+              }
+              val output = ByteArrayOutputStream()
+              responseBody?.byteStream()?.use { stream ->
+                val buffer = ByteArray(8192)
+                while (!candidate.finished.get()) {
+                  val read = stream.read(buffer)
+                  if (read < 0) break
+                  if (output.size().toLong() + read > candidate.maxBytes) {
+                    finish(candidate, "E_RESPONSE_TOO_LARGE"); call.cancel(); return
+                  }
+                  output.write(buffer, 0, read)
+                }
+              }
+              if (candidate.finished.get()) return
+              val decoded = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(output.toByteArray())).toString()
+              val result = Arguments.createMap()
+              result.putString("requestId", candidate.id)
+              result.putInt("status", it.code)
+              val resultHeaders = Arguments.createMap()
+              for (name in it.headers.names()) resultHeaders.putString(name.lowercase(Locale.ROOT), it.headers.values(name).joinToString(", "))
+              result.putMap("headers", resultHeaders)
+              result.putString("bodyText", decoded)
+              result.putDouble("size", candidate.uploadSize.toDouble())
+              result.putString("sha256", candidate.uploadHash)
+              finish(candidate, value = result)
+            } catch (_: java.nio.charset.CharacterCodingException) { finish(candidate, "E_DECODE") }
+            catch (_: Exception) { finish(candidate, if (call.isCanceled()) "E_CANCELLED" else "E_CONNECTION") }
+          }
+        }
+      })
+        }catch(_:Exception){finish(candidate,if(candidate.finished.get())"E_CANCELLED" else "E_FILE")}
+        finally{if(candidate.finished.get())snapshot?.delete()}
+      }
+    }catch(_:Exception){if(owned!=null)finish(owned,"E_INVALID_REQUEST") else promise.reject("E_INVALID_REQUEST","Invalid native upload")}
+  }
+
+  /** Called only by NativeDebug while the Session gate still pins retirement.
+   * Capture references under the task lock; caller invokes after Session unlock. */
+  fun captureDebugOwnerCancellation(moduleId:String,sessionId:String):()->Unit = synchronized(lock) {
+    FoundationOwnedTaskSnapshot.capture(tasks.values.filter{it.moduleId==moduleId&&it.sessionId==sessionId}){task->
+      cancelTask(task)
+      // Always target the captured Call object, including a physically late old
+      // callback. Never re-query tasks by owner or request ID after gate release.
+      task.call?.cancel()
+    }
+  }
+  @ReactMethod
+  fun cancel(input: ReadableMap, promise: Promise) {
+    try {
+      val id = text(input, "requestId")
+      val moduleId = text(input, "moduleId")
+      val sessionId = text(input, "sessionId")
+      val task = synchronized(lock) { tasks[id] }
+      if (task != null && (task.moduleId != moduleId || task.sessionId != sessionId)) { promise.reject("E_OWNER", "Task ownership mismatch"); return }
+      promise.resolve(task != null && cancelTask(task))
+    } catch (_: Exception) { promise.reject("E_INVALID_REQUEST", "Invalid cancellation") }
+  }
+  @ReactMethod
+  fun cancelScope(input: ReadableMap, promise: Promise) {
+    try {
+      val moduleId = text(input, "moduleId")
+      val sessionId = text(input, "sessionId")
+      val owned = synchronized(lock) { tasks.values.filter { it.moduleId == moduleId && it.sessionId == sessionId } }
+      promise.resolve(owned.count { cancelTask(it) })
+    } catch (_: Exception) { promise.reject("E_INVALID_REQUEST", "Invalid scope cancellation") }
+  }
+  override fun invalidate() {
+    val active = synchronized(lock) { closed = true; tasks.values.toList() }
+    active.forEach { cancelTask(it) }
+    client.dispatcher.executorService.shutdown()
+    client.connectionPool.evictAll()
+    uploads.shutdownNow()
+    super.invalidate()
+  }
+}
+
+// ios/FoundationNetworkFenceGuard.h
+#pragma once
+#import <Foundation/Foundation.h>
+#import <CommonCrypto/CommonDigest.h>
+#import <math.h>
+
+// Pure policy; the production caller holds Boot -> Session OS locks around its use.
+static inline void FNCheck(BOOL value,NSString *code) {if(!value)@throw [NSException exceptionWithName:@"FoundationNetworkFence" reason:code userInfo:nil];}
+static inline BOOL FNIdentifier(id value) {return [value isKindOfClass:NSString.class]&&[value length]>0&&[value length]<=256&&[value rangeOfCharacterFromSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0,32)]].location==NSNotFound&&[value rangeOfString:[NSString stringWithFormat:@"%C",(unichar)127]].location==NSNotFound;}
+static inline BOOL FNInteger(id value) {return [value isKindOfClass:NSNumber.class]&&CFGetTypeID((__bridge CFTypeRef)value)!=CFBooleanGetTypeID()&&isfinite([value doubleValue])&&[value doubleValue]>=0&&[value doubleValue]<=9007199254740991.0&&floor([value doubleValue])==[value doubleValue];}
+static inline void FNExact(id raw,NSArray *keys) {FNCheck([raw isKindOfClass:NSDictionary.class]&&[[NSSet setWithArray:[raw allKeys]]isEqual:[NSSet setWithArray:keys]],@"E_INVALID_REQUEST");}
+static inline void FNJSHeaders(id raw) {FNCheck([raw isKindOfClass:NSDictionary.class]&&[raw count]<=100,@"E_INVALID_REQUEST");for(id key in raw)FNCheck([key isKindOfClass:NSString.class]&&![[key lowercaseString]isEqual:@"authorization"]&&[raw[key]isKindOfClass:NSString.class],@"E_INVALID_REQUEST");}
+static inline NSDictionary *FNIdentity(id raw) {FNExact(raw,@[@"installation",@"appId",@"environment",@"accountId",@"generation"]);for(NSString *k in @[@"installation",@"appId",@"environment"])FNCheck(FNIdentifier(raw[k]),@"E_INVALID_REQUEST");FNCheck([@[@"development",@"staging",@"production"]containsObject:raw[@"environment"]]&&FNInteger(raw[@"generation"])&&(raw[@"accountId"]==NSNull.null||FNIdentifier(raw[@"accountId"])),@"E_INVALID_REQUEST");return [raw copy];}
+static inline NSDictionary *FNFence(id raw) {FNExact(raw,@[@"installation",@"bootId",@"realmId",@"environment",@"generation",@"revision"]);for(NSString *k in @[@"installation",@"bootId",@"realmId",@"environment"])FNCheck(FNIdentifier(raw[k]),@"E_INVALID_REQUEST");FNCheck([@[@"development",@"staging",@"production"]containsObject:raw[@"environment"]]&&FNInteger(raw[@"generation"])&&FNInteger(raw[@"revision"]),@"E_INVALID_REQUEST");return [raw copy];}
+static inline NSString *FNIdentityKey(NSDictionary *raw) {NSDictionary *identity=FNIdentity(raw);NSData *bytes=[NSJSONSerialization dataWithJSONObject:identity options:(NSJSONWritingSortedKeys|NSJSONWritingWithoutEscapingSlashes) error:nil];FNCheck(bytes!=nil,@"E_INVALID_REQUEST");uint8_t hash[CC_SHA256_DIGEST_LENGTH];CC_SHA256(bytes.bytes,(CC_LONG)bytes.length,hash);NSMutableString *key=[NSMutableString new];for(NSUInteger i=0;i<sizeof(hash);i++)[key appendFormat:@"%02x",hash[i]];return key;}
+static inline BOOL FNMatchesPublic(NSDictionary *identity,NSDictionary *state,NSString *binaryAppId) {NSDictionary *f=FNFence(state[@"fence"]);return [identity[@"appId"]isEqual:binaryAppId]&&[identity[@"installation"]isEqual:f[@"installation"]]&&[identity[@"environment"]isEqual:f[@"environment"]]&&[identity[@"generation"]isEqual:f[@"generation"]]&&[identity[@"accountId"]isEqual:state[@"accountId"]];}
+static inline BOOL FNRetirementIsNew(NSDictionary *raw,NSDictionary *state,NSDictionary *previous,NSSet *retired,NSString *binaryAppId) {NSDictionary *identity=FNIdentity(raw),*current=FNFence(state[@"fence"]);FNCheck([identity[@"appId"]isEqual:binaryAppId]&&[identity[@"installation"]isEqual:current[@"installation"]]&&[identity[@"environment"]isEqual:current[@"environment"]],@"E_STALE_FENCE");if([retired containsObject:FNIdentityKey(identity)])return NO;FNCheck(previous&&FNMatchesPublic(identity,previous,binaryAppId),@"E_STALE_FENCE");return YES;}
+static inline NSString *FNAuthorize(NSDictionary *rawIdentity,NSDictionary *rawFence,NSString *authentication,NSDictionary *state,NSDictionary *credentials,NSSet *retired,NSString *binaryAppId,uint64_t now) {NSDictionary *identity=FNIdentity(rawIdentity),*fence=FNFence(rawFence);FNCheck([@[@"native-session",@"none"]containsObject:authentication],@"E_INVALID_REQUEST");FNCheck([identity[@"appId"]isEqual:binaryAppId],@"E_STALE_FENCE");FNCheck(![retired containsObject:FNIdentityKey(identity)],@"E_IDENTITY_RETIRED");FNCheck([fence isEqual:FNFence(state[@"fence"])]&&FNMatchesPublic(identity,state,binaryAppId),@"E_STALE_FENCE");FNCheck([@[@"anonymous",@"authenticated"]containsObject:state[@"phase"]]&&[state[@"cleanupPending"]isEqual:@NO],@"E_STALE_FENCE");if([state[@"phase"]isEqual:@"authenticated"])FNCheck(FNInteger(state[@"expiresAt"])&&[state[@"expiresAt"]unsignedLongLongValue]>now,@"E_SESSION_EXPIRED");if([authentication isEqual:@"none"])return nil;FNCheck([state[@"phase"]isEqual:@"authenticated"]&&identity[@"accountId"]!=NSNull.null&&[credentials isKindOfClass:NSDictionary.class],@"E_AUTH_REQUIRED");FNCheck(FNInteger(credentials[@"expiresAt"])&&[credentials[@"expiresAt"]unsignedLongLongValue]>now,@"E_SESSION_EXPIRED");id token=credentials[@"accessToken"];FNCheck([token isKindOfClass:NSString.class]&&[token length]>0&&[token length]<=16384&&[token rangeOfString:@"^[\\x21-\\x7e]+$" options:NSRegularExpressionSearch].location!=NSNotFound,@"E_AUTH_REQUIRED");return [@"Bearer " stringByAppendingString:token];}
+
+// ios/FoundationNetworkOwnerSnapshot.h
+#pragma once
+#import <Foundation/Foundation.h>
+// Capture opaque task OBJECTS at retirement, never defer an owner/request-id lookup.
+// An identical owner string/request id may legitimately belong to a later identity.
+static inline NSArray *FDCaptureOwnerObjects(NSArray *objects, NSArray *owners, NSDictionary *(^ownerOf)(id object)) {
+  NSMutableArray *captured=[NSMutableArray new];for(id object in objects)if([owners containsObject:ownerOf(object)])[captured addObject:object];return captured;
+}
+static inline BOOL FDRemoveExactObject(NSMutableDictionary *objects, NSString *key, id captured) {
+  if(objects[key]!=captured)return NO;[objects removeObjectForKey:key];return YES;
+}
+
+// harmony/src/main/ets/FoundationNetwork.ets
+import { isFoundationTransportUrlAllowed } from './TransportUrlPolicy';
+import { UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';
+import nativeUpload from 'libfoundation_upload.so';
+import { UploadSpec, TransferProgressGate, TransferProgress, validateUpload } from './TransferPolicy';
+import { Snapshot, createUploadSnapshot } from './UploadSnapshot';
+import http from '@ohos.net.http';
+import util from '@ohos.util';
+import fs from '@ohos.file.fs';
+import crypto from '@ohos.security.cryptoFramework';
+import deviceInfo from '@ohos.deviceInfo';
+import { BusinessError } from '@kit.BasicServicesKit';
+
+import { FoundationHttpError as FoundationError } from './FoundationHttpError';
+import { TransferFilesAccess } from './TransferFilesAccess';
+import { FoundationHttpBuildPolicy, allowUploadLoopback, hasFencedMarkers } from './FoundationHttpPolicy';
+interface Owner { moduleId: string; sessionId: string; }
+interface CancelInput extends Owner { requestId: string; }
+interface RequestInput extends CancelInput {
+  protocolVersion: number; taskId: string; url: string; method: string;
+  headers: Record<string, string>; body?: string; maxResponseBytes: number;
+}
+interface DownloadInput extends CancelInput { protocolVersion: number; taskId: string; url: string; destinationHandle: string; expectedSize: number; maxBytes: number; headers?: Record<string, string>; }
+interface DownloadResponse { requestId: string; handle: string; size: number; sha256: string; }
+interface UploadResponse extends Response { size: number; sha256: string; }
+interface Response { requestId: string; status: number; headers: Record<string, string>; bodyText: string; }
+class Task {
+  input: RequestInput;
+  client: http.HttpRequest;
+  reject: (error: FoundationError) => void;
+  settled: boolean = false;
+  progress: TransferProgressGate = new TransferProgressGate();
+  cleanup: () => void = () => {};
+  constructor(input: RequestInput, client: http.HttpRequest, reject: (error: FoundationError) => void) {
+    this.input = input; this.client = client; this.reject = reject;
+  }
+}
+export class FoundationNetwork extends UITurboModule {
+  private readonly production: boolean;
+  private readonly uploadLoopback: boolean;
+  private readonly transferFiles: TransferFilesAccess | undefined;
+  constructor(ctx: UITurboModuleContext, files?: TransferFilesAccess, policy: FoundationHttpBuildPolicy = {production:true,debug:false,internal:false}) {
+    super(ctx); this.transferFiles = files; this.production = policy.production !== false; this.uploadLoopback = allowUploadLoopback(policy);
+  }
+  private files(): TransferFilesAccess {
+    if (!this.transferFiles) throw new FoundationError('E_FILE','Native transfer files service unavailable');
+    return this.transferFiles;
+  }
+  private rejectFenced(input: Object): void {
+    if (hasFencedMarkers(input)) throw new FoundationError('E_SESSION_UNAVAILABLE','Native Session fence service unavailable');
+  }
+  async getCapabilities(_input: Object): Promise<Object> { throw new FoundationError('E_SESSION_UNAVAILABLE','Native Session fence service unavailable'); }
+  async requestFenced(_input: Object): Promise<Object> { throw new FoundationError('E_SESSION_UNAVAILABLE','Native Session fence service unavailable'); }
+  async retireIdentity(_input: Object): Promise<Object> { throw new FoundationError('E_SESSION_UNAVAILABLE','Native Session fence service unavailable'); }
+
+  private active: Map<string, Task> = new Map();
+  private retired: Set<string> = new Set();
+  private history: string[] = [];
+  private disposed: boolean = false;
+  private ownerValid(owner: Owner): boolean {
+    return [owner.moduleId, owner.sessionId].every((v: string) => typeof v === 'string' && v.length > 0 && v.length <= 256 && !/[\x00-\x1f]/.test(v));
+  }
+  private finish(task: Task): boolean {
+    if (task.settled) return false;
+    task.settled = true; this.active.delete(task.input.requestId);
+    this.retired.add(task.input.requestId); this.history.push(task.input.requestId);
+    if (this.history.length > 10000) this.retired.delete(this.history.shift()!);
+    task.client.destroy(); task.cleanup(); return true;
+  }
+  private progress(task: Task, direction: string, bytes: number, total: number): void {
+    if (!task.progress.accept(bytes,total,Date.now(),task.settled)) return;
+    const event: TransferProgress = { requestId: task.input.requestId, moduleId: task.input.moduleId, sessionId: task.input.sessionId, direction, transferredBytes: bytes, totalBytes: total };
+    this.ctx.rnInstance.emitDeviceEvent('FoundationNetworkProgress',event);
+  }
+  async upload(input: UploadSpec): Promise<UploadResponse> {
+    if (this.disposed) throw new FoundationError('E_DISPOSED','Module disposed');
+    this.rejectFenced(input);
+    try { if (!isFoundationTransportUrlAllowed(input.url, this.production)) throw new Error('Invalid upload transport'); validateUpload(input); if (input.body.kind === 'multipart') { let bytes = 0; for (const key of Object.keys(input.body.fields!)) bytes += new util.TextEncoder().encodeInto(input.body.fields![key]).length; if (bytes > 65536) throw new Error('Multipart fields limit'); } } catch (error) { throw new FoundationError('E_INVALID_REQUEST','Invalid upload'); }
+    if (this.active.has(input.requestId) || this.retired.has(input.requestId)) throw new FoundationError('E_DUPLICATE','Request ID reused');
+    if (this.active.size >= 64) throw new FoundationError('E_BUSY','Too many requests');
+    const files = this.files(); const source = files.target(input.sourceHandle);
+    return new Promise<UploadResponse>((resolve,reject) => {
+      const ownerInput: RequestInput = {protocolVersion:1,taskId:input.taskId,requestId:input.requestId,moduleId:input.moduleId,sessionId:input.sessionId,url:input.url,method:input.method,headers:input.headers,maxResponseBytes:input.maxResponseBytes};
+      const task = new Task(ownerInput,http.createHttp(),reject); this.active.set(input.requestId,task);
+      let snapshot: Snapshot | undefined = undefined; let timer: number = -1; const token = util.generateRandomUUID(false);
+      task.cleanup = () => { nativeUpload.cancel(token); if (timer !== -1) clearInterval(timer); if (snapshot) { try { fs.closeSync(snapshot.file); } catch (error) {} try { fs.unlinkSync(snapshot.path); } catch (error) {} snapshot = undefined; } };
+      const work = async (): Promise<void> => {
+        try {
+          const prepared = await createUploadSnapshot(input,source,files.uploadSnapshotRoot(),() => task.settled,(value: Snapshot) => { snapshot = value; });
+          if (task.settled) return;
+          const headers: string[] = Object.keys(input.headers).map((key: string) => key + ': ' + input.headers[key]); headers.push('Content-Type: '+prepared.contentType);
+          const promise = nativeUpload.start(token,input.url,input.method,headers,prepared.file.fd,prepared.size,input.maxResponseBytes,this.uploadLoopback);
+          timer = setInterval(() => { if (task.settled) return; const p = nativeUpload.poll(token); if (p.sent !== undefined && p.total !== undefined && p.total === prepared.size) this.progress(task,'upload',p.sent,p.total); },100);
+          const response = await promise; if (task.settled) return;
+          if (response.bytes.byteLength > input.maxResponseBytes) throw new FoundationError('E_RESPONSE_TOO_LARGE','Upload response too large');
+          let bodyText: string; try { bodyText = new util.TextDecoder('utf-8',{fatal:true}).decodeWithStream(new Uint8Array(response.bytes)); } catch (error) { throw new FoundationError('E_DECODE','Upload response invalid UTF-8'); }
+          this.progress(task,'upload',response.sent,prepared.size);
+          if (this.finish(task)) resolve({requestId:input.requestId,status:response.status,headers:response.headers,bodyText,size:input.expectedSize,sha256:prepared.sha256});
+        } catch (error) { const nativeError = error as BusinessError; if (this.finish(task)) reject(error instanceof FoundationError ? error : new FoundationError(typeof nativeError.code === 'string' ? String(nativeError.code) : 'E_FILE','Upload failed')); }
+      }; void work();
+    });
+  }
+  async request(input: RequestInput): Promise<Response> {
+    if (this.disposed) throw new FoundationError('E_DISPOSED', 'Module disposed');
+    this.rejectFenced(input);
+    // Redirect suppression is a required transport policy and needs API23.
+    if (deviceInfo.sdkApiVersion < 23) throw new FoundationError('E_INVALID_REQUEST', 'Network provider requires API23 redirect control');
+    if (input.protocolVersion !== 1 || !this.ownerValid(input) || typeof input.requestId !== 'string' || input.requestId.length < 1 || input.requestId.length > 512 || typeof input.taskId !== 'string' || input.taskId.length < 1 || !isFoundationTransportUrlAllowed(input.url, this.production) || !['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'].includes(input.method) || !Number.isInteger(input.maxResponseBytes) || input.maxResponseBytes < 1 || input.maxResponseBytes > 8388608) throw new FoundationError('E_INVALID_REQUEST', 'Invalid request');
+    if (input.body !== undefined && new util.TextEncoder().encodeInto(input.body).length > 8388608) throw new FoundationError('E_INVALID_REQUEST', 'Body too large');
+    for (const key of Object.keys(input.headers)) if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(input.headers[key])) throw new FoundationError('E_INVALID_REQUEST', 'Invalid header');
+    if (this.active.has(input.requestId) || this.retired.has(input.requestId)) throw new FoundationError('E_DUPLICATE', 'Request ID reused');
+    if (this.active.size >= 64) throw new FoundationError('E_BUSY', 'Too many requests');
+    return new Promise<Response>((resolve, reject) => {
+      const task = new Task(input, http.createHttp(), reject); this.active.set(input.requestId, task);
+      const options: http.HttpRequestOptions = { method: input.method as http.RequestMethod, header: input.headers, extraData: input.body, expectDataType: http.HttpDataType.ARRAY_BUFFER, maxLimit: input.maxResponseBytes, maxRedirects: 0, usingCache: false, connectTimeout: 15000, readTimeout: 30000 };
+      try { task.client.request(input.url, options).then((result: http.HttpResponse) => {
+        if (task.settled) return;
+        try {
+          if (!(result.result instanceof ArrayBuffer)) throw new FoundationError('E_DECODE', 'Expected bytes');
+          const bytes = new Uint8Array(result.result);
+          if (bytes.length > input.maxResponseBytes) throw new FoundationError('E_RESPONSE_TOO_LARGE', 'Response too large');
+          const text = new util.TextDecoder('utf-8', { fatal: true }).decodeWithStream(bytes);
+          const headers: Record<string, string> = {};
+          const nativeHeaders = result.header as Record<string, Object>;
+          for (const key of Object.keys(nativeHeaders)) headers[key.toLowerCase()] = String(nativeHeaders[key]);
+          if (this.finish(task)) resolve({ requestId: input.requestId, status: result.responseCode, headers: headers, bodyText: text });
+        } catch (error) { if (this.finish(task)) reject(error instanceof FoundationError ? error : new FoundationError('E_DECODE', 'Response decode failed')); }
+      }).catch((error: BusinessError) => {
+        if (this.finish(task)) reject(new FoundationError(error.code === 2300028 ? 'E_TIMEOUT' : error.code === 2300063 ? 'E_RESPONSE_TOO_LARGE' : 'E_CONNECTION', 'Native request failed'));
+      }); } catch (error) { if (this.finish(task)) reject(new FoundationError('E_CONNECTION', 'Request setup failed')); }
+    });
+  }
+  async download(input: DownloadInput): Promise<DownloadResponse> {
+    if (this.disposed) throw new FoundationError('E_DISPOSED', 'Module disposed');
+    this.rejectFenced(input);
+    if (deviceInfo.sdkApiVersion < 23 || input.protocolVersion !== 1 || !this.ownerValid(input) || typeof input.requestId !== 'string' || input.requestId.length < 1 || input.requestId.length > 512 || !isFoundationTransportUrlAllowed(input.url, this.production) || !input.destinationHandle.startsWith('staging/') || !Number.isSafeInteger(input.expectedSize) || !Number.isSafeInteger(input.maxBytes) || input.expectedSize < 0 || input.maxBytes < input.expectedSize || input.maxBytes > 536870912) throw new FoundationError('E_INVALID_REQUEST', 'Invalid download');
+    if (this.active.has(input.requestId) || this.retired.has(input.requestId)) throw new FoundationError('E_DUPLICATE', 'Request ID reused');
+    if (this.active.size >= 64) throw new FoundationError('E_BUSY', 'Too many requests');
+    const files = this.files(); const destination = files.target(input.destinationHandle, true);
+    if (fs.accessSync(destination)) throw new FoundationError('E_INVALID_REQUEST', 'Destination exists');
+    const temporary = files.target(input.destinationHandle + '.' + util.generateRandomUUID(true) + '.partial');
+    const headers: Record<string, string> = input.headers ?? {};
+    for (const key of Object.keys(headers)) if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(headers[key])) throw new FoundationError('E_INVALID_REQUEST', 'Invalid header');
+    return new Promise<DownloadResponse>((resolve, reject) => {
+      const ownerInput: RequestInput = { protocolVersion: 1, taskId: input.taskId, requestId: input.requestId, moduleId: input.moduleId, sessionId: input.sessionId, url: input.url, method: 'GET', headers: headers, maxResponseBytes: input.maxBytes };
+      const task = new Task(ownerInput, http.createHttp(), reject); this.active.set(input.requestId, task);
+      let file: fs.File | undefined = undefined; let size = 0; let status: number | undefined = undefined; let ended = false;
+      const md = crypto.createMd('SHA256');
+      task.cleanup = () => {
+        if (file) { try { fs.closeSync(file); } catch (error) {} file = undefined; }
+        try { if (fs.accessSync(temporary)) fs.unlinkSync(temporary); } catch (error) {}
+      };
+      const fail = (code: string, message: string): void => { if (this.finish(task)) reject(new FoundationError(code, message)); };
+      const complete = (): void => {
+        if (task.settled || !ended || status === undefined) return;
+        if (status < 200 || status >= 300) { fail('E_CONNECTION', 'Download HTTP status rejected'); return; }
+        if (size !== input.expectedSize) { fail('E_DECODE', 'Download size mismatch'); return; }
+        try {
+          if (!file) throw new Error('Download file closed');
+          fs.fsyncSync(file.fd); fs.closeSync(file); file = undefined;
+          if (fs.accessSync(files.target(input.destinationHandle))) throw new Error('Destination appeared');
+          const digest = Array.from(md.digestSync().data).map((b: number) => b.toString(16).padStart(2, '0')).join('');
+          fs.renameSync(temporary, destination); files.syncParent(destination);
+          this.progress(task,'download',size,input.expectedSize);
+          if (this.finish(task)) resolve({ requestId: input.requestId, handle: input.destinationHandle, size: size, sha256: digest });
+        } catch (error) { fail('E_FILE', 'Download commit failed'); }
+      };
+      try {
+        file = fs.openSync(temporary, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.NOFOLLOW);
+        task.client.on('dataReceive', (chunk: ArrayBuffer) => {
+          if (task.settled) return;
+          if (size + chunk.byteLength > input.maxBytes || size + chunk.byteLength > input.expectedSize) { fail('E_RESPONSE_TOO_LARGE', 'Download limit exceeded'); return; }
+          try {
+            if (!file) throw new Error('Download file closed');
+            const bytes = new Uint8Array(chunk); let position = 0;
+            while (position < bytes.length) { const written = fs.writeSync(file.fd, bytes.slice(position).buffer); if (written <= 0) throw new Error('Short write'); position += written; }
+            md.updateSync({ data: bytes }); size += bytes.length; this.progress(task,'download',size,input.expectedSize);
+          } catch (error) { fail('E_FILE', 'Download write failed'); }
+        });
+        task.client.on('dataEnd', () => { ended = true; complete(); });
+        task.client.requestInStream(input.url, { method: http.RequestMethod.GET, header: headers, usingCache: false, maxRedirects: 0, connectTimeout: 15000, readTimeout: 30000 }).then((code: number) => { status = code; complete(); }).catch((error: BusinessError) => { fail(error.code === 2300028 ? 'E_TIMEOUT' : 'E_CONNECTION', 'Download transport failed'); });
+      } catch (error) { fail('E_FILE', 'Download setup failed'); }
+    });
+  }
+  async cancel(input: CancelInput): Promise<boolean> {
+    if (!this.ownerValid(input)) throw new FoundationError('E_OWNER', 'Invalid owner');
+    const task = this.active.get(input.requestId); if (!task) return false;
+    if (task.input.moduleId !== input.moduleId || task.input.sessionId !== input.sessionId) throw new FoundationError('E_OWNER', 'Owner mismatch');
+    if (!this.finish(task)) return false;
+    task.reject(new FoundationError('E_CANCELLED', 'Cancelled')); return true;
+  }
+  async cancelScope(owner: Owner): Promise<number> {
+    if (!this.ownerValid(owner)) throw new FoundationError('E_OWNER', 'Invalid owner');
+    let count = 0;
+    for (const task of Array.from(this.active.values())) if (task.input.moduleId === owner.moduleId && task.input.sessionId === owner.sessionId) { if (await this.cancel(task.input)) count++; }
+    return count;
+  }
+  override __onDestroy__(): void {
+    this.disposed = true;
+    for (const task of Array.from(this.active.values())) if (this.finish(task)) task.reject(new FoundationError('E_DISPOSED', 'Module disposed'));
+  }
+}
+
+// harmony/src/main/ets/TransferPolicy.ets
+export interface UploadBody { kind: string; contentType: string; fieldName?: string; fileName?: string; fields?: Record<string, string>; }
+export interface UploadSpec { protocolVersion: number; requestId: string; taskId: string; moduleId: string; sessionId: string; url: string; method: string; sourceHandle: string; expectedSize: number; expectedSha256: string; maxBytes: number; maxResponseBytes: number; headers: Record<string, string>; body: UploadBody; }
+export interface TransferProgress { requestId: string; moduleId: string; sessionId: string; direction: string; transferredBytes: number; totalBytes: number; }
+export function validateUpload(input: UploadSpec): void {
+  if (input.protocolVersion !== 1 || ![input.requestId,input.taskId,input.moduleId,input.sessionId].every((v: string) => typeof v === 'string' && v.length > 0 && v.length <= 256 && !/[\x00-\x1f]/.test(v))) throw new Error('Invalid upload identity');
+  if (!/^https?:\/\/[^\s/@]+(?::\d+)?(?:[/?#]|$)/.test(input.url) || !['POST','PUT','PATCH'].includes(input.method) || !input.sourceHandle.startsWith('staging/') || !input.sourceHandle.split('/').every((p: string) => /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(p) && p !== '.' && p !== '..')) throw new Error('Invalid upload source/URL');
+  if (![input.expectedSize,input.maxBytes,input.maxResponseBytes].every((n: number) => Number.isSafeInteger(n)) || input.expectedSize < 0 || input.maxBytes < input.expectedSize || input.maxBytes > 536870912 || input.maxResponseBytes < 1 || input.maxResponseBytes > 8388608 || !/^[a-f0-9]{64}$/.test(input.expectedSha256)) throw new Error('Invalid upload limits');
+  if (!input.body || !['raw','multipart'].includes(input.body.kind) || typeof input.body.contentType !== 'string' || input.body.contentType.length > 128 || !/^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/.test(input.body.contentType)) throw new Error('Invalid content type');
+  if (!input.headers) throw new Error('Headers required');
+  for (const k of Object.keys(input.headers)) if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(k) || typeof input.headers[k] !== 'string' || /[\r\n]/.test(input.headers[k]) || ['content-type','content-length','transfer-encoding'].includes(k.toLowerCase())) throw new Error('Invalid upload header');
+  if (input.body.kind === 'multipart') {
+    if (![input.body.fieldName,input.body.fileName].every((v: string | undefined) => typeof v === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(v)) || !input.body.fields || Object.keys(input.body.fields).length > 32) throw new Error('Invalid multipart');
+    for (const k of Object.keys(input.body.fields)) if (!/^[A-Za-z0-9_.-]{1,128}$/.test(k) || typeof input.body.fields[k] !== 'string') throw new Error('Invalid multipart field');
+  }
+}
+// Same-source tested; callers invoke before terminal settlement, never after it.
+export class TransferProgressGate {
+  private time: number = -Infinity;
+  private sent: number = -1;
+  accept(bytes: number, total: number, now: number, settled: boolean): boolean {
+    if (settled || !Number.isSafeInteger(bytes) || !Number.isSafeInteger(total) || bytes < 0 || total < bytes || bytes < this.sent || bytes === this.sent) return false;
+    if (now - this.time < 100 && bytes !== total) return false;
+    this.time = now; this.sent = bytes; return true;
+  }
+}
+
+// harmony/src/main/ets/UploadSnapshot.ets
+import fs from '@ohos.file.fs';
+import util from '@ohos.util';
+import crypto from '@ohos.security.cryptoFramework';
+import { UploadSpec } from './TransferPolicy';
+export interface Snapshot { file: fs.File; path: string; size: number; contentType: string; sha256: string; }
+export async function createUploadSnapshot(input: UploadSpec, source: string, root: string, cancelled: () => boolean, own: (snapshot: Snapshot) => void): Promise<Snapshot> {
+  if (!fs.accessSync(root)) fs.mkdirSync(root);
+  if (fs.lstatSync(root).isSymbolicLink() || !fs.lstatSync(root).isDirectory()) throw new Error('Invalid upload private root');
+  const from = fs.openSync(source, fs.OpenMode.READ_ONLY | fs.OpenMode.NOFOLLOW);
+  let snapshot: Snapshot | undefined = undefined;
+  try {
+    const st = fs.statSync(from.fd); if (!st.isFile() || st.size !== input.expectedSize) throw new Error('Upload source size mismatch');
+    const temporary = root + '/' + util.generateRandomUUID(false) + '.body';
+    if (fs.accessSync(temporary)) throw new Error('Snapshot collision');
+    const target = fs.openSync(temporary, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.NOFOLLOW);
+    snapshot = {file: target,path: temporary,size: 0,contentType: input.body.contentType,sha256: ''}; own(snapshot);
+    const write = (data: Uint8Array): void => { let offset = 0; while (offset < data.length) { const count = fs.writeSync(target.fd,data.slice(offset).buffer); if (count <= 0) throw new Error('Short snapshot write'); offset += count; } snapshot!.size += data.length; };
+    const encode = (text: string): Uint8Array => new util.TextEncoder().encodeInto(text);
+    const boundary = 'foundation-' + util.generateRandomUUID(false);
+    if (input.body.kind === 'multipart') {
+      let fieldBytes = 0;
+      for (const key of Object.keys(input.body.fields!)) { const data = encode(input.body.fields![key]); fieldBytes += data.length; if (fieldBytes > 65536) throw new Error('Multipart fields too large'); write(encode('--'+boundary+'\r\nContent-Disposition: form-data; name="'+key+'"\r\n\r\n')); write(data); write(encode('\r\n')); }
+      write(encode('--'+boundary+'\r\nContent-Disposition: form-data; name="'+input.body.fieldName+'"; filename="'+input.body.fileName+'"\r\nContent-Type: '+input.body.contentType+'\r\n\r\n'));
+      snapshot.contentType = 'multipart/form-data; boundary=' + boundary;
+    }
+    const md = crypto.createMd('SHA256'); let read = 0;
+    while (read < input.expectedSize) {
+      if (cancelled()) throw new Error('Cancelled');
+      const bytes = new ArrayBuffer(Math.min(65536,input.expectedSize-read)); const count = fs.readSync(from.fd,bytes);
+      if (count <= 0) throw new Error('Short source read'); const data = new Uint8Array(bytes,0,count); md.updateSync({data}); write(data); read += count;
+      // Yield between bounded chunks, allowing cancellation during snapshot generation.
+      await new Promise<void>((resolve) => setTimeout(resolve,0));
+    }
+    if (fs.readSync(from.fd,new ArrayBuffer(1)) !== 0 || fs.statSync(from.fd).size !== input.expectedSize) throw new Error('Source changed');
+    snapshot.sha256 = Array.from(md.digestSync().data).map((b: number) => b.toString(16).padStart(2,'0')).join('');
+    if (snapshot.sha256 !== input.expectedSha256) throw new Error('Source digest mismatch');
+    if (input.body.kind === 'multipart') write(encode('\r\n--'+boundary+'--\r\n'));
+    fs.fsyncSync(target.fd); if (cancelled()) throw new Error('Cancelled'); return snapshot;
+  } finally { fs.closeSync(from); }
+}
+
+// harmony/src/main/ets/TransportUrlPolicy.ets
+/** Scheme admission shared by native request/download/upload validation.
+ * Preserve the default host's existing URL grammar; production requires TLS.
+ * Redirect suppression, owner checks and transport errors remain at call sites.
+ */
+export function isFoundationTransportUrlAllowed(value: string, production: boolean): boolean {
+  if (typeof value !== 'string') return false;
+  if (production && !value.startsWith('https://')) return false;
+  return /^https?:\/\/[^\s/@]+(?::\d+)?(?:[/?#]|$)/.test(value);
+}

@@ -2,11 +2,11 @@ import {
   validateHealthCommit,
   type HealthCommit,
   type HealthCommitAuthority,
-} from "../../foundation-release-runtime/src/health-commit.ts";
+} from "@foundation/release-contracts";
 import type {
   PolicyCancellation,
   PolicyCancellationAuthority,
-} from "../../foundation-release-runtime/src/index.ts";
+} from "@foundation/release-contracts";
 export type BootState = {
   schemaVersion: 1;
   revision: number;

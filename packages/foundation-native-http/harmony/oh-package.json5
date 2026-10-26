@@ -1,0 +1,11 @@
+{
+  "name": "@foundation/native-http",
+  "version": "0.1.0-next.1",
+  "description": "Harmony native HTTP with optional trusted native Session authority",
+  "license": "UNLICENSED",
+  "main": "Index.ets",
+  "dependencies": {
+    "@rnoh/react-native-openharmony": "0.84.4",
+    "libfoundation_upload.so": "file:./src/main/cpp/types/libfoundation_upload"
+  }
+}

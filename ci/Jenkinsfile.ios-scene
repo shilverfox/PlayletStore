@@ -1,0 +1,18 @@
+// Unprivileged macOS check: real authored Swift control flow compiled against
+// explicit UIKit/RN/Boot test ports. No simulator, signing key or release action.
+pipeline {
+  agent { label 'foundation-macos-node24' }
+  options { disableConcurrentBuilds(); timestamps(); timeout(time: 10, unit: 'MINUTES') }
+  stages {
+    stage('Toolchain') { steps { sh 'node -e "if(process.platform!==\"darwin\"||Number(process.versions.node.split(\".\")[0])!==24)process.exit(1)" && xcrun --sdk macosx swiftc --version' } }
+    stage('Frozen dependencies') { steps { sh 'npm ci --ignore-scripts --no-audit --no-fund' } }
+    stage('Scene and Production contracts') {
+      steps {
+        sh 'mkdir -p artifacts/foundation-v2/ios-scene && node --test --test-reporter=junit --test-reporter-destination=artifacts/foundation-v2/ios-scene/contracts.junit.xml tools/release-boundary/ios-scene.test.mjs tools/release-boundary/ios-production.test.mjs packages/tooling/sign-ios-simulator.test.mjs'
+      }
+    }
+  }
+  post {
+    always { junit testResults: 'artifacts/foundation-v2/ios-scene/contracts.junit.xml', allowEmptyResults: true }
+  }
+}

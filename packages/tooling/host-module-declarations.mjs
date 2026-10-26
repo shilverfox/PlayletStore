@@ -11,7 +11,7 @@ import {
   readModuleDefinitions,
   projectRoot,
 } from "./module-definitions.mjs";
-import { validateHostModuleDeclarations } from "../foundation-module-runtime/src/host-declarations.ts";
+import { validateHostModuleDeclarations } from "@foundation/module-runtime/host-declarations";
 
 export function readHostModuleDeclarations(root = projectRoot) {
   const file = path.join(root, "apps/mobile/host-modules.json"),

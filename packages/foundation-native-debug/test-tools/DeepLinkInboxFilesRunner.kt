@@ -1,4 +1,5 @@
 package com.boilerplate
+import org.foundation.session.FoundationCandidateTrustedOsBaseV1
 
 import org.json.JSONObject
 import org.json.JSONArray

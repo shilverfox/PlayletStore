@@ -1,0 +1,62 @@
+#import "FoundationSessionHostInternal.h"
+
+static FoundationSessionHostConfiguration *SessionConfiguration;
+static BOOL SessionConfigurationUsed;
+static void SessionConfigurationRequire(BOOL ok) {
+  if (!ok) @throw [NSException exceptionWithName:@"FoundationSession" reason:@"Session unavailable" userInfo:nil];
+}
+@implementation FoundationSessionHostConfiguration
+- (instancetype)initWithModuleStorage:(id<FoundationSessionModuleStoragePort>)moduleStorage {
+  SessionConfigurationRequire(moduleStorage != nil &&
+    [moduleStorage respondsToSelector:@selector(withExclusiveLock:)] &&
+    [moduleStorage respondsToSelector:@selector(validateDebugInventory:)]);
+  if ((self = [super init])) {
+    _moduleStorage = moduleStorage;
+    NSMutableDictionary *fields = [NSMutableDictionary new];
+    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+    for (NSString *key in @[@"FoundationCandidateKeyProviderEnabled", @"FoundationCandidateKeyAccessGroup", @"FoundationCandidateKeyAppIdentifierPrefix", @"FoundationCandidateKeySigningPolicyHash"])
+      if (info[key]) fields[key] = [info[key] copy];
+    _candidateBuildConfiguration = [fields copy];
+  }
+  return self;
+}
+@end
+
+BOOL FoundationSessionConfigureHost(FoundationSessionHostConfiguration *configuration) {
+  if (![configuration isKindOfClass:FoundationSessionHostConfiguration.class]) return NO;
+  @synchronized(FoundationSessionHostConfiguration.class) {
+    if (SessionConfiguration == configuration) return YES;
+    if (SessionConfiguration != nil || SessionConfigurationUsed) return NO;
+    SessionConfiguration = configuration;
+    return YES;
+  }
+}
+FoundationSessionHostConfiguration *FoundationSessionRequiredHostConfiguration(void) {
+  @synchronized(FoundationSessionHostConfiguration.class) {
+    SessionConfigurationUsed = YES;
+    SessionConfigurationRequire(SessionConfiguration != nil);
+    return SessionConfiguration;
+  }
+}
+id FoundationSessionWithModuleStorageLock(id (^work)(void)) {
+  id<FoundationSessionModuleStoragePort> port = FoundationSessionRequiredHostConfiguration().moduleStorage;
+  NSObject *scope = [NSObject new];
+  NSThread *thread = NSThread.currentThread;
+  __block BOOL active = YES, called = NO, completed = NO, violation = NO;
+  __block id actual = nil;
+  @try {
+    [port withExclusiveLock:^id {
+      @synchronized(scope) {
+        if (!active || called || NSThread.currentThread != thread) { violation = YES; return nil; }
+        called = YES;
+      }
+      id value = work();
+      @synchronized(scope) { actual = value; completed = YES; }
+      return value;
+    }];
+  } @finally { @synchronized(scope) { active = NO; } }
+  @synchronized(scope) { SessionConfigurationRequire(called && completed && !violation); return actual; }
+}
+void FoundationSessionValidateModuleInventory(id registry) {
+  [FoundationSessionRequiredHostConfiguration().moduleStorage validateDebugInventory:registry];
+}

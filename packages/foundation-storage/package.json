@@ -1,1 +1,31 @@
-{"name":"@foundation/scoped-storage","version":"0.0.0","private":true,"type":"module","exports":"./src/index.ts"}
+{
+  "name": "@foundation/scoped-storage",
+  "version": "0.1.0-next.0",
+  "description": "Scoped non-sensitive storage with identity-bound durable account cleanup",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/canonical.js",
+    "dist/canonical.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

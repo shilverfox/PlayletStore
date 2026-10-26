@@ -1,7 +1,7 @@
 {
   "src": [
-    "pages/Index",
-    "pages/Modules",
-    "pages/Scanner"
+    "../../internal/ets/pages/Index",
+    "../../internal/ets/pages/Modules",
+    "../../internal/ets/pages/Scanner"
   ]
 }

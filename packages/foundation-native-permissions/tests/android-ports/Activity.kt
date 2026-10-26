@@ -1,0 +1,2 @@
+package android.app
+open class Activity:android.content.Context(){var isFinishing=false;var isDestroyed=false;var rationale=false;var pendingCode:Int?=null;fun shouldShowRequestPermissionRationale(permission:String)=rationale;fun startActivity(intent:android.content.Intent){if(android.content.NativeOs.settingsFail)error("launch failed");android.content.NativeOs.settings++;android.content.NativeOs.onSettings?.invoke()}}

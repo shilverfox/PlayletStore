@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 import { disabledCandidateGateKotlin } from "./test-tools/disabled-candidate-gate.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +15,7 @@ import {
   mkdirSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const enabled =
@@ -67,7 +72,7 @@ function prepare() {
   const provider = path.join(work, "ModelAndroidKeyStore.java");
   writeFileSync(
     provider,
-    String.raw`package com.boilerplate;
+    String.raw`package org.foundation.session;
 import java.io.*;import java.security.*;import java.security.cert.Certificate;import java.security.spec.AlgorithmParameterSpec;import java.util.*;import javax.crypto.*;import javax.crypto.spec.SecretKeySpec;import java.nio.file.*;
 public class ModelAndroidKeyStore extends Provider {
  public static int aesGenerations=0;
@@ -124,18 +129,18 @@ import java.io.*
 import java.nio.channels.FileChannel
 import java.nio.file.*
 import java.util.IdentityHashMap
-import com.boilerplate.ModelAndroidKeyStore
+import org.foundation.session.ModelAndroidKeyStore
 class ErrnoException(val call:String,val errno:Int):Exception(call)
 class StructStat(val st_mode:Int,val st_size:Long=0,val st_uid:Int=0,val st_nlink:Long=1,val st_dev:Long=1,val st_ino:Long=1,val st_gid:Int=0)
-object OsConstants {const val ENOENT=2;const val EEXIST=17;const val O_RDONLY=1;const val O_RDWR=2;const val O_CREAT=4;const val O_NOFOLLOW=8;const val O_NONBLOCK=16;const val O_WRONLY=32;const val O_EXCL=64;fun S_ISLNK(mode:Int)=mode==10;fun S_ISREG(mode:Int)=mode==1;fun S_ISDIR(mode:Int)=mode==2}
+object OsConstants {const val ENOENT=2;const val EEXIST=17;const val O_RDONLY=1;const val O_RDWR=2;const val O_CREAT=4;const val O_NOFOLLOW=8;const val O_NONBLOCK=16;const val O_WRONLY=32;const val O_EXCL=64;fun S_ISLNK(mode:Int)=mode==10;fun S_ISREG(mode:Int)=mode==1||(mode and 61440)==32768;fun S_ISDIR(mode:Int)=mode==2||(mode and 61440)==16384}
 object Os {
  fun getuid()=0
  fun getgid()=0
  private data class Held(val file:File,val channel:FileChannel?,val raf:RandomAccessFile?)
  private val held=IdentityHashMap<FileDescriptor,Held>()
  fun mkdir(path:String,mode:Int){java.nio.file.Files.createDirectory(java.io.File(path).toPath())}
- fun lstat(path:String):StructStat {val p=File(path).toPath();if(!Files.exists(p,LinkOption.NOFOLLOW_LINKS))throw ErrnoException("lstat",2);return StructStat(if(Files.isSymbolicLink(p))10 else if(File(path).isDirectory)2 else 1,File(path).length())}
- fun fstat(fd:FileDescriptor):StructStat {val h=held[fd]?:error("fd");return StructStat(if(h.file.isDirectory)2 else 1,h.file.length())}
+ fun lstat(path:String):StructStat {val p=File(path).toPath();if(!Files.exists(p,LinkOption.NOFOLLOW_LINKS))throw ErrnoException("lstat",2);return StructStat(if(Files.isSymbolicLink(p))10 else if(File(path).isDirectory)(16384 or 448) else (32768 or 384),File(path).length(),st_dev=(Files.getAttribute(p,"unix:dev",LinkOption.NOFOLLOW_LINKS) as Number).toLong(),st_ino=(Files.getAttribute(p,"unix:ino",LinkOption.NOFOLLOW_LINKS) as Number).toLong())}
+ fun fstat(fd:FileDescriptor):StructStat {val h=held[fd]?:error("fd");return lstat(h.file.path)}
  fun open(path:String,flags:Int,mode:Int):FileDescriptor {val f=File(path);if(flags and OsConstants.O_NOFOLLOW!=0)check(!Files.isSymbolicLink(f.toPath()));return if(f.isDirectory){FileDescriptor().also{held[it]=Held(f,FileChannel.open(f.toPath(),StandardOpenOption.READ),null)}}else{if(flags and OsConstants.O_EXCL!=0)check(f.createNewFile());val raf=RandomAccessFile(f,"rw");raf.fd.also{held[it]=Held(f,null,raf)}}}
  fun fsync(fd:FileDescriptor){val h=held[fd]?:error("fd");h.channel?.force(true)?:fd.sync();if(h.file.isDirectory){if(h.file.name=="network-legacy-v3"&&File(h.file,"outer.prepare").exists())ModelAndroidKeyStore.fault("outer");val j=File(h.file,"commit.prepare");if(!j.exists()&&File(h.file,"network-legacy-v3/outer.prepare").exists())ModelAndroidKeyStore.fault("gc:inner-dir");if(h.file.name=="network-legacy-v3"&&!File(h.file,"outer.prepare").exists()&&File(h.file,"negative.enc").exists())ModelAndroidKeyStore.fault("gc:outer-dir");if(j.exists()){
   if(System.getProperty("model.corrupt")=="true"&&!File(System.getProperty("model.secure"),"used").exists()){val b=j.readBytes();b[b.size-1]=(b.last().toInt() xor 1).toByte();j.writeBytes(b);File(System.getProperty("model.secure"),"used").createNewFile()}
@@ -146,7 +151,7 @@ object Os {
 }`,
   );
   const source = readFileSync(
-    path.join(native, "FoundationSessionPackage.kt"),
+    androidNativeSource(native, "FoundationSessionPackage.kt"),
     "utf8",
   );
   const store = source.slice(
@@ -155,7 +160,9 @@ object Os {
   );
   file(
     "ActualSessionV3.kt",
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
+import org.foundation.http.*
+import org.foundation.storage.*
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -172,6 +179,8 @@ object BuildConfig {const val FOUNDATION_INTERNAL_HOST=true;const val FOUNDATION
       store +
       String.raw`
 fun main(args:Array<String>){
+ FoundationSessionHost.configure(SessionHostConfiguration("com.boilerplate",BuildConfig.FOUNDATION_INTERNAL_HOST,BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED,"",object:SessionModuleStoragePort {override fun <T> withExclusiveLock(context:Context,work:()->T):T=error("ModuleStorage port not exercised by this primitive harness");override fun validateEmptyLegacyInventory(context:Context){error("ModuleStorage inventory not exercised by this primitive harness")}}))
+
  val x=JSONObject(File(args[0]).readText());val base=File(x.getString("root"));val secure=File(base,"model-keys");System.setProperty("model.secure",secure.path);System.setProperty("model.cut",x.optString("cut"));System.setProperty("model.kill",x.optBoolean("kill").toString());System.setProperty("model.dropOnSeal",x.optBoolean("dropOnSeal").toString());Security.addProvider(ModelAndroidKeyStore());val context=Context(File(base,"no-backup").apply{mkdirs()});val store=FoundationSessionStore(context);val root=File(context.noBackupFilesDir,"foundation-session-v2");val out=JSONObject();val saved=File(base,"test-retained-payload.json");val old=File(base,"test-source.json");val oldCipher=File(base,"test-old-cipher");val policy={v:JSONObject->FoundationSessionPersistenceV3(context.packageName,v.getJSONObject("state").getJSONObject("fence").getString("installation"))}
  fun hash(b:ByteArray)=FoundationRecoverableCommit.hash(b)
  fun sourceState()=JSONObject(old.readText())
@@ -265,11 +274,12 @@ fun main(args:Array<String>){
       "FoundationSessionCandidateCompositeStageV1.kt",
       "FoundationSessionCandidateEnrollmentBudgetV1.kt",
       "FoundationSessionCandidateEnrollmentPublicationV1.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
     path.join(
       ROOT,
       "packages/foundation-native-debug/test-tools/EnrollmentPublicationModels.kt",
     ),
+    path.join(ROOT,"packages/foundation-native-session/android/src/main/java/org/foundation/session/SessionHostConfiguration.kt"),
     ...sources,
   ]);
   const sdk =
@@ -281,7 +291,9 @@ fun main(args:Array<String>){
   const sdkSource = path.join(work, "ActualSessionStoreSDK.kt");
   writeFileSync(
     sdkSource,
-    `package com.boilerplate
+    `package org.foundation.session
+import org.foundation.http.*
+import org.foundation.storage.*
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -329,7 +341,7 @@ ${store}`,
       "FoundationSessionCandidateCompositeStageV1.kt",
       "FoundationSessionCandidateEnrollmentBudgetV1.kt",
       "FoundationSessionCandidateEnrollmentPublicationV1.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
     sdkSource,
   ]);
 }
@@ -342,7 +354,7 @@ function run(input, killed = false) {
   writeFileSync(f, JSON.stringify(input));
   const r = spawnSync(
     path.join(jdk, "bin/java"),
-    ["-cp", cp, "com.boilerplate.ActualSessionV3Kt", f],
+    ["-cp", cp, "org.foundation.session.ActualSessionV3Kt", f],
     { cwd: ROOT, encoding: "utf8", timeout: 120000 },
   );
   if (killed) {

@@ -1,0 +1,50 @@
+{
+  "name": "@foundation/native-app-info",
+  "version": "0.1.0-next.0",
+  "description": "Independent Android, iOS and Harmony application metadata and persistent installation identity",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "ANDROID.md",
+    "IOS.md",
+    "FoundationNativeAppInfo.podspec",
+    "react-native.config.cjs",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/appinfo/FoundationAppInfoPackage.kt",
+    "ios/FoundationAppInfo.h",
+    "ios/FoundationAppInfo.mm",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/module.json5",
+    "harmony/src/main/cpp/FoundationAppInfoPackage.h",
+    "harmony/src/main/ets/FoundationAppInfo.ets",
+    "harmony/src/main/ets/FoundationAppInfoPackage.ets"
+  ],
+  "dependencies": {
+    "@foundation/native-storage": "0.1.0-next.1"
+  },
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

@@ -1,5 +1,5 @@
-import type { NativeConfigFiles } from '../../../../packages/foundation-config/src/native-storage.ts';
-import type { Connectivity, Observation } from '../../../../packages/foundation-connectivity/src/index.ts';
+import type { NativeConfigFiles } from '@foundation/config/native-storage';
+import type { Connectivity, Observation } from '@foundation/connectivity';
 
 import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Text } from 'react-native';

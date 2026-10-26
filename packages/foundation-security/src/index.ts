@@ -1,4 +1,12 @@
-export interface NativeSecurityBinding {
+/** Native host operation supported by Android/iOS only; not a Harmony capability. */
+export interface NativeReleaseRealmBinding {
+  claimReleaseRealm(): Promise<string>;
+}
+/** Optional ASCII JSON transport for RN bridges that truncate embedded NULs. */
+export interface NativeEncodedSecurityBinding {
+  executeEncoded?(input: string): Promise<string>;
+}
+export interface NativeSecurityBinding extends NativeEncodedSecurityBinding {
   read(namespace: string, key: string): Promise<string | null>;
   write(namespace: string, key: string, value: string): Promise<void>;
   delete(namespace: string, key: string): Promise<void>;
@@ -11,29 +19,48 @@ export interface NativeSecurityBinding {
   sha256(payload: string): Promise<string>;
   inspectFile(handle: string): Promise<{ size: number; sha256: string }>;
 }
-export interface NativeIntegrityBinding {
+export interface NativeIntegrityBinding extends NativeEncodedSecurityBinding {
   seal(scope: string, payload: string): Promise<string>;
   verifySeal(scope: string, payload: string, tag: string): Promise<boolean>;
 }
 /** At-rest state integrity. Keys stay in the platform secure store. */
-export function createNativeIntegrity(binding: NativeIntegrityBinding, scope: string) {
+export function createNativeIntegrity(
+  binding: NativeIntegrityBinding,
+  scope: string,
+) {
   if (!/^[a-f0-9]{64}$/.test(scope)) throw new SecurityError("invalid-scope");
-  if (!binding || typeof binding.seal !== "function" || typeof binding.verifySeal !== "function")
+  if (
+    !binding ||
+    typeof binding.seal !== "function" ||
+    typeof binding.verifySeal !== "function"
+  )
     throw new SecurityError("capability-unavailable");
   function payload(value: string) {
-    if (textBytes(value) > 1048576) throw new SecurityError("payload-too-large");
+    if (textBytes(value) > 1048576)
+      throw new SecurityError("payload-too-large");
   }
   function tag(value: string) {
     // A 32-byte canonical base64 encoding has two zero padding bits.
-    if (typeof value !== "string" || !/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(value))
+    if (
+      typeof value !== "string" ||
+      !/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(value)
+    )
       throw new SecurityError("invalid-seal");
   }
   return {
     seal: async (value: string): Promise<string> => {
       payload(value);
       let result: string;
-      try { result = await binding.seal(scope, value); }
-      catch { throw new SecurityError("integrity-unavailable"); }
+      try {
+        result = await nativeCall(
+          binding,
+          "seal",
+          { scope, payload: value },
+          () => binding.seal(scope, value),
+        );
+      } catch {
+        throw new SecurityError("integrity-unavailable");
+      }
       tag(result);
       return result;
     },
@@ -41,9 +68,18 @@ export function createNativeIntegrity(binding: NativeIntegrityBinding, scope: st
       payload(value);
       tag(seal);
       let result: boolean;
-      try { result = await binding.verifySeal(scope, value, seal); }
-      catch { throw new SecurityError("integrity-unavailable"); }
-      if (typeof result !== "boolean") throw new SecurityError("invalid-verification-result");
+      try {
+        result = await nativeCall(
+          binding,
+          "verifySeal",
+          { scope, payload: value, tag: seal },
+          () => binding.verifySeal(scope, value, seal),
+        );
+      } catch {
+        throw new SecurityError("integrity-unavailable");
+      }
+      if (typeof result !== "boolean")
+        throw new SecurityError("invalid-verification-result");
       return result;
     },
   };
@@ -57,6 +93,65 @@ export class SecurityError extends Error {
     this.code = code;
     this.cause = cause;
   }
+}
+const MAX_ENCODED_FRAME = 6 * 1048576 + 4096;
+type EncodedOperation =
+  | "read"
+  | "write"
+  | "delete"
+  | "verify"
+  | "sha256"
+  | "inspectFile"
+  | "seal"
+  | "verifySeal";
+async function nativeCall<T>(
+  binding: NativeEncodedSecurityBinding,
+  operation: EncodedOperation,
+  args: Record<string, unknown>,
+  legacy: () => Promise<T>,
+): Promise<T> {
+  if (binding.executeEncoded === undefined) return legacy();
+  if (typeof binding.executeEncoded !== "function")
+    throw new SecurityError("capability-unavailable");
+  // Escape UTF-16 code units after JSON's own control-character escaping. Only
+  // printable ASCII crosses the bridge; native JSON restores the original text.
+  const input = JSON.stringify({
+    protocolVersion: 1,
+    operation,
+    arguments: args,
+  }).replace(
+    /[^\x20-\x7e]/g,
+    (unit) => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+  if (input.length > MAX_ENCODED_FRAME)
+    throw new SecurityError("payload-too-large");
+  const raw = await binding.executeEncoded(input);
+  if (
+    typeof raw !== "string" ||
+    raw.length > MAX_ENCODED_FRAME ||
+    /[^\x20-\x7e]/.test(raw)
+  )
+    throw new SecurityError("invalid-native-envelope");
+  let result: unknown;
+  try {
+    result = JSON.parse(raw);
+  } catch {
+    throw new SecurityError("invalid-native-envelope");
+  }
+  if (
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result) ||
+    Object.keys(result).sort().join(",") !== "protocolVersion,value" ||
+    (result as { protocolVersion: unknown }).protocolVersion !== 1
+  )
+    throw new SecurityError("invalid-native-envelope");
+  if (
+    (operation === "write" || operation === "delete") &&
+    (result as { value: unknown }).value !== null
+  )
+    throw new SecurityError("invalid-native-envelope");
+  return (result as { value: T }).value;
 }
 function segment(value: string): void {
   if (
@@ -114,7 +209,9 @@ export function createSecureStore(
       segment(key);
       let value: string | null;
       try {
-        value = await binding.read(namespace, key);
+        value = await nativeCall(binding, "read", { namespace, key }, () =>
+          binding.read(namespace, key),
+        );
       } catch (error) {
         throw new SecurityError("storage", error);
       }
@@ -129,7 +226,9 @@ export function createSecureStore(
       segment(key);
       if (textBytes(value) > 65536) throw new SecurityError("value-too-large");
       try {
-        await binding.write(namespace, key, value);
+        await nativeCall(binding, "write", { namespace, key, value }, () =>
+          binding.write(namespace, key, value),
+        );
       } catch (error) {
         throw new SecurityError("storage", error);
       }
@@ -137,7 +236,9 @@ export function createSecureStore(
     delete: async (key: string) => {
       segment(key);
       try {
-        await binding.delete(namespace, key);
+        await nativeCall(binding, "delete", { namespace, key }, () =>
+          binding.delete(namespace, key),
+        );
       } catch (error) {
         throw new SecurityError("storage", error);
       }
@@ -178,12 +279,15 @@ export function createNativeSignatureVerifier(
       if (textBytes(input.payload) > 1048576)
         throw new SecurityError("payload-too-large");
       base64(input.signature.value, 128);
-      const result = await binding.verify({
+      const request = {
         algorithm: "ecdsa-p256-sha256",
         payload: input.payload,
         signature: input.signature.value,
         publicKey: keys[input.signature.keyId]!,
-      });
+      } as const;
+      const result = await nativeCall(binding, "verify", request, () =>
+        binding.verify(request),
+      );
       if (typeof result !== "boolean")
         throw new SecurityError("invalid-verification-result");
       return result;
@@ -195,7 +299,9 @@ export function createNativeDigest(binding: NativeSecurityBinding) {
   return async (payload: string) => {
     if (textBytes(payload) > 1048576)
       throw new SecurityError("payload-too-large");
-    const result = await binding.sha256(payload);
+    const result = await nativeCall(binding, "sha256", { payload }, () =>
+      binding.sha256(payload),
+    );
     if (typeof result !== "string" || !/^[a-f0-9]{64}$/.test(result))
       throw new SecurityError("invalid-digest");
     return result;
@@ -218,7 +324,9 @@ export function createNativeFileInspector(binding: NativeSecurityBinding) {
           )
       )
         throw new SecurityError("invalid-file-handle");
-      const result = await binding.inspectFile(handle);
+      const result = await nativeCall(binding, "inspectFile", { handle }, () =>
+        binding.inspectFile(handle),
+      );
       if (
         !result ||
         !Number.isSafeInteger(result.size) ||

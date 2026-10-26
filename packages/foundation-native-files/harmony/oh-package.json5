@@ -1,0 +1,10 @@
+{
+  "name": "@foundation/native-files",
+  "version": "0.1.0-next.0",
+  "description": "Independent Harmony native Files provider and OS module locks",
+  "license": "UNLICENSED",
+  "main": "Index.ets",
+  "dependencies": {
+    "@rnoh/react-native-openharmony": "0.84.4"
+  }
+}

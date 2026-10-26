@@ -1,18 +1,18 @@
-import type { NativeAppInfoBinding } from '../../../../packages/foundation-app-info/src/index.ts';
-import type { LifecycleObservation } from '../../../../packages/foundation-lifecycle/src/index.ts';
-import type { NativeNetworkBinding } from '../../../../packages/foundation-native-network/src/index.ts';
+import type { NativeAppInfoBinding } from '@foundation/app-info';
+import type { LifecycleObservation } from '@foundation/lifecycle';
+import type { NativeNetworkBinding } from '@foundation/native-network';
 import type {
   Json,
   NativeStorageBinding,
   Schema,
-} from '../../../../packages/foundation-storage/src/index.ts';
+} from '@foundation/scoped-storage';
 
 import { useEffect, useRef, useState } from 'react';
 import { NativeModules, Platform, Pressable, Text, View } from 'react-native';
 import { z } from 'zod';
 
-import { createAppInfoProvider } from '../../../../packages/foundation-app-info/src/index.ts';
-import { ScopedStorage } from '../../../../packages/foundation-storage/src/index.ts';
+import { createAppInfoProvider } from '@foundation/app-info';
+import { ScopedStorage } from '@foundation/scoped-storage';
 import { useHostServices } from './HostContext';
 
 const EVENT_LIMIT = 100;

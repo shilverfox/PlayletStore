@@ -1,14 +1,15 @@
-import type { NativeBootBinding } from '../../../../packages/foundation-boot/src/index.ts';
-import type { MountLease } from '../../../../packages/foundation-module-policy/src/index.ts';
-import type { HostCompatibility } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import type { NativeModuleFileBinding } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import type { NativeDebugBinding } from '../../../../packages/foundation-native-debug/src/index.ts';
-import type { NativeDownloadBinding } from '../../../../packages/foundation-native-network/src/download.ts';
-import type { NativeNetworkBinding } from '../../../../packages/foundation-native-network/src/index.ts';
+import type { NativeBootBinding } from "@foundation/boot";
+import type { MountLease } from '@foundation/module-policy';
+import type { HostCompatibility } from "@foundation/module-runtime";
+import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NativeDebugBinding } from '@foundation/native-debug';
+import type { NativeDownloadBinding } from '@foundation/native-network';
+import type { NativeNetworkBinding } from '@foundation/native-network';
 import type {
   NativeIntegrityBinding,
   NativeSecurityBinding,
-} from '../../../../packages/foundation-security/src/index.ts';
+  NativeReleaseRealmBinding,
+} from '@foundation/security';
 import type { ComponentType, ReactNode } from 'react';
 
 import { ScriptManager } from '@callstack/repack/client';
@@ -21,26 +22,26 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { NativeModules, Platform, Text, View } from 'react-native';
 
-import { createNativeBoot } from '../../../../packages/foundation-boot/src/index.ts';
-import { canonicalJson } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import { NativeModuleStorage } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import { createPortableManifestValidator } from '../../../../packages/foundation-module-runtime/src/portable-validator.ts';
-import { RepackLocalRuntime } from '../../../../packages/foundation-module-runtime/src/repack-local.ts';
-import { createNativeNetworkTransport } from '../../../../packages/foundation-native-network/src/index.ts';
-import { validateHealthReportAck } from '../../../../packages/foundation-release-runtime/src/health-outbox.ts';
+import { createNativeBoot } from "@foundation/boot";
+import { canonicalJson } from "@foundation/module-runtime";
+import { NativeModuleStorage } from "@foundation/module-runtime/native-storage";
+import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
+import { RepackLocalRuntime } from "@foundation/module-runtime/repack-local";
+import { createNativeNetworkTransport } from '@foundation/native-network';
+import { validateHealthReportAck } from "@foundation/release-runtime/health-outbox";
 import {
   createReleaseValidator,
   ReleaseRuntime,
-} from '../../../../packages/foundation-release-runtime/src/index.ts';
-import { createNativeReleaseInstaller } from '../../../../packages/foundation-release-runtime/src/native-installer.ts';
-import { NativeComboStorage } from '../../../../packages/foundation-release-runtime/src/native-storage.ts';
+} from "@foundation/release-runtime";
+import { createNativeReleaseInstaller } from "@foundation/release-runtime/native-installer";
+import { NativeComboStorage } from "@foundation/release-runtime/native-storage";
 import {
   createNativeDigest,
   createNativeFileInspector,
   createNativeIntegrity,
   createNativeSignatureVerifier,
   createSecureStore,
-} from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/security';
 import {
   acceptanceReleaseConfiguration,
   assertCompiledHostAcceptance,
@@ -124,10 +125,8 @@ export default function ReleaseHost({
     const isCancelled = () => !isAlive() || signal.signal.aborted;
     const sessionId = `release-host-${Date.now()}`;
     const owner = () => ({ moduleId: 'release-host', sessionId });
-    const native = NativeModules.FoundationSecurity as {
-      claimReleaseRealm: () => Promise<string>;
-    } & NativeIntegrityBinding &
-      NativeSecurityBinding;
+    const native = NativeModules.FoundationSecurity as NativeReleaseRealmBinding &
+      NativeIntegrityBinding & NativeSecurityBinding;
     const files = NativeModules.FoundationFiles as {
       fileUrl: (path: string) => Promise<string>;
     } & NativeModuleFileBinding;

@@ -1,5 +1,8 @@
 package com.boilerplate
 
+import org.foundation.session.DebugIdentityException
+import org.foundation.session.SessionDebugPolicy as FoundationDebugIdentityRegistry
+
 import org.json.JSONObject
 import java.io.File
 

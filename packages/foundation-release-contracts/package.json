@@ -1,0 +1,36 @@
+{
+  "name": "@foundation/release-contracts",
+  "description": "Portable release journal contracts and shared validation/error identity",
+  "version": "0.1.0-next.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./validation": {
+      "types": "./dist/validation.d.ts",
+      "import": "./dist/validation.js",
+      "default": "./dist/validation.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/validation.js",
+    "dist/validation.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ]
+}

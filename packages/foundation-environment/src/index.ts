@@ -50,7 +50,8 @@ export function validateEnvironmentConfig(
     throw Error("Release environment is fixed");
   if (!Object.hasOwn(policy.allowed, id))
     throw Error("Environment not allowed");
-  const approved = policy.allowed[id];
+  // Own-key membership was checked above; assertion changes no runtime behavior.
+  const approved = policy.allowed[id]!;
   const supplied = record(config.endpoints);
   if (
     !Object.keys(approved).length ||

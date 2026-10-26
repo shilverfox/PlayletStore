@@ -10,7 +10,7 @@ const crypto=require('node:crypto');
 const {stripTypeScriptTypes}=require('node:module');
 const foundation=path.resolve(__dirname,'../main/ets/foundation');
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
-const erase=name=>stripTypeScriptTypes(fs.readFileSync(path.join(foundation,name),'utf8').replace(/^import .*;\n/gm,'')).replace(/^export /gm,'');
+const erase=name=>stripTypeScriptTypes(fs.readFileSync(name==='FoundationBundleRuntime.ets'?path.resolve(__dirname,'../internal/ets/foundation',name):path.join(foundation,name),'utf8').replace(/^import .*;\n/gm,'')).replace(/^export /gm,'');
 function policy(){return new Function(erase('HarmonyBundlePlan.ets')+'\n'+erase('HarmonyModuleResources.ets')+'\nreturn {validateLocalPlan,selectedModuleResource,assertModuleResourcePointer,moduleFontFamily};')();}
 function createFixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'harmony-resource-runtime-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -39,7 +39,7 @@ function createFixture(t){
  const nativeFs={OpenMode:{READ_ONLY:0,NOFOLLOW:0},openSync(file){return {fd:fs.openSync(file,'r')};},readSync(fd,buffer){return fs.readSync(fd,new Uint8Array(buffer));},closeSync(file){fs.closeSync(file.fd);}};
  const image={createImageSource(file){return {async getImageInfo(){if(decode?.getInfo)return decode.getInfo(file);return {size:{width:1,height:1}};},async release(){}};}};
  const {validateLocalPlan,selectedModuleResource,assertModuleResourcePointer,moduleFontFamily}=policy();
- const Runtime=new Function('UITurboModule','FileJSBundleProvider','BuildProfile','FOUNDATION_INTERNAL_HOST','HuksCredentialStore','FoundationFiles','FoundationError','validateLocalPlan','selectedModuleResource','assertModuleResourcePointer','moduleFontFamily','image','fs',erase('FoundationBundleRuntime.ets')+'\nreturn FoundationBundleRuntime;')(UITurboModule,FileJSBundleProvider,{DEBUG:true},true,Store,Files,FoundationError,validateLocalPlan,selectedModuleResource,assertModuleResourcePointer,moduleFontFamily,image,nativeFs);
+ const Runtime=new Function('UITurboModule','FileJSBundleProvider','BuildProfile','FOUNDATION_INTERNAL_HOST','HuksCredentialStore','FoundationFiles','FoundationError','validateLocalPlan','selectedModuleResource','assertModuleResourcePointer','moduleFontFamily','image','fs','hostSecurityErrorFactory',erase('FoundationBundleRuntime.ets')+'\nreturn FoundationBundleRuntime;')(UITurboModule,FileJSBundleProvider,{DEBUG:true},true,Store,Files,FoundationError,validateLocalPlan,selectedModuleResource,assertModuleResourcePointer,moduleFontFamily,image,nativeFs,(code,message)=>new FoundationError(code,message));
  const runtime=new Runtime({uiAbilityContext:{filesDir:root},rnInstance:{getName:()=> 'foundation-modules',registerFont:(family,file)=>{registrations.push({family,file,held});}},devToolsController:{reload(){}}});
  runtime.configuration=()=>({enabled:true,host:{runtimeId:plan.runtimeId,basePackageFingerprint:plan.basePackageFingerprint},orderedPaths:plan.scripts.map(s=>s.path)});
  Runtime.pending=plan;Runtime.loaded=true;Runtime.loadedInstance=runtime.ctx.rnInstance;

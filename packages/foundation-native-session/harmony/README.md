@@ -1,0 +1,23 @@
+# Harmony native Session
+
+`@foundation/native-session@0.1.0-next.0` supplies the `FoundationSession` RN bridge and one native `SessionService`. The HAR depends on `@foundation/native-boot@0.1.0-next.1` and RNOH `0.84.4`. It contains ArkTS sources and a C++ delegate; an application compiles those sources into its ABC. HUKS protected alias discovery requires runtime API 23. Building with API 24 does not establish older OS support.
+
+## Native initialization
+
+Before creating an RN instance, call `await BootCoordinator.begin(context)` and respect `recoveryRequired`. Then call `SessionService.initialize(context, 'production')` using a compiled host environment. Configuration is native only, immutable, and repeated identical initialization is allowed. No RN method changes it. Register `FoundationSessionPackage` once in the ETS provider and `foundation::session::SessionPackage` from `src/main/cpp/FoundationSessionPackage.h` once in the C++ provider. Both providers must refer to this same installed HAR.
+
+The four asynchronous RN methods are `getCapabilities`, `attach`, `execute` and `inspect`. They implement protocol version 2. Attach requires the current native Boot ID; a new realm cannot adopt an existing realm within the same Boot. Cold attachment rotates Boot/realm ownership, preserves authenticated state and pending cleanup, invalidates refresh work, and advances the public revision. `execute` supports begin, acknowledgeCleanup, commit, beginRefresh, commitRefresh and fail. Exact owner/fence checks, operation ID/request hashes and bounded persisted receipts prevent stale work and changed-request replay. Receipts never contain credentials. A restore candidate is returned only by its initial native transition and is not replayed from a receipt. Lost outcomes are inspected by operation ID.
+
+## Persistence and authority
+
+The service acquires the canonical native Boot queue and Boot ledger OS lock through `BootCoordinator.withSessionGate`, then its Session OS file lock. The Boot gate authenticates the existing Boot ledger and recovery state, including the Harmony blocked-host threshold, and remains held across the awaited native callback. Native callbacks must not reenter Boot. This is not a JS callback API.
+
+Private data lives under `filesDir/foundation-session-v2`. Installation identity, encrypted ledger, authenticated sequence/hash chain, prepare journal and protected HUKS floor markers form a single recovery protocol. AES-256-GCM keys are nonexportable and persistent; AAD binds the full application ID, installation and sequence. HUKS floor aliases bind the highest sequence and exact encrypted bytes. Recovery publishes the exact authenticated prepared ciphertext or rejects; it does not reset a lost key, missing protected state, rollback or malformed record. The service uses a monotonic clock for refresh deadlines and lock waiting. Public expiry remains wall-clock based. No credential, key or plaintext is returned by diagnostics.
+
+`currentIdentity()` and `cleanupPrevious(ticket)` are native-only authenticated reads for trusted image/debug/storage adapters. `withIdentityContext` exposes cloned public state, the original cleanup state, intent and ticket inside the same Boot→Session lock for subordinate identity registries; it includes no credentials. `withCurrentIdentity` and `withCleanupPrevious` likewise hold both locks until the trusted callback completes. `applicationId()` returns the immutable native application identity. They return no token and do not bootstrap an unattached Session. `withFence` validates native HTTP dispatch and publication, and `retire` persists a matching identity retirement before awaiting transport cancellation. The host must use the same service for all these operations. Native HTTP accepts this authority through `NativeSessionAccess`; JS never supplies an authority callback.
+
+## Cleanup and platform scope
+
+Cleanup ACK requires all five named domains: network, query, images, debug and storage. The host must execute their real cleanup protocols before ACK; the ledger does not infer that resources were cleared because JS supplied their names. The original pre-transition identity is retained across retries and cold recovery. Account/token publication remains blocked until ACK and commit.
+
+This is Harmony's v2 service. Its on-disk format, HUKS domains and platform initialization differ from Android and iOS. Candidate enrollment, schema 3 and candidate business authority are not implemented or advertised. Recognized candidate/schema-3 witness directories and unsupported protected state fail closed. No placeholder success, credential fallback or v1 downgrade is provided. Compiling a HAR/HAP is not device, upgrade, formal-signing or deployment verification.

@@ -1,10 +1,12 @@
-import { canonicalJson } from "../../foundation-module-runtime/src/index.ts";
+import { object, fail } from "@foundation/release-contracts/validation";
+export { ReleaseError, object, fail } from "@foundation/release-contracts/validation";
+import { canonicalJson } from "@foundation/module-runtime";
 import type {
   SignedArtifact,
   Signature,
   HostCompatibility,
   ArtifactManifest,
-} from "../../foundation-module-runtime/src/index.ts";
+} from "@foundation/module-runtime";
 export type Scope = {
   appId: string;
   environment: "development" | "staging" | "production";
@@ -72,31 +74,9 @@ export type ValidationOptions = {
   now?: () => number;
   maxTtlMs?: number;
 };
-export class ReleaseError extends Error {
-  readonly code: string;
-  constructor(code: string) {
-    super(code);
-    this.name = "ReleaseError";
-    this.code = code;
-  }
-}
-export function fail(code: string): never {
-  throw new ReleaseError(code);
-}
-export function object(
-  value: any,
-  required: string[],
-  optional: string[] = [],
-): void {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    required.some((k) => !Object.hasOwn(value, k)) ||
-    Object.keys(value).some((k) => ![...required, ...optional].includes(k))
-  )
-    fail("invalid-schema");
-}
+
+
+
 function text(value: unknown) {
   if (
     typeof value !== "string" ||
@@ -139,7 +119,7 @@ function specShape(spec: Spec) {
   )
     fail("invalid-variants");
   for (const p of platforms) {
-    const v = spec.variants[p];
+    const v = spec.variants[p]!;
     object(v, ["runtimeId", "host", "artifacts"]);
     object(
       v.host,

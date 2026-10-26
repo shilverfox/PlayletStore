@@ -1,4 +1,4 @@
-import type { ModuleScope } from '../../../../packages/foundation-core/src/index.ts';
+import type { ModuleScope } from '@foundation/core';
 
 /** A successful initializer keeps its service alive; a timeout or host disposal cancels it. */
 export function initializationLifetime(

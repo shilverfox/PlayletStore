@@ -1,18 +1,18 @@
 # 自部署发布 API（contract v1）
 
-运行基线：Node **24.19.0**，原生 `node:sqlite`（WAL、synchronous=FULL），blobstore 可选受控本地文件或私有 S3 兼容存储。没有 npm 运行依赖，也没有商业托管服务依赖。每个 dataDirectory 同时只允许一个进程：独立 SQLite 连接持有 OS 文件锁，SIGKILL 后自动释放；其他进程打开相同目录失败。此实现适用于本地磁盘；不要把 SQLite 放在 NFS/共享容器网络卷或启动多个副本。
+运行基线：Node **24.19.0**，原生 `node:sqlite`（WAL、synchronous=FULL），blobstore 可选受控本地文件或私有 S3 兼容存储。运行依赖为精确版本 `@foundation/module-contracts@0.1.0-next.0`，没有商业托管服务依赖。每个 dataDirectory 同时只允许一个进程：独立 SQLite 连接持有 OS 文件锁，SIGKILL 后自动释放；其他进程打开相同目录失败。此实现适用于本地磁盘；不要把 SQLite 放在 NFS/共享容器网络卷或启动多个副本。
 
 当前交付的是 C26/C27/C28 的服务 API 与 S3 provider/服务/CLI 接线。真实存储发行版兼容验收、反向代理/容器部署和三端消费者验收另行完成，不能据此把整项勾选为已交付。
 
 ## 启动
 
-1. 安装锁定 Node，运行 `npm ci --prefix services/release-api`（零依赖），运行 `npm test --prefix services/release-api`。
+1. 安装锁定 Node，在仓库根运行 `npm ci --ignore-scripts`，使用根 `package-lock.json` 和 workspace 的公开 ModuleContracts 依赖。单独部署时安装相同精确版本的契约包，或使用下述 Dockerfile；不再维护服务目录的第二份锁文件。本轮按用户要求未运行测试。
 2. 将 `release.example.json` 复制到服务外的受控 `/config/release.json`。配置 HTTPS `publicOrigin`，指定 dataDirectory，以及每个应用的模块签名公钥。信任公钥必须来自 CI/管理员可信配置，不能由上传请求携带。
 3. 在配置目录生成至少 32 字符的随机 bootstrap token 文件（例如 `openssl rand -hex 32`），生成 P-256 release 私钥（`openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1`）。两个私密文件权限设为 0600，服务 UID 必须拥有读取权限。模块签名私钥由 CI 管理，服务只读取其公钥。
 4. 启动：`RELEASE_CONFIG_FILE=/config/release.json node services/release-api/server.mjs`。默认监听 127.0.0.1:9500。`BIND_HOST`、`PORT`、`RELEASE_DATA_DIR` 可覆盖配置，`allowHttp:true` 仅供明确隔离的本地联调。9400默认留给telemetry服务，避免同时启动端口冲突。
 5. 用 bootstrap 凭证注册应用，签发环境 admin/publisher/reader/client 或带 permissions 子集的 CI 凭证。凭证签发仅返回一次 token；数据库保存 SHA-256 token hash。限制 bootstrap 文件访问，它有全应用管理权限。
 
-Dockerfile 从仓库根构建：`docker build -f services/release-api/Dockerfile -t foundation-release-api .`。挂载 `/config:ro` 与持久 `/data`，配置文件和密钥必须让容器 `node` UID（默认 1000）可读取，dataDirectory 必须可写。镜像以非 root 用户运行。本机无 Docker daemon，**未执行镜像构建或容器部署**。发行封版还要固定镜像 digest。
+Dockerfile 从仓库根构建：`docker build -f services/release-api/Dockerfile -t foundation-release-api .`。挂载 `/config:ro` 与持久 `/data`，配置文件和密钥必须让容器 `node` UID（默认 1000）可读取，dataDirectory 必须可写。Docker 构建阶段将公开 ModuleContracts 打成真实 npm 归档，运行阶段正常安装该归档；服务不导入仓库外相对源码。镜像以非 root 用户运行。本机无 Docker daemon，**未执行镜像构建或容器部署**。发行封版还要固定镜像 digest。
 
 公网部署要使用团队自己的 TLS 反向代理、请求/连接速率限制、访问日志脱敏及监控。API 不设置 CORS；同源管理后台可接反向代理。禁止代理记录 Authorization、请求体或响应体；下载 token 只在 Authorization header，不放在 URL。每文件必须保留准确 Content-Length，代理要禁止请求体截断或改写。健康接口不返回路径、密钥、凭证或安装标识。
 

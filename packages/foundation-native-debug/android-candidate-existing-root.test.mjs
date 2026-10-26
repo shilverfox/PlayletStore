@@ -14,13 +14,13 @@ import {
 } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 import { createHash } from "node:crypto";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const native = path.join(
   root,
-  "apps/mobile/android/app/src/main/java/com/boilerplate",
+  "packages/foundation-native-session/android/src/main/java/org/foundation/session",
 );
 const enabled = process.env.FOUNDATION_ANDROID_EXISTING_ROOT_TESTS === "1";
 const sha = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
@@ -87,7 +87,7 @@ object Os {
       );
       writeFileSync(
         runner,
-        `package com.boilerplate
+        `package org.foundation.session
 import android.content.Context
 import android.system.Os
 import java.io.File
@@ -164,7 +164,7 @@ fun main(args:Array<String>){val base=File(args[0]);var n=0
         [
           "-cp",
           [path.join(work, "classes"), jars[1]].join(path.delimiter),
-          "com.boilerplate.RunnerKt",
+          "org.foundation.session.RunnerKt",
           work,
         ],
         { encoding: "utf8", timeout: 30000 },

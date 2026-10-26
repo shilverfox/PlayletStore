@@ -1,21 +1,21 @@
-import type { NativeAppStoreBinding } from '../../../../packages/foundation-app-upgrade/src/native.ts';
-import type { NativeConfigFiles } from '../../../../packages/foundation-config/src/native-storage.ts';
-import type { AppInfo } from '../../../../packages/foundation-environment/src/index.ts';
-import type { NativeNetworkBinding } from '../../../../packages/foundation-native-network/src/index.ts';
+import type { NativeAppStoreBinding } from '@foundation/app-upgrade/native';
+import type { NativeConfigFiles } from '@foundation/config/native-storage';
+import type { AppInfo } from '@foundation/environment';
+import type { NativeNetworkBinding } from '@foundation/native-network';
 import type {
   NativeIntegrityBinding,
   NativeSecurityBinding,
-} from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/security';
 import type fixture from './upgradeFixture.json';
 
 import { z } from 'zod';
 
-import { createAppUpgradeClient } from '../../../../packages/foundation-app-upgrade/src/index.ts';
-import { createNativeAppStoreOpener } from '../../../../packages/foundation-app-upgrade/src/native.ts';
-import { catalog as parseCatalog } from '../../../../packages/foundation-app-upgrade/src/schema.ts';
-import { createUpgradeTransport } from '../../../../packages/foundation-app-upgrade/src/transport.ts';
-import { createNativeNetworkTransport } from '../../../../packages/foundation-native-network/src/index.ts';
-import { createNativeSignatureVerifier } from '../../../../packages/foundation-security/src/index.ts';
+import { createAppUpgradeClient } from '@foundation/app-upgrade';
+import { createNativeAppStoreOpener } from '@foundation/app-upgrade/native';
+import { catalog as parseCatalog } from '@foundation/app-upgrade/schema';
+import { createUpgradeTransport } from '@foundation/app-upgrade/transport';
+import { createNativeNetworkTransport } from '@foundation/native-network';
+import { createNativeSignatureVerifier } from '@foundation/security';
 import { createHostCredentialCache } from './host-credential-cache';
 import { createNativePolicyPersistence } from './native-policy-store';
 import { createUpgradeAdmission } from './upgrade-admission';

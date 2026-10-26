@@ -6,7 +6,7 @@ import {
   type NativeFencedNetworkBinding,
   type FencedNativeNetworkRequest,
 } from '../src/foundation/host-session-network.ts';
-import type { SessionFence } from '../../../packages/foundation-session/src/fenced-v2.ts';
+import type { SessionFence } from '@foundation/session/fenced-v2';
 import type {
   AuthProvider,
   AuthSnapshot,

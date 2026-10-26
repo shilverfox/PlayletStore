@@ -23,9 +23,20 @@ add_library(rnoh_app SHARED
     "./FoundationReleaseRender.cpp"
     "${RNOH_CPP_DIR}/RNOHAppNapiBridge.cpp"
 )
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/connectivity/src/main/cpp")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-image/src/main/cpp")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-http/include")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-files/src/main/cpp")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-app-info/src/main/cpp")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-lifecycle/src/main/cpp")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-security/src/main/cpp")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-permissions/src/main/cpp")
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-app-store/src/main/cpp")
 target_link_libraries(rnoh_app PUBLIC rnoh)
 target_compile_definitions(rnoh_app PRIVATE FOUNDATION_RELEASE_RNOH_ADAPTER=1)
 
 autolink_libraries(rnoh_app)
 
-add_subdirectory(upload)
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-boot/src/main/cpp")
+
+target_include_directories(rnoh_app PRIVATE "${OH_MODULES_DIR}/@foundation/native-session/src/main/cpp")

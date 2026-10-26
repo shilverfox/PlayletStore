@@ -1,18 +1,18 @@
-import type { NativeBootBinding } from '../../../../packages/foundation-boot/src/index.ts';
+import type { NativeBootBinding } from "@foundation/boot";
 import type {
   PublicSessionV2,
   SessionV2Request,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
 
 import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Text } from 'react-native';
 import { z } from 'zod';
 
-import { createNativeBoot } from '../../../../packages/foundation-boot/src/index.ts';
+import { createNativeBoot } from "@foundation/boot";
 import {
   CLEANUP_DOMAINS,
   validatePublicSessionV2,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
 
 const REPORT = 'staging/session-diagnostic-report.json';
 const SECRET_TTL = 60_000;

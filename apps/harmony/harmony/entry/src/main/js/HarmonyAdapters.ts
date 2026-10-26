@@ -1,13 +1,13 @@
 // Import react-native-url-polyfill/auto in the RN entry BEFORE importing this module.
 // Host configuration and trusted public keys must come from the app, never the QR.
-import { ModuleScope } from '../../../../../../../packages/foundation-core/src/index.ts';
-import { NativeModuleStorage, type NativeModuleFileBinding } from '../../../../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import { ModuleInstaller, type HostCompatibility, type ArtifactManifest } from '../../../../../../../packages/foundation-module-runtime/src/index.ts';
-import { createPortableManifestValidator } from '../../../../../../../packages/foundation-module-runtime/src/portable-validator.ts';
-import { createNativeDigest, createNativeSignatureVerifier, type NativeSecurityBinding } from '../../../../../../../packages/foundation-security/src/index.ts';
-import { createNativeDownloader, type NativeDownloadBinding } from '../../../../../../../packages/foundation-native-network/src/index.ts';
-import { createNativeDebug, type NativeDebugBinding } from '../../../../../../../packages/foundation-native-debug/src/index.ts';
-import { DebugSessionController, type DebugControllerOptions } from '../../../../../../../packages/foundation-debug/src/debug-controller.ts';
+import { ModuleScope } from '@foundation/core';
+import { NativeModuleStorage, type NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import { ModuleInstaller, type HostCompatibility, type ArtifactManifest } from "@foundation/module-runtime";
+import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
+import { createNativeDigest, createNativeSignatureVerifier, type NativeSecurityBinding } from '@foundation/security';
+import { createNativeDownloader, type NativeDownloadBinding } from '@foundation/native-network';
+import { createNativeDebug, type NativeDebugBinding } from '@foundation/native-debug';
+import { DebugSessionController, type DebugControllerOptions } from '@foundation/debug/controller';
 
 export interface HarmonyFiles extends NativeModuleFileBinding { clearDebugNamespace(namespace: string): Promise<void>; }
 export interface LocalPlan {

@@ -1,5 +1,9 @@
 package com.boilerplate
 
+import org.foundation.session.DebugIdentityException
+
+import org.foundation.storage.*
+
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants

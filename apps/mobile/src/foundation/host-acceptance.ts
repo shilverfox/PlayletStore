@@ -1,10 +1,10 @@
-import type { AppInfo } from '../../../../packages/foundation-environment/src/index.ts';
-import type { HostCompatibility } from '../../../../packages/foundation-module-runtime/src/index.ts';
+import type { AppInfo } from '@foundation/environment';
+import type { HostCompatibility } from "@foundation/module-runtime";
 import type { HostProfile } from './host-site';
 
-import { canonical } from '../../../../packages/foundation-config/src/schema.ts';
-import { validateHostAcceptance } from '../../../../packages/foundation-module-runtime/src/host-acceptance.ts';
-import { validateHostModuleDeclarations } from '../../../../packages/foundation-module-runtime/src/host-declarations.ts';
+import { canonical } from '@foundation/config/schema';
+import { validateHostAcceptance } from "@foundation/module-runtime/host-acceptance";
+import { validateHostModuleDeclarations } from "@foundation/module-runtime/host-declarations";
 import declarations from '../../host-modules.json';
 import compiledInput from '../../module-host-acceptance.json';
 

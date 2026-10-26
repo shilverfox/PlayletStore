@@ -4,7 +4,7 @@ import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { observationClockSample } from "./accept-managed-host.mjs";
-import { canonicalJson } from "../foundation-module-runtime/src/index.ts";
+import { canonicalJson } from "@foundation/module-runtime";
 import {
   decodeLedgers,
   healthyCount,

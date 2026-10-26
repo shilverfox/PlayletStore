@@ -7,6 +7,7 @@ import http from "node:http";
 import net from "node:net";
 import { spawn, spawnSync } from "node:child_process";
 import { buildFixture } from "./test-tools/module-host-acceptance-fixture.mjs";
+import { copyPublicPolicyRuntimeInputs } from "./runtime-fixture-inputs.mjs";
 import {
   prepareAcceptance,
   controlAcceptance,
@@ -14,6 +15,7 @@ import {
 } from "./module-host-acceptance-lifecycle.mjs";
 import { canonicalJson } from "../module-contracts/artifact-manifest.mjs";
 import { generateProject } from "./create-project.mjs";
+import { installGeneratedConfigDependency } from "./test-tools/generated-public-dependencies.mjs";
 import { parseAcceptanceArguments } from "./module-host-acceptance-cli.mjs";
 import { bytes, digest } from "./module-host-acceptance-files.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -647,6 +649,8 @@ test("fresh generated App excludes platform service managers; real parent CLI ex
     harmonyId: "com.foundation.acceptanceclosure",
     environment: "development",
   });
+  const installed = installGeneratedConfigDependency(out.directory, source);
+  t.diagnostic(JSON.stringify(installed));
   for (const relative of [
     "packages/tooling/module-host-acceptance-files.mjs",
     "packages/tooling/module-host-acceptance-lifecycle.mjs",
@@ -774,6 +778,7 @@ test("manager provenance binds actual platform source independently of project r
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(source, item.path), target);
   }
+  copyPublicPolicyRuntimeInputs(platform, source);
   const cli = path.join(
     platform,
     "packages/tooling/module-host-acceptance-cli.mjs",

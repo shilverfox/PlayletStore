@@ -1,13 +1,76 @@
 {
   "name": "@foundation/app-upgrade",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-next.0",
+  "description": "Signed host upgrade policy, guarded module admission, native distribution adapter and React Native guidance",
+  "license": "UNLICENSED",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./schema": "./src/schema.ts",
-    "./native": "./src/native.ts",
-    "./transport": "./src/transport.ts",
-    "./UpgradeGuide": "./src/UpgradeGuide.tsx"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "import": "./dist/schema.js",
+      "default": "./dist/schema.js"
+    },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "import": "./dist/native.js",
+      "default": "./dist/native.js"
+    },
+    "./transport": {
+      "types": "./dist/transport.d.ts",
+      "import": "./dist/transport.js",
+      "default": "./dist/transport.js"
+    },
+    "./UpgradeGuide": {
+      "types": "./dist/UpgradeGuide.d.ts",
+      "import": "./dist/UpgradeGuide.js",
+      "default": "./dist/UpgradeGuide.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/schema.js",
+    "dist/schema.d.ts",
+    "dist/native.js",
+    "dist/native.d.ts",
+    "dist/transport.js",
+    "dist/transport.d.ts",
+    "dist/UpgradeGuide.js",
+    "dist/UpgradeGuide.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "@foundation/config": "0.1.0-next.0"
+  },
+  "peerDependencies": {
+    "react": "19.2.3",
+    "react-native": "0.84.0 || 0.84.1",
+    "@foundation/native-app-store": "0.1.0-next.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "@foundation/native-app-store": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
   }
 }

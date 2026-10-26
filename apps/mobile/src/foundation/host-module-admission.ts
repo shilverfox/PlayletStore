@@ -1,8 +1,8 @@
-import type { SessionFence } from '../../../../packages/foundation-session/src/fenced-v2.ts';
+import type { SessionFence } from '@foundation/session/fenced-v2';
 import type { HostServices } from './HostContext';
 
-import { canonicalJson } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import { validatePublicSessionV2 } from '../../../../packages/foundation-session/src/fenced-v2.ts';
+import { canonicalJson } from "@foundation/module-runtime";
+import { validatePublicSessionV2 } from '@foundation/session/fenced-v2';
 import { hostSessionIdentityKey } from './host-session';
 
 export type HostModuleAdmission = Readonly<{

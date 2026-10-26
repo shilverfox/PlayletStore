@@ -15,8 +15,8 @@ import { createAppUpgradeService } from "../../services/app-upgrade-api/service.
 import {
   catalog,
   featuresPolicy,
-} from "../foundation-app-upgrade/src/schema.ts";
-import { runtimeIdentifier } from "../foundation-config/src/schema.ts";
+} from "@foundation/app-upgrade/schema";
+import { runtimeIdentifier } from "@foundation/config/schema";
 const repository = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",

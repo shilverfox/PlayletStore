@@ -1,0 +1,21 @@
+// Disposable loopback registry integration. Never publish to a shared/production registry.
+pipeline {
+  agent { label 'foundation-node24' }
+  options { disableConcurrentBuilds(); timestamps(); timeout(time: 30, unit: 'MINUTES') }
+  stages {
+    stage('Runtime') { steps { sh 'node -e "if(Number(process.versions.node.split(\".\")[0])!==24)process.exit(1)"' } }
+    stage('Frozen dependencies') { steps {
+      sh 'npm ci --ignore-scripts --no-audit --no-fund'
+      sh 'npm ci --prefix services/package-registry --ignore-scripts --no-audit --no-fund'
+    } }
+    stage('State boundaries') { steps { sh 'node --test tools/registry/*.test.mjs' } }
+    stage('Pack') { steps { sh 'npm run delivery:pack' } }
+    stage('Registry publish and external install') { steps {
+      sh 'node tools/registry/verify.mjs artifacts/foundation-v2/packages artifacts/foundation-v2/package-registry'
+      sh 'git rev-parse HEAD > artifacts/foundation-v2/package-registry/source-revision.log'
+    } }
+  }
+  post { always {
+    archiveArtifacts artifacts: 'artifacts/foundation-v2/package-registry/*.json,artifacts/foundation-v2/package-registry/*.log', allowEmptyArchive: true, fingerprint: true
+  } }
+}

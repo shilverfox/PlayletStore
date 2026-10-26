@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
 
-import { UpgradeGuide } from '../../../../packages/foundation-app-upgrade/src/UpgradeGuide';
+import { UpgradeGuide } from '@foundation/app-upgrade/UpgradeGuide';
 import { useHostServices } from './HostContext';
 
 const CLOSED = Object.freeze({ canMount: false, restartRequired: false });

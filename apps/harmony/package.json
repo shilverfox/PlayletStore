@@ -9,12 +9,14 @@
   },
   "dependencies": {
     "@react-native-oh/react-native-harmony": "0.84.4",
+    "@tanstack/react-query": "5.85.3",
     "react": "19.2.3",
     "react-native": "0.84.1",
     "react-native-url-polyfill": "4.0.0"
   },
   "devDependencies": {
     "@babel/core": "7.28.0",
+    "@babel/plugin-transform-export-namespace-from": "7.29.7",
     "@react-native-community/cli": "20.0.0",
     "@react-native-oh/react-native-harmony-cli": "0.84.4",
     "@react-native/babel-preset": "0.84.1",

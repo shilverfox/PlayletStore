@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -83,7 +88,7 @@ function prepare() {
       "FoundationRecoverableCommit.kt",
       "FoundationNetworkLegacyComposite.kt",
       "FoundationNetworkFenceGuard.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
     runner,
   ]);
 }
@@ -93,7 +98,7 @@ function call(input, killed = false) {
   writeFileSync(f, JSON.stringify(input));
   const r = spawnSync(
     java,
-    ["-cp", `${classes}:${cp}`, "com.boilerplate.CompositeRunnerKt", f],
+    ["-cp", `${classes}:${cp}`, "org.foundation.session.CompositeRunnerKt", f],
     { cwd: ROOT, encoding: "utf8", timeout: 120000 },
   );
   if (killed) {

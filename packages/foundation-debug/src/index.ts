@@ -26,7 +26,7 @@ function address(value: unknown): string {
 }
 export function parseDebugLink(
   value: string,
-  options: { enabled: boolean; scheme?: string },
+  options: { enabled: boolean; scheme?: string | undefined },
 ): string {
   if (!options.enabled) throw Error("Debug disabled in this host");
   const url = new URL(value);
@@ -115,14 +115,14 @@ function sdkCompatible(version: string, range: string): boolean {
   const parse = (value: string) => {
     if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))
       throw Error("Invalid SDK version");
-    return value.split(".").map(Number);
+    return value.split(".").map(Number) as [number, number, number];
   };
   const actual = parse(version);
   if (range === "*") return true;
   if (typeof range !== "string") throw Error("Missing SDK range");
   const shorthand = /^(\^|~)(.*)$/.exec(range);
   if (shorthand) {
-    const [major, minor, patch] = parse(shorthand[2]);
+    const [major, minor, patch] = parse(shorthand[2]!);
     const upper =
       shorthand[1] === "~"
         ? `${major}.${minor + 1}.0`
@@ -136,11 +136,11 @@ function sdkCompatible(version: string, range: string): boolean {
   return range.split(" ").every((chunk) => {
     const match = /^(>=|<=|>|<|=)?(\d+\.\d+\.\d+)$/.exec(chunk);
     if (!match) throw Error("Unsupported SDK range");
-    const expected = parse(match[2]);
+    const expected = parse(match[2]!);
     let difference = 0;
     for (let i = 0; i < 3; i++) {
       if (actual[i] !== expected[i]) {
-        difference = actual[i] < expected[i] ? -1 : 1;
+        difference = actual[i]! < expected[i]! ? -1 : 1;
         break;
       }
     }

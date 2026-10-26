@@ -7,10 +7,19 @@ export function validateConnectivity(raw:unknown):Connectivity {
 }
 export class ConnectivityObserver {
  private closed=false;private state?:Connectivity;private terminal?:Observation;private listeners=new Set<(v:Observation)=>void>();private pending?:Promise<void>;private remove?:()=>void;private queued:unknown[]=[];
+ private publishing=false;private deliveries:{value:Observation;listeners:((v:Observation)=>void)[]}[]=[];
  constructor(privateNative:{getSnapshot:(request:{protocolVersion:1})=>Promise<unknown>},privateEvents:{addListener:(name:string,fn:(v:unknown)=>void)=>{remove:()=>void}}){this.read=privateNative.getSnapshot.bind(privateNative);this.events=privateEvents;}
  private readonly read:(request:{protocolVersion:1})=>Promise<unknown>;private readonly events:{addListener:(name:string,fn:(v:unknown)=>void)=>{remove:()=>void}};
  subscribe(fn:(v:Observation)=>void){let active=true;const wrapped=(v:Observation)=>{if(active)try{fn(v);}catch{}};if(this.terminal)wrapped(this.terminal);else{this.listeners.add(wrapped);if(this.state)wrapped({kind:'state',state:this.state});}return ()=>{active=false;this.listeners.delete(wrapped);};}
- private publish(v:Observation){for(const fn of [...this.listeners]){if(v.kind==='state'&&this.closed)break;fn(v);}}
+ private publish(value:Observation){
+  // Snapshot subscribers when enqueued: disposal may clear the live set while
+  // a reentrant terminal notification is still waiting to be delivered.
+  this.deliveries.push({value,listeners:[...this.listeners]});
+  if(this.publishing)return;this.publishing=true;
+  try{while(this.deliveries.length){const delivery=this.deliveries.shift()!;
+   for(const fn of delivery.listeners){if(delivery.value.kind==='state'&&this.closed)break;fn(delivery.value);}
+  }}finally{this.publishing=false;}
+ }
  start():Promise<void>{if(this.closed)return Promise.reject(Error('disposed'));if(this.pending)return this.pending;this.pending=(async()=>{try{const subscription=this.events.addListener('FoundationConnectivity',raw=>{if(this.closed)return;if(!this.state){if(this.queued.length>=128){this.finish('invalid');return;}this.queued.push(raw);}else this.accept(raw);});this.remove=()=>subscription.remove();if(this.closed){this.remove();throw Error('disposed');}const initial=validateConnectivity(await this.read({protocolVersion:1}));if(this.closed)throw Error('disposed');this.state=initial;this.publish({kind:'state',state:initial});const events=this.queued;this.queued=[];for(const event of events)this.accept(event);if(this.closed)throw Error('disposed');}catch(e){this.finish('unavailable');throw e;}})();return this.pending;}
  private accept(raw:unknown){if(this.closed)return;let value:Connectivity;try{value=validateConnectivity(raw);}catch{this.finish('invalid');return;}if(value.realmId!==this.state!.realmId||value.sequence<=this.state!.sequence)return;this.state=value;this.publish({kind:'state',state:value});}
  dispose(){this.finish('disposed');}

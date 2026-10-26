@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { restoreSnapshot, inventory, digest } from "./ops-deployment.mjs";
-import { canonicalJson } from "../module-contracts/artifact-manifest.mjs";
+import { canonicalJson } from "@foundation/module-contracts";
 const helper = fileURLToPath(new URL("./ops-age-archive.py", import.meta.url));
 const need = (ok, code) => {
   if (!ok) throw Error(code);

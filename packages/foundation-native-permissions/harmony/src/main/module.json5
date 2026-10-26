@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "foundation_native_permissions",
+    "type": "har",
+    "deviceTypes": ["default"]
+  }
+}

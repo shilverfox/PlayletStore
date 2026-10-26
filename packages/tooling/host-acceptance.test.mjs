@@ -1,3 +1,4 @@
+import {copyExpandedRuntimeInputs} from './runtime-fixture-inputs.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -17,6 +18,7 @@ import {
 } from "./host-acceptance.mjs";
 import { compileHostAcceptance } from "./compile-host-acceptance.mjs";
 import { generateProject } from "./create-project.mjs";
+import { installGeneratedConfigDependency } from "./test-tools/generated-public-dependencies.mjs";
 const source = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
@@ -151,6 +153,7 @@ function runtimeFixture(t) {
     path.join(root, "apps/mobile/module-host-acceptance.json"),
     JSON.stringify(enabled()),
   );
+  copyExpandedRuntimeInputs(root,source);
   return root;
 }
 
@@ -371,6 +374,8 @@ test("fresh generated project copies actual reader/compiler/policy/default confi
     harmonyId: "com.foundation.acceptanceprobe",
     environment: "development",
   });
+  const installed = installGeneratedConfigDependency(out, source);
+  t.diagnostic(JSON.stringify(installed));
   assert.equal(readHostAcceptance(out), undefined);
   for (const rel of [
     "packages/tooling/host-acceptance.mjs",

@@ -1,7 +1,7 @@
 import {
   ModuleScope,
   type ScopeIdentity,
-} from "../../foundation-core/src/index.ts";
+} from "@foundation/core";
 export type DebugOwnerRequest = ScopeIdentity & { requestId: string };
 export type DebugCapabilities = {
   internalHost: boolean;

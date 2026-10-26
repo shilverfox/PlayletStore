@@ -1,1 +1,39 @@
-{"name":"@foundation/observability","version":"0.0.1","private":true,"type":"module","exports":"./src/index.ts"}
+{
+  "name": "@foundation/observability",
+  "version": "0.1.0-next.0",
+  "description": "Bounded redacted diagnostics and native storage adapter",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./native-storage": {
+      "types": "./dist/native-storage.d.ts",
+      "import": "./dist/native-storage.js",
+      "default": "./dist/native-storage.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/native-storage.js",
+    "dist/native-storage.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "dependencies": {
+    "@foundation/core": "0.1.0-next.0"
+  }
+}

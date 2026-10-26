@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 import { createNativeDebug, type NativeDebugBinding } from "./src/index.ts";
 const scope = () => new ModuleScope({ moduleId: "host", sessionId: "session" });
 const binding = (

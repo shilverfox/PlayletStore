@@ -1,0 +1,58 @@
+{
+  "name": "@foundation/native-app-store",
+  "version": "0.1.0-next.0",
+  "description": "Independent native distribution opener with trusted host catalog and foreground admission",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "ANDROID.md",
+    "IOS.md",
+    "NATIVE-CONTRACT.md",
+    "FoundationNativeAppStore.podspec",
+    "react-native.config.cjs",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/appstore/FoundationAppStorePackage.kt",
+    "android/src/main/java/org/foundation/appstore/FoundationAppStorePolicy.kt",
+    "android/src/main/java/org/foundation/appstore/AppStoreHostConfiguration.kt",
+    "ios/FoundationAppStore.h",
+    "ios/FoundationAppStorePolicy.h",
+    "ios/FoundationAppStoreHostConfiguration.h",
+    "ios/FoundationAppStore.mm",
+    "ios/FoundationAppStoreHostConfiguration.mm",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/module.json5",
+    "harmony/src/main/cpp/FoundationAppStorePackage.h",
+    "harmony/src/main/ets/FoundationAppStore.ets",
+    "harmony/src/main/ets/FoundationAppStoreConfiguration.ets",
+    "harmony/src/main/ets/FoundationAppStorePackage.ets"
+  ],
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1",
+    "@foundation/native-lifecycle": "0.1.0-next.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "@foundation/native-lifecycle": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

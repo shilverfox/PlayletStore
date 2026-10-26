@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual, createPublicKey, verify, sign } from 'node:crypto';
-import { canonicalJson, validateArtifactManifest, PLATFORMS } from '../../packages/module-contracts/artifact-manifest.mjs';
+import { canonicalJson, validateArtifactManifest, PLATFORMS } from "@foundation/module-contracts";
 
 export const digest = data => createHash('sha256').update(data).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');

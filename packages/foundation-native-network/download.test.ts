@@ -6,7 +6,7 @@ import {
   type NativeDownloadRequest,
   type DownloadProgress,
 } from "./src/index.ts";
-import { NetworkError } from "../foundation-network/src/index.ts";
+import { NetworkError } from "@foundation/network";
 const owner = { moduleId: "module", sessionId: "session" };
 function fixture() {
   const calls: NativeDownloadRequest[] = [],

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 import { FoundationClient } from "./src/index.ts";
 test("capability rejection never invokes transport; envelope correlates session", async () => {
   const scope = new ModuleScope({

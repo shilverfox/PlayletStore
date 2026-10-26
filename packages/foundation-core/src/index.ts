@@ -193,7 +193,8 @@ export async function initialize(
         result.tasks[task.id] = { status: "failed", error };
       }
     }
-    if (result.tasks[task.id].status !== "succeeded")
+    // Both branches above assign this task's result before the status is read.
+    if (result.tasks[task.id]!.status !== "succeeded")
       result.status = task.required
         ? "blocked"
         : result.status === "ready"

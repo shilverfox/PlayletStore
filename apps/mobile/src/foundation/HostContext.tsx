@@ -1,7 +1,7 @@
-import type { ConnectivityObserver } from '../../../../packages/foundation-connectivity/src/index.ts';
-import type { AppInfo } from '../../../../packages/foundation-environment/src/index.ts';
-import type { LifecycleCoordinator } from '../../../../packages/foundation-lifecycle/src/index.ts';
-import type { PermissionProvider } from '../../../../packages/foundation-permissions/src/index.ts';
+import type { ConnectivityObserver } from '@foundation/connectivity';
+import type { AppInfo } from '@foundation/environment';
+import type { LifecycleCoordinator } from '@foundation/lifecycle';
+import type { PermissionProvider } from '@foundation/permissions';
 import type { CompiledHostAcceptance } from './host-acceptance';
 import type { HostConfiguration } from './host-configuration';
 import type { NativeHostSession } from './host-session-platform';

@@ -10,11 +10,39 @@ pipeline {
   stages {
     stage('Trusted checkout') { steps { checkout scm } }
     stage('Plan') { steps { sh 'node packages/tooling/ci-foundation.mjs plan "$SITE_CONFIG"' } }
+    stage('Workspace SDK') { when { expression { params.ACTION in ['validate','build'] } } steps {
+      sh 'node -e "if(Number(process.versions.node.split(\".\")[0])!==24)process.exit(1)"'
+      sh 'python3 -c "import fcntl; import sys; assert sys.version_info.major == 3"'
+      sh 'npm ci --ignore-scripts --no-audit --no-fund'
+      sh 'npm run delivery:build && npm run delivery:check'
+    } }
     stage('Frozen dependencies') { when { expression { params.ACTION in ['validate','build'] } } steps { sh 'node packages/tooling/ci-foundation.mjs install "$SITE_CONFIG"' } }
+    stage('Federation sharing contract') {
+      when { expression { params.ACTION in ['validate','build'] } }
+      steps { sh 'node packages/tooling/federation-shared-compile.mjs --output "$WORKSPACE/artifacts/federation-sharing/$BUILD_NUMBER"' }
+      // Synthetic Node fixture evidence only, including failures. Keep Jenkins
+      // artifact access private; application binaries/maps use the external archive.
+      post { always { archiveArtifacts artifacts: "artifacts/federation-sharing/${env.BUILD_NUMBER}/**", allowEmptyArchive: true, fingerprint: true } }
+    }
+    stage('Versioned Federation consumers') {
+      when { expression { params.ACTION in ['validate','build'] } }
+      steps {
+        sh '''
+          set -eu
+          FEDERATION_EVIDENCE="$WORKSPACE/artifacts/federation-consumers/$BUILD_NUMBER"
+          mkdir -p "$WORKSPACE/artifacts/federation-consumers"
+          mkdir "$FEDERATION_EVIDENCE"
+          node tools/delivery/pack-packages.mjs "$FEDERATION_EVIDENCE/packages" > "$FEDERATION_EVIDENCE/archives.json"
+          node tools/native-consumer/verify-federation.mjs --ledger "$FEDERATION_EVIDENCE/archives.json" --output "$FEDERATION_EVIDENCE/verification"
+        '''
+      }
+      // External installed-package JS/Node evidence; not a native/device gate.
+      post { always { archiveArtifacts artifacts: "artifacts/federation-consumers/${env.BUILD_NUMBER}/**", allowEmptyArchive: true, fingerprint: true } }
+    }
     stage('Contracts and callers') { when { expression { params.ACTION in ['validate','build'] } } steps { sh 'node packages/tooling/ci-foundation.mjs validate "$SITE_CONFIG"' } }
     stage('Android release and modules') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs build:android "$SITE_CONFIG"' } }
     stage('iOS release and modules') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs build:ios "$SITE_CONFIG"' } }
-    stage('Harmony release and modules') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs build:harmony "$SITE_CONFIG"' } }
+    stage('Harmony release and modules') { when { expression { params.ACTION == 'build' } } steps { sh 'PYTHONDONTWRITEBYTECODE=1 python3 apps/harmony/tooling/verify-backup-policy.test.py'; sh 'node packages/tooling/ci-foundation.mjs build:harmony "$SITE_CONFIG"' } }
     stage('Immutable private archive') { when { expression { params.ACTION == 'build' } } steps { sh 'node packages/tooling/ci-foundation.mjs archive "$SITE_CONFIG"' } }
     stage('Physical device gates') { when { expression { params.ACTION == 'gate' } } steps { sh 'node packages/tooling/ci-foundation.mjs gate "$SITE_CONFIG"' } }
     stage('Upload tested artifacts') { when { expression { params.ACTION == 'upload' } } steps { sh 'node packages/tooling/ci-foundation.mjs upload "$SITE_CONFIG"' } }

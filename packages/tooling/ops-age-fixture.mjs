@@ -14,7 +14,7 @@ import {
 import {
   createArtifactManifest,
   canonicalJson,
-} from "../module-contracts/artifact-manifest.mjs";
+} from "@foundation/module-contracts";
 const runtimeId = "android:sha256:" + "a".repeat(64),
   host = {
     platform: "android",

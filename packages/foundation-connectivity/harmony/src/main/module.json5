@@ -1,0 +1,9 @@
+{
+  "module": {
+    "name": "foundation_connectivity",
+    "type": "har",
+    "deviceTypes": [
+      "default"
+    ]
+  }
+}

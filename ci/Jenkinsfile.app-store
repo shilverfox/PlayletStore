@@ -1,0 +1,18 @@
+// Source contracts only: macOS Foundation/UIKit ports and an installed Android
+// toolchain/Kotlin compiler. No signing identities, devices or publication.
+pipeline {
+  agent { label 'foundation-macos-android-node24' }
+  options { disableConcurrentBuilds(); timestamps(); timeout(time: 15, unit: 'MINUTES') }
+  stages {
+    stage('Toolchain') {
+      steps { sh 'node -e "if(process.platform!==\"darwin\"||Number(process.versions.node.split(\".\")[0])!==24)process.exit(1)" && xcrun --sdk macosx clang --version' }
+    }
+    stage('Frozen dependencies') { steps { sh 'npm ci --ignore-scripts --no-audit --no-fund' } }
+    stage('Native AppStore contracts') {
+      steps {
+        sh 'mkdir -p artifacts/foundation-v2/app-store-ci; FOUNDATION_APP_STORE_ANDROID_TESTS=1 node --test --test-reporter=junit --test-reporter-destination=artifacts/foundation-v2/app-store-ci/contracts.junit.xml packages/foundation-native-app-store/tests/*.test.mjs packages/foundation-native-app-store/harmony/src/test/native-app-store-library.test.cjs'
+      }
+    }
+  }
+  post { always { junit testResults: 'artifacts/foundation-v2/app-store-ci/contracts.junit.xml', allowEmptyResults: true } }
+}

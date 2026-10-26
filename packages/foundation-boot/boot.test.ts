@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { HealthCommit } from "../foundation-release-runtime/src/health-commit.ts";
+import type { HealthCommit } from "@foundation/release-contracts";
 import {
   BootError,
   createNativeBoot,

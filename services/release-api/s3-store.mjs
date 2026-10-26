@@ -6,7 +6,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { pipeline } from 'node:stream/promises';
 import { DatabaseSync } from 'node:sqlite';
-import { validateArtifactPath } from '../../packages/module-contracts/artifact-manifest.mjs';
+import { validateArtifactPath } from "@foundation/module-contracts";
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const hmac = (key, bytes) => createHmac('sha256', key).update(bytes).digest();

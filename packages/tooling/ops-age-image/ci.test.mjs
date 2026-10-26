@@ -148,7 +148,7 @@ test("mere CI invocation without explicit opt-in reaches no Docker, fetch or pri
     syncBuiltinESMExports();
   }
 });
-test("source context includes exactly compiled 25 files; ignores credentials and node_modules outside allowlist", (t) => {
+test("source context includes exact compiled runtime inputs; ignores credentials and node_modules outside allowlist", (t) => {
   const root = sourceFixture(t);
   fs.mkdirSync(path.join(root, "secrets"));
   fs.writeFileSync(
@@ -162,7 +162,7 @@ test("source context includes exactly compiled 25 files; ignores credentials and
   );
   const dst = path.join(temp(t), "staged");
   const actual = stageSources(root, dst);
-  assert.equal(actual.length, 25);
+  assert.equal(actual.length, inputs.sourceFiles.length);
   assert.deepEqual(
     actual.map((x) => x.path).sort(),
     inputs.sourceFiles.slice().sort(),

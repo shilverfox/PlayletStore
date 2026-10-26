@@ -152,7 +152,9 @@ function ControlledImage(
         {
           source: props.source,
           privacy: props.privacy ?? "public",
-          cachePolicy: props.cachePolicy,
+          ...(props.cachePolicy === undefined
+            ? {}
+            : { cachePolicy: props.cachePolicy }),
           width: Math.min(
             2048,
             Math.max(1, Math.round(props.width * PixelRatio.get())),

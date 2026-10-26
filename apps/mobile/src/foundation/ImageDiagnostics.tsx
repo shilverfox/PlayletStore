@@ -1,9 +1,9 @@
-import type { ImageState } from '../../../../packages/foundation-image/src/index.ts';
+import type { ImageState } from '@foundation/image';
 
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { FoundationImage } from '../../../../packages/foundation-image/src/FoundationImage.tsx';
+import { FoundationImage } from '@foundation/image/FoundationImage';
 export default function ImageDiagnostics() {
   const [state, setState] = useState<ImageState>('idle');
   return (

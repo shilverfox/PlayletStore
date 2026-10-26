@@ -1,4 +1,4 @@
-import { validatePublicSessionV2, type PublicSessionV2 } from '../../foundation-session/src/fenced-v2.ts';
+import { validatePublicSessionV2, type PublicSessionV2 } from '@foundation/session/fenced-v2';
 
 /** Public diagnostic metadata only. This checkpoint is never an authorization input. */
 export type ImageIdentityCheckpoint = Readonly<{

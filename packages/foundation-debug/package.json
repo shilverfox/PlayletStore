@@ -1,1 +1,47 @@
-{"name":"@foundation/foundation-debug","version":"0.0.0","private":true,"type":"module","exports":"./src/index.ts"}
+{
+  "name": "@foundation/debug",
+  "version": "0.1.0-next.0",
+  "description": "Debug session link validation and trusted module controller",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./controller": {
+      "types": "./dist/debug-controller.d.ts",
+      "import": "./dist/debug-controller.js",
+      "default": "./dist/debug-controller.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js",
+      "default": "./dist/errors.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/debug-controller.js",
+    "dist/debug-controller.d.ts",
+    "dist/errors.js",
+    "dist/errors.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "dependencies": {
+    "@foundation/core": "0.1.0-next.0",
+    "@foundation/module-runtime": "0.1.0-next.0"
+  }
+}

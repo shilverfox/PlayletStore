@@ -10,7 +10,7 @@ import {
   type Options,
   type Batch,
 } from "./src/index.ts";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 const context = {
   appId: "app",
   hostVersion: "1",

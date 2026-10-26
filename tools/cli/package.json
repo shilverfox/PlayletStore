@@ -1,0 +1,26 @@
+{
+  "name": "@foundation/cli",
+  "version": "0.1.0-next.0",
+  "description": "Generate a dependency-only consumer for the Foundation SDK delivery pilot",
+  "type": "module",
+  "bin": {
+    "foundation": "src/index.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "src/index.mjs",
+    "templates/index.mjs",
+    "templates/README.md",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "license": "UNLICENSED"
+}

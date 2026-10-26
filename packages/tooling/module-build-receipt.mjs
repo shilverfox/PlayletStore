@@ -3,7 +3,8 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {readModuleDefinitions, plainPath} from './module-definitions.mjs';
 import {describeRuntime} from './runtime-baseline.mjs';
-import {canonicalJson, sha256, FOUNDATION_MANIFEST_FILENAME, validateArtifactPath} from '../module-contracts/artifact-manifest.mjs';
+import {captureFederationBuildInputs} from './federation-build-inputs.mjs';
+import {canonicalJson, sha256, FOUNDATION_MANIFEST_FILENAME, validateArtifactPath} from "@foundation/module-contracts";
 import {validateArtifacts} from '../module-contracts/validate-artifacts.mjs';
 
 // Local build evidence, not a signature or a measured native runtime. Never stored in artifact inventory.
@@ -12,9 +13,10 @@ const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
 const CONFIGURATION = [
   'apps/mobile/src/foundation/host-acceptance.ts','apps/mobile/src/foundation/ModuleAcceptanceRoot.tsx','apps/mobile/src/foundation/BootHost.tsx','apps/mobile/src/foundation/ReleaseHost.tsx','apps/mobile/src/foundation/host-control-services.ts','apps/mobile/src/foundation/host-configuration.ts','apps/mobile/src/foundation/HostContext.tsx',
   'apps/mobile/module-host-acceptance.json','apps/mobile/index.module-acceptance.js','packages/tooling/host-acceptance.mjs','packages/tooling/compile-host-acceptance.mjs','packages/foundation-module-runtime/src/host-acceptance.ts','packages/foundation-config/src/schema.ts',
-  'apps/mobile/host-modules.json', 'packages/tooling/host-module-declarations.mjs', 'packages/foundation-module-runtime/src/host-declarations.ts', 'apps/mobile/package.json', 'apps/mobile/yarn.lock', 'apps/mobile/rspack.config.mjs', 'apps/mobile/babel.config.js',
-  'packages/tooling/module-definitions.mjs', 'packages/tooling/module-build-receipt.mjs', 'packages/tooling/build-modules.mjs',
-  'packages/tooling/runtime-baseline.mjs', 'packages/tooling/generate-module-manifests.mjs', 'packages/tooling/check-module-manifests.mjs', 'packages/module-contracts/artifact-manifest.mjs', 'packages/module-contracts/validate-artifacts.mjs',
+  'apps/mobile/host-modules.json', 'packages/tooling/host-module-declarations.mjs', 'packages/foundation-module-runtime/src/host-declarations.ts', 'apps/mobile/package.json', 'apps/mobile/yarn.lock', 'apps/mobile/rspack.config.mjs', 'apps/mobile/runtime/module-fallback.js', 'apps/mobile/babel.config.js',
+  'packages/tooling/module-definitions.mjs', 'packages/tooling/module-build-receipt.mjs', 'packages/tooling/build-modules.mjs', 'packages/tooling/federation-shared.mjs',
+  'packages/tooling/runtime-baseline.mjs', 'packages/tooling/generate-module-manifests.mjs', 'packages/tooling/check-module-manifests.mjs', 'packages/module-contracts/artifact-manifest.mjs','packages/module-contracts/platform-artifact-policy.mjs', 'packages/module-contracts/validate-artifacts.mjs',
+  'packages/tooling/federation-build-inputs.mjs',
 ];
 const BUILD_PACKAGES = ['@react-native-community/cli', '@callstack/repack', '@callstack/repack-plugin-reanimated', '@rspack/core', '@babel/core'];
 function same(a,b) {return canonicalJson(a) === canonicalJson(b);}
@@ -66,14 +68,16 @@ export function captureModuleBuildInputs(root,moduleId,platform) {
   root=path.resolve(root);const definition=readModuleDefinitions(root).find(m=>m.moduleId===moduleId);
   if(!definition || !definition.platforms.includes(platform)) throw Error('Unknown or unsupported module');
   const moduleFiles=inventoryBuildTree(definition.directory);
-  const configuration=CONFIGURATION.map(rel=>record(path.join(root,rel),rel));
+  const federationBuild=captureFederationBuildInputs(root);
+  const configuration=[...CONFIGURATION.map(rel=>record(path.join(root,rel),rel)),...federationBuild.files,...federationBuild.locks]
+    .filter((item,index,items)=>items.findIndex(other=>other.path===item.path)===index);
   const installedBuildPackages=Object.fromEntries(BUILD_PACKAGES.map(name=>[name,JSON.parse(fileBytes(path.join(root,'apps/mobile/node_modules',name,'package.json'))).version]));
   // Must read the actual generated/native baseline. Missing codegen is never replaced by a synthetic fingerprint.
   const baseline=describeRuntime(platform,root);
   const {directory:_directory,entryFile:_entryFile,metadata:_metadata,...descriptor}=definition;
   const inputs={moduleId,platform,moduleDirectory:path.relative(root,definition.directory).split(path.sep).join('/'),descriptor,moduleFiles,configuration,installedBuildPackages,
-    runtime:{runtimeId:baseline.runtimeId,engineId:baseline.engineId,bundleFormat:baseline.bundleFormat,runtimeScope:baseline.scope,basePackageFingerprint:baseline.basePackageFingerprint,components:baseline.components,inputsHash:sha256(canonicalJson(baseline.inputs))},
-    invocation:{command:'react-native bundle',platform,dev:false,moduleId,origin:process.env.FOUNDATION_MODULE_ORIGIN || 'http://localhost:9100'}};
+    runtime:{profile:baseline.profile,deviceGate:false,sourceCoverage:baseline.sourceCoverage,runtimeId:baseline.runtimeId,engineId:baseline.engineId,bundleFormat:baseline.bundleFormat,runtimeScope:baseline.scope,basePackageFingerprint:baseline.basePackageFingerprint,components:baseline.components,inputsHash:sha256(canonicalJson(baseline.inputs))},
+    invocation:{hostProfile:'module-acceptance',command:'react-native bundle',platform,dev:false,moduleId,origin:process.env.FOUNDATION_MODULE_ORIGIN || 'http://localhost:9100'}};
   return {inputs,baseline,definition};
 }
 export function invalidateModuleBuildReceipt(root,moduleId,platform) {

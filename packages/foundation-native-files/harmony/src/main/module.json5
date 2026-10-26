@@ -1,0 +1,9 @@
+{
+  "module": {
+    "name": "foundation_native_files",
+    "type": "har",
+    "deviceTypes": [
+      "default"
+    ]
+  }
+}

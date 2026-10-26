@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { generateKeyPairSync, sign, verify, createPublicKey } from 'node:crypto';
-import { canonicalJson } from '../foundation-module-runtime/src/index.ts';
+import { canonicalJson } from "@foundation/module-runtime";
 
 // Diagnostic-only ephemeral signing key. Private key never leaves this process.
 const fixture = {};

@@ -1,0 +1,155 @@
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawnSync as originalSpawnSync, spawn } from "node:child_process";
+import { root } from "./mobile-source-locations.mjs";
+export { spawn };
+/** Native harness compilation edges only. Production files are never rewritten.
+ * Compiler includes resolve canonical library headers without requiring Pods or
+ * copying implementations. Persistence harnesses install the real host config;
+ * unexercised ModuleStorage operations explicitly reject, never fake success. */
+export function spawnSync(program, args, options) {
+  if (args.includes("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")) {
+    const extra = fs.mkdtempSync(
+      path.join(os.tmpdir(), "foundation-session-port-kotlin-"),
+    );
+    try {
+      const next = [...args];
+      const texts = args
+        .filter(
+          (a) => typeof a === "string" && a.endsWith(".kt") && fs.existsSync(a),
+        )
+        .map((file) => fs.readFileSync(file, "utf8"));
+      const services = fs.readFileSync(
+        path.join(
+          root,
+          "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionNativeServices.kt",
+        ),
+        "utf8",
+      );
+      if (
+        texts.some((s) =>
+          s.includes("import org.foundation.session.SessionDebugPolicy"),
+        ) &&
+        !texts.some((s) => s.includes("object SessionDebugPolicy {"))
+      ) {
+        const start = services.indexOf("object SessionDebugPolicy {"),
+          end = services.indexOf("/** Native noBackup-directory", start);
+        if (start < 0 || end < start)
+          throw Error("Actual Session Debug facade boundary missing");
+        const file = path.join(extra, "SessionDebugPolicy.kt");
+        fs.writeFileSync(
+          file,
+          "package org.foundation.session\nimport org.json.JSONObject\n" +
+            services.slice(start, end),
+        );
+        next.push(file);
+      }
+      if (
+        texts.some((s) =>
+          s.includes("import org.foundation.session.SessionTrustedOsBase"),
+        ) &&
+        !texts.some((s) => s.includes("class SessionTrustedOsBase("))
+      ) {
+        const start = services.indexOf("class SessionTrustedOsBase(");
+        if (start < 0)
+          throw Error("Actual Session trusted OS-base facade missing");
+        const file = path.join(extra, "SessionTrustedOsBase.kt");
+        fs.writeFileSync(
+          file,
+          "package org.foundation.session\nimport android.content.Context\n" +
+            services.slice(start),
+        );
+        next.push(file);
+      }
+      if (
+        texts.some(
+          (s) =>
+            s.includes("FoundationSessionHost.configuration()") ||
+            s.includes("FoundationSessionHost.configure("),
+        )
+      ) {
+        const configuration = path.join(
+          root,
+          "packages/foundation-native-session/android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
+        );
+        if (!next.includes(configuration)) next.push(configuration);
+      }
+      return originalSpawnSync(program, next, options);
+    } finally {
+      fs.rmSync(extra, { recursive: true, force: true });
+    }
+  }
+  if (!program.endsWith("xcrun") || !args.includes("clang++"))
+    return originalSpawnSync(program, args, options);
+  const include = fs.mkdtempSync(
+    path.join(os.tmpdir(), "foundation-session-port-headers-"),
+  );
+  try {
+    for (const [name, folder] of [
+      ["FoundationNativeSession", "foundation-native-session"],
+      ["FoundationNativeStorage", "foundation-native-storage"],
+      ["FoundationNativeHttp", "foundation-native-http"],
+      ["FoundationNativeBoot", "foundation-native-boot"],
+    ])
+      fs.symlinkSync(
+        path.join(root, "packages", folder, "ios"),
+        path.join(include, name),
+        "dir",
+      );
+    const next = [
+      ...args,
+      "-I",
+      include,
+      "-I",
+      path.join(root, "packages/foundation-native-session/ios"),
+      "-I",
+      path.join(root, "packages/foundation-native-storage/ios"),
+      "-I",
+      path.join(root, "packages/foundation-native-boot/ios"),
+      "-I",
+      path.join(root, "packages/foundation-native-http/ios"),
+    ];
+    let needsConfig = false;
+    for (const file of args.filter(
+      (a) => typeof a === "string" && a.endsWith(".mm") && fs.existsSync(a),
+    )) {
+      const full = path.resolve(file);
+      if (full.startsWith(root + path.sep)) continue;
+      const source = fs.readFileSync(full, "utf8");
+      if (
+        !source.includes("FoundationSessionRequiredHostConfiguration()") ||
+        source.includes("SessionPortFixtureLoader")
+      )
+        continue;
+      const fixture = String.raw`
+#import "FoundationSessionHostInternal.h"
+@interface SessionPortUnusedModuleStorage:NSObject<FoundationSessionModuleStoragePort>
+@end
+@implementation SessionPortUnusedModuleStorage
+-(id)withExclusiveLock:(id(^)(void))work { @throw [NSException exceptionWithName:@"UnexercisedModuleStoragePort" reason:@"Persistence-only harness must not imply a successful ModuleStorage authority" userInfo:nil]; }
+-(void)validateDebugInventory:(id)registry { @throw [NSException exceptionWithName:@"UnexercisedModuleStoragePort" reason:@"Persistence-only harness does not supply directory inventory" userInfo:nil]; }
+@end
+@interface SessionPortFixtureLoader:NSObject
+@end
+@implementation SessionPortFixtureLoader
++(void)load { if(!FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc]initWithModuleStorage:[SessionPortUnusedModuleStorage new]]))abort(); }
+@end
+`;
+      fs.writeFileSync(full, fixture + source);
+      needsConfig = true;
+    }
+    if (needsConfig && !args.includes("-c"))
+      next.push(
+        "-x",
+        "objective-c++",
+        path.join(
+          root,
+          "packages/foundation-native-session/ios/FoundationSessionHostConfiguration.m",
+        ),
+      );
+    return originalSpawnSync(program, next, options);
+  } finally {
+    fs.rmSync(include, { recursive: true, force: true });
+  }
+}

@@ -1,0 +1,7 @@
+{
+  module: {
+    name: "foundation_native_boot",
+    type: "har",
+    deviceTypes: ["default"],
+  },
+}

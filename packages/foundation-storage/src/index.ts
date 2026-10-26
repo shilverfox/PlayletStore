@@ -1,4 +1,4 @@
-import { canonicalJson } from "../../foundation-module-runtime/src/index.ts";
+import { canonicalJson } from "./canonical.ts";
 export type Scope = {
   appId: string;
   environment: "development" | "staging" | "production";
@@ -200,7 +200,7 @@ export class ScopedStorage<T extends Record<string, Json>> {
       [options.maxEntries, 4096],
       [options.lockTimeoutMs, 60000],
       [options.schema.version, 1000000],
-    ])
+    ] as readonly (readonly [number, number])[])
       if (!Number.isSafeInteger(n) || n < 1 || n > max) fail("invalid-options");
     for (const name of [
       "acquireModuleLock",
@@ -718,7 +718,9 @@ export class ScopedStorage<T extends Record<string, Json>> {
         if (existing.status === "completed")
           return Object.freeze({ ...existing });
         await helper.cleanupUnlocked(state);
-        return Object.freeze({ ...state.cleanupReceipts[input.transactionId] });
+        return Object.freeze({
+          ...state.cleanupReceipts[input.transactionId]!,
+        });
       }
       if (state.pendingCleanup) fail("cleanup-pending");
       if (state.epoch !== input.expectedEpoch) fail("stale-account");
@@ -748,7 +750,7 @@ export class ScopedStorage<T extends Record<string, Json>> {
       state.epoch = nextEpoch;
       await helper.writeAccount(state);
       await helper.cleanupUnlocked(state);
-      return Object.freeze({ ...state.cleanupReceipts[input.transactionId] });
+      return Object.freeze({ ...state.cleanupReceipts[input.transactionId]! });
     });
   }
   private async cleanupUnlocked(state: AccountState) {

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {canonicalJson,validateArtifactDirectory,FOUNDATION_MANIFEST_FILENAME} from '../module-contracts/artifact-manifest.mjs';
+import {canonicalJson,validateArtifactDirectory,FOUNDATION_MANIFEST_FILENAME} from "@foundation/module-contracts";
 import {selectModules,projectRoot,plainPath} from './module-definitions.mjs';
 import {verifyModuleBuildReceipt,withModuleBuildLock} from './module-build-receipt.mjs';
 

@@ -1,38 +1,198 @@
 {
-  app: {
-    products: [
+  "app": {
+    "products": [
       {
-        name: 'default',
-        
-        compatibleSdkVersion: '5.0.0(12)',
-        targetSdkVersion: '6.1.1(24)',
-        compileSdkVersion: '6.1.1(24)',
-        runtimeOS: 'HarmonyOS',
-        buildOption: {
-          nativeCompiler: 'BiSheng'
+        "name": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "targetSdkVersion": "6.1.1(24)",
+        "compileSdkVersion": "6.1.1(24)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "nativeCompiler": "BiSheng"
         }
       },
-    ],
-    buildModeSet: [
       {
-        name: 'debug',
+        "name": "production",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "targetSdkVersion": "6.1.1(24)",
+        "compileSdkVersion": "6.1.1(24)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "nativeCompiler": "BiSheng"
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
       },
       {
-        name: 'release',
-      },
+        "name": "release"
+      }
     ],
-    signingConfigs: [],
+    "signingConfigs": []
   },
-  modules: [
+  "modules": [
     {
-      name: 'entry',
-      srcPath: './entry',
-      targets: [
+      "name": "foundation_native_session",
+      "srcPath": "../../../packages/foundation-native-session/harmony",
+      "targets": [
         {
-          name: 'default',
-          applyToProducts: ['default'],
-        },
-      ],
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
     },
-  ],
+    {
+      "name": "foundation_native_boot",
+      "srcPath": "../../../packages/foundation-native-boot/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_app_store",
+      "srcPath": "../../../packages/foundation-native-app-store/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_permissions",
+      "srcPath": "../../../packages/foundation-native-permissions/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_security",
+      "srcPath": "../../../packages/foundation-native-security/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_lifecycle",
+      "srcPath": "../../../packages/foundation-native-lifecycle/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_app_info",
+      "srcPath": "../../../packages/foundation-native-app-info/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_files",
+      "srcPath": "../../../packages/foundation-native-files/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_http",
+      "srcPath": "../../../packages/foundation-native-http/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_native_image",
+      "srcPath": "../../../packages/foundation-native-image/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundation_connectivity",
+      "srcPath": "../../../packages/foundation-connectivity/harmony",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "production"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        },
+        {
+          "name": "production",
+          "applyToProducts": [
+            "production"
+          ]
+        }
+      ]
+    }
+  ]
 }

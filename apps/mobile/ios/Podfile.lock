@@ -24,6 +24,33 @@ PODS:
     - SwiftyRSA (~> 1.7)
     - Yoga
   - FBLazyVector (0.84.0)
+  - FoundationConnectivity (0.1.0-next.1):
+    - React-Core
+  - FoundationNativeAppInfo (0.1.0-next.0):
+    - React-Core
+  - FoundationNativeAppStore (0.1.0-next.0):
+    - React-Core
+  - FoundationNativeBoot (0.1.0-next.1):
+    - React-Core
+  - FoundationNativeFiles (0.1.0-next.0):
+    - React-Core
+  - FoundationNativeHttp (0.1.0-next.1):
+    - React-Core
+  - FoundationNativeImage (0.1.0-next.2):
+    - FoundationNativeStorage (= 0.1.0-next.1)
+    - React-Core
+  - FoundationNativeLifecycle (0.1.0-next.0):
+    - React-Core
+  - FoundationNativePermissions/HostVariants (0.1.0-next.0):
+    - React-Core
+  - FoundationNativeSecurity (0.1.0-next.3):
+    - React-Core
+  - FoundationNativeSession (0.1.0-next.1):
+    - FoundationNativeBoot (= 0.1.0-next.1)
+    - FoundationNativeHttp (= 0.1.0-next.1)
+    - FoundationNativeStorage (= 0.1.0-next.1)
+    - React-Core
+  - FoundationNativeStorage (0.1.0-next.1)
   - hermes-engine (250829098.0.7):
     - hermes-engine/Pre-built (= 250829098.0.7)
   - hermes-engine/Pre-built (250829098.0.7)
@@ -2217,6 +2244,18 @@ PODS:
 DEPENDENCIES:
   - "callstack-repack (from `../node_modules/@callstack/repack`)"
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
+  - FoundationConnectivity (from `../../../packages/foundation-connectivity`)
+  - FoundationNativeAppInfo (from `../../../packages/foundation-native-app-info`)
+  - FoundationNativeAppStore (from `../../../packages/foundation-native-app-store`)
+  - FoundationNativeBoot (from `../../../packages/foundation-native-boot`)
+  - FoundationNativeFiles (from `../../../packages/foundation-native-files`)
+  - FoundationNativeHttp (from `../../../packages/foundation-native-http`)
+  - FoundationNativeImage (from `../../../packages/foundation-native-image`)
+  - FoundationNativeLifecycle (from `../../../packages/foundation-native-lifecycle`)
+  - FoundationNativePermissions/HostVariants (from `../../../packages/foundation-native-permissions`)
+  - FoundationNativeSecurity (from `../../../packages/foundation-native-security`)
+  - FoundationNativeSession (from `../../../packages/foundation-native-session`)
+  - FoundationNativeStorage (from `../../../packages/foundation-native-storage`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - NitroMmkv (from `../node_modules/react-native-mmkv`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
@@ -2311,6 +2350,30 @@ EXTERNAL SOURCES:
     :path: "../node_modules/@callstack/repack"
   FBLazyVector:
     :path: "../node_modules/react-native/Libraries/FBLazyVector"
+  FoundationConnectivity:
+    :path: "../../../packages/foundation-connectivity"
+  FoundationNativeAppInfo:
+    :path: "../../../packages/foundation-native-app-info"
+  FoundationNativeAppStore:
+    :path: "../../../packages/foundation-native-app-store"
+  FoundationNativeBoot:
+    :path: "../../../packages/foundation-native-boot"
+  FoundationNativeFiles:
+    :path: "../../../packages/foundation-native-files"
+  FoundationNativeHttp:
+    :path: "../../../packages/foundation-native-http"
+  FoundationNativeImage:
+    :path: "../../../packages/foundation-native-image"
+  FoundationNativeLifecycle:
+    :path: "../../../packages/foundation-native-lifecycle"
+  FoundationNativePermissions:
+    :path: "../../../packages/foundation-native-permissions"
+  FoundationNativeSecurity:
+    :path: "../../../packages/foundation-native-security"
+  FoundationNativeSession:
+    :path: "../../../packages/foundation-native-session"
+  FoundationNativeStorage:
+    :path: "../../../packages/foundation-native-storage"
   hermes-engine:
     :podspec: "../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
     :tag: hermes-v250829098.0.8
@@ -2478,6 +2541,18 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   callstack-repack: 19483d17be92985ff04326242f19b4648caa57c0
   FBLazyVector: c12d2108050e27952983d565a232f6f7b1ad5e69
+  FoundationConnectivity: 88886aaf0d9b47d8f0549564c5b4009e3548ff9c
+  FoundationNativeAppInfo: 69480ecc6d104c45c0312fd1671d7788d5b31371
+  FoundationNativeAppStore: 9427f999ae65979dda1950a78ff4d7bbbf36510c
+  FoundationNativeBoot: 80fa5de8a7e9c415f28df620189d0ce9229fd4af
+  FoundationNativeFiles: 23363d4e4f33b93b408456c5d2bfe35697cd2120
+  FoundationNativeHttp: c5501789a9133c49d6924192d6dfb237dc4f0989
+  FoundationNativeImage: f3f93a35d3bc32b0e5b49d8880167c775d081b21
+  FoundationNativeLifecycle: d9c303562f9cebd12e346d3cb86bba11289bdcd1
+  FoundationNativePermissions: f8b9913217d3be7ca71c4a4d575c2f83724c0f8d
+  FoundationNativeSecurity: 76a14dd54b3a04dcf0064acb4085ddf5e07139bc
+  FoundationNativeSession: bf343d89aa8122a0a3c0cf6c02d28d516e113c82
+  FoundationNativeStorage: 87a720a9200bbbd98ac868587b023b9f4bea0c56
   hermes-engine: c514925d2c17a59561073d2f662fd75daecd0275
   JWTDecode: 2eed97c2fa46ccaf3049a787004eedf0be474a87
   MMKVCore: f2dd4c9befea04277a55e84e7812f930537993df
@@ -2563,6 +2638,6 @@ SPEC CHECKSUMS:
   SwiftyRSA: 8c6dd1ea7db1b8dc4fb517a202f88bb1354bc2c6
   Yoga: 772166513f9cd2d61a6251d0dacbbfaa5b537479
 
-PODFILE CHECKSUM: f4a09582543193114144a4ce145c753b215ad4cc
+PODFILE CHECKSUM: 91b2e876f5f83dfea5d4228731917eab51a313cf
 
 COCOAPODS: 1.17.0

@@ -1,3 +1,5 @@
+import type { LaunchTicket, PolicyCancellation, PolicyCancellationAuthority } from "@foundation/release-contracts";
+export type { LaunchTicket, PolicyCancellation, PolicyCancellationAuthority } from "@foundation/release-contracts";
 import {
   validateHealthCommit,
   type HealthCommit,
@@ -15,8 +17,8 @@ import {
   type HealthOutbox,
 } from "./health-outbox.ts";
 export * from "./health-outbox.ts";
-import { canonicalJson } from "../../foundation-module-runtime/src/index.ts";
-import type { SignedArtifact } from "../../foundation-module-runtime/src/index.ts";
+import { canonicalJson } from "@foundation/module-runtime";
+import type { SignedArtifact } from "@foundation/module-runtime";
 import {
   fail,
   object,
@@ -24,27 +26,9 @@ import {
   type ReleaseValidator,
 } from "./validator.ts";
 export * from "./validator.ts";
-export type LaunchTicket = {
-  id: string;
-  releaseId: string;
-  generation: number;
-  revision: number;
-  realmId: string;
-  moduleIds: string[];
-};
-export type PolicyCancellation = {
-  scopeKey: string;
-  releaseId: string;
-  id: string;
-  generation: number;
-  bootId: string;
-  status: "pending" | "acknowledged";
-};
-export type PolicyCancellationAuthority = {
-  scopeKey: string;
-  read(): Promise<PolicyCancellation | null>;
-  ack(proof: PolicyCancellation): Promise<void>;
-};
+
+
+
 export type ComboState = {
   healthOutbox?: HealthOutbox;
   healthCommit?: HealthCommit | null;
@@ -430,7 +414,7 @@ export class ReleaseRuntime {
         ),
       ),
     ]) {
-      const combo = state.records[chosen];
+      const combo = state.records[chosen]!;
       let valid = true;
       try {
         await this.options.validator.verifyCached(combo);

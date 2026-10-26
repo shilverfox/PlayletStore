@@ -2,7 +2,7 @@
 // No HUKS, Harmony kernel flock, SDK or device evidence is claimed.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {stripTypeScriptTypes}=require('node:module');
-const sourcePath=path.join(__dirname,'../harmony/entry/src/main/ets/foundation/FoundationHostServices.ets');
+const sourcePath=path.resolve(__dirname,'../../../packages/foundation-native-app-info/harmony/src/main/ets/FoundationAppInfo.ets');
 function harness(t){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'app-info-lock-')),events=[],live=new Map();
  const clock={elapsed:1000,wall:50000,reads:[],waitElapsed:undefined,waitWall:undefined,waits:0,maxWaits:200,error:undefined};

@@ -2,7 +2,7 @@ import {writeFileSync,mkdirSync,openSync,closeSync,fsyncSync,renameSync,unlinkSy
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createArtifactManifest,FOUNDATION_MANIFEST_FILENAME} from '../module-contracts/artifact-manifest.mjs';
+import {createArtifactManifest,FOUNDATION_MANIFEST_FILENAME} from "@foundation/module-contracts";
 import {selectModules,projectRoot,plainPath} from './module-definitions.mjs';
 import {verifyModuleBuildReceipt,withModuleBuildLock} from './module-build-receipt.mjs';
 

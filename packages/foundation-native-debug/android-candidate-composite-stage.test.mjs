@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -10,7 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import path from "node:path";
-import { spawnSync, spawn } from "node:child_process";
+import { spawnSync, spawn } from "../foundation-native-session/tests/native-port-process.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const enabled = process.env.FOUNDATION_NATIVE_CANDIDATE_STAGE_TESTS === "1";
 const java =
@@ -95,7 +100,7 @@ function prepare() {
       "FoundationSessionCandidateEnrollmentSidecarsV1.kt",
       "FoundationSessionCandidateEnrollmentCodecV1.kt",
       "FoundationSessionCandidateKeyPossessionV1.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
     runner,
   ]);
   execute(java, [
@@ -121,7 +126,7 @@ function prepare() {
       "FoundationSessionCandidateEnrollmentSidecarsV1.kt",
       "FoundationSessionCandidateEnrollmentCodecV1.kt",
       "FoundationSessionCandidateKeyPossessionV1.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
   ]);
 }
 function call(input, killed = false) {
@@ -130,7 +135,7 @@ function call(input, killed = false) {
   writeFileSync(f, JSON.stringify(input));
   const r = spawnSync(
     java,
-    ["-cp", `${classes}:${cp}`, "com.boilerplate.CompositeRunnerKt", f],
+    ["-cp", `${classes}:${cp}`, "org.foundation.session.CompositeRunnerKt", f],
     { cwd: ROOT, encoding: "utf8", timeout: 120000 },
   );
   if (killed) {

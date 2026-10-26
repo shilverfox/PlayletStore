@@ -1,1 +1,68 @@
-{"name":"@foundation/image","version":"0.0.0","private":true,"type":"module","exports":{".":"./src/index.ts","./native":"./src/native.ts","./FoundationImage":"./src/FoundationImage.tsx"}}
+{
+  "name": "@foundation/image",
+  "version": "0.1.0-next.1",
+  "description": "Scoped image loading, native bindings and React component with explicit platform capabilities",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "import": "./dist/native.js",
+      "default": "./dist/native.js"
+    },
+    "./FoundationImage": {
+      "types": "./dist/FoundationImage.d.ts",
+      "import": "./dist/FoundationImage.js",
+      "default": "./dist/FoundationImage.js"
+    },
+    "./identity": {
+      "types": "./dist/identity-cleanup.d.ts",
+      "import": "./dist/identity-cleanup.js",
+      "default": "./dist/identity-cleanup.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/controlled.js",
+    "dist/controlled.d.ts",
+    "dist/identity-cleanup.js",
+    "dist/identity-cleanup.d.ts",
+    "dist/native.js",
+    "dist/native.d.ts",
+    "dist/FoundationImage.js",
+    "dist/FoundationImage.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "peerDependencies": {
+    "react": "19.2.3",
+    "react-native": "0.84.0 || 0.84.1",
+    "@foundation/native-image": "0.1.0-next.2"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "@foundation/native-image": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

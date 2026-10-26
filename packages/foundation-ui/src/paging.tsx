@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { FlatList, View } from "react-native";

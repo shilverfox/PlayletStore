@@ -1,9 +1,9 @@
-import { ModuleScope } from "../../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 import {
   ScopedStorage,
   type Options as ScopedStorageOptions,
   type Json,
-} from "../../foundation-storage/src/index.ts";
+} from "@foundation/scoped-storage";
 import type { SessionSecrets, SessionAuthProvider } from "./restoration.ts";
 export const SESSION_V2_ERRORS = [
   "unsupported",
@@ -325,14 +325,14 @@ export class FencedSessionCoordinator {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private ids = new Set<string>();
   private constructor(
-    privateOptions: FencedSessionOptions,
+    privateOptions: FencedSessionOptions & { timeoutMs: number },
     state: PublicSessionV2,
   ) {
     this.options = privateOptions;
     this.state = state;
     this.scopeValue = this.newScope();
   }
-  private readonly options: FencedSessionOptions;
+  private readonly options: FencedSessionOptions & { timeoutMs: number };
   static async create(options: FencedSessionOptions) {
     if (options.requireDurableIdentity && !options.preCommitIdentity)
       error("unsupported");

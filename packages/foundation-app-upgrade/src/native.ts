@@ -1,4 +1,4 @@
-import { canonical, record } from "../../foundation-config/src/schema.ts";
+import { canonical, record } from "@foundation/config/schema";
 import { catalog, checkCancellation, UpgradeError } from "./schema.ts";
 import type { Catalog } from "./schema.ts";
 import type { OpenAppStore } from "./index.ts";

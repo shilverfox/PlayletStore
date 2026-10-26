@@ -94,7 +94,7 @@ jest.mock('../src/foundation/host-session.ts', () => ({
       i.generation,
     ]),
 }));
-jest.mock('../../../packages/foundation-security/src/index.ts', () => ({
+jest.mock('@foundation/security', () => ({
   createSecureStore: jest.fn(() => ({
     read: jest.fn(async () => null),
     write: jest.fn(async () => {}),
@@ -187,7 +187,7 @@ const {
   NativeDebugError,
 } = require('../../../packages/foundation-native-debug/src/index.ts');
 const { Linking, NativeModules } = require('react-native');
-const security = require('../../../packages/foundation-security/src/index.ts');
+const security = require('@foundation/security');
 const {
   createNativeNetworkTransport,
 } = require('../../../packages/foundation-native-network/src/index.ts');

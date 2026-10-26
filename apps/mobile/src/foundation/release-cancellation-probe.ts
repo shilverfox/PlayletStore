@@ -2,7 +2,7 @@ import type {
   LaunchTicket,
   PolicyCancellation,
   PolicyCancellationAuthority,
-} from '../../../../packages/foundation-release-runtime/src/index.ts';
+} from "@foundation/release-runtime";
 
 export type CancellationProbeMode =
   | 'native-ack'

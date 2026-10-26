@@ -1,5 +1,5 @@
-import { scope } from "../../foundation-config/src/schema.ts";
-import type { Scope } from "../../foundation-config/src/schema.ts";
+import { scope } from "@foundation/config/schema";
+import type { Scope } from "@foundation/config/schema";
 import { checkCancellation, UpgradeError } from "./schema.ts";
 export type UpgradeHttp = (
   request: Readonly<{

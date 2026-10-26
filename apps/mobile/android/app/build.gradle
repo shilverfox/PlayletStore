@@ -80,6 +80,27 @@ if (!(candidateEnabledText in ["true", "false"])) throw new GradleException("Inv
 def candidatePolicyHash = project.hasProperty("foundationCandidateKeySigningPolicyHash") ? project.property("foundationCandidateKeySigningPolicyHash").toString() : ""
 if (candidateEnabledText == "true" ? !(candidatePolicyHash ==~ /[a-f0-9]{64}/) : !candidatePolicyHash.isEmpty()) throw new GradleException("Invalid candidate enrollment build policy")
 
+// production is a separate distribution boundary; legacy release remains an internal diagnostic target.
+def productionRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains("production") }
+def internalHostInput = project.findProperty("foundationInternalHost")?.toString() ?: "false"
+if (!(internalHostInput in ["true", "false"])) throw new GradleException("Invalid internal host build input")
+if (productionRequested && internalHostInput != "false") throw new GradleException("Production cannot enable the internal host")
+def productionEntry = file("../../index.production.js")
+def productionBundleConfig = file("../../rspack.production.mjs")
+if (productionRequested && System.getenv("ENTRY_FILE") && file(System.getenv("ENTRY_FILE")).canonicalFile != productionEntry.canonicalFile) {
+    throw new GradleException("Production entry override is forbidden")
+}
+// A partial signing configuration is an error. Without signing inputs, production stays unsigned.
+def signingInputs = ["FOUNDATION_PRODUCTION_KEYSTORE", "FOUNDATION_PRODUCTION_STORE_PASSWORD", "FOUNDATION_PRODUCTION_KEY_ALIAS", "FOUNDATION_PRODUCTION_KEY_PASSWORD"].collectEntries { name -> [(name): System.getenv(name)] }
+def hasProductionSigning = signingInputs.values().every { it != null && !it.isEmpty() }
+if (signingInputs.values().any { it != null } && !hasProductionSigning) throw new GradleException("Incomplete production signing inputs")
+if (hasProductionSigning) {
+    def store = file(signingInputs.FOUNDATION_PRODUCTION_KEYSTORE)
+    if (!store.isFile() || store.canonicalFile == file("debug.keystore").canonicalFile || signingInputs.FOUNDATION_PRODUCTION_KEY_ALIAS.equalsIgnoreCase("androiddebugkey")) {
+        throw new GradleException("Production requires an external non-debug signing identity")
+    }
+}
+
 android {
     externalNativeBuild {
         cmake { path "src/main/jni/CMakeLists.txt" }
@@ -100,6 +121,14 @@ android {
         versionName "1.0"
     }
     signingConfigs {
+        if (hasProductionSigning) {
+            productionExternal {
+                storeFile file(signingInputs.FOUNDATION_PRODUCTION_KEYSTORE)
+                storePassword signingInputs.FOUNDATION_PRODUCTION_STORE_PASSWORD
+                keyAlias signingInputs.FOUNDATION_PRODUCTION_KEY_ALIAS
+                keyPassword signingInputs.FOUNDATION_PRODUCTION_KEY_PASSWORD
+            }
+        }
         debug {
             storeFile file('debug.keystore')
             storePassword 'android'
@@ -112,20 +141,58 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
+            // Legacy internal acceptance target only. Distribution uses production.
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
+        production {
+            initWith release
+            // Dependency fallback selects library release variants, never the app's internal sources.
+            matchingFallbacks = ["release"]
+            signingConfig = null
+            debuggable false
+            jniDebuggable false
+            buildConfigField "boolean", "FOUNDATION_INTERNAL_HOST", "false"
+            if (hasProductionSigning) signingConfig signingConfigs.productionExternal
+        }
+    }
+    sourceSets {
+        debug {
+            java.srcDir "src/internal/java"
+            res.srcDir "src/internal/res"
+            manifest.srcFile "src/internal/AndroidManifest.xml"
+        }
+        release {
+            java.srcDir "src/internal/java"
+            res.srcDir "src/internal/res"
+            manifest.srcFile "src/internal/AndroidManifest.xml"
+        }
+        // production uses only main + production. It does not include src/internal.
     }
 }
 
 dependencies {
-    implementation("androidx.camera:camera-camera2:1.4.2")
-    implementation("androidx.camera:camera-lifecycle:1.4.2")
-    implementation("androidx.camera:camera-view:1.4.2")
-    implementation("com.google.zxing:core:3.5.3")
+    implementation project(":foundation-connectivity")
+    implementation project(":foundation-native-storage")
+    implementation project(":foundation-native-image")
+    implementation project(":foundation-native-http")
+    implementation project(":foundation-native-files")
+    implementation project(":foundation-native-app-info")
+    implementation project(":foundation-native-lifecycle")
+    implementation project(":foundation-native-security")
+    implementation project(":foundation-native-permissions")
+    implementation project(":foundation-native-app-store")
+    implementation project(":foundation-native-boot")
+    implementation project(":foundation-native-session")
+    debugImplementation("androidx.camera:camera-camera2:1.4.2")
+    releaseImplementation("androidx.camera:camera-camera2:1.4.2")
+    debugImplementation("androidx.camera:camera-lifecycle:1.4.2")
+    releaseImplementation("androidx.camera:camera-lifecycle:1.4.2")
+    debugImplementation("androidx.camera:camera-view:1.4.2")
+    releaseImplementation("androidx.camera:camera-view:1.4.2")
+    debugImplementation("com.google.zxing:core:3.5.3")
+    releaseImplementation("com.google.zxing:core:3.5.3")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
@@ -140,7 +207,33 @@ dependencies {
 // RN's default Gradle source patterns do not track these inputs.
 tasks.matching { it.name.startsWith("createBundle") && it.name.endsWith("JsAndAssets") }.configureEach {
     inputs.files(fileTree("../../src") { include "**/*.json" })
-    inputs.files(fileTree("../../../../packages") {
-        include "**/src/**/*.ts", "**/src/**/*.tsx"
-    })
+    // Track JS source roots, not the packages directory containing native-library outputs.
+    // A broad directory input overlaps Connectivity's Android outputs and fails Gradle 9 validation.
+    file("../../../../packages").listFiles().findAll { new File(it, "src").isDirectory() }.each { capability ->
+        inputs.files(fileTree(new File(capability, "src")) { include "**/*.ts", "**/*.tsx" })
+    }
+}
+
+// BundleHermesCTask.entryFile is the RN plugin's actual RegularFileProperty.
+// Every production bundle has this explicit entry and production mode; no legacy-entry fallback.
+// Register the final per-variant configuration after RN's task registration defaults.
+afterEvaluate {
+tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+    if (name == "createBundleProductionJsAndAssets") {
+        entryFile.set(productionEntry)
+        bundleConfig.set(productionBundleConfig)
+        devEnabled.set(false)
+        doFirst {
+            if (!productionEntry.isFile() || entryFile.get().asFile.canonicalFile != productionEntry.canonicalFile) throw new GradleException("Missing or unexpected production JS entry")
+            if (!productionBundleConfig.isFile() || bundleConfig.get().asFile.canonicalFile != productionBundleConfig.canonicalFile) throw new GradleException("Production bundle configuration override rejected")
+            if (devEnabled.get()) throw new GradleException("Production JS cannot enable dev mode")
+        }
+    }
+}
+}
+tasks.matching { it.name == "preProductionBuild" }.configureEach {
+    doFirst {
+        if (internalHostInput != "false" || android.buildTypes.production.debuggable || android.buildTypes.production.jniDebuggable) throw new GradleException("Production debug configuration rejected")
+        if (!productionEntry.isFile()) throw new GradleException("Production JS entry must exist")
+    }
 }

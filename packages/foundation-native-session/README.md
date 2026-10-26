@@ -1,0 +1,17 @@
+# @foundation/native-session
+
+Native persistent Session implementation for Android, iOS and HarmonyOS. This native-only package has no JavaScript root entry. Use `@foundation/session` for typed JavaScript coordinators.
+
+Version: `0.1.0-next.1`. Exact native dependency coordinates: NativeBoot `0.1.0-next.1`, NativeStorage `0.1.0-next.1`, NativeHTTP `0.1.0-next.1`, NativeSecurity `0.1.0-next.3`. Harmony HAR separately requires NativeBoot and RNOH; no NativeStorage HAR is implied.
+
+RN module `FoundationSession` implements protocol 2 `getCapabilities`, `attach`, `execute`, and `inspect`. The library owns the sealed ledger, fenced mutations, recovery, operation receipts and restricted native services. Android/iOS retain existing installation markers, keys, AAD and persistent formats. Harmony uses its own HUKS-sealed journal and protected sequence/hash floor.
+
+Configure the trusted native host before Boot and RN startup:
+
+- Android: `FoundationSessionHost.configure(SessionHostConfiguration(...))`, then Boot preflight `FoundationSessionHost.preBootCheck(context)`. Supply a real `SessionModuleStoragePort`; register `FoundationSessionPackage` once.
+- iOS: `FoundationSessionConfigureHost` with a real `FoundationSessionModuleStoragePort`. Link `FoundationNativeSession`; do not compile a second host copy of Session.mm. Native HTTP uses `FoundationSessionNativeServices.h`.
+- Harmony: await `BootCoordinator.begin(context)`, stop on recovery, then `SessionService.initialize(context, 'production')`. Register the ETS/C++ packages once and inject native-only Session access into HTTP/Image/Debug.
+
+Do not expose the private Store, inject success-only cleanup, generate installation identities in adapters, clear old data, or bypass a failed native capability check. Business authentication, endpoints and signing policy come from the consuming application. Candidate/schema3 business readiness is not advertised where unsupported.
+
+Published files are explicit in package.json. Test harnesses, diagnostic probes, patch candidates, build trees and dependencies are excluded. This implementation round includes compilation, with tests and device/upgrade acceptance intentionally deferred by user instruction. Full integration guidance lives in the source repository at `docs/foundation-v2/native-session-integration.md`.

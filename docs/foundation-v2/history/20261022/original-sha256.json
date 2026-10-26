@@ -1,0 +1,11 @@
+{
+  "README.md": "f70dd03979666ecbad218ccfb06ccef97f510a79a3b66f63d0a8465d4ae7b93c",
+  "architecture.md": "d01153633dfe29428b5e3355b063a6a45bc80009df743da3b2331259fe98fee8",
+  "migration-plan.md": "49b2acc6ba588ff36df871bb0ab621e1f8ff84ca41c2e2567e66c62d0c35e00b",
+  "adr/0001-versioned-package-delivery.md": "25598501e22ffc86a034028b6b9f9134ef16146a749c7b169c0b915613ad6a60",
+  "adr/0002-shared-cpp-core.md": "6510256edde6da07d9c133895f8e0a784f3d791f9404668611367daa5fb1cdcc",
+  "adr/0003-unified-module-format.md": "356cf657ee26667fb33122ed0eac40c649a098ce6634433a1cdbd853a2654223",
+  "adr/0004-capability-tiers.md": "1ad00e17dfc40428cd709a59657593fdcaf5f29aeef6221405e2ee56d8ea57b2",
+  "adr/0005-rn-version-policy.md": "7b5d401710cf49abecf5bce0788a897ff7557fde38dc93526b04c9a3763c35eb",
+  "adr/0006-build-cache-and-evidence.md": "c3caab133fd65af894600172ac3b04d1e1a03b4a81a149ce256ce8c913954993"
+}

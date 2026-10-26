@@ -2,9 +2,9 @@ import type {
   HealthCommit,
   HealthCommitAuthority,
   LaunchTicket,
-} from '../../../../packages/foundation-release-runtime/src/index.ts';
+} from "@foundation/release-runtime";
 
-import { validateHealthCommit } from '../../../../packages/foundation-release-runtime/src/health-commit.ts';
+import { validateHealthCommit } from "@foundation/release-contracts";
 
 export type HealthProbeMode = 'native-ack' | 'native-first' | 'shared-marker';
 export const healthProbeModes: readonly HealthProbeMode[] = [

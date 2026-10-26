@@ -1,0 +1,34 @@
+{
+  "name": "@foundation/module-contracts",
+  "version": "0.1.0-next.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Versioned module artifacts, build-input compatibility and platform policy contracts",
+  "main": "./artifact-manifest.mjs",
+  "types": "./artifact-manifest.d.mts",
+  "exports": {
+    ".": {
+      "types": "./artifact-manifest.d.mts",
+      "import": "./artifact-manifest.mjs"
+    },
+    "./platform-policy": {
+      "types": "./platform-artifact-policy.d.mts",
+      "import": "./platform-artifact-policy.mjs"
+    }
+  },
+  "files": [
+    "artifact-manifest.mjs",
+    "artifact-manifest.d.mts",
+    "platform-artifact-policy.mjs",
+    "platform-artifact-policy.d.mts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

@@ -12,8 +12,8 @@ import {
 } from "node:crypto";
 import { createReleaseService } from "../../services/release-api/service.mjs";
 import { createConfigService } from "../../services/config-api/service.mjs";
-import { validateHostAcceptance } from "../foundation-module-runtime/src/host-acceptance.ts";
-import { declaration as validateConfigurationDeclaration } from "../foundation-config/src/schema.ts";
+import { validateHostAcceptance } from "@foundation/module-runtime/host-acceptance";
+import { declaration as validateConfigurationDeclaration } from "@foundation/config/schema";
 import { readHostModuleDeclarations } from "./host-module-declarations.mjs";
 import { readHostAcceptanceSnapshot } from "./host-acceptance.mjs";
 import { compileHostAcceptance } from "./compile-host-acceptance.mjs";
@@ -22,7 +22,7 @@ import {
   canonicalJson,
   validateArtifactManifest,
   assertHostCompatibility,
-} from "../module-contracts/artifact-manifest.mjs";
+} from "@foundation/module-contracts";
 import {
   bytes,
   plain,
@@ -52,7 +52,10 @@ const MANAGER_SOURCES = [
   "packages/foundation-module-runtime/src/host-declarations.ts",
   "packages/foundation-module-runtime/src/host-acceptance.ts",
   "packages/foundation-config/src/schema.ts",
+  "packages/foundation-config/package.json",
+  "packages/foundation-config/dist/schema.js",
   "packages/module-contracts/artifact-manifest.mjs",
+  "packages/module-contracts/platform-artifact-policy.mjs",
   "packages/module-contracts/validate-artifacts.mjs",
   "services/config-api/service.mjs",
   "services/release-api/service.mjs",

@@ -1,5 +1,5 @@
-import type { HostCompatibility } from "../../../../../../../packages/foundation-module-runtime/src/index.ts";
-import type { Scope } from "../../../../../../../packages/foundation-release-runtime/src/validator.ts";
+import type { HostCompatibility } from "@foundation/module-runtime";
+import type { Scope } from "@foundation/release-runtime/validator";
 export type HarmonyReleasePolicy = Readonly<{
   schemaVersion: 1;
   enabled: boolean;

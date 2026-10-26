@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {stripTypeScriptTypes}=require('node:module');
-let source=fs.readFileSync(path.join(__dirname,'../main/ets/foundation/HuksStateSeal.ets'),'utf8').replace(/^import .*;\n/gm,'');
+let source=fs.readFileSync(path.resolve(__dirname,'../../../../../../packages/foundation-native-security/harmony/src/main/ets/HuksStateSeal.ets'),'utf8').replace(/^import .*;\n/gm,'');
 source=stripTypeScriptTypes(source).replace(/^export /gm,'');
 const keys=new Map(),sessions=new Map();let generated=0,largest=0,failUpdate=false,aborted=0,lookupError=undefined;
 const huks={HuksTag:{},HuksKeyAlg:{},HuksKeySize:{},HuksKeyPurpose:{},HuksKeyDigest:{},HuksKeyStorageType:{},
@@ -11,7 +11,7 @@ const huks={HuksTag:{},HuksKeyAlg:{},HuksKeySize:{},HuksKeyPurpose:{},HuksKeyDig
  async abortSession(){aborted++}};
 const util={TextEncoder:class{encodeInto(s){return new TextEncoder().encode(s)}},Base64Helper:class{encodeToStringSync(b){return Buffer.from(b).toString('base64')}decodeSync(s){return new Uint8Array(Buffer.from(s,'base64'))}}};
 class FoundationError extends Error{constructor(code,message){super(message);this.code=code}}
-const C=new Function('huks','util','FoundationError',source+';return HuksStateSeal;')(huks,util,FoundationError);
+const C=new Function('huks','util','FoundationError','const defaultSecurityErrorFactory=(code,message)=>new FoundationError(code,message);\n'+source+';return HuksStateSeal;')(huks,util,FoundationError);
 (async()=>{
  const api=new C('com.playlet.foundation.harmony'),scope='a'.repeat(64),other='b'.repeat(64);
  assert.equal(await api.verifySeal(scope,'x','A'.repeat(43)+'='),false);assert.equal(generated,0);

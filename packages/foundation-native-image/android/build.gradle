@@ -1,0 +1,18 @@
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+
+def hostOrDefault = { key, fallback -> rootProject.ext.has(key) ? rootProject.ext.get(key) : fallback }
+android {
+    namespace "org.foundation.image"
+    compileSdk hostOrDefault("compileSdkVersion", 35)
+    defaultConfig {
+        minSdk hostOrDefault("minSdkVersion", 24)
+        consumerProguardFiles "consumer-rules.pro"
+    }
+}
+dependencies {
+    implementation project(":foundation-native-storage")
+    implementation "com.facebook.react:react-android"
+    implementation "com.squareup.okhttp3:okhttp:4.9.2"
+    implementation "androidx.appcompat:appcompat:1.7.0"
+}

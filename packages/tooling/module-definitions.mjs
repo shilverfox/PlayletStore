@@ -1,7 +1,7 @@
 import {lstatSync, readdirSync, readFileSync, realpathSync, openSync, fstatSync, closeSync, constants} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateArtifactPath, validateModuleMetadata} from '../module-contracts/artifact-manifest.mjs';
+import {validateArtifactPath, validateModuleMetadata} from "@foundation/module-contracts";
 
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const MODULE_DEFINITION = 'foundation-module.json';

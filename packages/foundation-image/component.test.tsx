@@ -3,7 +3,7 @@ import { act, create } from "react-test-renderer";
 import type { ReactTestRenderer } from "react-test-renderer";
 import { FoundationImage } from "./src/FoundationImage.tsx";
 import { ScopedImageLoader } from "./src/controlled.ts";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 
 jest.mock("react-native", () => ({
   Image: "PublicImage",

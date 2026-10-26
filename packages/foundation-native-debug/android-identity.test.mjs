@@ -1,3 +1,4 @@
+import { androidNativeCompileSources } from "../tooling/tests/android-native-sources.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -12,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 import { createHash } from "node:crypto";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -63,7 +64,10 @@ function prepare() {
   const runner = path.join(work, "Runner.kt");
   writeFileSync(
     runner,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
+import com.boilerplate.FoundationDebugIdentityFilePolicy
+import com.boilerplate.FoundationDebugIdentityCleanup
+import org.foundation.http.*
 import org.json.JSONObject
 import java.io.File
 import java.nio.channels.FileChannel
@@ -147,7 +151,7 @@ fun main(args:Array<String>){
       "FoundationDebugIdentityFilePolicy.kt",
       "FoundationDebugIdentityCleanup.kt",
       "FoundationOwnedTaskSnapshot.kt",
-    ].map((file) => path.join(native, file)),
+    ].flatMap((file) => androidNativeCompileSources(native, file)),
     runner,
   ]);
 }
@@ -158,7 +162,7 @@ function run(input) {
   return JSON.parse(
     exec(
       java,
-      ["-cp", `${classes}:${classpath}`, "com.boilerplate.RunnerKt", f],
+      ["-cp", `${classes}:${classpath}`, "org.foundation.session.RunnerKt", f],
       10000,
     ),
   );

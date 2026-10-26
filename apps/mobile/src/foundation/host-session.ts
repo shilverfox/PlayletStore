@@ -1,26 +1,31 @@
+import { networkSessionIdentityKey as hostSessionIdentityKey } from '@foundation/native-network';
+import type {
+  NetworkSessionIdentity,
+  FencedSessionNetworkProvider,
+} from '@foundation/native-network';
 import type {
   ImageIdentityBinding,
   ImageSessionIdentity,
-} from '../../../../packages/foundation-image/src/identity-cleanup.ts';
+} from '@foundation/image/identity';
 import type {
   AuthProvider,
   AuthSnapshot,
   NetworkClient,
-} from '../../../../packages/foundation-network/src/index.ts';
+} from '@foundation/network';
 import type {
   NativeSessionV2,
   PublicSessionV2,
   SessionFence,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
 import type {
   SessionAuthProvider,
   SessionSecrets,
-} from '../../../../packages/foundation-session/src/restoration.ts';
+} from '@foundation/session/restoration';
 import type {
   Json,
   Options,
   Scope,
-} from '../../../../packages/foundation-storage/src/index.ts';
+} from '@foundation/scoped-storage';
 
 import { QueryClient } from '@tanstack/react-query';
 
@@ -28,54 +33,19 @@ import {
   createImageIdentityCleanup,
   validateImageCleanupReceipt,
   validateImageIdentity,
-} from '../../../../packages/foundation-image/src/identity-cleanup.ts';
+} from '@foundation/image/identity';
 import {
   FencedSessionCoordinator,
   SessionV2Error,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
-import { createNativeIdentityImageCleanup } from '../../../../packages/foundation-session/src/image-cleanup.ts';
-import { createTransactionalStorageCleanup } from '../../../../packages/foundation-session/src/storage-cleanup.ts';
-import { ScopedStorage } from '../../../../packages/foundation-storage/src/index.ts';
+} from '@foundation/session/fenced-v2';
+import { createNativeIdentityImageCleanup } from '@foundation/session/image-cleanup';
+import { createTransactionalStorageCleanup } from '@foundation/session/storage-cleanup';
+import { ScopedStorage } from '@foundation/scoped-storage';
 
-/** Durable identity excludes boot/realm/revision: a cold realm must retire the old target. */
-export type HostSessionIdentity = Readonly<{
-  accountId: null | string;
-  appId: string;
-  environment: Scope['environment'];
-  generation: number;
-  installation: string;
-}>;
-export function hostSessionIdentityKey(identity: HostSessionIdentity): string {
-  return JSON.stringify([
-    identity.installation,
-    identity.appId,
-    identity.environment,
-    identity.accountId,
-    identity.generation,
-  ]);
-}
-
-/** This is a required native adapter contract, NOT implemented by cancelScope v1.
- * A provider must enforce the exact native session fence before starting authorized
- * IO and retire old durable owners across reload. Returning a client with JS-only
- * bearer headers does not satisfy this capability. */
-export type HostSessionNetworkProvider = {
-  readonly capabilities: {
-    durableIdentityRetirement: 1;
-    nativeRequestFence: 1;
-  };
-  create(input: {
-    auth: AuthProvider;
-    captureFence(): SessionFence;
-    fence: SessionFence;
-    identity: HostSessionIdentity;
-    signal: AbortSignal;
-  }): Promise<{ client: NetworkClient; dispose(): Promise<void> }>;
-  retireIdentity(
-    identity: HostSessionIdentity,
-    signal: AbortSignal,
-  ): Promise<void>;
-};
+/** Compatibility aliases: shared public metadata has one serialization contract. */
+export type HostSessionIdentity = NetworkSessionIdentity;
+export type HostSessionNetworkProvider = FencedSessionNetworkProvider;
+export { hostSessionIdentityKey };
 /** closeIdentity must resolve the persisted exact identity's namespace and await
  * cleanup/reload. A current DebugController.close alone cannot prove cold cleanup. */
 export type HostSessionDebugProvider = {

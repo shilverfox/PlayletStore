@@ -1,4 +1,4 @@
-import type { UpgradeController } from '../../../../packages/foundation-app-upgrade/src/index.ts';
+import type { UpgradeController } from '@foundation/app-upgrade';
 
 /** Once business has entered a realm, a compatibility withdrawal requires a fresh realm. */
 export function createUpgradeAdmission(client: UpgradeController) {

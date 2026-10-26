@@ -1,0 +1,79 @@
+{
+  "name": "@foundation/native-http",
+  "version": "0.1.0-next.1",
+  "description": "Independent native HTTP, file transfers and trusted Session fence integration",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "ANDROID.md",
+    "IOS.md",
+    "FoundationNativeHttp.podspec",
+    "react-native.config.cjs",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt",
+    "android/src/main/java/org/foundation/http/FoundationNetworkModule.kt",
+    "android/src/main/java/org/foundation/http/FoundationNetworkPackage.kt",
+    "android/src/main/java/org/foundation/http/FoundationOwnedTaskSnapshot.kt",
+    "android/src/main/java/org/foundation/http/HttpHostConfiguration.kt",
+    "android/src/main/java/org/foundation/http/NativeHttpSessionService.kt",
+    "ios/FoundationNetwork.h",
+    "ios/FoundationNetwork.mm",
+    "ios/FoundationNetworkFenceGuard.h",
+    "ios/FoundationNetworkHostConfiguration.h",
+    "ios/FoundationNetworkHostConfiguration.mm",
+    "ios/FoundationNetworkOwnerSnapshot.h",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/THIRD_PARTY_NOTICES.txt",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/include/FoundationHttpPackage.h",
+    "harmony/src/main/module.json5",
+    "harmony/src/main/ets/FoundationHttpError.ets",
+    "harmony/src/main/ets/FoundationHttpPackage.ets",
+    "harmony/src/main/ets/FoundationHttpPolicy.ets",
+    "harmony/src/main/ets/FoundationNetwork.ets",
+    "harmony/src/main/ets/TransferFilesAccess.ets",
+    "harmony/src/main/ets/TransferPolicy.ets",
+    "harmony/src/main/ets/TransportUrlPolicy.ets",
+    "harmony/src/main/ets/UploadSnapshot.ets",
+    "harmony/src/main/cpp/CMakeLists.txt",
+    "harmony/src/main/cpp/Upload.cpp",
+    "harmony/src/main/cpp/types/libfoundation_upload/index.d.ts",
+    "harmony/src/main/cpp/types/libfoundation_upload/oh-package.json5",
+    "vendor/archives/curl-8.22.0.tar.xz",
+    "vendor/archives/mbedtls-3.6.7-sha256sum.txt",
+    "vendor/archives/mbedtls-3.6.7.tar.bz2",
+    "vendor/cacert.pem",
+    "vendor/licenses/Mozilla-MPL-2.0.txt",
+    "vendor/licenses/curl-COPYING",
+    "vendor/licenses/mbedtls-LICENSE",
+    "vendor/sources.json",
+    "harmony/src/main/ets/NativeSessionAccess.ets"
+  ],
+  "dependencies": {
+    "@foundation/native-storage": "0.1.0-next.1"
+  },
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

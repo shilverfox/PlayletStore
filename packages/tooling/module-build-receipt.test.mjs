@@ -1,3 +1,4 @@
+import {copyExpandedRuntimeInputs} from './runtime-fixture-inputs.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -7,6 +8,11 @@ import {spawn,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createModule} from './create-module.mjs';
 import {moduleBuildReceiptPath,verifyModuleBuildReceipt,captureModuleBuildInputs} from './module-build-receipt.mjs';
+import {describeRuntime} from './runtime-baseline.mjs';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {ModuleInstaller,canonicalJson,moduleNamespace} from '../foundation-module-runtime/src/index.ts';
+import {NodeModuleStorage,nodeManifestValidator,nodeSignatureVerifier} from '../foundation-module-runtime/src/node.ts';
+import {createPortableManifestValidator} from '../foundation-module-runtime/src/portable-validator.ts';
 const source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const tools=['host-acceptance','compile-host-acceptance','host-module-declarations','module-definitions','module-build-receipt','build-modules','generate-module-manifests','check-module-manifests','runtime-baseline'];
 const contracts=['artifact-manifest','validate-artifacts'];
@@ -52,9 +58,10 @@ if(mode==='config-change')fs.appendFileSync(p.join(root,'apps/mobile/babel.confi
 if(mode==='missing-output')fs.unlinkSync(p.join(out,id+'.container.bundle'));
 }
 `);
+  copyExpandedRuntimeInputs(root,source);
   return root;
 }
-function run(root,tool,extra=[]) {return spawnSync(process.execPath,[path.join(root,'packages/tooling',tool+'.mjs'),'--module','receipt_probe','--platform','android',...extra],{encoding:'utf8'});}
+function run(root,tool,extra=[],platform='android') {return spawnSync(process.execPath,[path.join(root,'packages/tooling',tool+'.mjs'),'--module','receipt_probe','--platform',platform,...extra],{encoding:'utf8'});}
 function success(root,tool) {const r=run(root,tool);assert.equal(r.status,0,r.stderr+'\n'+r.stdout);return r;}
 function output(root) {return path.join(root,'artifacts/modules/android/receipt_probe');}
 function receipt(root) {return moduleBuildReceiptPath(root,'receipt_probe','android');}
@@ -97,6 +104,54 @@ test('runtime source and actual bundler/config inputs cannot be relabelled onto 
   const root=fixture(t);success(root,'build-modules');success(root,'generate-module-manifests');fs.appendFileSync(path.join(root,rel),'\n// drift');
   assert.notEqual(run(root,'generate-module-manifests').status,0,rel);assert.notEqual(run(root,'check-module-manifests').status,0,rel);
  }
+});
+test('changed Federation sharing policy or runtime plugin rejects the persisted old receipt without rewriting it',t=>{
+ const root=fixture(t);success(root,'build-modules');success(root,'generate-module-manifests');
+ const oldReceipt=fs.readFileSync(receipt(root));
+ for(const relative of ['packages/tooling/federation-shared.mjs','apps/mobile/runtime/module-fallback.js',
+  ...['index.mjs','shared.mjs','config.mjs','runtime-plugin.cjs','package.json'].map(file=>'packages/foundation-federation-build/'+file),
+  'package-lock.json','apps/mobile/yarn.lock']) {
+  const file=path.join(root,relative),original=fs.readFileSync(file);
+  const key=relative.startsWith('packages/foundation-federation-build/')?relative.replace('packages/foundation-federation-build/','node_modules/@foundation/federation-build/'):relative;
+  assert.ok(captureModuleBuildInputs(root,'receipt_probe','android').inputs.configuration.some(item=>item.path===key));
+  fs.appendFileSync(file,relative.endsWith('.json')||relative.endsWith('.lock')?'\n':'\n// changed consumed sharing/runtime policy after compilation\n');
+  assert.throws(()=>verifyModuleBuildReceipt(root,'receipt_probe','android'),/receipt does not match/);
+  for(const tool of ['generate-module-manifests','check-module-manifests']) {
+   const result=run(root,tool);assert.notEqual(result.status,0);assert.match(result.stderr,/receipt does not match/);
+   assert.deepEqual(fs.readFileSync(receipt(root)),oldReceipt);
+  }
+  fs.writeFileSync(file,original);assert.deepEqual(fs.readFileSync(receipt(root)),oldReceipt);
+  verifyModuleBuildReceipt(root,'receipt_probe','android');
+ }
+ const optional=path.join(root,'apps/mobile/package-lock.json'),priorOptional=fs.existsSync(optional)?fs.readFileSync(optional):undefined;
+ if(priorOptional)fs.unlinkSync(optional);else fs.writeFileSync(optional,'{"lockfileVersion":3}\n');
+ assert.throws(()=>verifyModuleBuildReceipt(root,'receipt_probe','android'),/receipt does not match/);
+ assert.deepEqual(fs.readFileSync(receipt(root)),oldReceipt);
+ if(priorOptional)fs.writeFileSync(optional,priorOptional);else fs.unlinkSync(optional);
+ verifyModuleBuildReceipt(root,'receipt_probe','android');
+});
+test('changed sharing contract refuses an old correctly signed module before download in Node and portable admission',async t=>{
+ const root=fixture(t);success(root,'build-modules');success(root,'generate-module-manifests');
+ const manifest=JSON.parse(fs.readFileSync(path.join(output(root),'foundation-manifest.json')));
+ const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const signature={algorithm:'ecdsa-p256-sha256',keyId:'sharing-test',value:sign('sha256',Buffer.from(canonicalJson(manifest)),privateKey).toString('base64')};
+ const verifier=nodeSignatureVerifier({'sharing-test':publicKey.export({type:'spki',format:'pem'}).toString()});
+ assert.equal(await verifier.verify({payload:canonicalJson(manifest),signature}),true,'old manifest remains genuinely signed');
+ const host=()=>({...describeRuntime('android',root),runtimeScope:'build-inputs',sdkVersion:'1.0.0',sdkCapabilities:[]});
+ const portable=createPortableManifestValidator(async text=>createHash('sha256').update(text).digest('hex'));
+ nodeManifestValidator(manifest,host());await portable(manifest,host());
+ const policy=path.join(root,'packages/foundation-federation-build/shared.mjs'),original=fs.readFileSync(policy,'utf8');
+ assert.ok(original.includes('strictVersion: true'));
+ fs.writeFileSync(policy,original.replace('strictVersion: true','strictVersion: false'));
+ const changedHost=host();assert.notEqual(changedHost.runtimeId,manifest.runtimeId);assert.notEqual(changedHost.basePackageFingerprint,manifest.basePackageFingerprint);
+ for(const [name,validate] of [['node',nodeManifestValidator],['portable',portable]]) {
+  const storage=new NodeModuleStorage(path.join(root,'early-admission-'+name));let downloads=0,signatureCalls=0,activationContinuation=0;
+  const installer=new ModuleInstaller({storage,host:changedHost,validate,verifier:{verify:async request=>{signatureCalls++;return verifier.verify(request);}},downloader:{download:async()=>{downloads++;throw Error('unexpected download');}}});
+  const namespace=moduleNamespace(manifest.moduleId),before=await storage.readPointer(namespace);
+  await assert.rejects(installer.install({manifest,signature},'https://example.invalid/',{signal:new AbortController().signal}).then(()=>{activationContinuation++;}),/Host runtimeId mismatch/);
+  assert.equal(downloads,0);assert.equal(signatureCalls,0);assert.equal(activationContinuation,0);assert.deepEqual(await storage.readPointer(namespace),before);
+ }
+ fs.writeFileSync(policy,original);
 });
 test('changed, missing or extra output bytes and mutated receipt reject',t=>{
  for(const change of ['changed','missing','extra','receipt']) {
@@ -202,5 +257,54 @@ test('compiled acceptance config/entry/policy/reader/resolver and consumer bytes
  for(const rel of ['apps/mobile/module-host-acceptance.json','apps/mobile/index.module-acceptance.js','packages/tooling/host-acceptance.mjs','packages/tooling/compile-host-acceptance.mjs','packages/foundation-module-runtime/src/host-acceptance.ts','apps/mobile/src/foundation/host-acceptance.ts','apps/mobile/src/foundation/ModuleAcceptanceRoot.tsx','apps/mobile/src/foundation/BootHost.tsx','apps/mobile/src/foundation/ReleaseHost.tsx','apps/mobile/src/foundation/host-control-services.ts','apps/mobile/src/foundation/host-configuration.ts','apps/mobile/src/foundation/HostContext.tsx']) {
   const file=path.join(root,rel),before=fs.readFileSync(file);fs.appendFileSync(file,rel.endsWith('.json')?'\n':'\n// input drift\n');
   assert.notEqual(run(root,'generate-module-manifests').status,0,rel);assert.notEqual(run(root,'check-module-manifests').status,0,rel);fs.writeFileSync(file,before);success(root,'check-module-manifests');
+ }
+});
+
+// Actual child process and persisted receipt, not a hand-written hash comparison.
+test('compiled Config and Upgrade package bytes invalidate persisted receipts without relabelling outputs',t=>{
+ const root=fixture(t);success(root,'build-modules');success(root,'generate-module-manifests');
+ const prior=fs.readFileSync(receipt(root));
+ for(const rel of ['packages/foundation-config/package.json','packages/foundation-config/dist/schema.js','packages/foundation-config/dist/native-storage.js','packages/foundation-app-upgrade/package.json','packages/foundation-app-upgrade/dist/index.js','packages/foundation-app-upgrade/dist/native.js','packages/foundation-session/package.json','packages/foundation-session/dist/index.js','packages/foundation-session/dist/restoration.js','packages/foundation-session/dist/fenced-v2.js','packages/foundation-session/dist/storage-cleanup.js','packages/foundation-session/dist/image-cleanup.js','packages/foundation-storage/package.json','packages/foundation-storage/dist/index.js','packages/foundation-storage/dist/canonical.js','packages/foundation-boot/package.json','packages/foundation-boot/dist/index.js','packages/foundation-release-contracts/package.json','packages/foundation-release-contracts/dist/index.js','packages/foundation-release-contracts/dist/validation.js']) {
+  const file=path.join(root,rel),before=fs.readFileSync(file);
+  fs.appendFileSync(file,rel.endsWith('.json')?'\n':'\n// actual compiled policy package input changed\n');
+  assert.throws(()=>verifyModuleBuildReceipt(root,'receipt_probe','android'),/receipt does not match/,rel);
+  assert.notEqual(run(root,'generate-module-manifests').status,0,rel);
+  assert.deepEqual(fs.readFileSync(receipt(root)),prior,'old receipt remains unchanged: '+rel);
+  fs.writeFileSync(file,before);success(root,'check-module-manifests');
+ }
+});
+
+test('runtime wrapper extraction, iOS shared identity and Android variant adapters invalidate persisted receipts',t=>{
+ const root=fixture(t);
+ for(const [platform,relative] of [
+  ['android','apps/mobile/src/foundation/BootHostRuntime.tsx'],
+  ['android','apps/mobile/src/foundation/host-session-identity.ts'],
+  ['android','apps/mobile/android/app/src/internal/java/com/boilerplate/FoundationInternalDebugAdapter.kt'],
+  ['android','apps/mobile/android/app/src/production/java/com/boilerplate/FoundationInternalDebugAdapter.kt'],
+  ['ios','apps/mobile/ios/Boilerplate/FoundationDebugIdentityMethods.inc'],
+  ['android', 'packages/foundation-native-boot/android/src/main/java/org/foundation/boot/BootHostConfiguration.kt'],
+  ['android', 'packages/foundation-native-boot/android/src/main/java/org/foundation/boot/FoundationBootLedger.kt'],
+  ['android', 'packages/foundation-native-boot/android/src/main/java/org/foundation/boot/FoundationBootPackage.kt'],
+  ['android', 'packages/foundation-native-boot/android/build.gradle'],
+  ['android', 'packages/foundation-native-boot/package.json'],
+  ['android', 'apps/mobile/android/app/src/main/java/com/boilerplate/MainApplication.kt'],
+  ['ios', 'packages/foundation-native-boot/ios/FoundationBoot.mm'],
+  ['ios', 'packages/foundation-native-boot/ios/FoundationBootConfiguration.h'],
+  ['ios', 'packages/foundation-native-boot/FoundationNativeBoot.podspec'],
+  ['ios', 'packages/foundation-native-boot/package.json'],
+  ['ios', 'apps/mobile/ios/Boilerplate/FoundationBootHostAdapter.m'],
+ ]) {
+  let result=run(root,'build-modules',[],platform);assert.equal(result.status,0,result.stderr);
+  const previous=verifyModuleBuildReceipt(root,'receipt_probe',platform).receipt;
+  fs.appendFileSync(path.join(root,relative),'\n// changed implementation after receipt publication\n');
+  assert.throws(()=>verifyModuleBuildReceipt(root,'receipt_probe',platform),/receipt does not match/);
+  const nextInputs=captureModuleBuildInputs(root,'receipt_probe',platform);
+  assert.notEqual(nextInputs.baseline.runtimeId,previous.inputs.runtime.runtimeId);
+  result=run(root,'build-modules',[],platform);assert.equal(result.status,0,result.stderr);
+  const next=verifyModuleBuildReceipt(root,'receipt_probe',platform).receipt;
+  assert.notEqual(next.buildId,previous.buildId);
+  assert.deepEqual(next.outputs,previous.outputs);
+  assert.equal(next.inputs.runtime.profile,'module-acceptance');
+  assert.equal(next.inputs.runtime.deviceGate,false);
  }
 });

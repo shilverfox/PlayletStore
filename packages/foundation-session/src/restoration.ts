@@ -1,4 +1,4 @@
-import { ModuleScope } from "../../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 export type SessionIdentity = {
   accountId: string | null;
   environment: string;
@@ -104,7 +104,7 @@ const storeGuards = new WeakMap<
   }
 >();
 export class SecureSessionCoordinator {
-  private options: RestorationOptions;
+  private options: RestorationOptions & { timeoutMs: number };
   private shared: {
     owner: object | null;
     poisoned: boolean;

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
-import { validateEnvironmentConfig } from '../../../../packages/foundation-environment/src/index.ts';
+import { validateEnvironmentConfig } from '@foundation/environment';
 import {
   createFetchTransport,
   createNetworkClient,
   NetworkError,
-} from '../../../../packages/foundation-network/src/index.ts';
+} from '@foundation/network';
 
 const config = validateEnvironmentConfig(
   {

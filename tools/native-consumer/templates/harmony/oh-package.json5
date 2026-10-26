@@ -1,0 +1,14 @@
+{
+  name: "foundation-consumer",
+  description: "Independent native Connectivity consumer",
+  version: "0.0.0",
+  modelVersion: "5.0.0",
+  license: "UNLICENSED",
+  dependencies: {
+    "@rnoh/react-native-openharmony": "file:__RNOH_HAR__",
+    "@foundation/connectivity": "file:__CONNECTIVITY_HAR__",
+  },
+  overrides: {
+    "@rnoh/react-native-openharmony": "file:__RNOH_HAR__",
+  },
+}

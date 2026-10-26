@@ -25,6 +25,9 @@ const skipped = new Set([
   "research",
   "__tests__",
   "__mocks__",
+  "test",
+  "tests",
+  "test-tools",
 ]);
 const allowedRoot = new Set(["apps", "packages", "modules"]);
 function fail(code) {
@@ -417,7 +420,7 @@ export async function generateProject(input, { afterSnapshot } = {}) {
       path.join(temp, "apps/mobile/src/GeneratedStarter.tsx"),
       `import {useEffect,useState} from 'react';
 import {NativeModules,Text,View} from 'react-native';
-import {createNativeBoot,type NativeBootBinding} from '../../../packages/foundation-boot/src/index.ts';
+import {createNativeBoot,type NativeBootBinding} from '@foundation/boot';
 export default function GeneratedStarter(){const [status,setStatus]=useState('Starting native shell');useEffect(()=>{let alive=true;const boot=createNativeBoot(NativeModules.FoundationBoot as NativeBootBinding);void boot.attach().then(state=>{if(state.recoveryRequired)throw Error('recovery');return boot.markHostReady();}).then(()=>{if(alive)setStatus('Native shell ready; runtime trust not configured');}).catch(()=>{if(alive)setStatus('Native bootstrap requires recovery');});return()=>{alive=false;};},[]);return <View style={{flex:1,justifyContent:'center',padding:24}}><Text>${o.name}</Text><Text>${o.environment}</Text><Text>{status}</Text></View>;}
 `,
       { flag: "wx" },

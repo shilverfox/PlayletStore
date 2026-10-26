@@ -1,0 +1,10 @@
+{
+  "name": "@foundation/native-app-info",
+  "version": "0.1.0-next.0",
+  "description": "Independent Harmony native AppInfo and preserved installation identity",
+  "license": "UNLICENSED",
+  "main": "Index.ets",
+  "dependencies": {
+    "@rnoh/react-native-openharmony": "0.84.4"
+  }
+}

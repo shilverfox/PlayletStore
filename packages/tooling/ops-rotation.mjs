@@ -11,7 +11,7 @@ import {
   loadDeployment,
   databasePaths,
 } from "./ops-deployment.mjs";
-import { canonicalJson } from "../module-contracts/artifact-manifest.mjs";
+import { canonicalJson } from "@foundation/module-contracts";
 const need = (ok, code) => {
   if (!ok) throw Error(code);
 };

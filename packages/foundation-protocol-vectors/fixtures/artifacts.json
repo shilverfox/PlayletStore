@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 1,
+  "scope": "contract-fixture-not-device-runtime",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE/a2m1LEhJ/IO8oHJtqM7UeX6Lp5E\np2QiOr4oavavyFZ9DH6v8x5/BxQPVqS7VbP+B23LF5CUw9mQ4xIVymfyag==\n-----END PUBLIC KEY-----\n",
+  "artifacts": [
+    {
+      "host": {
+        "platform": "android",
+        "engineId": "contract-test-engine",
+        "bundleFormat": "metro-js",
+        "runtimeId": "android:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+        "runtimeScope": "build-inputs",
+        "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+        "sdkVersion": "1.0.0",
+        "sdkCapabilities": [
+          "network"
+        ],
+        "osApi": 24,
+        "modules": {
+          "dependency": "1.0.0"
+        }
+      },
+      "files": {
+        "entry.js": "module.exports = { fixture: true, platform: 'android', version: '1.0.0' };\n"
+      },
+      "artifact": {
+        "manifest": {
+          "moduleId": "protocol_fixture",
+          "moduleVersion": "1.0.0",
+          "buildId": "fixture-1.0.0",
+          "platform": "android",
+          "engineId": "contract-test-engine",
+          "bundleFormat": "metro-js",
+          "runtimeId": "android:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+          "runtimeScope": "build-inputs",
+          "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+          "sdkVersionRange": "^1.0.0",
+          "sdkCapabilities": [
+            "network"
+          ],
+          "routes": [
+            "App"
+          ],
+          "entry": "entry.js",
+          "dependencies": {
+            "dependency": "1.0.0"
+          },
+          "osApiRange": {
+            "min": 23,
+            "max": 35
+          },
+          "schemaVersion": 1,
+          "files": [
+            {
+              "path": "entry.js",
+              "size": 75,
+              "sha256": "26cffa81bc6e574b21cf49fbef39661df9cd7f7b58f8e77ba20230d3e6ef52a7"
+            }
+          ],
+          "artifactId": "sha256:560013d1c07d4b15acd9ffb9f076a05bdff1e80260b6597bdc106631700991d6"
+        },
+        "signature": {
+          "algorithm": "ecdsa-p256-sha256",
+          "keyId": "fixture-only",
+          "value": "MEUCIAYTm+BM7mv8haN8RDrvqrtccsJ02DJVAXD5nwy3vVpXAiEA7/qR8TXbO4opR9W77sEW6agiWVEYdB73LqZbEMCNmc0="
+        }
+      }
+    },
+    {
+      "host": {
+        "platform": "android",
+        "engineId": "contract-test-engine",
+        "bundleFormat": "metro-js",
+        "runtimeId": "android:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+        "runtimeScope": "build-inputs",
+        "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+        "sdkVersion": "1.0.0",
+        "sdkCapabilities": [
+          "network"
+        ],
+        "osApi": 24,
+        "modules": {
+          "dependency": "1.0.0"
+        }
+      },
+      "files": {
+        "entry.js": "module.exports = { fixture: true, platform: 'android', version: '1.0.1' };\n"
+      },
+      "artifact": {
+        "manifest": {
+          "moduleId": "protocol_fixture",
+          "moduleVersion": "1.0.1",
+          "buildId": "fixture-1.0.1",
+          "platform": "android",
+          "engineId": "contract-test-engine",
+          "bundleFormat": "metro-js",
+          "runtimeId": "android:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+          "runtimeScope": "build-inputs",
+          "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+          "sdkVersionRange": "^1.0.0",
+          "sdkCapabilities": [
+            "network"
+          ],
+          "routes": [
+            "App"
+          ],
+          "entry": "entry.js",
+          "dependencies": {
+            "dependency": "1.0.0"
+          },
+          "osApiRange": {
+            "min": 23,
+            "max": 35
+          },
+          "schemaVersion": 1,
+          "files": [
+            {
+              "path": "entry.js",
+              "size": 75,
+              "sha256": "3b4b22a78818d389c7e5ee65a5ab33ee99555a002dbc12d6f4b7e990aae287a1"
+            }
+          ],
+          "artifactId": "sha256:256fbc2767b9c020e549c21d4c839360ed3efdbf6eab024dd6383eb1b21b2df4"
+        },
+        "signature": {
+          "algorithm": "ecdsa-p256-sha256",
+          "keyId": "fixture-only",
+          "value": "MEQCIBH/X6qxUR8UDzq5l00C4X6dzg1nuPx/x2mDHY5V34d5AiACZcNPGxisE0zQk9ZchTGMhVYaxjKZgfAg2DqU6h7vtw=="
+        }
+      }
+    },
+    {
+      "host": {
+        "platform": "ios",
+        "engineId": "contract-test-engine",
+        "bundleFormat": "metro-js",
+        "runtimeId": "ios:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+        "runtimeScope": "build-inputs",
+        "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+        "sdkVersion": "1.0.0",
+        "sdkCapabilities": [
+          "network"
+        ],
+        "osApi": 24,
+        "modules": {
+          "dependency": "1.0.0"
+        }
+      },
+      "files": {
+        "entry.js": "module.exports = { fixture: true, platform: 'ios', version: '1.0.0' };\n"
+      },
+      "artifact": {
+        "manifest": {
+          "moduleId": "protocol_fixture",
+          "moduleVersion": "1.0.0",
+          "buildId": "fixture-1.0.0",
+          "platform": "ios",
+          "engineId": "contract-test-engine",
+          "bundleFormat": "metro-js",
+          "runtimeId": "ios:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+          "runtimeScope": "build-inputs",
+          "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+          "sdkVersionRange": "^1.0.0",
+          "sdkCapabilities": [
+            "network"
+          ],
+          "routes": [
+            "App"
+          ],
+          "entry": "entry.js",
+          "dependencies": {
+            "dependency": "1.0.0"
+          },
+          "osApiRange": {
+            "min": 23,
+            "max": 35
+          },
+          "schemaVersion": 1,
+          "files": [
+            {
+              "path": "entry.js",
+              "size": 71,
+              "sha256": "ba4697d653f01b0d7c953dfb4693ae736a35d60cccabf2830ca27e6bc73818de"
+            }
+          ],
+          "artifactId": "sha256:c5a177a7b2686d684d36671615a63788d33b21ca82ba74950d483cd12e4d5ea4"
+        },
+        "signature": {
+          "algorithm": "ecdsa-p256-sha256",
+          "keyId": "fixture-only",
+          "value": "MEUCIQD04I6AGzx2YjbWswvWlVq781dk+cutBkVrEJ53niehDAIgFWh4EcAik0L1Rga3gmQhKqLGaaLtHOlMpJZQkfbxK+4="
+        }
+      }
+    },
+    {
+      "host": {
+        "platform": "ios",
+        "engineId": "contract-test-engine",
+        "bundleFormat": "metro-js",
+        "runtimeId": "ios:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+        "runtimeScope": "build-inputs",
+        "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+        "sdkVersion": "1.0.0",
+        "sdkCapabilities": [
+          "network"
+        ],
+        "osApi": 24,
+        "modules": {
+          "dependency": "1.0.0"
+        }
+      },
+      "files": {
+        "entry.js": "module.exports = { fixture: true, platform: 'ios', version: '1.0.1' };\n"
+      },
+      "artifact": {
+        "manifest": {
+          "moduleId": "protocol_fixture",
+          "moduleVersion": "1.0.1",
+          "buildId": "fixture-1.0.1",
+          "platform": "ios",
+          "engineId": "contract-test-engine",
+          "bundleFormat": "metro-js",
+          "runtimeId": "ios:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+          "runtimeScope": "build-inputs",
+          "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+          "sdkVersionRange": "^1.0.0",
+          "sdkCapabilities": [
+            "network"
+          ],
+          "routes": [
+            "App"
+          ],
+          "entry": "entry.js",
+          "dependencies": {
+            "dependency": "1.0.0"
+          },
+          "osApiRange": {
+            "min": 23,
+            "max": 35
+          },
+          "schemaVersion": 1,
+          "files": [
+            {
+              "path": "entry.js",
+              "size": 71,
+              "sha256": "8b9867130660402358480eaf74ae6a8dec78337313b426c78b2c1f853f6c37ff"
+            }
+          ],
+          "artifactId": "sha256:559eb1e1724426e7dca2c22e20a0c1d65e7eb80a70abdffbe03bb7c3dbcc5279"
+        },
+        "signature": {
+          "algorithm": "ecdsa-p256-sha256",
+          "keyId": "fixture-only",
+          "value": "MEYCIQCUeMiBuNf1aK6U+b0kdlq5Hh93DSM1mR6MjLKoFzxy9QIhAL6EVceC0BkP+1AXZY2awDVxB1g5uOxwgpTBYnq+PPHy"
+        }
+      }
+    },
+    {
+      "host": {
+        "platform": "harmony",
+        "engineId": "contract-test-engine",
+        "bundleFormat": "metro-js",
+        "runtimeId": "harmony:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+        "runtimeScope": "build-inputs",
+        "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+        "sdkVersion": "1.0.0",
+        "sdkCapabilities": [
+          "network"
+        ],
+        "osApi": 24,
+        "modules": {
+          "dependency": "1.0.0"
+        }
+      },
+      "files": {
+        "entry.js": "module.exports = { fixture: true, platform: 'harmony', version: '1.0.0' };\n"
+      },
+      "artifact": {
+        "manifest": {
+          "moduleId": "protocol_fixture",
+          "moduleVersion": "1.0.0",
+          "buildId": "fixture-1.0.0",
+          "platform": "harmony",
+          "engineId": "contract-test-engine",
+          "bundleFormat": "metro-js",
+          "runtimeId": "harmony:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+          "runtimeScope": "build-inputs",
+          "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+          "sdkVersionRange": "^1.0.0",
+          "sdkCapabilities": [
+            "network"
+          ],
+          "routes": [
+            "App"
+          ],
+          "entry": "entry.js",
+          "dependencies": {
+            "dependency": "1.0.0"
+          },
+          "osApiRange": {
+            "min": 23,
+            "max": 35
+          },
+          "schemaVersion": 1,
+          "files": [
+            {
+              "path": "entry.js",
+              "size": 75,
+              "sha256": "25efa7954999795bc3c3bdf5f571d74f879e99f791dd8bf66e0c55faabfe830d"
+            }
+          ],
+          "artifactId": "sha256:6b12b40feb013515ffa3c7967711b42fc57853b4033a915f20cde24f03a46aa6"
+        },
+        "signature": {
+          "algorithm": "ecdsa-p256-sha256",
+          "keyId": "fixture-only",
+          "value": "MEQCIA/FKwKOTkxtj7yREBTt4mUgA/9tD145Ymsu9blLk2lhAiB1lFF30aWkD5OQNNcULZeyQPaB4yMDjojFmLWMEx55mQ=="
+        }
+      }
+    },
+    {
+      "host": {
+        "platform": "harmony",
+        "engineId": "contract-test-engine",
+        "bundleFormat": "metro-js",
+        "runtimeId": "harmony:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+        "runtimeScope": "build-inputs",
+        "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+        "sdkVersion": "1.0.0",
+        "sdkCapabilities": [
+          "network"
+        ],
+        "osApi": 24,
+        "modules": {
+          "dependency": "1.0.0"
+        }
+      },
+      "files": {
+        "entry.js": "module.exports = { fixture: true, platform: 'harmony', version: '1.0.1' };\n"
+      },
+      "artifact": {
+        "manifest": {
+          "moduleId": "protocol_fixture",
+          "moduleVersion": "1.0.1",
+          "buildId": "fixture-1.0.1",
+          "platform": "harmony",
+          "engineId": "contract-test-engine",
+          "bundleFormat": "metro-js",
+          "runtimeId": "harmony:sha256:204823225439e668ed46f3cc454fbd9996dfecce0750267c89123bf34a7b339f",
+          "runtimeScope": "build-inputs",
+          "basePackageFingerprint": "b2df4d065d655edd1c1f537a248a4a6872a1c066e25dd5b01c8c4216c9386eac",
+          "sdkVersionRange": "^1.0.0",
+          "sdkCapabilities": [
+            "network"
+          ],
+          "routes": [
+            "App"
+          ],
+          "entry": "entry.js",
+          "dependencies": {
+            "dependency": "1.0.0"
+          },
+          "osApiRange": {
+            "min": 23,
+            "max": 35
+          },
+          "schemaVersion": 1,
+          "files": [
+            {
+              "path": "entry.js",
+              "size": 75,
+              "sha256": "64eae6439e7c0dba6fbcb53634de426bbda0d8f4b15ac03c4890caf645671931"
+            }
+          ],
+          "artifactId": "sha256:53460b15ec0ac7b73d92a794a2b41ca8cc7a746e6877ec2c3abcb056cb2914a2"
+        },
+        "signature": {
+          "algorithm": "ecdsa-p256-sha256",
+          "keyId": "fixture-only",
+          "value": "MEUCIC2a37+40EoGj5iAAW3w2b9s75W2u+EW5kBknyVXufXcAiEA4JYGM2TFsaMUC0xFK7/PoKoqfaAE+TezSWg1I5Ip+m8="
+        }
+      }
+    }
+  ]
+}

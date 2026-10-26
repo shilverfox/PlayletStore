@@ -1,19 +1,19 @@
-import type { NativeConfigFiles } from '../../../../packages/foundation-config/src/native-storage.ts';
-import type { NativeConfigStore } from '../../../../packages/foundation-config/src/native-storage.ts';
-import type { NativeNetworkBinding } from '../../../../packages/foundation-native-network/src/index.ts';
+import type { NativeConfigFiles } from '@foundation/config/native-storage';
+import type { NativeConfigStore } from '@foundation/config/native-storage';
+import type { NativeNetworkBinding } from '@foundation/native-network';
 import type {
   NativeIntegrityBinding,
   NativeSecurityBinding,
-} from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/security';
 import type { CompiledHostAcceptance } from './host-acceptance';
 
 import { z } from 'zod';
 
-import { createConfigClient } from '../../../../packages/foundation-config/src/index.ts';
-import { declaration as validateDeclaration } from '../../../../packages/foundation-config/src/schema.ts';
-import { createModulePolicyGate } from '../../../../packages/foundation-module-policy/src/index.ts';
-import { createNativeNetworkTransport } from '../../../../packages/foundation-native-network/src/index.ts';
-import { createNativeSignatureVerifier } from '../../../../packages/foundation-security/src/index.ts';
+import { createConfigClient } from '@foundation/config';
+import { declaration as validateDeclaration } from '@foundation/config/schema';
+import { createModulePolicyGate } from '@foundation/module-policy';
+import { createNativeNetworkTransport } from '@foundation/native-network';
+import { createNativeSignatureVerifier } from '@foundation/security';
 import {
   assertAcceptanceConfigOrigin,
   assertAcceptanceConfiguration,

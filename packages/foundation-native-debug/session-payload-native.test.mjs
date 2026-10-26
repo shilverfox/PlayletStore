@@ -10,7 +10,7 @@ import {
   writeFileSync,
   rmSync,
 } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
@@ -68,7 +68,7 @@ function androidHarness() {
   assert.ok(jars.every(Boolean) && json);
   const source = path.join(
     ROOT,
-    "apps/mobile/android/app/src/main/java/com/boilerplate",
+    "packages/foundation-native-session/android/src/main/java/org/foundation/session",
   );
   const files = [
     "FoundationSessionPayloadCodecV3.kt",
@@ -77,7 +77,7 @@ function androidHarness() {
   const runner = path.join(work, "PayloadRunner.kt");
   writeFileSync(
     runner,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
@@ -121,13 +121,13 @@ val rawCases=f.optJSONArray("rawCases")?:JSONArray();for(i in 0 until rawCases.l
       run(java, [
         "-cp",
         `${classes}:${cp}`,
-        "com.boilerplate.PayloadRunnerKt",
+        "org.foundation.session.PayloadRunnerKt",
         input,
       ]),
     );
 }
 function iosHarness() {
-  const source = path.join(ROOT, "apps/mobile/ios/Boilerplate");
+  const source = path.join(ROOT, "packages/foundation-native-session/ios");
   const runner = path.join(work, "payload.mm");
   writeFileSync(
     runner,

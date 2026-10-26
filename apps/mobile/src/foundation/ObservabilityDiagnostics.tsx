@@ -1,11 +1,11 @@
-import type { NativeDiagnosticsFiles } from '../../../../packages/foundation-observability/src/native-storage.ts';
+import type { NativeDiagnosticsFiles } from '@foundation/observability/native-storage';
 
 import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Text } from 'react-native';
 
-import { ModuleScope } from '../../../../packages/foundation-core/src/index.ts';
-import { DiagnosticError } from '../../../../packages/foundation-observability/src/index.ts';
-import { createNativeObservability } from '../../../../packages/foundation-observability/src/native-storage.ts';
+import { ModuleScope } from '@foundation/core';
+import { DiagnosticError } from '@foundation/observability';
+import { createNativeObservability } from '@foundation/observability/native-storage';
 import fixture from './installationFixture.json';
 
 /** Exercises native persistence and redaction. This probe does not represent a production upload. */

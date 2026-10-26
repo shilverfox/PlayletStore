@@ -1,4 +1,6 @@
-package com.boilerplate
+package org.foundation.session
+import org.foundation.http.*
+import org.foundation.storage.*
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File

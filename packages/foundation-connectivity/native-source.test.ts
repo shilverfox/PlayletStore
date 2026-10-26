@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-const android=readFileSync(new URL('../../apps/mobile/android/app/src/main/java/com/boilerplate/FoundationConnectivityPackage.kt',import.meta.url),'utf8');
-const ios=readFileSync(new URL('../../apps/mobile/ios/Boilerplate/FoundationConnectivity.mm',import.meta.url),'utf8');
+const android=readFileSync(new URL('./android/src/main/java/org/foundation/connectivity/FoundationConnectivityPackage.kt',import.meta.url),'utf8');
+const ios=readFileSync(new URL('./ios/FoundationConnectivity.mm',import.meta.url),'utf8');
 test('native source contract: missing capabilities/query failure cannot retain connected',()=>{
  assert.match(android,/@Synchronized private fun refresh/);
  assert.match(android,/current!=network \|\| \(network!=null && caps==null\)\)update\(null,true\)/);

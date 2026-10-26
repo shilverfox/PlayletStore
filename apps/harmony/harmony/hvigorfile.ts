@@ -5,10 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { appTasks } from '@ohos/hvigor-ohos-plugin';
+import { OhosPluginId, OhosAppContext, appTasks } from '@ohos/hvigor-ohos-plugin';
 import { createRNOHProjectPlugin } from '@rnoh/hvigor-plugin';
+import { applyProductionProject } from './production/boundary.mjs';
 
 export default {
   system: appTasks,
-  plugins: [createRNOHProjectPlugin()],
+  plugins: [createRNOHProjectPlugin(), {pluginId:'foundation.production.project', apply(node) { node.afterNodeEvaluate(() => { const context = node.getContext(OhosPluginId.OHOS_APP_PLUGIN) as OhosAppContext; applyProductionProject(context, node.getNodeDir().getPath()); }); }}],
 };

@@ -11,7 +11,7 @@ import {
   rmSync,
   existsSync,
 } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -29,14 +29,14 @@ const java =
   "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home/bin/java";
 const work = mkdtempSync(path.join(tmpdir(), "native-key-possession-"));
 const inputs = [
-  "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyPossessionV1.kt",
-  "apps/mobile/ios/Boilerplate/FoundationSessionCandidateKeyPossessionV1.h",
+  "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyPossessionV1.kt",
+  "packages/foundation-native-session/ios/FoundationSessionCandidateKeyPossessionV1.h",
   "packages/foundation-native-debug/key-possession-native.test.mjs",
   "docs/tasks/b15b-candidate-key-possession-v1.md",
   "packages/foundation-native-debug/test-cases/key-possession-v1.json",
   "packages/foundation-native-debug/test-tools/generate-key-possession-v1-fixtures.mjs",
-  "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateCommitmentV3.kt",
-  "apps/mobile/ios/Boilerplate/FoundationSessionCandidateCommitmentV3.h",
+  "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateCommitmentV3.kt",
+  "packages/foundation-native-session/ios/FoundationSessionCandidateCommitmentV3.h",
 ];
 function inputHashes() {
   return Object.fromEntries(
@@ -101,12 +101,12 @@ function androidHarness() {
   const classpath = [jars[1], jars.at(-1), json].join(":");
   const native = path.join(
     ROOT,
-    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyPossessionV1.kt",
+    "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyPossessionV1.kt",
   );
   const source = path.join(work, "PossessionRunner.kt");
   writeFileSync(
     source,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
@@ -176,7 +176,7 @@ fun main(args:Array<String>){
       run(java, [
         "-cp",
         `${classes}:${classpath}`,
-        "com.boilerplate.PossessionRunnerKt",
+        "org.foundation.session.PossessionRunnerKt",
         path.join(
           ROOT,
           "packages/foundation-native-debug/test-cases/key-possession-v1.json",

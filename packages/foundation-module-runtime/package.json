@@ -1,1 +1,82 @@
-{"name":"@foundation/foundation-module-runtime","version":"0.0.0","private":true,"type":"module","exports":"./src/index.ts"}
+{
+  "name": "@foundation/module-runtime",
+  "version": "0.1.0-next.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Versioned module-runtime SDK with explicit native and host bindings",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./native-storage": {
+      "types": "./dist/native-storage.d.ts",
+      "import": "./dist/native-storage.js",
+      "default": "./dist/native-storage.js"
+    },
+    "./portable-validator": {
+      "types": "./dist/portable-validator.d.ts",
+      "import": "./dist/portable-validator.js",
+      "default": "./dist/portable-validator.js"
+    },
+    "./repair-transactions": {
+      "types": "./dist/repair-transactions.d.ts",
+      "import": "./dist/repair-transactions.js",
+      "default": "./dist/repair-transactions.js"
+    },
+    "./repack-local": {
+      "types": "./dist/repack-local.d.ts",
+      "import": "./dist/repack-local.js",
+      "default": "./dist/repack-local.js"
+    },
+    "./host-declarations": {
+      "types": "./dist/host-declarations.d.ts",
+      "import": "./dist/host-declarations.js",
+      "default": "./dist/host-declarations.js"
+    },
+    "./host-acceptance": {
+      "types": "./dist/host-acceptance.d.ts",
+      "import": "./dist/host-acceptance.js",
+      "default": "./dist/host-acceptance.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/native-storage.js",
+    "dist/native-storage.d.ts",
+    "dist/portable-validator.js",
+    "dist/portable-validator.d.ts",
+    "dist/repair-transactions.js",
+    "dist/repair-transactions.d.ts",
+    "dist/repack-local.js",
+    "dist/repack-local.d.ts",
+    "dist/host-declarations.js",
+    "dist/host-declarations.d.ts",
+    "dist/host-acceptance.js",
+    "dist/host-acceptance.d.ts",
+    "dist/node.js",
+    "dist/node.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "@foundation/module-contracts": "0.1.0-next.0",
+    "@foundation/config": "0.1.0-next.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

@@ -1,3 +1,4 @@
+import * as React from "react";
 import { createContext, useContext, useMemo } from "react";
 import type { PropsWithChildren } from "react";
 export type UIDirection = "ltr" | "rtl";

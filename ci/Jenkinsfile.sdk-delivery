@@ -1,0 +1,25 @@
+// SDK/protocol PR job. Unprivileged Node24 runner; loopback fixtures only, no release secrets.
+pipeline {
+  agent { label 'foundation-node24' }
+  options { disableConcurrentBuilds(); timestamps(); timeout(time: 15, unit: 'MINUTES') }
+  stages {
+    stage('Runtime') {
+      steps {
+        sh 'node -e "if(Number(process.versions.node.split(\".\")[0])!==24)process.exit(1)"'
+        sh 'python3 -c "import fcntl; import sys; assert sys.version_info.major == 3"'
+      }
+    }
+    stage('Frozen toolchain') { steps { sh 'npm ci --ignore-scripts --no-audit --no-fund' } }
+    stage('Build and public API') { steps { sh 'npm run delivery:build && npm run delivery:check && npm run delivery:format && npm run delivery:audit' } }
+    stage('Regression') { steps { sh 'npm run delivery:test:ci' } }
+    stage('Installed UpgradeGuide') { steps { sh 'mkdir -p artifacts/foundation-v2/guide-packages; node tools/delivery/pack-packages.mjs artifacts/foundation-v2/guide-packages > artifacts/foundation-v2/guide-packages.json; npm run delivery:upgrade-check -- --archives-ledger artifacts/foundation-v2/guide-packages.json --report artifacts/foundation-v2/upgrade-consumer-verification.json' } }
+    stage('Installed external consumers') { steps { sh 'npm run delivery:smoke && npm run delivery:consumer-check && npm run delivery:image-check' } }
+  }
+  post {
+    always {
+      junit testResults: 'artifacts/foundation-v2/delivery.junit.xml', allowEmptyResults: true
+      archiveArtifacts artifacts: 'artifacts/foundation-v2/guide-packages.json,artifacts/foundation-v2/guide-packages/*.tgz,artifacts/foundation-v2/upgrade-consumer-verification.json,artifacts/foundation-v2/upgrade-consumer-verification.json.inputs.json', allowEmptyArchive: true, fingerprint: true
+    }
+    success { archiveArtifacts artifacts: 'artifacts/foundation-v2/consumer-verification.json,artifacts/foundation-v2/consumer-profile-verification.json,artifacts/foundation-v2/image-consumer-verification.json,artifacts/foundation-v2/migration-inventory.json,artifacts/foundation-v2/packages/*.tgz', fingerprint: true }
+  }
+}

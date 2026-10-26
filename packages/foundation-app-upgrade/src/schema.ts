@@ -4,8 +4,8 @@ import {
   integer,
   record,
   canonical,
-} from "../../foundation-config/src/schema.ts";
-import type { Declaration, Scope } from "../../foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
+import type { Declaration, Scope } from "@foundation/config/schema";
 
 export class UpgradeError extends Error {
   readonly code: string;

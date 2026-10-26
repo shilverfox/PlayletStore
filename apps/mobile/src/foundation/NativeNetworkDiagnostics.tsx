@@ -1,13 +1,13 @@
-import type { NativeNetworkBinding } from '../../../../packages/foundation-native-network/src/index.ts';
+import type { NativeNetworkBinding } from '@foundation/native-network';
 
 import { useEffect, useState } from 'react';
 import { NativeModules, Text } from 'react-native';
 
-import { createNativeNetworkTransport } from '../../../../packages/foundation-native-network/src/index.ts';
+import { createNativeNetworkTransport } from '@foundation/native-network';
 import {
   createNetworkClient,
   NetworkError,
-} from '../../../../packages/foundation-network/src/index.ts';
+} from '@foundation/network';
 const TIMEOUT_MS = 200;
 const REQUEST_MS = 3000;
 export default function NativeNetworkDiagnostics() {

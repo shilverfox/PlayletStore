@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -57,7 +62,9 @@ function prepare() {
   const runner = path.join(work, "CompositeRunner.kt");
   writeFileSync(
     runner,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
+import org.foundation.http.*
+import org.foundation.storage.*
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
@@ -184,7 +191,7 @@ fun main(args:Array<String>){
       "FoundationRecoverableCommit.kt",
       "FoundationNetworkLegacyComposite.kt",
       "FoundationNetworkFenceGuard.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
     runner,
   ]);
 }
@@ -194,7 +201,7 @@ function call(input, killed = false) {
   writeFileSync(f, JSON.stringify(input));
   const r = spawnSync(
     java,
-    ["-cp", `${classes}:${cp}`, "com.boilerplate.CompositeRunnerKt", f],
+    ["-cp", `${classes}:${cp}`, "org.foundation.session.CompositeRunnerKt", f],
     { cwd: ROOT, encoding: "utf8", timeout: 120000 },
   );
   if (killed) {
@@ -525,7 +532,7 @@ async function parallel(input) {
   return new Promise((resolve, reject) => {
     const p = spawn(
       java,
-      ["-cp", `${classes}:${cp}`, "com.boilerplate.CompositeRunnerKt", file],
+      ["-cp", `${classes}:${cp}`, "org.foundation.session.CompositeRunnerKt", file],
       { cwd: ROOT },
     );
     let out = "",

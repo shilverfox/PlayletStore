@@ -1,7 +1,7 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,readdirSync,rmSync,lstatSync,existsSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {spawnSync} from '../foundation-native-session/tests/native-port-process.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -11,9 +11,9 @@ const native=(name,fn)=>test(name,{skip:!enabled},fn);
 let work,binary,serial=0;
 function command(program,args){const r=spawnSync(program,args,{cwd:ROOT,encoding:'utf8'});assert.equal(r.status,0,r.stderr||r.stdout);return r.stdout.trim();}
 function prepare(){if(work)return;work=mkdtempSync(path.join(tmpdir(),'b15-ios-prepared-'));const app=path.join(work,'Prepared.app/Contents');mkdirSync(path.join(app,'MacOS'),{recursive:true});writeFileSync(path.join(app,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.PreparedCommitTest</string><key>CFBundleExecutable</key><string>prepared</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');binary=path.join(app,'MacOS/prepared');
-const lib=path.join(work,'libPreparedCrypto.dylib');command('xcrun',['swiftc','-emit-library',path.join(NATIVE,'FoundationSessionCrypto.swift'),'-o',lib]);
+const lib=path.join(work,'libPreparedCrypto.dylib');command('xcrun',['swiftc','-emit-library',path.join(process.cwd(),'packages/foundation-native-storage/ios/FoundationSessionCrypto.swift'),'-o',lib]);
 const old=readFileSync(path.join(ROOT,'packages/foundation-native-metadata/ios-commit.test.mjs'),'utf8');const prefix=old.slice(old.indexOf('String.raw`')+11,old.indexOf('` +\n    s +'));const functions=old.slice(old.indexOf('static id TestSession'),old.indexOf('int main(int argc'));
-const session=readFileSync(path.join(NATIVE,'FoundationSession.mm'),'utf8'),image=readFileSync(path.join(NATIVE,'FoundationImage.mm'),'utf8');
+const session=readFileSync(path.join(ROOT, 'packages/foundation-native-session/ios/FoundationSession.mm'),'utf8'),image=readFileSync(path.join(process.cwd(),'packages/foundation-native-image/ios/FoundationImage.mm'),'utf8');
 const source=prefix+session.slice(session.indexOf('static const NSUInteger FSLimit'),session.indexOf('static void FSBump('))+image.slice(image.indexOf('static const NSUInteger FIEncoded'),image.indexOf('@interface FIEntry'))+'\n#import "FoundationSessionPreparedCommitV3.h"\n'+functions+String.raw`
 static NSData *PAAD(NSString *installation,NSString *purpose){return [[NSString stringWithFormat:@"prepared-entry-test-adapter\n%@\n%@\n%@",NSBundle.mainBundle.bundleIdentifier,installation,purpose]dataUsingEncoding:NSUTF8StringEncoding];}
 static void PWrite(NSString *root,NSData *key,NSString *file,id value){NSError *error=nil;NSData *cipher=[FSSessionCrypto seal:FMCJSON(value,4194304)key:key aad:PAAD(FSHash(key),file)error:&error];FMCRequire(cipher);FMCAtomic([root stringByAppendingPathComponent:file],cipher,4194304,nil);}

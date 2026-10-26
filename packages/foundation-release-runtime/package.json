@@ -1,1 +1,69 @@
-{"name":"@foundation/release-runtime","private":true,"type":"module","version":"0.0.1","exports":"./src/index.ts"}
+{
+  "name": "@foundation/release-runtime",
+  "version": "0.1.0-next.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Versioned release-runtime SDK with explicit native and host bindings",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./validator": {
+      "types": "./dist/validator.d.ts",
+      "import": "./dist/validator.js",
+      "default": "./dist/validator.js"
+    },
+    "./native-installer": {
+      "types": "./dist/native-installer.d.ts",
+      "import": "./dist/native-installer.js",
+      "default": "./dist/native-installer.js"
+    },
+    "./native-storage": {
+      "types": "./dist/native-storage.d.ts",
+      "import": "./dist/native-storage.js",
+      "default": "./dist/native-storage.js"
+    },
+    "./health-commit": {
+      "types": "./dist/health-commit.d.ts",
+      "import": "./dist/health-commit.js",
+      "default": "./dist/health-commit.js"
+    },
+    "./health-outbox": {
+      "types": "./dist/health-outbox.d.ts",
+      "import": "./dist/health-outbox.js",
+      "default": "./dist/health-outbox.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/validator.js",
+    "dist/validator.d.ts",
+    "dist/native-installer.js",
+    "dist/native-installer.d.ts",
+    "dist/native-storage.js",
+    "dist/native-storage.d.ts",
+    "dist/health-commit.js",
+    "dist/health-commit.d.ts",
+    "dist/health-outbox.js",
+    "dist/health-outbox.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "@foundation/module-runtime": "0.1.0-next.0",
+    "@foundation/native-network": "0.1.0-next.1",
+    "@foundation/release-contracts": "0.1.0-next.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

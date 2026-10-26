@@ -1,4 +1,4 @@
-package com.boilerplate
+package org.foundation.session
 import android.content.Context
 import java.io.File
 import java.nio.file.Files

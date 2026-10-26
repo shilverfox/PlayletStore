@@ -1,0 +1,11 @@
+{
+  name: "@foundation/native-security",
+  version: "0.1.0-next.3",
+  description: "Independent native Harmony HUKS security bridge and native-only shared helpers",
+  license: "UNLICENSED",
+  main: "Index.ets",
+  dependencies: {
+    "@rnoh/react-native-openharmony": "0.84.4",
+    "@foundation/native-files": "0.1.0-next.0",
+  },
+}

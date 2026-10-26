@@ -1,11 +1,61 @@
 {
   "name": "@foundation/ui",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-next.0",
+  "description": "Reusable React Native theme, components, paging and locale formatting",
   "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./showcase": "./src/UIShowcase.tsx",
-    "./native-font": "./src/native-font.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js",
+      "default": "./dist/theme.js"
+    },
+    "./components": {
+      "types": "./dist/components.d.ts",
+      "import": "./dist/components.js",
+      "default": "./dist/components.js"
+    },
+    "./paging": {
+      "types": "./dist/paging.d.ts",
+      "import": "./dist/paging.js",
+      "default": "./dist/paging.js"
+    },
+    "./format": {
+      "types": "./dist/format.d.ts",
+      "import": "./dist/format.js",
+      "default": "./dist/format.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/theme.js",
+    "dist/theme.d.ts",
+    "dist/components.js",
+    "dist/components.d.ts",
+    "dist/paging.js",
+    "dist/paging.d.ts",
+    "dist/format.js",
+    "dist/format.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "peerDependencies": {
+    "react": "19.2.3",
+    "react-native": "0.84.0 || 0.84.1"
   }
 }

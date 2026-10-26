@@ -1,4 +1,4 @@
-import type { SessionAuthProvider } from '../../../../packages/foundation-session/src/restoration.ts';
+import type { SessionAuthProvider } from '@foundation/session/restoration';
 import type { createNativeHostConfiguration } from './host-configuration';
 import type { HostSessionOptions } from './host-session';
 import type { createNativeHostUpgrade } from './host-upgrade';

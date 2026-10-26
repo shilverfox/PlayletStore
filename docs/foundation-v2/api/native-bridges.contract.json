@@ -1,0 +1,1668 @@
+{
+  "schemaVersion": 1,
+  "platform": "ios",
+  "scope": "React Native Objective-C source export declarations",
+  "limitations": [
+    "Source declarations only; does not compile, preprocess, expand wrapper macros or select active conditional branches.",
+    "Does not cover supportedEvents/event payloads, constantsToExport, methodQueue, requiresMainQueueSetup, availability or implementation behavior.",
+    "Does not infer NSDictionary/JSON DTO fields, promise results, error codes or lifecycle semantics from method bodies.",
+    "Variants are keyed by package/source/implementation; matching module names in separate variant sources are not runtime-registration proof."
+  ],
+  "sources": [
+    {
+      "package": "@foundation/connectivity",
+      "source": "packages/foundation-connectivity/ios/FoundationConnectivity.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationConnectivity",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getSnapshot",
+              "selector": "getSnapshot:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationConnectivity"
+            }
+          ],
+          "module": "FoundationConnectivity"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-app-info",
+      "source": "packages/foundation-native-app-info/ios/FoundationAppInfo.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationAppInfo",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getInfo",
+              "selector": "getInfo:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationAppInfo"
+            }
+          ],
+          "module": "FoundationAppInfo"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-app-store",
+      "source": "packages/foundation-native-app-store/ios/FoundationAppStore.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationAppStore",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "openAppStore",
+              "selector": "openAppStore:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationAppStore"
+            }
+          ],
+          "module": "FoundationAppStore"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-boot",
+      "source": "packages/foundation-native-boot/ios/FoundationBoot.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationBoot",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "ackPolicyCancellation",
+              "selector": "ackPolicyCancellation:scopeKey:releaseId:launchId:generation:originBootId:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSNumber *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "ackReleaseHealth",
+              "selector": "ackReleaseHealth:scopeKey:releaseId:launchId:generation:originBootId:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSNumber *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "beginRelease",
+              "selector": "beginRelease:releaseId:launchId:generation:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSNumber *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "beginReleaseScoped",
+              "selector": "beginReleaseScoped:releaseId:launchId:generation:scopeKey:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSNumber *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cancelRelease",
+              "selector": "cancelRelease:releaseId:launchId:generation:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSNumber *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getPolicyCancellation",
+              "selector": "getPolicyCancellation:scopeKey:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getReleaseHealth",
+              "selector": "getReleaseHealth:scopeKey:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getState",
+              "selector": "getState:rejecter:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "markHostReady",
+              "selector": "markHostReady:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "markRelease",
+              "selector": "markRelease:releaseId:launchId:generation:healthy:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSNumber *"
+                },
+                {
+                  "type": "BOOL"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "prepareReleaseHealth",
+              "selector": "prepareReleaseHealth:releaseId:launchId:generation:scopeKey:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSNumber *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationBoot"
+            }
+          ],
+          "module": "FoundationBoot"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-files",
+      "source": "packages/foundation-native-files/ios/FoundationFiles.m",
+      "implementations": [
+        {
+          "implementation": "FoundationFiles",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "acquireModuleLock",
+              "selector": "acquireModuleLock:timeoutMs:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "double"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "clearDebugNamespace",
+              "selector": "clearDebugNamespace:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "commit",
+              "selector": "commit:destination:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "fileUrl",
+              "selector": "fileUrl:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "freeBytes",
+              "selector": "freeBytesWithResolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "list",
+              "selector": "list:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "listChildren",
+              "selector": "listChildren:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "mkdir",
+              "selector": "mkdir:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "moveDirectory",
+              "selector": "moveDirectory:destination:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "readBase64",
+              "selector": "readBase64:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "readText",
+              "selector": "readText:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "releaseModuleLock",
+              "selector": "releaseModuleLock:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "remove",
+              "selector": "remove:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "removeTree",
+              "selector": "removeTree:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "writeBase64",
+              "selector": "writeBase64:value:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "writeTextAtomic",
+              "selector": "writeTextAtomic:text:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationFiles"
+            }
+          ],
+          "module": "FoundationFiles"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-http",
+      "source": "packages/foundation-native-http/ios/FoundationNetwork.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationNetwork",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cancel",
+              "selector": "cancel:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cancelScope",
+              "selector": "cancelScope:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "download",
+              "selector": "download:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getCapabilities",
+              "selector": "getCapabilities:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "request",
+              "selector": "request:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "requestFenced",
+              "selector": "requestFenced:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "retireIdentity",
+              "selector": "retireIdentity:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "upload",
+              "selector": "upload:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationNetwork"
+            }
+          ],
+          "module": "FoundationNetwork"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-image",
+      "source": "packages/foundation-native-image/ios/FoundationImage.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationImage",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cancel",
+              "selector": "cancel:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cleanupIdentity",
+              "selector": "cleanupIdentity:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "clear",
+              "selector": "clear:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getAccount",
+              "selector": "getAccount:rejecter:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "inspectCaches",
+              "selector": "inspectCaches:rejecter:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "inspectToken",
+              "selector": "inspectToken:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "load",
+              "selector": "load:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "prepareIdentity",
+              "selector": "prepareIdentity:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "query",
+              "selector": "query:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "release",
+              "selector": "release:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "selectIdentity",
+              "selector": "selectIdentity:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "setAccount",
+              "selector": "setAccount:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationImage"
+            }
+          ],
+          "module": "FoundationImage"
+        },
+        {
+          "implementation": "FoundationImageViewManager",
+          "declarations": [
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationImageView"
+            },
+            {
+              "kind": "property",
+              "macro": "RCT_CUSTOM_VIEW_PROPERTY",
+              "target": "view",
+              "jsName": "resizeMode",
+              "type": "NSString",
+              "viewClass": "FoundationImageTokenView"
+            },
+            {
+              "kind": "property",
+              "macro": "RCT_EXPORT_VIEW_PROPERTY",
+              "target": "view",
+              "jsName": "binding",
+              "type": "NSDictionary"
+            }
+          ],
+          "module": "FoundationImageView"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-lifecycle",
+      "source": "packages/foundation-native-lifecycle/ios/FoundationLifecycle.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationLifecycle",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getSnapshot",
+              "selector": "getSnapshot:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationLifecycle"
+            }
+          ],
+          "module": "FoundationLifecycle"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-permissions",
+      "source": "packages/foundation-native-permissions/ios/camera/FoundationPermissions.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationPermissions",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cancel",
+              "selector": "cancel:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getStatus",
+              "selector": "getStatus:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "openSettings",
+              "selector": "openSettings:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "request",
+              "selector": "request:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationPermissions"
+            }
+          ],
+          "module": "FoundationPermissions"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-permissions",
+      "source": "packages/foundation-native-permissions/ios/production/FoundationPermissionsProduction.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationPermissions",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cancel",
+              "selector": "cancel:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getStatus",
+              "selector": "getStatus:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "openSettings",
+              "selector": "openSettings:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "request",
+              "selector": "request:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationPermissions"
+            }
+          ],
+          "module": "FoundationPermissions"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-security",
+      "source": "packages/foundation-native-security/ios/FoundationSecurity.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationSecurity",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "claimReleaseRealm",
+              "selector": "claimReleaseRealm:rejecter:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "delete",
+              "selector": "delete:key:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "executeEncoded",
+              "selector": "executeEncoded:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "inspectFile",
+              "selector": "inspectFile:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "read",
+              "selector": "read:key:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "seal",
+              "selector": "seal:payload:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "sha256",
+              "selector": "sha256:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "verify",
+              "selector": "verify:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "verifySeal",
+              "selector": "verifySeal:payload:tag:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "write",
+              "selector": "write:key:value:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationSecurity"
+            }
+          ],
+          "module": "FoundationSecurity"
+        }
+      ]
+    },
+    {
+      "package": "@foundation/native-session",
+      "source": "packages/foundation-native-session/ios/FoundationSession.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationSession",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "attach",
+              "selector": "attach:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "execute",
+              "selector": "execute:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getCapabilities",
+              "selector": "getCapabilities:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "inspect",
+              "selector": "inspect:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationSession"
+            }
+          ],
+          "module": "FoundationSession"
+        }
+      ]
+    }
+  ]
+}

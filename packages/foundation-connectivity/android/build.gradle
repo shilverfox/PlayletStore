@@ -1,0 +1,13 @@
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+def hostOrDefault = { name, fallback -> rootProject.ext.has(name) ? rootProject.ext.get(name) : fallback }
+android {
+    namespace 'org.foundation.connectivity'
+    compileSdk hostOrDefault('compileSdkVersion', 35)
+    defaultConfig { minSdk hostOrDefault('minSdkVersion', 24) }
+}
+dependencies {
+    // The consuming RN host's Gradle plugin selects the compatible RN artifact.
+    implementation 'com.facebook.react:react-android'
+}

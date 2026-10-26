@@ -9,7 +9,7 @@ import {
   FoundationUIProvider,
   tokensFromTCM,
   UIButton,
-} from '../../../../packages/foundation-ui/src/index.ts';
+} from '@foundation/ui';
 import { useHostServices } from './HostContext';
 import { useFoundationUIStrings } from './ui-localization';
 

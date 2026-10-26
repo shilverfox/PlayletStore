@@ -34,7 +34,7 @@ function version(value: string) {
   const parts = value.split(".").map(Number);
   if (parts.some((n) => !Number.isSafeInteger(n)))
     throw Error("Invalid version");
-  return parts;
+  return parts as [number, number, number];
 }
 function strings(value: unknown) {
   if (!Array.isArray(value)) throw Error("Expected strings");
@@ -47,7 +47,7 @@ export function satisfiesPortableRange(actual: string, range: string): boolean {
   if (typeof range !== "string") throw Error("Missing SDK range");
   const short = /^(\^|~)(.*)$/.exec(range);
   if (short) {
-    const [major, minor, patch] = version(short[2]);
+    const [major, minor, patch] = version(short[2]!);
     const upper =
       short[1] === "~"
         ? `${major}.${minor + 1}.0`
@@ -58,22 +58,31 @@ export function satisfiesPortableRange(actual: string, range: string): boolean {
             : `0.0.${patch + 1}`;
     return satisfiesPortableRange(actual, `>=${short[2]} <${upper}`);
   }
-  return range.split(" ").every((chunk) => {
-    const match = /^(>=|<=|>|<|=)?(.*)$/.exec(chunk)!;
-    const expected = version(match[2]);
+  // Match the publishing contract: a bare exact version is a single range;
+  // intersections require an explicit comparator on every term. Parse all terms
+  // before evaluation so an early false result cannot hide invalid syntax.
+  const chunks = /^\d+\.\d+\.\d+$/.test(range)
+    ? [`=${range}`]
+    : range.split(" ");
+  const checks = chunks.map((chunk) => {
+    const match = /^(>=|<=|>|<|=)(\d+\.\d+\.\d+)$/.exec(chunk);
+    if (!match) throw Error("Unsupported SDK range");
+    return { operator: match[1], expected: version(match[2]!) };
+  });
+  return checks.every(({ operator, expected }) => {
     let comparison = 0;
     for (let i = 0; i < 3; i++)
       if (current[i] !== expected[i]) {
-        comparison = current[i] < expected[i] ? -1 : 1;
+        comparison = current[i]! < expected[i]! ? -1 : 1;
         break;
       }
-    return match[1] === ">"
+    return operator === ">"
       ? comparison > 0
-      : match[1] === ">="
+      : operator === ">="
         ? comparison >= 0
-        : match[1] === "<"
+        : operator === "<"
           ? comparison < 0
-          : match[1] === "<="
+          : operator === "<="
             ? comparison <= 0
             : comparison === 0;
   });

@@ -7,56 +7,50 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C14F00000000000000000001 /* StintUltraCondensed-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C14F00000000000000000011 /* StintUltraCondensed-Regular.ttf */; };
-		C14F00000000000000000002 /* StintUltraCondensed-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = C14F00000000000000000012 /* StintUltraCondensed-OFL.txt */; };
-        ABD000000000000000000025 /* FoundationAppStore.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000025 /* FoundationAppStore.mm */; };
-        ABD000000000000000000023 /* FoundationPermissions.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000023 /* FoundationPermissions.mm */; };
-        ABD000000000000000000020 /* FoundationConnectivity.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000020 /* FoundationConnectivity.mm */; };
-        ABD000000000000000000022 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000022 /* Network.framework */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		306799D9500B68DC24DA1454 /* FoundationDebugProduction.mm in Sources */ = {isa = PBXBuildFile; fileRef = 943EC4886CDDFAC20E04F73B /* FoundationDebugProduction.mm */; };
+		432AC3A9CA81932ACBF049BB /* FoundationFilesHostAdapter.m in Sources */ = {isa = PBXBuildFile; fileRef = 6354AFC1F792DE6C68902EFF /* FoundationFilesHostAdapter.m */; };
+		588A475E50DA94356157336F /* FoundationDeepLinkInboxStorePreparedCryptoV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = E2708BF42F6063E6D6DFEC9F /* FoundationDeepLinkInboxStorePreparedCryptoV2.mm */; };
+		629438F7213405FC529D2C5C /* FoundationNetworkHostAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 623E5986DBE878BA7710AD60 /* FoundationNetworkHostAdapter.mm */; };
+		634BF2A1ED64D14B25A84B42 /* FoundationSceneHostState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937D6A42FC3A7820564513C2 /* FoundationSceneHostState.swift */; };
 		6A8B8815E2DB418E7A9ADB40 /* libPods-Boilerplate.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 41F925D6E74036F703711B79 /* libPods-Boilerplate.a */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
-		F571B3882BD7A3F80014213C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */; };
-		F5DC7AB12D9D8A92004DB744 /* AppDelegade.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */; };
-		ABD000000000000000000000 /* FoundationFiles.m in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000000 /* FoundationFiles.m */; };
-		ABD000000000000000000001 /* FoundationNetwork.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000001 /* FoundationNetwork.mm */; };
-		ABD000000000000000000003 /* FoundationSecurity.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000003 /* FoundationSecurity.mm */; };
+		9EC1CE2DA33FC78C2F2E3971 /* FoundationDeepLinkInboxStoreCodecV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3AAB3238B715DC081EB53FF5 /* FoundationDeepLinkInboxStoreCodecV2.mm */; };
+		A570000000000000000000001 /* FoundationAppStoreHostAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = A570000000000000000000002 /* FoundationAppStoreHostAdapter.mm */; };
 		ABD000000000000000000005 /* FoundationDebug.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000005 /* FoundationDebug.mm */; };
 		ABD000000000000000000006 /* FoundationScannerViewController.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000006 /* FoundationScannerViewController.mm */; };
-        ABD000000000000000000013 /* FoundationAppInfo.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000013 /* FoundationAppInfo.mm */; };
-        ABD000000000000000000015 /* FoundationLifecycle.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000015 /* FoundationLifecycle.mm */; };
+		ABD000000000000000000022 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000022 /* Network.framework */; };
+		B4FA2E5CAA7BE0ED869F62D9 /* FoundationDeepLinkInboxStorePreparedCodecV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = 49F27CA36771C5359E00CD20 /* FoundationDeepLinkInboxStorePreparedCodecV2.mm */; };
+		B8382BBB80E18FC28E3B7F84 /* FoundationSessionDeepLinkCommitV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9333DD01E33437DC21B65194 /* FoundationSessionDeepLinkCommitV1.mm */; };
+		C05B032E6BB79A9741201C3E /* CryptoKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05B611ECE301755DD1102C1 /* CryptoKit.framework */; };
+		C05B10626C4D29CAC384202D /* FoundationDeepLinkInboxBootstrapCodecV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B2BEAF637C17D224A5377 /* FoundationDeepLinkInboxBootstrapCodecV1.mm */; };
+		C05B24151D659B67CAA629D7 /* LocalAuthentication.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05B258630EC9D13741DC91C /* LocalAuthentication.framework */; };
+		C05B35E3C6B063B52B8B6C73 /* FoundationDeepLinkInboxBootstrapKeysV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B2E1267A1C63FB2332B68 /* FoundationDeepLinkInboxBootstrapKeysV1.mm */; };
+		C05B428B7C775AAA12DC3107 /* FoundationDeepLinkInboxProcessOwnerV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BA76B8CD89D57383F6D99 /* FoundationDeepLinkInboxProcessOwnerV1.mm */; };
+		C05B42F1D8EB0AA095214D17 /* FoundationDeepLinkInboxKeychainV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B7137953ED02C7767C1B2 /* FoundationDeepLinkInboxKeychainV1.mm */; };
+		C05B50552EC1DDCCF5B008E4 /* FoundationDeepLinkInboxBootstrapFilesV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BFB77D099A15928DA3349 /* FoundationDeepLinkInboxBootstrapFilesV1.mm */; };
+		C05B55003604EB21C26A276C /* FoundationDeepLinkInboxHeadBootstrapV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B56C385798894A9649C9B /* FoundationDeepLinkInboxHeadBootstrapV1.mm */; };
+		C05B580E9ECBEFBC9AF587A8 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05BDCB3B07CC743082D4D21 /* Security.framework */; };
+		C05BB5B863B1BB5EE91D10C6 /* FoundationDeepLinkInboxKeyProviderV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BBAB123289DF60CD42157 /* FoundationDeepLinkInboxKeyProviderV1.mm */; };
+		C05BE1FCB1829F240232FA80 /* FoundationDeepLinkInboxFilesV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BC11696CFAA3C6915F57E /* FoundationDeepLinkInboxFilesV1.mm */; };
+		C05BFE243897338B139FBAA2 /* FoundationDeepLinkInboxBootstrapV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BBB030DBB141436934B35 /* FoundationDeepLinkInboxBootstrapV1.mm */; };
 		C05C00000000000000000001 /* FoundationDeepLinkInboxCryptoV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05C00000000000000000011 /* FoundationDeepLinkInboxCryptoV1.mm */; };
 		C05C00000000000000000002 /* FoundationDeepLinkInboxCryptoKitV1.swift in Sources */ = {isa = PBXBuildFile; fileRef = C05C00000000000000000012 /* FoundationDeepLinkInboxCryptoKitV1.swift */; };
-		C05BE1FCB1829F240232FA80 /* FoundationDeepLinkInboxFilesV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BC11696CFAA3C6915F57E /* FoundationDeepLinkInboxFilesV1.mm */; };
-		C05B10626C4D29CAC384202D /* FoundationDeepLinkInboxBootstrapCodecV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B2BEAF637C17D224A5377 /* FoundationDeepLinkInboxBootstrapCodecV1.mm */; };
-		C05B42F1D8EB0AA095214D17 /* FoundationDeepLinkInboxKeychainV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B7137953ED02C7767C1B2 /* FoundationDeepLinkInboxKeychainV1.mm */; };
-		C05BB5B863B1BB5EE91D10C6 /* FoundationDeepLinkInboxKeyProviderV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BBAB123289DF60CD42157 /* FoundationDeepLinkInboxKeyProviderV1.mm */; };
-		C05B428B7C775AAA12DC3107 /* FoundationDeepLinkInboxProcessOwnerV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BA76B8CD89D57383F6D99 /* FoundationDeepLinkInboxProcessOwnerV1.mm */; };
-		C05B50552EC1DDCCF5B008E4 /* FoundationDeepLinkInboxBootstrapFilesV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BFB77D099A15928DA3349 /* FoundationDeepLinkInboxBootstrapFilesV1.mm */; };
-		C05B35E3C6B063B52B8B6C73 /* FoundationDeepLinkInboxBootstrapKeysV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B2E1267A1C63FB2332B68 /* FoundationDeepLinkInboxBootstrapKeysV1.mm */; };
-		C05BFE243897338B139FBAA2 /* FoundationDeepLinkInboxBootstrapV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05BBB030DBB141436934B35 /* FoundationDeepLinkInboxBootstrapV1.mm */; };
-		C05B55003604EB21C26A276C /* FoundationDeepLinkInboxHeadBootstrapV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05B56C385798894A9649C9B /* FoundationDeepLinkInboxHeadBootstrapV1.mm */; };
 		C05D2BAB08064A5E1B352E98 /* FoundationDeepLinkInboxPreparedCodecV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05D2A4F0D629CF9399C01E8 /* FoundationDeepLinkInboxPreparedCodecV1.mm */; };
-		C05DD8DD25604720A77E2D8A /* FoundationDeepLinkInboxPreparedCryptoV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05DEE125AAA6727CEA0D9C4 /* FoundationDeepLinkInboxPreparedCryptoV1.mm */; };
-		C05D59764C49BAFB7E619772 /* FoundationDeepLinkInboxNamespaceV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05D5D120153F8C8E4165A2A /* FoundationDeepLinkInboxNamespaceV1.mm */; };
 		C05D32D3CC8E021F0324A645 /* FoundationDeepLinkInboxHeadV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05DEB4ABFE9847A4090C550 /* FoundationDeepLinkInboxHeadV1.mm */; };
+		C05D59764C49BAFB7E619772 /* FoundationDeepLinkInboxNamespaceV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05D5D120153F8C8E4165A2A /* FoundationDeepLinkInboxNamespaceV1.mm */; };
+		C05DD8DD25604720A77E2D8A /* FoundationDeepLinkInboxPreparedCryptoV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05DEE125AAA6727CEA0D9C4 /* FoundationDeepLinkInboxPreparedCryptoV1.mm */; };
 		C05E9CA5EF83577DDE702908 /* FoundationDeepLinkInboxJournalV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = C05E82679E470CD3B83DF9CA /* FoundationDeepLinkInboxJournalV1.mm */; };
-		C05B580E9ECBEFBC9AF587A8 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05BDCB3B07CC743082D4D21 /* Security.framework */; };
-		C05B032E6BB79A9741201C3E /* CryptoKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05B611ECE301755DD1102C1 /* CryptoKit.framework */; };
-		C05B24151D659B67CAA629D7 /* LocalAuthentication.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C05B258630EC9D13741DC91C /* LocalAuthentication.framework */; };
-		9EC1CE2DA33FC78C2F2E3971 /* FoundationDeepLinkInboxStoreCodecV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3AAB3238B715DC081EB53FF5 /* FoundationDeepLinkInboxStoreCodecV2.mm */; };
-		F7F48ED23D257D3D86C0F51A /* FoundationDeepLinkInboxStoreCryptoV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8784D9BF1840B41706DDF585 /* FoundationDeepLinkInboxStoreCryptoV2.mm */; };
-		B4FA2E5CAA7BE0ED869F62D9 /* FoundationDeepLinkInboxStorePreparedCodecV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = 49F27CA36771C5359E00CD20 /* FoundationDeepLinkInboxStorePreparedCodecV2.mm */; };
-		588A475E50DA94356157336F /* FoundationDeepLinkInboxStorePreparedCryptoV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = E2708BF42F6063E6D6DFEC9F /* FoundationDeepLinkInboxStorePreparedCryptoV2.mm */; };
-		EA13CFA496B59558B36FBBC6 /* FoundationSessionDeepLinkFloorV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = D2062209BA0AF71D2839D35F /* FoundationSessionDeepLinkFloorV1.mm */; };
-		B8382BBB80E18FC28E3B7F84 /* FoundationSessionDeepLinkCommitV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9333DD01E33437DC21B65194 /* FoundationSessionDeepLinkCommitV1.mm */; };
 		C3690CF76BAF127B8E480F96 /* FoundationDeepLinkInboxStoreJournalV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = 6E0C7C4771A7399B7A5127CE /* FoundationDeepLinkInboxStoreJournalV2.mm */; };
+		D9F82F31D005F3972F0009DB /* FoundationImageHostAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 17CC92AA6FD70773BC97CA42 /* FoundationImageHostAdapter.mm */; };
+		EA13CFA496B59558B36FBBC6 /* FoundationSessionDeepLinkFloorV1.mm in Sources */ = {isa = PBXBuildFile; fileRef = D2062209BA0AF71D2839D35F /* FoundationSessionDeepLinkFloorV1.mm */; };
+		F001275EF2AF50EB08D0F5A3 /* FoundationSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1772F1A4F43F038EAF15F3D /* FoundationSceneDelegate.swift */; };
+		F571B3882BD7A3F80014213C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */; };
+		F5DC7AB12D9D8A92004DB744 /* AppDelegade.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */; };
+		F5E510000000000000000001 /* FoundationSessionHostAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */; };
+		F7F48ED23D257D3D86C0F51A /* FoundationDeepLinkInboxStoreCryptoV2.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8784D9BF1840B41706DDF585 /* FoundationDeepLinkInboxStoreCryptoV2.mm */; };
+		FBB000000000000000000001 /* FoundationBootHostAdapter.m in Sources */ = {isa = PBXBuildFile; fileRef = FBC000000000000000000001 /* FoundationBootHostAdapter.m */; };
 /* End PBXBuildFile section */
-        ABD000000000000000000017 /* FoundationSession.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000017 /* FoundationSession.mm */; };
-        ABD000000000000000000019 /* FoundationSessionCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000019 /* FoundationSessionCrypto.swift */; };
-/* Foundation boot ledger build entry */
-        ABD000000000000000000009 /* FoundationBoot.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000009 /* FoundationBoot.mm */; };
-        ABD000000000000000000011 /* FoundationImage.mm in Sources */ = {isa = PBXBuildFile; fileRef = ABC000000000000000000011 /* FoundationImage.mm */; };
 
 /* Begin PBXContainerItemProxy section */
 		00E356F41AD99517003FC87E /* PBXContainerItemProxy */ = {
@@ -69,99 +63,93 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		C14F00000000000000000011 /* StintUltraCondensed-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Boilerplate/Resources/StintUltraCondensed-Regular.ttf; sourceTree = "<group>"; };
-		C14F00000000000000000012 /* StintUltraCondensed-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Boilerplate/Resources/StintUltraCondensed-OFL.txt; sourceTree = "<group>"; };
-        ABC000000000000000000025 /* FoundationAppStore.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationAppStore.mm; sourceTree = "<group>"; };
-        ABC000000000000000000026 /* FoundationAppStore.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationAppStore.h; sourceTree = "<group>"; };
-        ABC000000000000000000027 /* FoundationAppStorePolicy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationAppStorePolicy.h; sourceTree = "<group>"; };
-        ABC000000000000000000028 /* FoundationAppStoreTargets.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationAppStoreTargets.h; sourceTree = "<group>"; };
-        ABC000000000000000000023 /* FoundationPermissions.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationPermissions.mm; sourceTree = "<group>"; };
-        ABC000000000000000000024 /* FoundationPermissions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationPermissions.h; sourceTree = "<group>"; };
-        ABC000000000000000000020 /* FoundationConnectivity.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationConnectivity.mm; sourceTree = "<group>"; };
-        ABC000000000000000000021 /* FoundationConnectivity.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationConnectivity.h; sourceTree = "<group>"; };
-        ABC000000000000000000022 /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
 		00E356EE1AD99517003FC87E /* BoilerplateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BoilerplateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0B2F89BEA36065D1E741DA11 /* FoundationDeepLinkInboxStoreCodecV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStoreCodecV2.h; sourceTree = "<group>"; };
 		123CE870962A5F52DEB959B2 /* Pods-Boilerplate.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Boilerplate.release.xcconfig"; path = "Target Support Files/Pods-Boilerplate/Pods-Boilerplate.release.xcconfig"; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* Boilerplate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Boilerplate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Boilerplate/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Boilerplate/Info.plist; sourceTree = "<group>"; };
+		17CC92AA6FD70773BC97CA42 /* FoundationImageHostAdapter.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = FoundationImageHostAdapter.mm; path = Boilerplate/FoundationImageHostAdapter.mm; sourceTree = "<group>"; };
 		34625E75AEE813A48E176AF9 /* Pods-Boilerplate.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Boilerplate.debug.xcconfig"; path = "Target Support Files/Pods-Boilerplate/Pods-Boilerplate.debug.xcconfig"; sourceTree = "<group>"; };
+		3AAB3238B715DC081EB53FF5 /* FoundationDeepLinkInboxStoreCodecV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStoreCodecV2.mm; sourceTree = "<group>"; };
 		41F925D6E74036F703711B79 /* libPods-Boilerplate.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Boilerplate.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		49F27CA36771C5359E00CD20 /* FoundationDeepLinkInboxStorePreparedCodecV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCodecV2.mm; sourceTree = "<group>"; };
+		5B16FB7B09178CEA244BA919 /* FoundationDeepLinkInboxStoreCryptoV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStoreCryptoV2.h; sourceTree = "<group>"; };
+		623E5986DBE878BA7710AD60 /* FoundationNetworkHostAdapter.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = FoundationNetworkHostAdapter.mm; path = Boilerplate/FoundationNetworkHostAdapter.mm; sourceTree = "<group>"; };
+		6354AFC1F792DE6C68902EFF /* FoundationFilesHostAdapter.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = FoundationFilesHostAdapter.m; path = Boilerplate/FoundationFilesHostAdapter.m; sourceTree = "<group>"; };
+		636F557E9D68D6B9144F46E8 /* FoundationSessionDeepLinkFloorV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionDeepLinkFloorV1.h; sourceTree = "<group>"; };
+		6E0C7C4771A7399B7A5127CE /* FoundationDeepLinkInboxStoreJournalV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStoreJournalV2.mm; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Boilerplate/LaunchScreen.storyboard; sourceTree = "<group>"; };
-		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boilerplate/AppDelegade.swift; sourceTree = "<group>"; };
-		F5DC7AB22D9D8AA1004DB744 /* Boilerplate-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Boilerplate-Bridging-Header.h"; sourceTree = "<group>"; };
-		ABC000000000000000000000 /* FoundationFiles.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Boilerplate/FoundationFiles.m; sourceTree = "<group>"; };
-		ABC000000000000000000001 /* FoundationNetwork.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationNetwork.mm; sourceTree = "<group>"; };
+		8784D9BF1840B41706DDF585 /* FoundationDeepLinkInboxStoreCryptoV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStoreCryptoV2.mm; sourceTree = "<group>"; };
+		9333DD01E33437DC21B65194 /* FoundationSessionDeepLinkCommitV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSessionDeepLinkCommitV1.mm; sourceTree = "<group>"; };
+		937D6A42FC3A7820564513C2 /* FoundationSceneHostState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoundationSceneHostState.swift; path = Boilerplate/FoundationSceneHostState.swift; sourceTree = "<group>"; };
+		943EC4886CDDFAC20E04F73B /* FoundationDebugProduction.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = FoundationDebugProduction.mm; path = Boilerplate/FoundationDebugProduction.mm; sourceTree = "<group>"; };
+		9EB44E5C9FBE93007DBA45B4 /* FoundationSessionDeepLinkCommitV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionDeepLinkCommitV1.h; sourceTree = "<group>"; };
+		A0ED42FE13D7F3B8726C095F /* Pods-Boilerplate.production.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Boilerplate.production.xcconfig"; path = "Target Support Files/Pods-Boilerplate/Pods-Boilerplate.production.xcconfig"; sourceTree = "<group>"; };
+		A570000000000000000000002 /* FoundationAppStoreHostAdapter.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationAppStoreHostAdapter.mm; sourceTree = "<group>"; };
+		A570000000000000000000003 /* FoundationAppStoreHostAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationAppStoreHostAdapter.h; sourceTree = "<group>"; };
 		ABC000000000000000000002 /* FoundationNetwork.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationNetwork.h; sourceTree = "<group>"; };
-		ABC000000000000000000003 /* FoundationSecurity.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSecurity.mm; sourceTree = "<group>"; };
-		ABC000000000000000000004 /* FoundationSecurity.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSecurity.h; sourceTree = "<group>"; };
 		ABC000000000000000000005 /* FoundationDebug.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDebug.mm; sourceTree = "<group>"; };
 		ABC000000000000000000006 /* FoundationScannerViewController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationScannerViewController.mm; sourceTree = "<group>"; };
 		ABC000000000000000000007 /* FoundationDebug.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDebug.h; sourceTree = "<group>"; };
 		ABC000000000000000000008 /* FoundationScannerViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationScannerViewController.h; sourceTree = "<group>"; };
-        ABC000000000000000000013 /* FoundationAppInfo.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationAppInfo.mm; sourceTree = "<group>"; };
-        ABC000000000000000000014 /* FoundationAppInfo.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationAppInfo.h; sourceTree = "<group>"; };
-        ABC000000000000000000015 /* FoundationLifecycle.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationLifecycle.mm; sourceTree = "<group>"; };
-        ABC000000000000000000016 /* FoundationLifecycle.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationLifecycle.h; sourceTree = "<group>"; };
+		ABC000000000000000000010 /* FoundationBoot.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationBoot.h; sourceTree = "<group>"; };
+		ABC000000000000000000012 /* FoundationImage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationImage.h; sourceTree = "<group>"; };
+		ABC000000000000000000018 /* FoundationSession.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSession.h; sourceTree = "<group>"; };
+		ABC000000000000000000022 /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
+		ABC000000000000000000028 /* FoundationAppStoreTargets.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationAppStoreTargets.h; sourceTree = "<group>"; };
+		C05B06D87CC27B5B4B8C195B /* FoundationDeepLinkInboxBootstrapKeysV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapKeysV1.h; sourceTree = "<group>"; };
+		C05B0A15B33E9B2F58B02D5D /* FoundationDeepLinkInboxKeyProviderV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxKeyProviderV1.h; sourceTree = "<group>"; };
+		C05B18BECDED4F5159D22A70 /* FoundationDeepLinkInboxBootstrapV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapV1.h; sourceTree = "<group>"; };
+		C05B258630EC9D13741DC91C /* LocalAuthentication.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = LocalAuthentication.framework; path = System/Library/Frameworks/LocalAuthentication.framework; sourceTree = SDKROOT; };
+		C05B28494D67E1E7A10F18E7 /* FoundationDeepLinkInboxHeadBootstrapV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxHeadBootstrapV1.h; sourceTree = "<group>"; };
+		C05B2BEAF637C17D224A5377 /* FoundationDeepLinkInboxBootstrapCodecV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapCodecV1.mm; sourceTree = "<group>"; };
+		C05B2E1267A1C63FB2332B68 /* FoundationDeepLinkInboxBootstrapKeysV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapKeysV1.mm; sourceTree = "<group>"; };
+		C05B3F6102CAFB6AA2584F04 /* FoundationDeepLinkInboxCodecV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxCodecV1.h; sourceTree = "<group>"; };
+		C05B56C385798894A9649C9B /* FoundationDeepLinkInboxHeadBootstrapV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxHeadBootstrapV1.mm; sourceTree = "<group>"; };
+		C05B611ECE301755DD1102C1 /* CryptoKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CryptoKit.framework; path = System/Library/Frameworks/CryptoKit.framework; sourceTree = SDKROOT; };
+		C05B7137953ED02C7767C1B2 /* FoundationDeepLinkInboxKeychainV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxKeychainV1.mm; sourceTree = "<group>"; };
+		C05B84C0767A763D22F8431E /* FoundationDeepLinkInboxBootstrapFilesV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapFilesV1.h; sourceTree = "<group>"; };
+		C05B92AFD0BB9EB05F280781 /* FoundationDeepLinkInboxProcessOwnerV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxProcessOwnerV1.h; sourceTree = "<group>"; };
+		C05B93E4BCB050C7B7DAB337 /* FoundationDeepLinkInboxBootstrapCodecV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapCodecV1.h; sourceTree = "<group>"; };
+		C05B9DF23C4E314488519940 /* FoundationDeepLinkInboxFilesV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxFilesV1.h; sourceTree = "<group>"; };
+		C05BA76B8CD89D57383F6D99 /* FoundationDeepLinkInboxProcessOwnerV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxProcessOwnerV1.mm; sourceTree = "<group>"; };
+		C05BBAB123289DF60CD42157 /* FoundationDeepLinkInboxKeyProviderV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxKeyProviderV1.mm; sourceTree = "<group>"; };
+		C05BBB030DBB141436934B35 /* FoundationDeepLinkInboxBootstrapV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapV1.mm; sourceTree = "<group>"; };
+		C05BC11696CFAA3C6915F57E /* FoundationDeepLinkInboxFilesV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxFilesV1.mm; sourceTree = "<group>"; };
+		C05BD7A69EC1D5CFD0C5F690 /* FoundationDeepLinkInboxKeychainV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxKeychainV1.h; sourceTree = "<group>"; };
+		C05BDCB3B07CC743082D4D21 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		C05BFB77D099A15928DA3349 /* FoundationDeepLinkInboxBootstrapFilesV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapFilesV1.mm; sourceTree = "<group>"; };
 		C05C00000000000000000011 /* FoundationDeepLinkInboxCryptoV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxCryptoV1.mm; sourceTree = "<group>"; };
 		C05C00000000000000000012 /* FoundationDeepLinkInboxCryptoKitV1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boilerplate/FoundationDeepLinkInboxCryptoKitV1.swift; sourceTree = "<group>"; };
 		C05C00000000000000000013 /* FoundationDeepLinkInboxCryptoV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxCryptoV1.h; sourceTree = "<group>"; };
-		C05BC11696CFAA3C6915F57E /* FoundationDeepLinkInboxFilesV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxFilesV1.mm; sourceTree = "<group>"; };
-		C05B2BEAF637C17D224A5377 /* FoundationDeepLinkInboxBootstrapCodecV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapCodecV1.mm; sourceTree = "<group>"; };
-		C05B7137953ED02C7767C1B2 /* FoundationDeepLinkInboxKeychainV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxKeychainV1.mm; sourceTree = "<group>"; };
-		C05BBAB123289DF60CD42157 /* FoundationDeepLinkInboxKeyProviderV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxKeyProviderV1.mm; sourceTree = "<group>"; };
-		C05BA76B8CD89D57383F6D99 /* FoundationDeepLinkInboxProcessOwnerV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxProcessOwnerV1.mm; sourceTree = "<group>"; };
-		C05BFB77D099A15928DA3349 /* FoundationDeepLinkInboxBootstrapFilesV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapFilesV1.mm; sourceTree = "<group>"; };
-		C05B2E1267A1C63FB2332B68 /* FoundationDeepLinkInboxBootstrapKeysV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapKeysV1.mm; sourceTree = "<group>"; };
-		C05BBB030DBB141436934B35 /* FoundationDeepLinkInboxBootstrapV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxBootstrapV1.mm; sourceTree = "<group>"; };
-		C05B56C385798894A9649C9B /* FoundationDeepLinkInboxHeadBootstrapV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxHeadBootstrapV1.mm; sourceTree = "<group>"; };
-		C05B9DF23C4E314488519940 /* FoundationDeepLinkInboxFilesV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxFilesV1.h; sourceTree = "<group>"; };
-		C05B93E4BCB050C7B7DAB337 /* FoundationDeepLinkInboxBootstrapCodecV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapCodecV1.h; sourceTree = "<group>"; };
-		C05BD7A69EC1D5CFD0C5F690 /* FoundationDeepLinkInboxKeychainV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxKeychainV1.h; sourceTree = "<group>"; };
-		C05B0A15B33E9B2F58B02D5D /* FoundationDeepLinkInboxKeyProviderV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxKeyProviderV1.h; sourceTree = "<group>"; };
-		C05B92AFD0BB9EB05F280781 /* FoundationDeepLinkInboxProcessOwnerV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxProcessOwnerV1.h; sourceTree = "<group>"; };
-		C05B84C0767A763D22F8431E /* FoundationDeepLinkInboxBootstrapFilesV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapFilesV1.h; sourceTree = "<group>"; };
-		C05B06D87CC27B5B4B8C195B /* FoundationDeepLinkInboxBootstrapKeysV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapKeysV1.h; sourceTree = "<group>"; };
-		C05B18BECDED4F5159D22A70 /* FoundationDeepLinkInboxBootstrapV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxBootstrapV1.h; sourceTree = "<group>"; };
-		C05B28494D67E1E7A10F18E7 /* FoundationDeepLinkInboxHeadBootstrapV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxHeadBootstrapV1.h; sourceTree = "<group>"; };
 		C05D2A4F0D629CF9399C01E8 /* FoundationDeepLinkInboxPreparedCodecV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxPreparedCodecV1.mm; sourceTree = "<group>"; };
-		C05D555AD0CD03C8E3051DFE /* FoundationDeepLinkInboxPreparedCodecV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxPreparedCodecV1.h; sourceTree = "<group>"; };
-		C05DEE125AAA6727CEA0D9C4 /* FoundationDeepLinkInboxPreparedCryptoV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxPreparedCryptoV1.mm; sourceTree = "<group>"; };
 		C05D2DC9E6B016FD31CA831D /* FoundationDeepLinkInboxPreparedCryptoV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxPreparedCryptoV1.h; sourceTree = "<group>"; };
+		C05D555AD0CD03C8E3051DFE /* FoundationDeepLinkInboxPreparedCodecV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxPreparedCodecV1.h; sourceTree = "<group>"; };
 		C05D5D120153F8C8E4165A2A /* FoundationDeepLinkInboxNamespaceV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxNamespaceV1.mm; sourceTree = "<group>"; };
+		C05DAA4BBFC5F4DB60E8D868 /* FoundationDeepLinkInboxHeadV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxHeadV1.h; sourceTree = "<group>"; };
 		C05DB8892A326458AA63882E /* FoundationDeepLinkInboxNamespaceV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxNamespaceV1.h; sourceTree = "<group>"; };
 		C05DEB4ABFE9847A4090C550 /* FoundationDeepLinkInboxHeadV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxHeadV1.mm; sourceTree = "<group>"; };
-		C05DAA4BBFC5F4DB60E8D868 /* FoundationDeepLinkInboxHeadV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxHeadV1.h; sourceTree = "<group>"; };
+		C05DEE125AAA6727CEA0D9C4 /* FoundationDeepLinkInboxPreparedCryptoV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxPreparedCryptoV1.mm; sourceTree = "<group>"; };
 		C05E82679E470CD3B83DF9CA /* FoundationDeepLinkInboxJournalV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxJournalV1.mm; sourceTree = "<group>"; };
 		C05E8AFC72362E4281B711AA /* FoundationDeepLinkInboxJournalV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxJournalV1.h; sourceTree = "<group>"; };
-		C05B3F6102CAFB6AA2584F04 /* FoundationDeepLinkInboxCodecV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxCodecV1.h; sourceTree = "<group>"; };
-		C05BDCB3B07CC743082D4D21 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
-		C05B611ECE301755DD1102C1 /* CryptoKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CryptoKit.framework; path = System/Library/Frameworks/CryptoKit.framework; sourceTree = SDKROOT; };
-		C05B258630EC9D13741DC91C /* LocalAuthentication.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = LocalAuthentication.framework; path = System/Library/Frameworks/LocalAuthentication.framework; sourceTree = SDKROOT; };
-		0B2F89BEA36065D1E741DA11 /* FoundationDeepLinkInboxStoreCodecV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStoreCodecV2.h; sourceTree = "<group>"; };
-		3AAB3238B715DC081EB53FF5 /* FoundationDeepLinkInboxStoreCodecV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStoreCodecV2.mm; sourceTree = "<group>"; };
-		5B16FB7B09178CEA244BA919 /* FoundationDeepLinkInboxStoreCryptoV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStoreCryptoV2.h; sourceTree = "<group>"; };
-		8784D9BF1840B41706DDF585 /* FoundationDeepLinkInboxStoreCryptoV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStoreCryptoV2.mm; sourceTree = "<group>"; };
-		E5B8A7F5C2F3847F9BACE448 /* FoundationDeepLinkInboxStorePreparedCodecV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCodecV2.h; sourceTree = "<group>"; };
-		49F27CA36771C5359E00CD20 /* FoundationDeepLinkInboxStorePreparedCodecV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCodecV2.mm; sourceTree = "<group>"; };
-		F24FEC3DDDBC71EABCA7AB56 /* FoundationDeepLinkInboxStorePreparedCryptoV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCryptoV2.h; sourceTree = "<group>"; };
-		E2708BF42F6063E6D6DFEC9F /* FoundationDeepLinkInboxStorePreparedCryptoV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCryptoV2.mm; sourceTree = "<group>"; };
-		636F557E9D68D6B9144F46E8 /* FoundationSessionDeepLinkFloorV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionDeepLinkFloorV1.h; sourceTree = "<group>"; };
+		C14F00000000000000000011 /* StintUltraCondensed-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Boilerplate/Resources/StintUltraCondensed-Regular.ttf"; sourceTree = "<group>"; };
+		C14F00000000000000000012 /* StintUltraCondensed-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Boilerplate/Resources/StintUltraCondensed-OFL.txt"; sourceTree = "<group>"; };
 		D2062209BA0AF71D2839D35F /* FoundationSessionDeepLinkFloorV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSessionDeepLinkFloorV1.mm; sourceTree = "<group>"; };
-		9EB44E5C9FBE93007DBA45B4 /* FoundationSessionDeepLinkCommitV1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionDeepLinkCommitV1.h; sourceTree = "<group>"; };
-		9333DD01E33437DC21B65194 /* FoundationSessionDeepLinkCommitV1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSessionDeepLinkCommitV1.mm; sourceTree = "<group>"; };
 		D97124F28BF78AEC266BC1B2 /* FoundationDeepLinkInboxStoreJournalV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStoreJournalV2.h; sourceTree = "<group>"; };
-		6E0C7C4771A7399B7A5127CE /* FoundationDeepLinkInboxStoreJournalV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStoreJournalV2.mm; sourceTree = "<group>"; };
+		E1772F1A4F43F038EAF15F3D /* FoundationSceneDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoundationSceneDelegate.swift; path = Boilerplate/FoundationSceneDelegate.swift; sourceTree = "<group>"; };
+		E2708BF42F6063E6D6DFEC9F /* FoundationDeepLinkInboxStorePreparedCryptoV2.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCryptoV2.mm; sourceTree = "<group>"; };
+		E5B8A7F5C2F3847F9BACE448 /* FoundationDeepLinkInboxStorePreparedCodecV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCodecV2.h; sourceTree = "<group>"; };
+		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		F24FEC3DDDBC71EABCA7AB56 /* FoundationDeepLinkInboxStorePreparedCryptoV2.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationDeepLinkInboxStorePreparedCryptoV2.h; sourceTree = "<group>"; };
+		F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boilerplate/AppDelegade.swift; sourceTree = "<group>"; };
+		F5DC7AB22D9D8AA1004DB744 /* Boilerplate-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Boilerplate-Bridging-Header.h"; sourceTree = "<group>"; };
+		F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSessionHostAdapter.mm; sourceTree = "<group>"; };
+		F5E510000000000000000003 /* FoundationSessionHostAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionHostAdapter.h; sourceTree = "<group>"; };
+		FBC000000000000000000001 /* FoundationBootHostAdapter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Boilerplate/FoundationBootHostAdapter.m; sourceTree = "<group>"; };
+		FBC000000000000000000002 /* FoundationBootHostAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationBootHostAdapter.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
-        ABC000000000000000000017 /* FoundationSession.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSession.mm; sourceTree = "<group>"; };
-        ABC000000000000000000018 /* FoundationSession.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSession.h; sourceTree = "<group>"; };
-        ABC000000000000000000019 /* FoundationSessionCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boilerplate/FoundationSessionCrypto.swift; sourceTree = "<group>"; };
-        ABC000000000000000000009 /* FoundationBoot.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationBoot.mm; sourceTree = "<group>"; };
-        ABC000000000000000000010 /* FoundationBoot.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationBoot.h; sourceTree = "<group>"; };
-        ABC000000000000000000011 /* FoundationImage.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationImage.mm; sourceTree = "<group>"; };
-        ABC000000000000000000012 /* FoundationImage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationImage.h; sourceTree = "<group>"; };
 
 /* Begin PBXFrameworksBuildPhase section */
 		00E356EB1AD99517003FC87E /* Frameworks */ = {
@@ -179,7 +167,7 @@
 				C05B032E6BB79A9741201C3E /* CryptoKit.framework in Frameworks */,
 				C05B24151D659B67CAA629D7 /* LocalAuthentication.framework in Frameworks */,
 				6A8B8815E2DB418E7A9ADB40 /* libPods-Boilerplate.a in Frameworks */,
-                ABD000000000000000000022 /* Network.framework in Frameworks */,
+				ABD000000000000000000022 /* Network.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -237,41 +225,29 @@
 				C05C00000000000000000011 /* FoundationDeepLinkInboxCryptoV1.mm */,
 				C14F00000000000000000011 /* StintUltraCondensed-Regular.ttf */,
 				C14F00000000000000000012 /* StintUltraCondensed-OFL.txt */,
-                ABC000000000000000000025 /* FoundationAppStore.mm */,
-                ABC000000000000000000026 /* FoundationAppStore.h */,
-                ABC000000000000000000027 /* FoundationAppStorePolicy.h */,
-                ABC000000000000000000028 /* FoundationAppStoreTargets.h */,
-                ABC000000000000000000023 /* FoundationPermissions.mm */,
-                ABC000000000000000000024 /* FoundationPermissions.h */,
-                ABC000000000000000000022 /* Network.framework */,
+				ABC000000000000000000028 /* FoundationAppStoreTargets.h */,
+				ABC000000000000000000022 /* Network.framework */,
 				F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */,
-				ABC000000000000000000000 /* FoundationFiles.m */,
-				ABC000000000000000000001 /* FoundationNetwork.mm */,
 				ABC000000000000000000002 /* FoundationNetwork.h */,
-				ABC000000000000000000003 /* FoundationSecurity.mm */,
-				ABC000000000000000000004 /* FoundationSecurity.h */,
 				ABC000000000000000000005 /* FoundationDebug.mm */,
 				ABC000000000000000000006 /* FoundationScannerViewController.mm */,
 				ABC000000000000000000007 /* FoundationDebug.h */,
 				ABC000000000000000000008 /* FoundationScannerViewController.h */,
-                ABC000000000000000000009 /* FoundationBoot.mm */,
-                ABC000000000000000000010 /* FoundationBoot.h */,
-                ABC000000000000000000011 /* FoundationImage.mm */,
-                ABC000000000000000000012 /* FoundationImage.h */,
-                ABC000000000000000000015 /* FoundationLifecycle.mm */,
-                ABC000000000000000000016 /* FoundationLifecycle.h */,
-                ABC000000000000000000017 /* FoundationSession.mm */,
-                ABC000000000000000000018 /* FoundationSession.h */,
-                ABC000000000000000000019 /* FoundationSessionCrypto.swift */,
-                ABC000000000000000000020 /* FoundationConnectivity.mm */,
-                ABC000000000000000000021 /* FoundationConnectivity.h */,
-                ABC000000000000000000013 /* FoundationAppInfo.mm */,
-                ABC000000000000000000014 /* FoundationAppInfo.h */,
+				ABC000000000000000000010 /* FoundationBoot.h */,
+				FBC000000000000000000001 /* FoundationBootHostAdapter.m */,
+				FBC000000000000000000002 /* FoundationBootHostAdapter.h */,
+				ABC000000000000000000012 /* FoundationImage.h */,
+				ABC000000000000000000018 /* FoundationSession.h */,
+				F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */,
+				F5E510000000000000000003 /* FoundationSessionHostAdapter.h */,
 				F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				F5DC7AB22D9D8AA1004DB744 /* Boilerplate-Bridging-Header.h */,
+				943EC4886CDDFAC20E04F73B /* FoundationDebugProduction.mm */,
+				E1772F1A4F43F038EAF15F3D /* FoundationSceneDelegate.swift */,
+				937D6A42FC3A7820564513C2 /* FoundationSceneHostState.swift */,
 			);
 			name = Boilerplate;
 			sourceTree = "<group>";
@@ -303,6 +279,11 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				17CC92AA6FD70773BC97CA42 /* FoundationImageHostAdapter.mm */,
+				623E5986DBE878BA7710AD60 /* FoundationNetworkHostAdapter.mm */,
+				6354AFC1F792DE6C68902EFF /* FoundationFilesHostAdapter.m */,
+				A570000000000000000000002 /* FoundationAppStoreHostAdapter.mm */,
+				A570000000000000000000003 /* FoundationAppStoreHostAdapter.h */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -323,6 +304,7 @@
 			children = (
 				34625E75AEE813A48E176AF9 /* Pods-Boilerplate.debug.xcconfig */,
 				123CE870962A5F52DEB959B2 /* Pods-Boilerplate.release.xcconfig */,
+				A0ED42FE13D7F3B8726C095F /* Pods-Boilerplate.production.xcconfig */,
 			);
 			path = Pods;
 			sourceTree = "<group>";
@@ -353,6 +335,7 @@
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "Boilerplate" */;
 			buildPhases = (
 				FF91D502BB80610F448F21D9 /* [CP] Check Pods Manifest.lock */,
+				696A655A89D48F5329358AA9 /* Production boundary preflight */,
 				FD10A7F022414F080027D42C /* Start Packager */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
@@ -360,6 +343,7 @@
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				B62916F824A540865C895387 /* [CP] Embed Pods Frameworks */,
 				747394660BF9D714835DF373 /* [CP] Copy Pods Resources */,
+				03E0243A9AE0FA3FDAA5D840 /* Internal diagnostic fonts */,
 			);
 			buildRules = (
 			);
@@ -418,8 +402,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C14F00000000000000000001 /* StintUltraCondensed-Regular.ttf in Resources */,
-				C14F00000000000000000002 /* StintUltraCondensed-OFL.txt in Resources */,
 				F571B3882BD7A3F80014213C /* PrivacyInfo.xcprivacy in Resources */,
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
@@ -443,7 +425,47 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"../node_modules/react-native/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"../node_modules/react-native/scripts/react-native-xcode.sh\"\n\n/bin/sh -c \"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\"\n";
+			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"../node_modules/react-native/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"../node_modules/react-native/scripts/react-native-xcode.sh\"\nif [ \"$CONFIGURATION\" = \"Production\" ]; then REACT_NATIVE_XCODE=\"$PROJECT_DIR/scripts/production-bundle.sh\"; fi\n\n/bin/sh -c \"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\"\n";
+		};
+		03E0243A9AE0FA3FDAA5D840 /* Internal diagnostic fonts */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Internal diagnostic fonts";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nif [ \"$CONFIGURATION\" != \"Production\" ]; then\n  /bin/cp \"$SRCROOT/Boilerplate/Resources/StintUltraCondensed-Regular.ttf\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\n  /bin/cp \"$SRCROOT/Boilerplate/Resources/StintUltraCondensed-OFL.txt\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+		696A655A89D48F5329358AA9 /* Production boundary preflight */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Production boundary preflight";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/scripts/production-preflight.sh\"";
+			showEnvVarsInLog = 0;
 		};
 		747394660BF9D714835DF373 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -495,7 +517,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "export RCT_METRO_PORT=\"${RCT_METRO_PORT:=8081}\"\necho \"export RCT_METRO_PORT=${RCT_METRO_PORT}\" > \"${SRCROOT}/../node_modules/react-native/scripts/.packager.env\"\nif [ -z \"${RCT_NO_LAUNCH_PACKAGER+xxx}\" ] ; then\n  if nc -w 5 -z localhost ${RCT_METRO_PORT} ; then\n    if ! curl -s \"http://localhost:${RCT_METRO_PORT}/status\" | grep -q \"packager-status:running\" ; then\n      echo \"Port ${RCT_METRO_PORT} already in use, packager is either not running or not running correctly\"\n      exit 2\n    fi\n  else\n    open \"$SRCROOT/../node_modules/react-native/scripts/launchPackager.command\" || echo \"Can't start packager automatically\"\n  fi\nfi\n";
+			shellScript = "if [ \"$CONFIGURATION\" = \"Production\" ]; then exit 0; fi\nexport RCT_METRO_PORT=\"${RCT_METRO_PORT:=8081}\"\necho \"export RCT_METRO_PORT=${RCT_METRO_PORT}\" > \"${SRCROOT}/../node_modules/react-native/scripts/.packager.env\"\nif [ -z \"${RCT_NO_LAUNCH_PACKAGER+xxx}\" ] ; then\n  if nc -w 5 -z localhost ${RCT_METRO_PORT} ; then\n    if ! curl -s \"http://localhost:${RCT_METRO_PORT}/status\" | grep -q \"packager-status:running\" ; then\n      echo \"Port ${RCT_METRO_PORT} already in use, packager is either not running or not running correctly\"\n      exit 2\n    fi\n  else\n    open \"$SRCROOT/../node_modules/react-native/scripts/launchPackager.command\" || echo \"Can't start packager automatically\"\n  fi\nfi\n";
 			showEnvVarsInLog = 0;
 		};
 		FF91D502BB80610F448F21D9 /* [CP] Check Pods Manifest.lock */ = {
@@ -558,20 +580,17 @@
 				C05C00000000000000000002 /* FoundationDeepLinkInboxCryptoKitV1.swift in Sources */,
 				C05C00000000000000000001 /* FoundationDeepLinkInboxCryptoV1.mm in Sources */,
 				F5DC7AB12D9D8A92004DB744 /* AppDelegade.swift in Sources */,
-				ABD000000000000000000001 /* FoundationNetwork.mm in Sources */,
-				ABD000000000000000000003 /* FoundationSecurity.mm in Sources */,
 				ABD000000000000000000005 /* FoundationDebug.mm in Sources */,
 				ABD000000000000000000006 /* FoundationScannerViewController.mm in Sources */,
-                ABD000000000000000000009 /* FoundationBoot.mm in Sources */,
-                ABD000000000000000000011 /* FoundationImage.mm in Sources */,
-                ABD000000000000000000013 /* FoundationAppInfo.mm in Sources */,
-                ABD000000000000000000015 /* FoundationLifecycle.mm in Sources */,
-                ABD000000000000000000017 /* FoundationSession.mm in Sources */,
-                ABD000000000000000000019 /* FoundationSessionCrypto.swift in Sources */,
-                ABD000000000000000000020 /* FoundationConnectivity.mm in Sources */,
-                ABD000000000000000000023 /* FoundationPermissions.mm in Sources */,
-                ABD000000000000000000025 /* FoundationAppStore.mm in Sources */,
-				ABD000000000000000000000 /* FoundationFiles.m in Sources */,
+				306799D9500B68DC24DA1454 /* FoundationDebugProduction.mm in Sources */,
+				D9F82F31D005F3972F0009DB /* FoundationImageHostAdapter.mm in Sources */,
+				629438F7213405FC529D2C5C /* FoundationNetworkHostAdapter.mm in Sources */,
+				432AC3A9CA81932ACBF049BB /* FoundationFilesHostAdapter.m in Sources */,
+				FBB000000000000000000001 /* FoundationBootHostAdapter.m in Sources */,
+				F5E510000000000000000001 /* FoundationSessionHostAdapter.mm in Sources */,
+				A570000000000000000000001 /* FoundationAppStoreHostAdapter.mm in Sources */,
+				F001275EF2AF50EB08D0F5A3 /* FoundationSceneDelegate.swift in Sources */,
+				634BF2A1ED64D14B25A84B42 /* FoundationSceneHostState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -635,6 +654,89 @@
 			};
 			name = Release;
 		};
+		082B3F4D10237269E8776817 /* Production */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CC = "";
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				COPY_PHASE_STRIP = YES;
+				CXX = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = i386;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION,
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD = "";
+				LDPLUSPLUS = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					/usr/lib/swift,
+					"$(inherited)",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"\"$(SDKROOT)/usr/lib/swift\"",
+					"\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\"",
+					"\"$(inherited)\"",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				OTHER_CFLAGS = (
+					"$(inherited)",
+					"-DRN_FABRIC_ENABLED",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-DFOLLY_NO_CONFIG",
+					"-DFOLLY_MOBILE=1",
+					"-DFOLLY_USE_LIBCPP=1",
+					"-DRN_FABRIC_ENABLED",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_LDFLAGS = "$(inherited)";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
+				SDKROOT = iphoneos;
+				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
+				USE_HERMES = true;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Production;
+		};
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 34625E75AEE813A48E176AF9 /* Pods-Boilerplate.debug.xcconfig */;
@@ -644,8 +746,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = HH673SN3QR;
 				ENABLE_BITCODE = NO;
-				INFOPLIST_FILE = Boilerplate/Info.plist;
+				EXCLUDED_SOURCE_FILE_NAMES = FoundationDebugProduction.mm;
 				FOUNDATION_INTERNAL_HOST = NO;
+				INFOPLIST_FILE = Boilerplate/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -676,8 +779,9 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = HH673SN3QR;
-				INFOPLIST_FILE = Boilerplate/Info.plist;
+				EXCLUDED_SOURCE_FILE_NAMES = FoundationDebugProduction.mm;
 				FOUNDATION_INTERNAL_HOST = NO;
+				INFOPLIST_FILE = Boilerplate/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -697,6 +801,54 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
+		};
+		23ABAE5085438E918868DDEB /* Production */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				SDKROOT = iphoneos;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Production;
+		};
+		41D87C54DB2C8E4993E7929C /* Production */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0ED42FE13D7F3B8726C095F /* Pods-Boilerplate.production.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = HH673SN3QR;
+				ENTRY_FILE = index.production.js;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					FoundationDebug.mm,
+					FoundationScannerViewController.mm,
+				);
+				FOUNDATION_INTERNAL_HOST = NO;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"FOUNDATION_PRODUCTION=1",
+				);
+				INFOPLIST_FILE = Boilerplate/Info.Production.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_NAME = Boilerplate;
+				RCT_NO_LAUNCH_PACKAGER = 1;
+				SWIFT_OBJC_BRIDGING_HEADER = "Boilerplate-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Production;
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -877,6 +1029,7 @@
 			buildConfigurations = (
 				00E356F61AD99517003FC87E /* Debug */,
 				00E356F71AD99517003FC87E /* Release */,
+				23ABAE5085438E918868DDEB /* Production */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -886,6 +1039,7 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+				41D87C54DB2C8E4993E7929C /* Production */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -895,6 +1049,7 @@
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,
 				83CBBA211A601CBA00E9B192 /* Release */,
+				082B3F4D10237269E8776817 /* Production */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

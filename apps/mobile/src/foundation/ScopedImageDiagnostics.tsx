@@ -4,9 +4,9 @@ import type {
   ImageRequest,
   ScopedImageLoader,
 } from '../../../../packages/foundation-image/src/controlled.ts';
-import type { ResourceScope } from '../../../../packages/foundation-image/src/index.ts';
-import type { NativeModuleFileBinding } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import type { NativeDebugBinding } from '../../../../packages/foundation-native-debug/src/index.ts';
+import type { ResourceScope } from '@foundation/image';
+import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NativeDebugBinding } from '@foundation/native-debug';
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -21,8 +21,8 @@ import { z } from 'zod';
 import {
   FoundationImage,
   FoundationImageTokenView as TokenView,
-} from '../../../../packages/foundation-image/src/FoundationImage.tsx';
-import { createScopedNativeImageLoader } from '../../../../packages/foundation-image/src/native.ts';
+} from '@foundation/image/FoundationImage';
+import { createScopedNativeImageLoader } from '@foundation/image/native';
 
 const CYCLES = 24,
   LARGE_SIDE = 2048,

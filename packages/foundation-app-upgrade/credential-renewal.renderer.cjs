@@ -13,7 +13,7 @@ jest.mock("../../apps/mobile/src/foundation/native-policy-store", () => ({
 jest.mock("../foundation-native-network/src/index.ts", () => ({
   createNativeNetworkTransport: jest.fn(),
 }));
-jest.mock("../foundation-security/src/index.ts", () => ({
+jest.mock("@foundation/security", () => ({
   createNativeSignatureVerifier: jest.fn(),
 }));
 jest.mock("../../apps/mobile/src/foundation/host-credential-cache", () => ({
@@ -40,7 +40,7 @@ const {
 } = require("../foundation-native-network/src/index.ts");
 const {
   createNativeSignatureVerifier,
-} = require("../foundation-security/src/index.ts");
+} = require("@foundation/security");
 const { canonical } = require("../foundation-config/src/index.ts");
 const { policyFeatures, upgradeDeclaration } = require("./src/schema.ts");
 const hash = (text) => createHash("sha256").update(text).digest("hex");

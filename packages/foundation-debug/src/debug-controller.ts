@@ -1,11 +1,11 @@
-import { canonicalJson } from "../../foundation-module-runtime/src/index.ts";
-import { ModuleScope } from "../../foundation-core/src/index.ts";
+import { canonicalJson } from "@foundation/module-runtime";
+import { ModuleScope } from "@foundation/core";
 import { parseDebugLink, validateDebugSession } from "./index.ts";
 import type { DebugSession } from "./index.ts";
 import type {
   SignedArtifact,
   ArtifactManifest,
-} from "../../foundation-module-runtime/src/index.ts";
+} from "@foundation/module-runtime";
 export type DebugState = {
   generation: number;
   status:
@@ -23,14 +23,8 @@ export type DebugState = {
   expiresAt?: number;
   errorCode?: string;
 };
-export class DebugControllerError extends Error {
-  readonly code: string;
-  constructor(code: string) {
-    super(code);
-    this.name = "DebugControllerError";
-    this.code = code;
-  }
-}
+export { DebugControllerError } from "./errors.ts";
+import { DebugControllerError } from "./errors.ts";
 export interface DebugControllerOptions {
   /** Host-owned durable metadata hooks. No session/artifact bytes may be fetched
    * or executed until the corresponding exact identity binding is durable. */

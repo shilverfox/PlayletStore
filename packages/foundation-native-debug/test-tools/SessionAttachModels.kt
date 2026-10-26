@@ -1,4 +1,5 @@
-package com.boilerplate
+package org.foundation.session
+import org.foundation.storage.*
 import android.content.Context
 import java.io.File
 import java.nio.ByteBuffer
@@ -10,7 +11,7 @@ import java.nio.file.StandardOpenOption.*
 import java.nio.file.attribute.PosixFilePermissions
 /** Actual typed helper/Store/WAL, with host FS and explicit KeyStore models. */
 internal fun typedAttachModel(context:Context,store:FoundationSessionStore,base:File):FoundationSessionAttachV3 {
- val root=File(context.noBackupFilesDir,"foundation-session-v2")
+ val root=store.candidateEnrollmentRootExisting()
  val initial=Files.getAttribute(root.toPath(),"unix:ino",NOFOLLOW_LINKS)
  val io=object:FoundationSessionAttachV3.Files {
   override fun guardRoot(r:File){check(r==root&&Files.isDirectory(r.toPath(),NOFOLLOW_LINKS)&&!Files.isSymbolicLink(r.toPath())&&Files.getAttribute(r.toPath(),"unix:ino",NOFOLLOW_LINKS)==initial&&Files.getPosixFilePermissions(r.toPath())==PosixFilePermissions.fromString("rwx------"))}

@@ -1,0 +1,93 @@
+{
+  "name": "@foundation/native-session",
+  "version": "0.1.0-next.1",
+  "description": "Native persistent fenced Session, recovery and trusted platform services for Android, iOS and Harmony",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "FoundationNativeSession.podspec",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/session/FoundationCandidateEnrollmentGateV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationDebugIdentityRegistry.kt",
+    "android/src/main/java/org/foundation/session/FoundationMetadataCommitPolicy.kt",
+    "android/src/main/java/org/foundation/session/FoundationNetworkLegacyComposite.kt",
+    "android/src/main/java/org/foundation/session/FoundationNetworkLegacyFiles.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionAttachV3.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateCommitmentV3.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateCompositeStageV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentBudgetV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentCodecV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentPublicationV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentSidecarsV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyPossessionV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyProviderV1.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionDebugIdentity.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionLifecyclePolicyV3.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionNativeServices.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionPackage.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionPayloadCodecV3.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionPersistenceV3.kt",
+    "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/cpp/FoundationSessionPackage.h",
+    "harmony/src/main/ets/FoundationSession.ets",
+    "harmony/src/main/ets/FoundationSessionPackage.ets",
+    "harmony/src/main/ets/SessionProtocol.ets",
+    "harmony/src/main/ets/SessionService.ets",
+    "harmony/src/main/ets/SessionStore.ets",
+    "harmony/src/main/module.json5",
+    "ios/FoundationCandidateEnrollmentGate.h",
+    "ios/FoundationDebugIdentityRegistry.h",
+    "ios/FoundationNetworkLegacyCompositeV3.h",
+    "ios/FoundationSession.h",
+    "ios/FoundationSession.mm",
+    "ios/FoundationSessionAttachV3.h",
+    "ios/FoundationSessionCandidateCommitmentV3.h",
+    "ios/FoundationSessionCandidateEnrollmentGateV1.h",
+    "ios/FoundationSessionCandidateEnrollmentPublicationV1.h",
+    "ios/FoundationSessionCandidateKeyEnrollmentV1.h",
+    "ios/FoundationSessionCandidateKeyPossessionV1.h",
+    "ios/FoundationSessionCandidateKeyProviderV1.h",
+    "ios/FoundationSessionCandidateRetainedCommitV1.h",
+    "ios/FoundationSessionHostConfiguration.h",
+    "ios/FoundationSessionHostConfiguration.m",
+    "ios/FoundationSessionHostInternal.h",
+    "ios/FoundationSessionLifecyclePolicyV3.h",
+    "ios/FoundationSessionNativeServices.h",
+    "ios/FoundationSessionPayloadCodecV3.h",
+    "ios/FoundationSessionPersistenceV3.h",
+    "ios/FoundationSessionPreparedCommitV3.h",
+    "react-native.config.cjs"
+  ],
+  "dependencies": {
+    "@foundation/native-boot": "0.1.0-next.1",
+    "@foundation/native-storage": "0.1.0-next.1",
+    "@foundation/native-http": "0.1.0-next.1",
+    "@foundation/native-security": "0.1.0-next.3"
+  },
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

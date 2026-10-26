@@ -8,7 +8,7 @@ import {
   type NativeDownloadBinding,
   type NativeUploadBinding,
   type TransferProgress,
-} from '../../../../packages/foundation-native-network/src/index.ts';
+} from '@foundation/native-network';
 const BASE = 'http://localhost:9700';
 const FILE_SIZE = 8_388_608;
 const RESPONSE_LIMIT = 2048;

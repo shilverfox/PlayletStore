@@ -1,18 +1,18 @@
-import type { NativeConfigFiles } from '../../../../packages/foundation-config/src/native-storage.ts';
+import type { NativeConfigFiles } from '@foundation/config/native-storage';
 import type {
   NativeIntegrityBinding,
   NativeSecurityBinding,
-} from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/security';
 
 import { z } from 'zod';
 
-import { canonical } from '../../../../packages/foundation-config/src/index.ts';
-import { NativeConfigStore } from '../../../../packages/foundation-config/src/native-storage.ts';
+import { canonical } from '@foundation/config';
+import { NativeConfigStore } from '@foundation/config/native-storage';
 import {
   createNativeDigest,
   createNativeIntegrity,
   createSecureStore,
-} from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/security';
 
 const FLOOR_LIMIT = 2048;
 const floorSchema = z

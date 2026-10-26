@@ -1,8 +1,8 @@
 import type {
   AuthProvider,
   AuthSnapshot,
-} from '../../../../packages/foundation-network/src/index.ts';
-import type { SessionManager } from '../../../../packages/foundation-session/src/index.ts';
+} from '@foundation/network';
+import type { SessionManager } from '@foundation/session';
 
 export function createSessionAuthProvider(
   manager: SessionManager,

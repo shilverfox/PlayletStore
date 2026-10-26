@@ -1,15 +1,15 @@
-import type { DebugControllerOptions } from '../../../../packages/foundation-debug/src/debug-controller.ts';
-import type { DebugSession } from '../../../../packages/foundation-debug/src/index.ts';
+import type { DebugControllerOptions } from '@foundation/debug/controller';
+import type { DebugSession } from '@foundation/debug';
 import type {
   EntryPermit,
   MountLease,
-} from '../../../../packages/foundation-module-policy/src/index.ts';
-import type { HostCompatibility } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import type { NativeModuleFileBinding } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import type { NativeDebugBinding } from '../../../../packages/foundation-native-debug/src/index.ts';
-import type { NativeDownloadBinding } from '../../../../packages/foundation-native-network/src/download.ts';
-import type { NativeNetworkBinding } from '../../../../packages/foundation-native-network/src/index.ts';
-import type { NativeSecurityBinding } from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/module-policy';
+import type { HostCompatibility } from "@foundation/module-runtime";
+import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NativeDebugBinding } from '@foundation/native-debug';
+import type { NativeDownloadBinding } from '@foundation/native-network';
+import type { NativeNetworkBinding } from '@foundation/native-network';
+import type { NativeSecurityBinding } from '@foundation/security';
 import type { DebugIdentityHandoff } from './host-session-debug';
 import type { ComponentType, ReactNode } from 'react';
 
@@ -37,30 +37,30 @@ import {
   View,
 } from 'react-native';
 
-import { ModuleScope } from '../../../../packages/foundation-core/src/index.ts';
+import { ModuleScope } from '@foundation/core';
 import {
   DebugControllerError,
   DebugSessionController,
-} from '../../../../packages/foundation-debug/src/debug-controller.ts';
+} from '@foundation/debug/controller';
 import {
   parseDebugLink,
   validateDebugSession,
-} from '../../../../packages/foundation-debug/src/index.ts';
-import { ModuleInstaller } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import { NativeModuleStorage } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import { createPortableManifestValidator } from '../../../../packages/foundation-module-runtime/src/portable-validator.ts';
-import { RepackLocalRuntime } from '../../../../packages/foundation-module-runtime/src/repack-local.ts';
-import { createNativeDebug } from '../../../../packages/foundation-native-debug/src/index.ts';
-import { NativeDebugError } from '../../../../packages/foundation-native-debug/src/index.ts';
-import { createNativeDownloader } from '../../../../packages/foundation-native-network/src/download.ts';
-import { createNativeNetworkTransport } from '../../../../packages/foundation-native-network/src/index.ts';
+} from '@foundation/debug';
+import { ModuleInstaller } from "@foundation/module-runtime";
+import { NativeModuleStorage } from "@foundation/module-runtime/native-storage";
+import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
+import { RepackLocalRuntime } from "@foundation/module-runtime/repack-local";
+import { createNativeDebug } from '@foundation/native-debug';
+import { NativeDebugError } from '@foundation/native-debug';
+import { createNativeDownloader } from '@foundation/native-network';
+import { createNativeNetworkTransport } from '@foundation/native-network';
 import {
   createNativeDigest,
   createNativeFileInspector,
   createNativeSignatureVerifier,
   createSecureStore,
-} from '../../../../packages/foundation-security/src/index.ts';
-import { SessionV2Error } from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/security';
+import { SessionV2Error } from '@foundation/session/fenced-v2';
 import { createHostModuleAdmission } from './host-module-admission';
 import { useHostServices } from './HostContext';
 import fixture from './installationFixture.json';

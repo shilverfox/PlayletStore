@@ -1,9 +1,9 @@
-import type { NativeConfigFiles } from '../../../../packages/foundation-config/src/native-storage.ts';
-import type { NativeDebugBinding } from '../../../../packages/foundation-native-debug/src/index.ts';
+import type { NativeConfigFiles } from '@foundation/config/native-storage';
+import type { NativeDebugBinding } from '@foundation/native-debug';
 import type {
   Owner,
   PermissionStatus,
-} from '../../../../packages/foundation-permissions/src/index.ts';
+} from '@foundation/permissions';
 
 import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Pressable, Text, View } from 'react-native';

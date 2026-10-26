@@ -1,3 +1,4 @@
+import { androidNativeRelativeSource } from "./android-native-sources.mjs";
 /** Build/run complete16TUs; generated harness is confined to candidate build.
  * Host JCA + public synthetic key, never ART/OS keys/current/WAL authority. */
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync } from 'node:fs';
@@ -7,10 +8,11 @@ import { homedir,tmpdir } from 'node:os';
 import path from 'node:path';
 export const ROOT=path.resolve(import.meta.dirname,'../../..');
 export const SOURCE_PREFIX='apps/mobile/android/app/src/main/java/com/boilerplate/';
-export const NEW_SOURCES=['FoundationDeepLinkInboxPreparedCodecV1.kt','FoundationDeepLinkInboxPreparedCryptoV1.kt'].map(x=>SOURCE_PREFIX+x);
-export const OLD_SOURCES=["FoundationDeepLinkInboxNamespaceV1.kt","FoundationDeepLinkInboxProcessOwnerV1.kt","FoundationDeepLinkInboxCodecV1.kt","FoundationDeepLinkInboxCryptoV1.kt","FoundationDeepLinkInboxBootstrapCodecV1.kt","FoundationDeepLinkInboxKeyProviderV1.kt","FoundationDeepLinkInboxFilesV1.kt","FoundationCommitAndroidFiles.kt","FoundationSessionCandidateKeyProviderV1.kt","FoundationSessionCandidateKeyPossessionV1.kt","FoundationSessionCandidateCommitmentV3.kt","FoundationDeepLinkInboxBootstrapV1.kt","FoundationDeepLinkInboxBootstrapKeysV1.kt","FoundationDeepLinkInboxBootstrapFilesV1.kt"].map(x=>SOURCE_PREFIX+x);
+export const NEW_SOURCES=['FoundationDeepLinkInboxPreparedCodecV1.kt','FoundationDeepLinkInboxPreparedCryptoV1.kt'].map(x=>androidNativeRelativeSource(x));
+export const OLD_SOURCES=["FoundationDeepLinkInboxNamespaceV1.kt","FoundationDeepLinkInboxProcessOwnerV1.kt","FoundationDeepLinkInboxCodecV1.kt","FoundationDeepLinkInboxCryptoV1.kt","FoundationDeepLinkInboxBootstrapCodecV1.kt","FoundationDeepLinkInboxKeyProviderV1.kt","FoundationDeepLinkInboxFilesV1.kt","FoundationCommitAndroidFiles.kt","FoundationSessionCandidateKeyProviderV1.kt","FoundationSessionCandidateKeyPossessionV1.kt","FoundationSessionCandidateCommitmentV3.kt","FoundationDeepLinkInboxBootstrapV1.kt","FoundationDeepLinkInboxBootstrapKeysV1.kt","FoundationDeepLinkInboxBootstrapFilesV1.kt"].map(x=>androidNativeRelativeSource(x));
 export const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
 const HARNESS=String.raw`package com.boilerplate
+import org.foundation.storage.*
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File

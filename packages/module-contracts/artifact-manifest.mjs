@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
+import { assertPlatformArtifactPaths } from './platform-artifact-policy.mjs';
 
 export const FOUNDATION_MANIFEST_FILENAME = "foundation-manifest.json";
 export const PLATFORMS = Object.freeze(["android", "ios", "harmony"]);
@@ -325,6 +326,9 @@ export function createArtifactManifest(directory, metadata) {
   };
   manifest.artifactId = artifactDigest(manifest);
   validateArtifactDirectory(directory, manifest);
+  // Fail before this creator returns an artifact to callers for signing.
+  // Historical parsing/verification intentionally keeps its existing grammar.
+  assertPlatformArtifactPaths(manifest);
   return manifest;
 }
 function federationReferences(directory, manifest) {

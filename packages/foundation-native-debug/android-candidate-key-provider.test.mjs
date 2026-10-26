@@ -1,3 +1,4 @@
+import {sessionRelativeSource} from '../foundation-native-session/tests/native-source-locator.mjs';
 /** Actual new Kotlin provider + frozen pure helpers. KeyStore/KeyInfo are explicit
  * host models; real JDK OS FileLocks are used. No device/OS key creation. */
 import test, { after } from "node:test";
@@ -11,7 +12,7 @@ import {
   rmSync,
   existsSync,
 } from "node:fs";
-import { spawnSync, spawn } from "node:child_process";
+import { spawnSync, spawn } from "../foundation-native-session/tests/native-port-process.mjs";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
@@ -24,7 +25,7 @@ const files = [
   "FoundationSessionCandidateKeyProviderV1.kt",
   "FoundationSessionCandidateKeyPossessionV1.kt",
   "FoundationSessionCandidateCommitmentV3.kt",
-].map((n) => androidRoot + n);
+].map((n) => sessionRelativeSource(androidRoot + n));
 const frozen = [
   "docs/tasks/b15b-candidate-key-enrollment-root-decisions.md",
   "docs/tasks/b15b-candidate-key-possession-v1.md",
@@ -98,7 +99,7 @@ function prepare() {
   const source = path.join(work, "KeyProviderRunner.kt");
   writeFileSync(
     source,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
@@ -266,7 +267,7 @@ fun main(args:Array<String>){
   command = [
     "-cp",
     [classes, classpath].join(":"),
-    "com.boilerplate.KeyProviderRunnerKt",
+    "org.foundation.session.KeyProviderRunnerKt",
   ];
   return command;
 }

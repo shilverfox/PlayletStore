@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -10,7 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const enabled = process.env.FOUNDATION_NATIVE_RETAINED_COMMIT_TESTS === "1";
 const java =
@@ -84,7 +89,7 @@ function prepare() {
       "FoundationMetadataCommitPolicy.kt",
       "FoundationNetworkFenceGuard.kt",
       "FoundationDebugIdentityRegistry.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
     runner,
   ]);
   const sdk =
@@ -112,7 +117,7 @@ function prepare() {
       "FoundationMetadataCommitPolicy.kt",
       "FoundationNetworkFenceGuard.kt",
       "FoundationDebugIdentityRegistry.kt",
-    ].map((n) => path.join(native, n)),
+    ].flatMap((n) => androidNativeCompileSources(native, n)),
   ]);
 }
 function call(input) {
@@ -123,7 +128,7 @@ function call(input) {
     execute(java, [
       "-cp",
       `${classes}:${cp}`,
-      "com.boilerplate.PreparedRunnerKt",
+      "org.foundation.session.PreparedRunnerKt",
       file,
     ]),
   );

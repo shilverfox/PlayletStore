@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
@@ -26,22 +27,23 @@ const parse = (file) => {
   assert.equal(result.status, 0, result.stderr || String(result.error));
   return JSON.parse(result.stdout);
 };
-function registrationGraph(project, info) {
+function registrationGraph(project, infoByPath) {
   const objects = project.objects,
     projectObject = objects[project.rootObject],
-    app = projectObject.targets
+    apps = projectObject.targets
       .map((id) => objects[id])
       .filter(
-        (v) =>
-          v.isa === "PBXNativeTarget" &&
-          v.name === "Boilerplate" &&
-          v.productType === "com.apple.product-type.application",
+        (value) =>
+          value.isa === "PBXNativeTarget" &&
+          value.name === "Boilerplate" &&
+          value.productType === "com.apple.product-type.application",
       );
-  assert.equal(app.length, 1, "Unique main App target required");
-  const target = app[0],
-    phases = target.buildPhases
-      .map((id) => objects[id])
-      .filter((v) => v.isa === "PBXResourcesBuildPhase");
+  assert.equal(apps.length, 1, "Unique main App target required");
+  const target = apps[0];
+  const connected = target.buildPhases.map((id) => objects[id]);
+  const phases = connected.filter(
+    (value) => value.isa === "PBXResourcesBuildPhase",
+  );
   assert.equal(phases.length, 1, "Main App resource phase required");
   assert.equal(Number(phases[0].buildActionMask), 2147483647);
   assert.equal(Number(phases[0].runOnlyForDeploymentPostprocessing), 0);
@@ -61,29 +63,141 @@ function registrationGraph(project, info) {
     assert.equal(objects[id]?.isa, "PBXBuildFile");
     return files.get(objects[id].fileRef);
   });
-  for (const file of [diagnosticFont.filename, diagnosticFont.licenseFilename])
+  const expected = [diagnosticFont.filename, diagnosticFont.licenseFilename];
+  // PBXResourcesBuildPhase applies to every configuration. Diagnostic assets
+  // must therefore be owned by the conditional phase rather than leak into Production.
+  for (const file of expected)
     assert.equal(
-      resources.filter((p) => p === path.join(iosResources, file)).length,
+      resources.filter((resource) => resource === path.join(iosResources, file))
+        .length,
+      0,
+      "Diagnostic resources must not be copied unconditionally: " + file,
+    );
+  const fontPhases = connected.filter(
+    (value) =>
+      value.isa === "PBXShellScriptBuildPhase" &&
+      value.name === "Internal diagnostic fonts",
+  );
+  assert.equal(
+    fontPhases.length,
+    1,
+    "Unique attached conditional font phase required",
+  );
+  const fontPhase = fontPhases[0];
+  assert.equal(Number(fontPhase.buildActionMask), 2147483647);
+  assert.equal(Number(fontPhase.runOnlyForDeploymentPostprocessing), 0);
+  assert.equal(Number(fontPhase.alwaysOutOfDate), 1);
+  assert.equal(fontPhase.shellPath, "/bin/sh");
+  for (const file of expected)
+    assert.equal(
+      fontPhase.shellScript.split(file).length - 1,
       1,
-      "Main target must copy exact font/license once: " + file,
+      "Conditional phase must copy exact font/license once: " + file,
     );
   const configurations = objects[
     target.buildConfigurationList
   ].buildConfigurations.map((id) => objects[id]);
-  assert.ok(configurations.length > 0);
-  for (const configuration of configurations)
-    assert.equal(
-      configuration.buildSettings.INFOPLIST_FILE,
-      "Boilerplate/Info.plist",
-    );
-  assert.ok(Array.isArray(info.UIAppFonts), "UIAppFonts array required");
-  assert.equal(
-    info.UIAppFonts.filter((font) => font === diagnosticFont.filename).length,
-    1,
-    "Font registration must match copied bundle name",
+  assert.deepEqual(configurations.map((value) => value.name).sort(), [
+    "Debug",
+    "Production",
+    "Release",
+  ]);
+  const directory = fs.mkdtempSync(
+    path.join(os.tmpdir(), "foundation font graph "),
   );
-  return { resources, phases: phases[0], objects, target };
+  try {
+    for (const configuration of configurations) {
+      const production = configuration.name === "Production";
+      const infoPath = production
+        ? "Boilerplate/Info.Production.plist"
+        : "Boilerplate/Info.plist";
+      assert.equal(
+        configuration.buildSettings.INFOPLIST_FILE,
+        infoPath,
+        "Configuration must select its actual font-registration plist",
+      );
+      const info = infoByPath[infoPath];
+      assert.ok(info, "Actual configuration plist required: " + infoPath);
+      if (production)
+        assert.equal(
+          Object.hasOwn(info, "UIAppFonts"),
+          false,
+          "Production must not register diagnostic fonts",
+        );
+      else {
+        assert.ok(
+          Array.isArray(info.UIAppFonts),
+          "Internal UIAppFonts array required",
+        );
+        assert.equal(
+          info.UIAppFonts.filter((font) => font === diagnosticFont.filename)
+            .length,
+          1,
+          "Font registration must match copied bundle name",
+        );
+      }
+      const bundle = path.join(
+        directory,
+        configuration.name,
+        "Boilerplate.app",
+      );
+      fs.mkdirSync(bundle, { recursive: true });
+      const copied = spawnSync(
+        fontPhase.shellPath,
+        ["-c", fontPhase.shellScript],
+        {
+          encoding: "utf8",
+          timeout: 10000,
+          env: {
+            CONFIGURATION: configuration.name,
+            SRCROOT: iosRoot,
+            TARGET_BUILD_DIR: path.dirname(bundle),
+            UNLOCALIZED_RESOURCES_FOLDER_PATH: path.basename(bundle),
+            PATH: "/usr/bin:/bin",
+          },
+        },
+      );
+      assert.equal(copied.status, 0, copied.stderr || String(copied.error));
+      assert.deepEqual(
+        fs.readdirSync(bundle).sort(),
+        production ? [] : expected.slice().sort(),
+        production
+          ? "Production must exclude diagnostic font/license"
+          : "Internal configuration must copy exact font/license once",
+      );
+      if (!production)
+        for (const file of expected) {
+          assert.equal(
+            fs.lstatSync(path.join(bundle, file)).isSymbolicLink(),
+            false,
+          );
+          assert.deepEqual(
+            fs.readFileSync(path.join(bundle, file)),
+            fs.readFileSync(path.join(iosResources, file)),
+            "Copied font/license bytes must remain exact",
+          );
+        }
+    }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  return {
+    resources,
+    phases: phases[0],
+    fontPhase,
+    objects,
+    target,
+    configurations,
+  };
 }
+function actualInfo() {
+  return Object.fromEntries(
+    ["Boilerplate/Info.plist", "Boilerplate/Info.Production.plist"].map(
+      (file) => [file, parse(path.join(iosRoot, file))],
+    ),
+  );
+}
+
 test("Android and iOS native font and OFL resources preserve the reviewed original bytes", () => {
   const originals = [
     [diagnosticFont.filename, "StintUltraCondensed-Regular.ttf"],
@@ -126,43 +240,49 @@ test("static family names match actual font metadata and Android native asset na
   assert.equal(Object.hasOwn(diagnosticFont, "runtimeVerified"), false);
 });
 test(
-  "actual plutil-parsed main App resource graph and UIAppFonts register exact native font/license",
+  "actual main App config graph copies exact font/license for Debug/Release and excludes both from Production",
   { skip: process.platform !== "darwin" },
   () => {
     registrationGraph(
       parse(path.join(iosRoot, "Boilerplate.xcodeproj/project.pbxproj")),
-      parse(path.join(iosRoot, "Boilerplate/Info.plist")),
+      actualInfo(),
     );
   },
 );
 test(
-  "configuration checker rejects disconnected Resources entries, missing license and mismatched font registration",
+  "configuration checker rejects detached conditional copies, missing license, duplicates and Production leaks",
   { skip: process.platform !== "darwin" },
   () => {
     const original = parse(
         path.join(iosRoot, "Boilerplate.xcodeproj/project.pbxproj"),
       ),
-      info = parse(path.join(iosRoot, "Boilerplate/Info.plist"));
+      info = actualInfo();
     for (const filename of [
       diagnosticFont.filename,
       diagnosticFont.licenseFilename,
     ]) {
       const project = structuredClone(original),
-        graph = registrationGraph(project, info),
-        buildID = graph.phases.files.find((id) =>
-          graph.objects[graph.objects[id]?.fileRef]?.path?.endsWith(
-            "/" + filename,
-          ),
-        );
-      graph.phases.files = graph.phases.files.filter((id) => id !== buildID);
+        graph = registrationGraph(project, info);
+      graph.fontPhase.shellScript = graph.fontPhase.shellScript
+        .split("\n")
+        .filter((line) => !line.includes(filename))
+        .join("\n");
       assert.throws(
         () => registrationGraph(project, info),
         /copy exact font\/license/,
       );
     }
     const wrongInfo = structuredClone(info);
-    wrongInfo.UIAppFonts = ["wrong-font.ttf"];
+    wrongInfo["Boilerplate/Info.plist"].UIAppFonts = ["wrong-font.ttf"];
     assert.throws(() => registrationGraph(original, wrongInfo), /must match/);
+    const productionInfo = structuredClone(info);
+    productionInfo["Boilerplate/Info.Production.plist"].UIAppFonts = [
+      diagnosticFont.filename,
+    ];
+    assert.throws(
+      () => registrationGraph(original, productionInfo),
+      /Production must not register/,
+    );
     const disconnected = structuredClone(original),
       graph = registrationGraph(disconnected, info);
     graph.target.buildPhases = graph.target.buildPhases.filter(
@@ -171,6 +291,55 @@ test(
     assert.throws(
       () => registrationGraph(disconnected, info),
       /resource phase/,
+    );
+    const detachedPhase = structuredClone(original),
+      detachedGraph = registrationGraph(detachedPhase, info);
+    detachedGraph.target.buildPhases = detachedGraph.target.buildPhases.filter(
+      (id) => detachedGraph.objects[id] !== detachedGraph.fontPhase,
+    );
+    assert.throws(
+      () => registrationGraph(detachedPhase, info),
+      /attached conditional font phase/,
+    );
+    const duplicatePhase = structuredClone(original),
+      duplicateGraph = registrationGraph(duplicatePhase, info);
+    duplicateGraph.target.buildPhases.push(
+      duplicateGraph.target.buildPhases.find(
+        (id) => duplicateGraph.objects[id] === duplicateGraph.fontPhase,
+      ),
+    );
+    assert.throws(
+      () => registrationGraph(duplicatePhase, info),
+      /conditional font phase/,
+    );
+    const unguarded = structuredClone(original),
+      unguardedGraph = registrationGraph(unguarded, info);
+    unguardedGraph.fontPhase.shellScript =
+      unguardedGraph.fontPhase.shellScript.replace(
+        'if [ "$CONFIGURATION" != "Production" ]; then',
+        "if true; then",
+      );
+    assert.throws(
+      () => registrationGraph(unguarded, info),
+      /Production must exclude/,
+    );
+    const unconditional = structuredClone(original),
+      unconditionalGraph = registrationGraph(unconditional, info);
+    const fontID = Object.keys(unconditionalGraph.objects).find(
+      (id) =>
+        unconditionalGraph.objects[id].isa === "PBXFileReference" &&
+        unconditionalGraph.objects[id].path ===
+          "Boilerplate/Resources/" + diagnosticFont.filename,
+    );
+    assert.ok(fontID);
+    unconditionalGraph.objects.FOUNDATION_TEST_DUPLICATE = {
+      isa: "PBXBuildFile",
+      fileRef: fontID,
+    };
+    unconditionalGraph.phases.files.push("FOUNDATION_TEST_DUPLICATE");
+    assert.throws(
+      () => registrationGraph(unconditional, info),
+      /must not be copied unconditionally/,
     );
     const detached = structuredClone(original);
     detached.objects[detached.rootObject].targets = detached.objects[

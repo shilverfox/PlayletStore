@@ -1,0 +1,1 @@
+{ name:'@foundation/native-session',version:'0.1.0-next.1',description:'Native fenced Session authority for Harmony',license:'UNLICENSED',main:'Index.ets',dependencies:{'@foundation/native-boot':'0.1.0-next.1','@rnoh/react-native-openharmony':'0.84.4'} }

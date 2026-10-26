@@ -1,0 +1,210 @@
+# Independent native consumer
+
+This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.9`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
+
+Use Node 24. Install the exact generator version from your self-hosted registry (credentials belong in your npm configuration):
+
+```sh
+npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.9 --registry https://packages.your-company.example/
+npx --no-install foundation-native-consumer \
+  --destination /absolute/outside-repository/ConsumerA \
+  --name ConsumerA \
+  --application-id org.example.consumera \
+  --package 0.1.0-next.1 \
+  --registry https://packages.your-company.example/
+```
+
+The generator itself has no runtime npm dependencies. Its version is independent of the default profile's required `--package` Connectivity version. The opt-in Foundation base uses its own fixed public coordinates. For an unpublished local package use `npm pack --ignore-scripts ./tools/native-consumer`, install the resulting tarball outside this repository, and invoke its installed `node_modules/.bin/foundation-native-consumer` with the same arguments. Packing/installing locally does not publish a release.
+
+From a checkout, the equivalent source invocation is:
+
+```sh
+node tools/native-consumer/generate.mjs \
+  --destination /absolute/outside-repository/ConsumerA \
+  --name ConsumerA \
+  --application-id org.example.consumera \
+  --package /absolute/foundation-connectivity-0.1.0-next.1.tgz
+```
+
+Repeat with `ConsumerB` and `org.example.consumerb`. The destination parent must already exist. Existing output, relative destinations, unsafe identifiers, workspace destinations (including through a symlink), dependency ranges, and embedded registry credentials are rejected. The generator writes an exact tarball dependency, never a workspace/source link. To consume a self-hosted npm registry instead, set `--package 0.1.0-next.1 --registry https://packages.your-company.example/`; configure credentials separately using npm.
+
+The default platforms are Android and iOS (RN 0.84.0); `--platforms android` or `--platforms ios` selects one. Harmony uses an independent profile with RN 0.84.1 and RNOH 0.84.4; generate it in a separate directory using `--platforms harmony --rnoh-har /absolute/react_native_openharmony.har --connectivity-har /absolute/foundation-connectivity-0.1.0-next.0.har`. Mixing Harmony and Android/iOS in a single dependency tree is rejected. Supply the same application identity in the independent profiles. Run `npm run bundle:harmony` before building the HAP; see generated `harmony/README.md` for the native tool commands. Template presence is not runtime support evidence. Outputs include application identity, a small state display and observation cleanup, stock RN initialization, Metro/Babel settings, Android Gradle sources, and a real iOS Xcode project and Podfile. There is no copied Core, Files, HostContext, Boot, session or diagnostics implementation. Connectivity is installed as a package and discovered through autolinking.
+
+Native prerequisites and commands are in the generated README. Android deliberately uses a separately installed **Gradle 9.0.0** rather than copying a binary wrapper; use the existing shared `~/.gradle` distribution if present. JDK 17+, Android SDK/build tools 36 and the requested NDK must be installed. iOS requires Xcode, CocoaPods and signing configuration for devices; XcodeGen is not required. Use Xcode's default DerivedData for these independent projects and remove temporary outputs after acceptance. No release signing or deployment is performed by this tool.
+
+## Verification and limits
+
+```sh
+node --test tools/native-consumer/generate.test.mjs tools/native-consumer/installed-cli.test.mjs tools/native-consumer/ios-scene-wiring.test.mjs
+node tools/native-consumer/verify-installed.mjs /absolute/foundation-connectivity-0.1.0-next.1.tgz
+```
+
+The first command checks generation, two identities, package boundaries and safe refusal. It also packs the generator, installs the actual archive offline with no workspace links, and executes the installed npm bin to create Android/iOS and Harmony profiles for both identities. This verifies generation only; the Harmony HAR arguments in that test are explicit fixtures, never build/runtime evidence. Temporary installs are deleted in `finally`. The second creates two external consumers, actually installs the provided archive into a **separate JS-contract profile**, checks the installed declaration files with TypeScript, and runs a mock bridge contract test. On macOS it also parses the generated Xcode project as a plist. It removes its temporary directories on completion.
+
+This lightweight verification does **not** install the generated application's full RN toolchain, typecheck the rendered React page, build Android/iOS/Harmony, run native APIs, or validate a repaired native version upgrade. Its JSON receipt states each limitation. Those checks must be performed separately against the generated full application, with evidence of platform, identity, source/package hashes and real runtime changes. JS mock tests cannot establish native correctness.
+
+Do not count the two identical consumer contract tests as two different regression scenarios. A version-only package bump cannot establish that an actual native fix upgraded safely. The first delivery milestone remains incomplete until both independent identities have the required native and upgrade evidence.
+
+## iOS single-scene initialization
+
+Version `0.1.0-next.1` generates an explicit single-window UIScene manifest and
+`SceneDelegate.swift`, registered in the real PBX Sources phase. AppDelegate
+prepares the standard RN delegate/factory in `didFinishLaunching`; the scene
+creates `UIWindow(windowScene:)` and starts RN only when first attaching. A
+retained root controller and factory survive a matching scene disconnect, so a
+reconnection reuses the same root and JS runtime. A different active owner or
+stale detach is rejected. Discarded session IDs are retired; after their window
+disconnects a new single owner can reuse the retained root.
+
+The template has no URL/development-link routing, camera permission, Boot or
+Recovery subsystem. This change adds none. Existing transport settings remain
+unchanged. Release/simulator acceptance must verify the embedded JS bundle,
+single-scene plist, native Connectivity state and cold/foreground transitions
+using the installed generator tarball. Source/port tests of disconnect/reconnect
+wiring are reported separately from actual UIKit lifecycle events.
+
+## Optional Harmony Lifecycle host integration
+
+The `.3` generator accepts `--lifecycle-har /absolute/foundation-native-lifecycle.har` only with `--platforms harmony`, in addition to the existing Connectivity and RNOH HAR inputs. The default without this option is byte-compatible for native shells and retains Connectivity-only registration. Android/iOS outputs are unchanged. This optional argument does not change the Connectivity JS sample or install a lifecycle JS package; install exact `@foundation/lifecycle` / `@foundation/core` packages separately when developing a lifecycle page.
+
+With the option, the generated host registers the library ETS package and C++ delegate exactly once, forwards actual native Ability/window-stage transitions, and attaches/detaches the RN page using the library's public `HostLifecycle`. It subscribes before reading the current native window state. Unknown state does not grant admission; background and window teardown revoke before RN superclass callbacks. `@Watch` handles a late/changed RNOH context, removing the old page before attaching the new one. All state and lease logic remains in the installed HAR; no second class/map is copied. Both the native producer and JS bridge resolve the same library identity. The generated host has no Boot/Session/credential implementations or synthesized lifecycle events.
+
+A lifecycle runtime probe is a separate test-only JS entry. Preserve generated native bytes, original/sample HAP and probe bundle/HAP identities separately; do not claim a modified native acceptance harness is an unmodified generated product.
+
+## Optional Harmony Security and Files HARs
+
+Version `.4` accepts paired `--security-har /absolute/foundation-native-security.har --files-har /absolute/foundation-native-files.har` only for `--platforms harmony`. Existing RNOH and Connectivity HAR inputs remain required; optional Lifecycle can be combined. Both arguments must be provided together. This registers Security and Files ETS/C++ packages once, links only public HAR headers, and adds an explicit top-level NativeFiles override beside RNOH. No Security/HUKS/Files implementation is copied into the thin host. NativeFiles defaults deny debug cleanup; Security uses its independent default Error constructor. The default RN sample remains Connectivity; an application or test page must separately install the exact public Security SDK it uses. Harmony retains eight methods and no `claimReleaseRealm` or native Session support.
+
+Without these inputs, previously generated native behavior is unchanged. Android/iOS outputs remain byte-identical; the options cannot be used in those profiles. Authoring templates remain valid JSON5 and pass the existing formatter gate. Native build, real HUKS and old-installation compatibility require separate evidence; generated files do not claim those checks.
+
+## Optional Android/iOS Federation profile
+
+Version `.5` adds `--bundler federation`; omitting it or explicitly choosing
+`--bundler metro` preserves existing Metro output. Harmony remains Metro and
+rejects the Federation option. Existing optional Harmony Lifecycle/Security/Files
+HAR registration is retained.
+
+```sh
+npx --no-install foundation-native-consumer \
+  --destination /absolute/outside-repository/FederationA \
+  --name FederationA \
+  --application-id org.example.federationa \
+  --package 0.1.0-next.1 \
+  --bundler federation \
+  --federation-package 0.1.0-next.0 \
+  --core-package 0.1.0-next.0 \
+  --registry https://packages.your-company.example/
+```
+
+Each dependency option also accepts an existing absolute `.tgz` path. Ranges,
+relative paths and ignored Federation dependency options in Metro mode are
+rejected. Use a second destination/name/application ID for another independent
+consumer. Then run `npm install` in each generated directory and retain its lock
+file. The exact public Core version must satisfy the selected build tool's own
+identity policy; the generator does not bypass that validation.
+
+The profile installs exact Repack `5.4.2`, Rspack `2.2.6`, Federation enhanced
+`2.9.1`, Federation Rspack `2.9.1`, SWC helpers `0.5.23`, React `19.2.3` and RN `0.84.0` peers. Repack is a direct application
+dependency so its native ScriptManager is normally autolinked. The public
+`@foundation/federation-build` package supplies the factory, Core sharing and
+fallback; no implementation is copied into the generated application.
+`rspack.config.mjs` contains only application-owned configuration, and
+`federation/modules.json` declares a local host/remote example. Android's bundle
+CLI/config and iOS's standard RN bundle environment select Repack. Existing
+native Activity/UIScene/Connectivity behavior remains unchanged.
+
+Generated `bundle:android` / `bundle:ios` and `bundle:remote:android` /
+`bundle:remote:ios` commands compile host and remote separately. Use `npm start`
+for the Repack development server and `npm run serve:modules` for local remote
+artifacts. Android development needs both 8081 and 9100 reverse forwarding.
+The local HTTP origin is a development example; deployment needs an explicitly
+reviewed HTTPS transport policy. See the generated `federation/README.md`.
+
+The sample validates a loaded remote's identity and public Core constructor
+identity before displaying success. A fallback alone never passes those checks.
+This is not a signed module admission, OTA, rollout, health or rollback system.
+Raw incompatible Federation loading can trigger RN global errors and require a
+fresh process. Generation, installed JS builds, Node-container execution and
+actual native/RN runtime acceptance are distinct evidence scopes. No native or
+OS support is inferred from template presence or mock tests.
+
+## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.9)
+
+Select `--base foundation` to generate a minimal native host for the complete public native Session owner and its Boot/HTTP dependencies. Omitting this flag keeps the Connectivity example. This mode defaults to Metro. Android/iOS can add `--bundler federation` to the same Boot/Session/HTTP base; Harmony retains its separate Metro/RNOH toolchain.
+
+Use exact public registry versions (credentials stay in your external npm configuration):
+
+```sh
+foundation-native-consumer \
+  --base foundation \
+  --name FoundationAlpha \
+  --application-id com.example.foundationalpha \
+  --platforms android,ios \
+  --registry https://npm.example.com \
+  --destination /absolute/outside-foundation/FoundationAlpha
+```
+
+Alternatively supply the directory containing the published npm `.tgz` files and their complete Foundation dependency closure:
+
+```sh
+foundation-native-consumer \
+  --base foundation \
+  --name FoundationBeta \
+  --application-id com.example.foundationbeta \
+  --platforms android,ios \
+  --foundation-packages-dir /absolute/packages \
+  --destination /absolute/outside-foundation/FoundationBeta
+```
+
+The generator inspects each archive's actual `package/package.json`, selects exact name/version coordinates and follows its Foundation runtime dependencies. Missing, ambiguous or conflicting coordinates fail before the destination is created. Every Foundation archive in the selected closure becomes an ordinary absolute `file:...tgz` dependency; no workspace source aliases, symlinks or library implementation copies are generated. Third-party packages still use normal npm resolution. Keep the resulting lock file and use `npm ci` for repeat installations.
+
+This profile pins native Boot `.1`, Session `.1`, HTTP `.1`, Storage `.1`, Security `.3`, Files `.0`, and public Boot JS `.1`, Session JS `.2`, NativeNetwork JS `.1`. All coordinates use the `0.1.0-next` version prefix. NativeHTTP receives the real native Session fence provider and an immutable HTTPS-only transport policy. Session native configuration is installed before Boot preflight and the first native `beginHostBoot`. Candidate enrollment is disabled in fixed native configuration; this template adds no business authentication or diagnostic bridge.
+
+Android uses explicit installed-package Gradle projects and one registration for Boot, Session, HTTP, Security and Files. Their Android autolinking is disabled only in the generated app to avoid duplicate instances; iOS retains normal CocoaPods discovery. Storage is a native compile dependency with no invented RN package. The generated iOS Objective-C++ adapter is included in the project and exposed to Swift through a small bridging header.
+
+The ModuleStorage port uses the actual OS lock and reads real directories. Android normalizes only the trusted Context base directories so legitimate OS aliases work, then keeps private child paths exact. Named base/root/lock directory and open lock descriptor identities are checked before and after callbacks; symbolic links under these bases and detected directory/lock replacements fail closed. Because this minimal base has no dynamic module writer, it conservatively refuses non-empty/unknown Debug, staging, journal, quarantine or legacy secure inventory instead of returning a fake empty value. An existing application with such data needs its complete native inventory adapter before migration. No cleanup, credential reset or data deletion is generated.
+
+The screen reads real NativeModules, displays Boot/Session state and performs one Session attach in the production environment. A fresh installation starts anonymous; existing state stays unchanged. Native recovery pauses RN startup. Unsupported capabilities are displayed as unavailable rather than upgraded to supported by JS. Generated `consumer.json` always has `nativeRuntimeVerified: false`; generating a project does not establish successful builds, installation or OS execution.
+
+Foundation Harmony uses a separate RN 0.84.1 / RNOH 0.84.4 consumer directory. Supply every real platform HAR explicitly:
+
+```sh
+foundation-native-consumer \
+  --base foundation \
+  --name FoundationHarmony \
+  --application-id com.example.foundationharmony \
+  --platforms harmony \
+  --foundation-packages-dir /absolute/packages \
+  --rnoh-har /absolute/react_native_openharmony.har \
+  --boot-har /absolute/native-boot-0.1.0-next.1.har \
+  --session-har /absolute/native-session-0.1.0-next.1.har \
+  --http-har /absolute/native-http-0.1.0-next.1.har \
+  --security-har /absolute/native-security-0.1.0-next.3.har \
+  --files-har /absolute/native-files-0.1.0-next.0.har \
+  --destination /absolute/outside-foundation/FoundationHarmony
+```
+
+A registry can replace `--foundation-packages-dir` for the JS/npm tree, while all six HAR paths remain required for the independent OHPM tree. There is no Storage HAR in this platform model. These are static HARs compiled by the consumer; they are not precompiled ABC. Inputs are explicit existing files, while their provenance and correctness remain the application owner's responsibility.
+
+The generated Ability awaits real `BootCoordinator.begin`, refuses recovery and then initializes `SessionService` once with a fixed production environment before RN. Both native registration layers contain Boot/Session/HTTP/Security/Files exactly once. CMake uses NativeHTTP's public HAR `include/` directory for `FoundationHttpPackage.h`; the other native package headers use their own `src/main/cpp` directories. HTTP's fourth constructor argument delegates to the real native Session service; its Files adapter uses installed NativeFiles and only accepts staging handles. Harmony Candidate enrollment and schema3 remain unsupported. The template never fabricates capability flags or replaces failed native calls with a success result. It does not supply a Debug bridge or business credential/authentication provider.
+
+### Compose the Foundation base with Federation
+
+Android and iOS support the combined mode directly:
+
+```sh
+foundation-native-consumer \
+  --base foundation \
+  --bundler federation \
+  --name FoundationModules \
+  --application-id com.example.foundationmodules \
+  --platforms android,ios \
+  --foundation-packages-dir /absolute/packages \
+  --destination /absolute/outside-foundation/FoundationModules
+```
+
+Use `--registry https://npm.example.com` instead of the archive directory for exact public registry coordinates. Foundation mode selects `@foundation/federation-build@0.1.0-next.0` and `@foundation/core@0.1.0-next.0` itself; do not supply the default Connectivity profile's `--federation-package` / `--core-package` overrides. Archive mode requires those actual tarballs and follows the complete declared Foundation dependency closure. The build package is installed as a development dependency and Core as a runtime dependency. The existing peer versions remain Repack `5.4.2`, SWC helpers `0.5.23`, enhanced/rspack Federation `2.9.1` and Rspack `2.2.6`.
+
+The normal `applyFederationFiles` glue selects the public factory and native Repack CLI, while the Foundation Android registration overrides are preserved. Boot, Session, HTTP, Security and Files are still registered once. iOS retains normal CocoaPods discovery. The Foundation App stays mounted as the host child and reports actual native state. Its successful Boot/Session attach, native host-ready confirmation and usable Session phase enable the remote button; unsupported, blocked, transitioning or cleanup-pending state does not. The load handler checks local readiness before importing the runtime loader and again before `loadRemote`, and requests no remote prefetch.
+
+Use `npm start`, `bundle:android` / `bundle:ios`, `bundle:remote:android` / `bundle:remote:ios` and `serve:modules` as documented in the generated `federation/README.md`. The example still validates the remote's identity and shared public Core constructors. This readiness gate does not implement signed OTA admission, remote compatibility attestation, rollout, auth, rollback or the ability to unexecute a script after evaluation has started. A deployed origin needs its reviewed HTTPS transport policy. Harmony rejects Federation explicitly; it is never silently converted to Repack. Default Metro and default Connectivity output continue to use their existing paths.

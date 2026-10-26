@@ -1,4 +1,4 @@
-import { ModuleScope } from "../../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 export type CallEnvelope<T> = {
   protocolVersion: 1;
   requestId: string;

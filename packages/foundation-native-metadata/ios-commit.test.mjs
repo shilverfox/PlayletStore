@@ -14,11 +14,11 @@ import {
   symlinkSync,
   renameSync,
 } from "node:fs";
-import { spawnSync, spawn } from "node:child_process";
+import { spawnSync, spawn } from "../foundation-native-session/tests/native-port-process.mjs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 const ROOT = process.cwd(),
-  NATIVE = path.join(ROOT, "apps/mobile/ios/Boilerplate");
+  NATIVE = path.join(ROOT, "packages/foundation-native-session/ios");
 const enabled =
   process.platform === "darwin" &&
   process.env.FOUNDATION_IOS_METADATA_TESTS === "1";
@@ -49,15 +49,15 @@ function prepare() {
   command("xcrun", [
     "swiftc",
     "-emit-library",
-    path.join(NATIVE, "FoundationSessionCrypto.swift"),
+    path.join(process.cwd(), "packages/foundation-native-storage/ios/FoundationSessionCrypto.swift"),
     "-o",
     library,
   ]);
   const session = readFileSync(
-      path.join(NATIVE, "FoundationSession.mm"),
+      path.join(ROOT, 'packages/foundation-native-session/ios/FoundationSession.mm'),
       "utf8",
     ),
-    image = readFileSync(path.join(NATIVE, "FoundationImage.mm"), "utf8");
+    image = readFileSync(path.join(process.cwd(), "packages/foundation-native-image/ios/FoundationImage.mm"), "utf8");
   const s = session.slice(
     session.indexOf("static const NSUInteger FSLimit"),
     session.indexOf("static void FSBump("),
@@ -84,6 +84,9 @@ static void TestCut(NSString *phase){const char *cut=getenv("METADATA_CUT");if(c
 static NSString *TestBase(){return @(getenv("METADATA_ROOT"));}
 static NSArray *TestSearch(NSSearchPathDirectory directory,NSSearchPathDomainMask domain,BOOL expand){const char *base=getenv("METADATA_OS_BASE");return @[base?@(base):[TestBase()stringByAppendingPathComponent:@"support"]];}
 #define NSSearchPathForDirectoriesInDomains TestSearch
+// Test native installation producer for the actual extracted Image metadata functions.
+// No Session/native-device proof is claimed by this filesystem harness.
+NSData *FoundationImageReadExistingInstallationSecret(void){NSString *root=[FMCCanonicalContainerBase(TestSearch(NSApplicationSupportDirectory,NSUserDomainMask,YES).firstObject)stringByAppendingPathComponent:@"foundation-session-v2"];@try{FMCCheckDirectory(root,NO);NSData *secret=FMCRead([root stringByAppendingPathComponent:@"installation.secret"],32);return secret.length==32?secret:nil;}@catch(NSException *exception){return nil;}}
 static NSString *TestSecure(NSDictionary *q){NSString *service=q[(__bridge id)kSecAttrService],*account=q[(__bridge id)kSecAttrAccount];NSString *domain=[service hasPrefix:@"foundation.session"]?@"session":@"image";return [[TestBase()stringByAppendingPathComponent:@"keychain"]stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@",domain,account]];}
 static OSStatus TestCopy(CFDictionaryRef query,CFTypeRef *out){NSDictionary *q=(__bridge NSDictionary*)query;NSData *data=FMCRead(TestSecure(q),FMCJournalLimit);if(!data)return errSecItemNotFound;if(out)*out=CFBridgingRetain(data);return errSecSuccess;}
 static OSStatus TestAdd(CFDictionaryRef query,CFTypeRef *out){NSDictionary *q=(__bridge NSDictionary*)query;NSString *file=TestSecure(q);if(FMCRead(file,FMCJournalLimit))return errSecDuplicateItem;FMCAtomic(file,q[(__bridge id)kSecValueData],FMCJournalLimit,nil);return errSecSuccess;}
@@ -344,7 +347,7 @@ native(
         "-F",
         "apps/mobile/ios/Pods/React-Core-prebuilt/React.xcframework/ios-arm64_x86_64-simulator",
         "-c",
-        path.join(NATIVE, name + ".mm"),
+        name === "FoundationImage" ? path.join(ROOT,"packages/foundation-native-image/ios/FoundationImage.mm") : path.join(NATIVE, name + ".mm"),
         "-o",
         path.join(work, name + ".o"),
       ]);

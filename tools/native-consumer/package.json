@@ -1,0 +1,61 @@
+{
+  "name": "@foundation/native-consumer",
+  "version": "0.1.0-next.9",
+  "description": "Generate independent Connectivity, Foundation Boot/Session/HTTP and optional Federation mobile thin shells",
+  "type": "module",
+  "exports": {
+    ".": "./generate.mjs"
+  },
+  "bin": {
+    "foundation-native-consumer": "generate.mjs"
+  },
+  "files": [
+    "generate.mjs",
+    "native-templates.mjs",
+    "README.md",
+    "CHANGELOG.md",
+    "templates/App.tsx",
+    "templates/babel.config.cjs",
+    "templates/consumer.ts",
+    "templates/contract.mjs",
+    "templates/harmony/AppScope/app.json5",
+    "templates/harmony/AppScope/resources/base/element/string.json",
+    "templates/harmony/AppScope/resources/base/media/app_icon.svg",
+    "templates/harmony/README.md",
+    "templates/harmony/build-profile.json5",
+    "templates/harmony/entry/build-profile.json5",
+    "templates/harmony/entry/hvigorfile.ts",
+    "templates/harmony/entry/oh-package.json5",
+    "templates/harmony/entry/src/main/cpp/CMakeLists.txt",
+    "templates/harmony/entry/src/main/cpp/PackageProvider.cpp",
+    "templates/harmony/entry/src/main/ets/PackageProvider.ets",
+    "templates/harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+    "templates/harmony/entry/src/main/ets/pages/Index.ets",
+    "templates/harmony/entry/src/main/module.json5",
+    "templates/harmony/entry/src/main/resources/base/element/color.json",
+    "templates/harmony/entry/src/main/resources/base/profile/main_pages.json",
+    "templates/harmony/entry/src/main/resources/rawfile/.gitkeep",
+    "templates/harmony/hvigor/hvigor-config.json5",
+    "templates/harmony/hvigorfile.ts",
+    "templates/harmony/oh-package.json5",
+    "templates/metro.config.cjs",
+    "templates/tsconfig.json",
+    "federation-templates.mjs",
+    "templates/federation/rspack.config.mjs",
+    "templates/federation/host.js",
+    "templates/federation/remote.js",
+    "templates/federation/bundle-remote.mjs",
+    "templates/federation/README.md",
+    "base-templates.mjs",
+    "foundation-harmony-templates.mjs",
+    "templates/foundation/federation-host.js"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "license": "UNLICENSED"
+}

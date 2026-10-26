@@ -1,18 +1,18 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,readdirSync,rmSync,lstatSync,existsSync,realpathSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {spawnSync} from '../foundation-native-session/tests/native-port-process.mjs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-const ROOT=process.cwd(),NATIVE=path.join(ROOT,'apps/mobile/ios/Boilerplate');
+const ROOT=process.cwd(),NATIVE=path.join(ROOT,'packages/foundation-native-session/ios');
 const enabled=process.platform==='darwin'&&process.env.FOUNDATION_IOS_SESSION_V3_PERSISTENCE_TESTS==='1';
 const native=(name,fn)=>test(name,{skip:!enabled},fn);
 let work,binary,serial=0;
 function command(program,args){const r=spawnSync(program,args,{cwd:ROOT,encoding:'utf8'});assert.equal(r.status,0,r.stderr||r.stdout);return r.stdout.trim();}
-function prepare(){if(work)return;work=realpathSync(mkdtempSync(path.join(tmpdir(),'b15-ios-session3-')));const app=path.join(work,'Session3.app/Contents');mkdirSync(path.join(app,'MacOS'),{recursive:true});writeFileSync(path.join(app,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.Session3PersistenceTest</string><key>CFBundleExecutable</key><string>session3</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');binary=path.join(app,'MacOS/session3');const lib=path.join(work,'libSession3Crypto.dylib');command('xcrun',['swiftc','-emit-library',path.join(NATIVE,'FoundationSessionCrypto.swift'),'-o',lib]);
+function prepare(){if(work)return;work=realpathSync(mkdtempSync(path.join(tmpdir(),'b15-ios-session3-')));const app=path.join(work,'Session3.app/Contents');mkdirSync(path.join(app,'MacOS'),{recursive:true});writeFileSync(path.join(app,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.Session3PersistenceTest</string><key>CFBundleExecutable</key><string>session3</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');binary=path.join(app,'MacOS/session3');const lib=path.join(work,'libSession3Crypto.dylib');command('xcrun',['swiftc','-emit-library',path.join(process.cwd(),'packages/foundation-native-storage/ios/FoundationSessionCrypto.swift'),'-o',lib]);
 const old=readFileSync(path.join(ROOT,'packages/foundation-native-metadata/ios-commit.test.mjs'),'utf8');const prefix=old.slice(old.indexOf('String.raw`')+11,old.indexOf('` +\n    s +'));const functions=old.slice(old.indexOf('static id TestSession'),old.indexOf('int main(int argc'));
-const session=readFileSync(path.join(NATIVE,'FoundationSession.mm'),'utf8'),image=readFileSync(path.join(NATIVE,'FoundationImage.mm'),'utf8');
+const session=readFileSync(path.join(ROOT, 'packages/foundation-native-session/ios/FoundationSession.mm'),'utf8'),image=readFileSync(path.join(process.cwd(),'packages/foundation-native-image/ios/FoundationImage.mm'),'utf8');
 const source=prefix+String.raw`
 static void S3Cut(NSString *phase){if([NSProcessInfo.processInfo.environment[@"PERSISTENCE_CUT"]isEqual:phase])kill(getpid(),SIGKILL);}
 #define FOUNDATION_SESSION_PERSISTENCE_V3_TEST_CUT S3Cut

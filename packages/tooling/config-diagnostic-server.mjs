@@ -8,7 +8,7 @@ import {
   canonical,
   declaration,
   runtimeIdentifier,
-} from "../foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
 
 const repository = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

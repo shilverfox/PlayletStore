@@ -1,7 +1,7 @@
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync,existsSync,realpathSync,symlinkSync} from 'node:fs';
-import {spawnSync,spawn} from 'node:child_process';
+import {spawnSync,spawn} from '../foundation-native-session/tests/native-port-process.mjs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 const ROOT=process.cwd(),NATIVE=path.join(ROOT,'apps/mobile/ios/Boilerplate');

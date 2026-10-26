@@ -1,0 +1,986 @@
+{
+  "schemaVersion": 1,
+  "release": "0.1.0-next.0",
+  "packages": [
+    {
+      "directory": "packages/foundation-core",
+      "name": "@foundation/core",
+      "entry": "src/index.ts",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-network",
+      "name": "@foundation/network",
+      "entry": "src/index.ts",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-sdk",
+      "name": "@foundation/sdk",
+      "entry": "src/index.ts",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-connectivity",
+      "name": "@foundation/connectivity",
+      "entry": "src/index.ts",
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/build.gradle",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/connectivity/FoundationConnectivityPackage.kt",
+        "ios/FoundationConnectivity.h",
+        "ios/FoundationConnectivity.mm",
+        "FoundationConnectivity.podspec",
+        "react-native.config.cjs",
+        "harmony/Index.ets",
+        "harmony/oh-package.json5",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/ets/FoundationConnectivity.ets",
+        "harmony/src/main/ets/FoundationConnectivityPackage.ets",
+        "harmony/src/main/cpp/FoundationConnectivityPackage.h",
+        "harmony/README.md"
+      ],
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "tools/cli",
+      "name": "@foundation/cli",
+      "entry": "src/index.mjs",
+      "legacyImports": {}
+    },
+    {
+      "directory": "tools/native-consumer",
+      "name": "@foundation/native-consumer",
+      "entry": "generate.mjs",
+      "legacyImports": {},
+      "version": "0.1.0-next.9"
+    },
+    {
+      "directory": "packages/foundation-native-storage",
+      "name": "@foundation/native-storage",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "android/build.gradle",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/storage/CommitContracts.kt",
+        "android/src/main/java/org/foundation/storage/FoundationCommitAndroidFiles.kt",
+        "android/src/main/java/org/foundation/storage/FoundationRecoverableCommit.kt",
+        "ios/FoundationNativeStorage.h",
+        "ios/FoundationRecoverableMetadataCommit.h",
+        "ios/FoundationSessionCrypto.h",
+        "ios/FoundationSessionCrypto.swift",
+        "FoundationNativeStorage.podspec",
+        "react-native.config.cjs",
+        "android/consumer-rules.pro",
+        "android/src/main/java/org/foundation/storage/FoundationFileTransactions.kt",
+        "android/src/main/cpp/CMakeLists.txt",
+        "android/src/main/cpp/FoundationFileTransactions.cpp"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/storage/CommitContracts.kt",
+        "android/src/main/java/org/foundation/storage/FoundationRecoverableCommit.kt",
+        "ios/FoundationSessionCrypto.h",
+        "ios/FoundationRecoverableMetadataCommit.h",
+        "android/src/main/java/org/foundation/storage/FoundationFileTransactions.kt",
+        "android/src/main/java/org/foundation/storage/FoundationCommitAndroidFiles.kt",
+        "ios/FoundationNativeStorage.h"
+      ],
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "packages/foundation-native-image",
+      "name": "@foundation/native-image",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/image/ExistingSessionInstallationProvider.kt",
+        "android/src/main/java/org/foundation/image/FoundationImageMetadataPolicy.kt",
+        "android/src/main/java/org/foundation/image/FoundationImageModule.kt",
+        "android/src/main/java/org/foundation/image/FoundationImagePackage.kt",
+        "android/src/main/java/org/foundation/image/ImageHostConfiguration.kt",
+        "android/src/main/java/org/foundation/image/InstallationProvider.kt",
+        "ios/FoundationImage.h",
+        "ios/FoundationImage.mm",
+        "ios/FoundationImageHostConfiguration.h",
+        "ios/FoundationImageHostConfiguration.mm",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/cpp/FoundationImagePackage.h",
+        "harmony/src/main/ets/FoundationImage.ets",
+        "harmony/src/main/ets/FoundationImageError.ets",
+        "harmony/src/main/ets/FoundationImagePackage.ets",
+        "harmony/src/main/ets/FoundationImagePolicy.ets",
+        "harmony/src/main/ets/ImageCachePolicy.ets",
+        "harmony/src/main/module.json5",
+        "FoundationNativeImage.podspec",
+        "react-native.config.cjs",
+        "harmony/src/main/ets/FoundationImageIdentity.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/image/ImageHostConfiguration.kt",
+        "android/src/main/java/org/foundation/image/FoundationImagePackage.kt",
+        "ios/FoundationImage.h",
+        "ios/FoundationImageHostConfiguration.h",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/FoundationImagePolicy.ets",
+        "harmony/src/main/cpp/FoundationImagePackage.h",
+        "android/src/main/java/org/foundation/image/InstallationProvider.kt",
+        "harmony/src/main/ets/FoundationImagePackage.ets",
+        "harmony/src/main/ets/FoundationImage.ets",
+        "harmony/src/main/ets/FoundationImageError.ets",
+        "harmony/src/main/ets/ImageCachePolicy.ets",
+        "harmony/src/main/ets/FoundationImageIdentity.ets"
+      ],
+      "version": "0.1.0-next.2"
+    },
+    {
+      "directory": "packages/foundation-native-http",
+      "name": "@foundation/native-http",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeHttp.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt",
+        "android/src/main/java/org/foundation/http/FoundationNetworkModule.kt",
+        "android/src/main/java/org/foundation/http/FoundationNetworkPackage.kt",
+        "android/src/main/java/org/foundation/http/FoundationOwnedTaskSnapshot.kt",
+        "android/src/main/java/org/foundation/http/HttpHostConfiguration.kt",
+        "android/src/main/java/org/foundation/http/NativeHttpSessionService.kt",
+        "ios/FoundationNetwork.h",
+        "ios/FoundationNetwork.mm",
+        "ios/FoundationNetworkFenceGuard.h",
+        "ios/FoundationNetworkHostConfiguration.h",
+        "ios/FoundationNetworkHostConfiguration.mm",
+        "ios/FoundationNetworkOwnerSnapshot.h",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/THIRD_PARTY_NOTICES.txt",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/include/FoundationHttpPackage.h",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/ets/FoundationHttpError.ets",
+        "harmony/src/main/ets/FoundationHttpPackage.ets",
+        "harmony/src/main/ets/FoundationHttpPolicy.ets",
+        "harmony/src/main/ets/FoundationNetwork.ets",
+        "harmony/src/main/ets/TransferFilesAccess.ets",
+        "harmony/src/main/ets/TransferPolicy.ets",
+        "harmony/src/main/ets/TransportUrlPolicy.ets",
+        "harmony/src/main/ets/UploadSnapshot.ets",
+        "harmony/src/main/cpp/CMakeLists.txt",
+        "harmony/src/main/cpp/Upload.cpp",
+        "harmony/src/main/cpp/types/libfoundation_upload/index.d.ts",
+        "harmony/src/main/cpp/types/libfoundation_upload/oh-package.json5",
+        "harmony/src/main/ets/NativeSessionAccess.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/http/HttpHostConfiguration.kt",
+        "android/src/main/java/org/foundation/http/NativeHttpSessionService.kt",
+        "android/src/main/java/org/foundation/http/FoundationNetworkPackage.kt",
+        "ios/FoundationNetwork.h",
+        "ios/FoundationNetworkHostConfiguration.h",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/FoundationHttpPolicy.ets",
+        "harmony/src/main/ets/TransferFilesAccess.ets",
+        "harmony/src/main/ets/FoundationHttpPackage.ets",
+        "harmony/src/main/ets/FoundationHttpError.ets",
+        "harmony/include/FoundationHttpPackage.h",
+        "android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt",
+        "android/src/main/java/org/foundation/http/FoundationOwnedTaskSnapshot.kt",
+        "android/src/main/java/org/foundation/http/FoundationNetworkModule.kt",
+        "ios/FoundationNetworkFenceGuard.h",
+        "ios/FoundationNetworkOwnerSnapshot.h",
+        "harmony/src/main/ets/FoundationNetwork.ets",
+        "harmony/src/main/ets/TransferPolicy.ets",
+        "harmony/src/main/ets/UploadSnapshot.ets",
+        "harmony/src/main/ets/TransportUrlPolicy.ets",
+        "harmony/src/main/ets/NativeSessionAccess.ets"
+      ],
+      "vendorFiles": [
+        "vendor/archives/curl-8.22.0.tar.xz",
+        "vendor/archives/mbedtls-3.6.7-sha256sum.txt",
+        "vendor/archives/mbedtls-3.6.7.tar.bz2",
+        "vendor/cacert.pem",
+        "vendor/licenses/Mozilla-MPL-2.0.txt",
+        "vendor/licenses/curl-COPYING",
+        "vendor/licenses/mbedtls-LICENSE",
+        "vendor/sources.json"
+      ],
+      "sizeBudget": {
+        "archiveBytes": 12582912,
+        "unpackedBytes": 16777216,
+        "reason": "Pinned curl/MbedTLS source archives, CA snapshot and licenses support offline Harmony native builds; no generated dependency tree or build cache."
+      },
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "packages/foundation-image",
+      "name": "@foundation/image",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/controlled.ts",
+        "src/identity-cleanup.ts",
+        "src/native.ts",
+        "src/FoundationImage.tsx"
+      ],
+      "legacyImports": {},
+      "typecheckPeers": ["react", "react-native"],
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "packages/foundation-native-files",
+      "name": "@foundation/native-files",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeFiles.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/files/FilesHostConfiguration.kt",
+        "android/src/main/java/org/foundation/files/FoundationFilesModule.kt",
+        "ios/FoundationFiles.h",
+        "ios/FoundationFiles.m",
+        "ios/FoundationFilesHostConfiguration.h",
+        "ios/FoundationFilesHostConfiguration.m",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/cpp/FoundationFilesPackage.h",
+        "harmony/src/main/ets/FilesBuildPolicy.ets",
+        "harmony/src/main/ets/FoundationFileError.ets",
+        "harmony/src/main/ets/FoundationFiles.ets",
+        "harmony/src/main/ets/FoundationFilesPackage.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/files/FilesHostConfiguration.kt",
+        "android/src/main/java/org/foundation/files/FoundationFilesModule.kt",
+        "ios/FoundationFiles.h",
+        "ios/FoundationFilesHostConfiguration.h",
+        "harmony/Index.ets",
+        "harmony/src/main/cpp/FoundationFilesPackage.h",
+        "harmony/src/main/ets/FilesBuildPolicy.ets",
+        "harmony/src/main/ets/FoundationFileError.ets",
+        "harmony/src/main/ets/FoundationFiles.ets",
+        "harmony/src/main/ets/FoundationFilesPackage.ets"
+      ]
+    },
+    {
+      "directory": "packages/foundation-files",
+      "name": "@foundation/files",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts", "src/native.ts"],
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-native-network",
+      "name": "@foundation/native-network",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/download.ts",
+        "src/upload.ts",
+        "src/session-contract.ts",
+        "src/fenced.ts"
+      ],
+      "legacyImports": {},
+      "externalDependencies": {
+        "zod": "4.3.6"
+      },
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "packages/foundation-environment",
+      "name": "@foundation/environment",
+      "entry": "src/index.ts",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-app-info",
+      "name": "@foundation/app-info",
+      "entry": "src/index.ts",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-native-app-info",
+      "name": "@foundation/native-app-info",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeAppInfo.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/appinfo/FoundationAppInfoPackage.kt",
+        "ios/FoundationAppInfo.h",
+        "ios/FoundationAppInfo.mm",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/cpp/FoundationAppInfoPackage.h",
+        "harmony/src/main/ets/FoundationAppInfo.ets",
+        "harmony/src/main/ets/FoundationAppInfoPackage.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/appinfo/FoundationAppInfoPackage.kt",
+        "ios/FoundationAppInfo.h",
+        "ios/FoundationAppInfo.mm",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/FoundationAppInfo.ets",
+        "harmony/src/main/ets/FoundationAppInfoPackage.ets",
+        "harmony/src/main/cpp/FoundationAppInfoPackage.h"
+      ]
+    },
+    {
+      "directory": "packages/foundation-lifecycle",
+      "name": "@foundation/lifecycle",
+      "entry": "src/index.ts",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-native-lifecycle",
+      "name": "@foundation/native-lifecycle",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeLifecycle.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/lifecycle/FoundationLifecyclePackage.kt",
+        "ios/FoundationLifecycle.h",
+        "ios/FoundationLifecycle.mm",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/cpp/FoundationLifecyclePackage.h",
+        "harmony/src/main/ets/FoundationLifecycle.ets",
+        "harmony/src/main/ets/FoundationLifecyclePackage.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/lifecycle/FoundationLifecyclePackage.kt",
+        "ios/FoundationLifecycle.h",
+        "ios/FoundationLifecycle.mm",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/FoundationLifecycle.ets",
+        "harmony/src/main/ets/FoundationLifecyclePackage.ets",
+        "harmony/src/main/cpp/FoundationLifecyclePackage.h"
+      ]
+    },
+    {
+      "directory": "packages/foundation-security",
+      "name": "@foundation/security",
+      "entry": "src/index.ts",
+      "legacyImports": {},
+      "version": "0.1.0-next.3",
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/security", "@foundation/native-security"]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-native-security",
+      "name": "@foundation/native-security",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeSecurity.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/security/FoundationSecurityModule.kt",
+        "android/src/main/java/org/foundation/security/FoundationSecurityPackage.kt",
+        "ios/FoundationSecurity.h",
+        "ios/FoundationSecurity.mm",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/oh-package.json5",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/cpp/FoundationSecurityPackage.h",
+        "harmony/src/main/ets/FoundationSecurity.ets",
+        "harmony/src/main/ets/FoundationSecurityPackage.ets",
+        "harmony/src/main/ets/FoundationSecurityError.ets",
+        "harmony/src/main/ets/HuksCredentialStore.ets",
+        "harmony/src/main/ets/HuksStateSeal.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/security/FoundationSecurityModule.kt",
+        "android/src/main/java/org/foundation/security/FoundationSecurityPackage.kt",
+        "ios/FoundationSecurity.h",
+        "ios/FoundationSecurity.mm",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/FoundationSecurity.ets",
+        "harmony/src/main/ets/FoundationSecurityPackage.ets",
+        "harmony/src/main/ets/FoundationSecurityError.ets",
+        "harmony/src/main/ets/HuksCredentialStore.ets",
+        "harmony/src/main/ets/HuksStateSeal.ets",
+        "harmony/src/main/cpp/FoundationSecurityPackage.h"
+      ],
+      "version": "0.1.0-next.3",
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/native-security"]
+        },
+        {
+          "file": "ANDROID.md",
+          "packages": [
+            "@foundation/native-security",
+            "@foundation/native-storage"
+          ]
+        },
+        {
+          "file": "IOS.md",
+          "packages": ["@foundation/native-security"]
+        },
+        {
+          "file": "harmony/README.md",
+          "packages": [
+            "@foundation/native-security",
+            "@foundation/native-files"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-permissions",
+      "name": "@foundation/permissions",
+      "entry": "src/index.ts",
+      "legacyImports": {},
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": [
+            "@foundation/permissions",
+            "@foundation/native-permissions"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-native-permissions",
+      "name": "@foundation/native-permissions",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativePermissions.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/permissions/FoundationPermissionsPackage.kt",
+        "android/src/main/java/org/foundation/permissions/PermissionsHostConfiguration.kt",
+        "ios/FoundationPermissions.h",
+        "ios/production/FoundationPermissionsProduction.mm",
+        "ios/camera/FoundationPermissions.mm",
+        "ios/configure-host-variants.rb",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/cpp/FoundationPermissionsPackage.h",
+        "harmony/src/main/ets/FoundationPermissions.ets",
+        "harmony/src/main/ets/FoundationPermissionsConfiguration.ets",
+        "harmony/src/main/ets/FoundationPermissionsPackage.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/permissions/FoundationPermissionsPackage.kt",
+        "android/src/main/java/org/foundation/permissions/PermissionsHostConfiguration.kt",
+        "ios/FoundationPermissions.h",
+        "ios/production/FoundationPermissionsProduction.mm",
+        "ios/camera/FoundationPermissions.mm",
+        "ios/configure-host-variants.rb",
+        "harmony/Index.ets",
+        "harmony/src/main/cpp/FoundationPermissionsPackage.h",
+        "harmony/src/main/ets/FoundationPermissions.ets",
+        "harmony/src/main/ets/FoundationPermissionsConfiguration.ets",
+        "harmony/src/main/ets/FoundationPermissionsPackage.ets"
+      ],
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/native-permissions"]
+        },
+        {
+          "file": "ANDROID.md",
+          "packages": ["@foundation/native-permissions"]
+        },
+        {
+          "file": "IOS.md",
+          "packages": ["@foundation/native-permissions"]
+        },
+        {
+          "file": "harmony/README.md",
+          "packages": [
+            "@foundation/native-permissions",
+            "@foundation/native-lifecycle"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-native-app-store",
+      "name": "@foundation/native-app-store",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeAppStore.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/appstore/FoundationAppStorePackage.kt",
+        "android/src/main/java/org/foundation/appstore/FoundationAppStorePolicy.kt",
+        "android/src/main/java/org/foundation/appstore/AppStoreHostConfiguration.kt",
+        "ios/FoundationAppStore.h",
+        "ios/FoundationAppStorePolicy.h",
+        "ios/FoundationAppStoreHostConfiguration.h",
+        "ios/FoundationAppStore.mm",
+        "ios/FoundationAppStoreHostConfiguration.mm",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/module.json5",
+        "harmony/src/main/cpp/FoundationAppStorePackage.h",
+        "harmony/src/main/ets/FoundationAppStore.ets",
+        "harmony/src/main/ets/FoundationAppStoreConfiguration.ets",
+        "harmony/src/main/ets/FoundationAppStorePackage.ets"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/appstore/FoundationAppStorePackage.kt",
+        "android/src/main/java/org/foundation/appstore/FoundationAppStorePolicy.kt",
+        "android/src/main/java/org/foundation/appstore/AppStoreHostConfiguration.kt",
+        "ios/FoundationAppStore.h",
+        "ios/FoundationAppStorePolicy.h",
+        "ios/FoundationAppStoreHostConfiguration.h",
+        "ios/FoundationAppStore.mm",
+        "ios/FoundationAppStoreHostConfiguration.mm",
+        "harmony/Index.ets",
+        "harmony/src/main/cpp/FoundationAppStorePackage.h",
+        "harmony/src/main/ets/FoundationAppStore.ets",
+        "harmony/src/main/ets/FoundationAppStoreConfiguration.ets",
+        "harmony/src/main/ets/FoundationAppStorePackage.ets"
+      ],
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/native-app-store"]
+        },
+        {
+          "file": "ANDROID.md",
+          "packages": ["@foundation/native-app-store"]
+        },
+        {
+          "file": "IOS.md",
+          "packages": ["@foundation/native-app-store"]
+        },
+        {
+          "file": "harmony/README.md",
+          "packages": [
+            "@foundation/native-app-store",
+            "@foundation/native-lifecycle"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-config",
+      "name": "@foundation/config",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts", "src/schema.ts", "src/native-storage.ts"],
+      "legacyImports": {},
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/config"]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-app-upgrade",
+      "name": "@foundation/app-upgrade",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/schema.ts",
+        "src/native.ts",
+        "src/transport.ts",
+        "src/UpgradeGuide.tsx"
+      ],
+      "legacyImports": {},
+      "typecheckPeers": ["react", "react-native"],
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": [
+            "@foundation/app-upgrade",
+            "@foundation/config",
+            "@foundation/native-app-store"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-federation-build",
+      "name": "@foundation/federation-build",
+      "entry": "index.mjs",
+      "legacyImports": {},
+      "buildTool": true,
+      "runtimeFiles": [
+        "index.mjs",
+        "shared.mjs",
+        "config.mjs",
+        "runtime-plugin.cjs"
+      ],
+      "declarationApiFiles": [
+        "index.d.mts",
+        "shared.d.mts",
+        "config.d.mts",
+        "runtime-plugin.d.cts"
+      ]
+    },
+    {
+      "directory": "packages/foundation-storage",
+      "name": "@foundation/scoped-storage",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts", "src/canonical.ts"],
+      "legacyImports": {},
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/scoped-storage"]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-session",
+      "name": "@foundation/session",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/restoration.ts",
+        "src/fenced-v2.ts",
+        "src/storage-cleanup.ts",
+        "src/image-cleanup.ts"
+      ],
+      "legacyImports": {},
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/session"]
+        }
+      ],
+      "version": "0.1.0-next.2"
+    },
+    {
+      "directory": "packages/foundation-native-boot",
+      "name": "@foundation/native-boot",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeBoot.podspec",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/boot/BootHostConfiguration.kt",
+        "android/src/main/java/org/foundation/boot/FoundationBootLedger.kt",
+        "android/src/main/java/org/foundation/boot/FoundationBootPackage.kt",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/cpp/FoundationBootPackage.h",
+        "harmony/src/main/ets/BootPolicy.ets",
+        "harmony/src/main/ets/FoundationBoot.ets",
+        "harmony/src/main/ets/FoundationBootPackage.ets",
+        "harmony/src/main/module.json5",
+        "ios/FoundationBoot.h",
+        "ios/FoundationBoot.mm",
+        "ios/FoundationBootConfiguration.h",
+        "react-native.config.cjs"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/boot/BootHostConfiguration.kt",
+        "android/src/main/java/org/foundation/boot/FoundationBootLedger.kt",
+        "android/src/main/java/org/foundation/boot/FoundationBootPackage.kt",
+        "ios/FoundationBoot.h",
+        "ios/FoundationBoot.mm",
+        "ios/FoundationBootConfiguration.h",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/FoundationBoot.ets",
+        "harmony/src/main/ets/BootPolicy.ets",
+        "harmony/src/main/ets/FoundationBootPackage.ets",
+        "harmony/src/main/cpp/FoundationBootPackage.h"
+      ],
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": [
+            "@foundation/native-boot",
+            "@foundation/native-storage",
+            "@foundation/native-security"
+          ]
+        },
+        {
+          "file": "harmony/README.md",
+          "packages": ["@foundation/native-boot", "@foundation/native-security"]
+        }
+      ],
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "packages/foundation-release-contracts",
+      "name": "@foundation/release-contracts",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts", "src/validation.ts"],
+      "legacyImports": {},
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": ["@foundation/release-contracts"]
+        }
+      ]
+    },
+    {
+      "directory": "packages/foundation-boot",
+      "name": "@foundation/boot",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts"],
+      "legacyImports": {},
+      "versionedDocuments": [
+        {
+          "file": "README.md",
+          "packages": [
+            "@foundation/boot",
+            "@foundation/release-contracts",
+            "@foundation/native-boot"
+          ]
+        }
+      ],
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "packages/module-contracts",
+      "name": "@foundation/module-contracts",
+      "entry": "artifact-manifest.mjs",
+      "buildTool": true,
+      "runtimeFiles": ["artifact-manifest.mjs", "platform-artifact-policy.mjs"],
+      "declarationApiFiles": [
+        "artifact-manifest.d.mts",
+        "platform-artifact-policy.d.mts"
+      ],
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-module-runtime",
+      "name": "@foundation/module-runtime",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/native-storage.ts",
+        "src/portable-validator.ts",
+        "src/repair-transactions.ts",
+        "src/repack-local.ts",
+        "src/host-declarations.ts",
+        "src/host-acceptance.ts",
+        "src/node.ts"
+      ],
+      "nodeEntryFiles": ["node.js", "node.d.ts"],
+      "nodeTypes": true,
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-release-runtime",
+      "name": "@foundation/release-runtime",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/validator.ts",
+        "src/native-installer.ts",
+        "src/native-storage.ts",
+        "src/health-commit.ts",
+        "src/health-outbox.ts"
+      ],
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-native-session",
+      "name": "@foundation/native-session",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeSession.podspec",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/session/FoundationCandidateEnrollmentGateV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationDebugIdentityRegistry.kt",
+        "android/src/main/java/org/foundation/session/FoundationMetadataCommitPolicy.kt",
+        "android/src/main/java/org/foundation/session/FoundationNetworkLegacyComposite.kt",
+        "android/src/main/java/org/foundation/session/FoundationNetworkLegacyFiles.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionAttachV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateCommitmentV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateCompositeStageV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentBudgetV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentCodecV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentPublicationV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentSidecarsV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyPossessionV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyProviderV1.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugIdentity.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionLifecyclePolicyV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionNativeServices.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionPackage.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionPayloadCodecV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionPersistenceV3.kt",
+        "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
+        "harmony/Index.ets",
+        "harmony/README.md",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/cpp/FoundationSessionPackage.h",
+        "harmony/src/main/ets/FoundationSession.ets",
+        "harmony/src/main/ets/FoundationSessionPackage.ets",
+        "harmony/src/main/ets/SessionProtocol.ets",
+        "harmony/src/main/ets/SessionService.ets",
+        "harmony/src/main/ets/SessionStore.ets",
+        "harmony/src/main/module.json5",
+        "ios/FoundationCandidateEnrollmentGate.h",
+        "ios/FoundationDebugIdentityRegistry.h",
+        "ios/FoundationNetworkLegacyCompositeV3.h",
+        "ios/FoundationSession.h",
+        "ios/FoundationSession.mm",
+        "ios/FoundationSessionAttachV3.h",
+        "ios/FoundationSessionCandidateCommitmentV3.h",
+        "ios/FoundationSessionCandidateEnrollmentGateV1.h",
+        "ios/FoundationSessionCandidateEnrollmentPublicationV1.h",
+        "ios/FoundationSessionCandidateKeyEnrollmentV1.h",
+        "ios/FoundationSessionCandidateKeyPossessionV1.h",
+        "ios/FoundationSessionCandidateKeyProviderV1.h",
+        "ios/FoundationSessionCandidateRetainedCommitV1.h",
+        "ios/FoundationSessionHostConfiguration.h",
+        "ios/FoundationSessionHostConfiguration.m",
+        "ios/FoundationSessionHostInternal.h",
+        "ios/FoundationSessionLifecyclePolicyV3.h",
+        "ios/FoundationSessionNativeServices.h",
+        "ios/FoundationSessionPayloadCodecV3.h",
+        "ios/FoundationSessionPersistenceV3.h",
+        "ios/FoundationSessionPreparedCommitV3.h",
+        "react-native.config.cjs"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionNativeServices.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionPackage.kt",
+        "ios/FoundationSession.h",
+        "ios/FoundationSessionHostConfiguration.h",
+        "ios/FoundationSessionNativeServices.h",
+        "ios/FoundationCandidateEnrollmentGate.h",
+        "ios/FoundationDebugIdentityRegistry.h",
+        "ios/FoundationSession.mm",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/FoundationSession.ets",
+        "harmony/src/main/ets/FoundationSessionPackage.ets",
+        "harmony/src/main/ets/SessionProtocol.ets",
+        "harmony/src/main/ets/SessionService.ets",
+        "harmony/src/main/cpp/FoundationSessionPackage.h"
+      ],
+      "version": "0.1.0-next.1"
+    },
+    {
+      "directory": "packages/foundation-debug",
+      "name": "@foundation/debug",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/debug-controller.ts",
+        "src/errors.ts"
+      ],
+      "sourceRoot": "src",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-native-debug",
+      "name": "@foundation/native-debug",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts"],
+      "sourceRoot": "src",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-module-policy",
+      "name": "@foundation/module-policy",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts"],
+      "sourceRoot": "src",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-observability",
+      "name": "@foundation/observability",
+      "entry": "src/index.ts",
+      "sourceFiles": ["src/index.ts", "src/native-storage.ts"],
+      "sourceRoot": "src",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-routing",
+      "name": "@foundation/routing",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/deep-link-inbox.ts",
+        "src/deep-link-inbox-types.ts",
+        "src/deep-link-inbox-client.ts",
+        "src/deep-link-inbox-codec.ts",
+        "src/deep-link-inbox-coordinator.ts"
+      ],
+      "sourceRoot": "src",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-ui",
+      "name": "@foundation/ui",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/theme.tsx",
+        "src/components.tsx",
+        "src/paging.tsx",
+        "src/format.ts"
+      ],
+      "sourceRoot": "src",
+      "legacyImports": {},
+      "typecheckPeers": ["react", "react-native"]
+    }
+  ],
+  "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."
+}

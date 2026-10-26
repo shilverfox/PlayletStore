@@ -1,3 +1,8 @@
+import {
+  androidNativeSource,
+  androidNativeCompileSources,
+  androidNativeRelativeSource,
+} from "../tooling/tests/android-native-sources.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -10,7 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import path from "node:path";
-import { spawnSync, spawn } from "node:child_process";
+import { spawnSync, spawn } from "../foundation-native-session/tests/native-port-process.mjs";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const enabled = process.env.FOUNDATION_NATIVE_METADATA_COMMIT_TESTS === "1";
 const java =
@@ -57,7 +62,10 @@ function prepare() {
   const runner = path.join(work, "Runner.kt");
   writeFileSync(
     runner,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
+import org.foundation.http.*
+import org.foundation.storage.*
+import org.foundation.image.FoundationImageMetadataPolicy
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
@@ -83,7 +91,7 @@ fun main(args:Array<String>){
  }
  var syncCount=0
  val commit=FoundationRecoverableCommit(root,name,domain,app,installation,if(domain=="session")1048576 else 262144,names,provider,{crypto(it,true,"prepare")},{crypto(it,false,"prepare")},{syncCount++;sync(it)},{bytes,floors->
-  val payload=JSONObject(crypto(bytes,false,"candidate").toString(Charsets.UTF_8));if(domain=="session")FoundationMetadataCommitPolicy.session(payload,floors)else{val f=floors["image"]!!;check(f.digest==FoundationRecoverableCommit.hash(("image-v2:"+f.version).toByteArray()));FoundationMetadataCommitPolicy.image(payload,f.version){r->val id=r.getJSONObject("identity");check(id.getString("installation")==installation&&id.getString("appId")==app);FoundationDebugIdentityRegistry.key(id)}}
+  val payload=JSONObject(crypto(bytes,false,"candidate").toString(Charsets.UTF_8));if(domain=="session")FoundationMetadataCommitPolicy.session(payload,floors)else{val f=floors["image"]!!;check(f.digest==FoundationRecoverableCommit.hash(("image-v2:"+f.version).toByteArray()));FoundationImageMetadataPolicy.image(payload,f.version){r->val id=r.getJSONObject("identity");check(id.getString("installation")==installation&&id.getString("appId")==app);FoundationDebugIdentityRegistry.key(id)}}
  },{Files.isSymbolicLink(it.toPath())},{from,to->Files.move(from.toPath(),to.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);Unit},{}, {point->
   if(input.optBoolean("corruptPrepared")&&point=="prepared"){val f=File(root,"commit.prepare");val b=f.readBytes();b[b.size-1]=(b.last().toInt() xor 1).toByte();f.writeBytes(b)}
   if(input.optString("pauseAt")==point){File(root,"paused").writeText(point);val release=File(root,"release");val deadline=System.currentTimeMillis()+10000;while(!release.exists()){check(System.currentTimeMillis()<deadline);Thread.sleep(5)}}
@@ -133,7 +141,7 @@ fun main(args:Array<String>){
         "FoundationMetadataCommitPolicy.kt",
         "FoundationNetworkFenceGuard.kt",
         "FoundationDebugIdentityRegistry.kt",
-      ].map((p) => path.join(native, p)),
+      ].flatMap((p) => androidNativeCompileSources(native, p)),
       runner,
     ],
     120000,
@@ -170,7 +178,7 @@ function call(input) {
     execute(java, [
       "-cp",
       `${classes}:${cp}`,
-      "com.boilerplate.RunnerKt",
+      "org.foundation.session.RunnerKt",
       inputFile(input),
     ]),
   );
@@ -396,7 +404,7 @@ t(
       file = inputFile({ ...f.base, payload: changed(), pauseAt: "prepared" });
     const child = spawn(
       java,
-      ["-cp", `${classes}:${cp}`, "com.boilerplate.RunnerKt", file],
+      ["-cp", `${classes}:${cp}`, "org.foundation.session.RunnerKt", file],
       { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
     );
     let output = "";
@@ -415,7 +423,7 @@ t(
     const nextInput = inputFile({ ...f.base, action: "recover" });
     const next = spawn(
       java,
-      ["-cp", `${classes}:${cp}`, "com.boilerplate.RunnerKt", nextInput],
+      ["-cp", `${classes}:${cp}`, "org.foundation.session.RunnerKt", nextInput],
       { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
     );
     let recovered = "";

@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ScopedStorage } from '../../../packages/foundation-storage/src/index.ts';
+import { ScopedStorage } from '@foundation/scoped-storage';
 import { createNodeStorageBinding } from '../../../packages/foundation-storage/src/node.ts';
 
 test(

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { NodeModuleStorage } from "../foundation-module-runtime/src/node.ts";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 import {
   NativeDiagnosticsStorage,
   createNativeObservability,

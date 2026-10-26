@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const nodeCrypto = require('node:crypto');
 const { stripTypeScriptTypes } = require('node:module');
-const sourcePath = path.join(__dirname, '../harmony/entry/src/main/ets/foundation/FoundationSecurity.ets');
+const sourcePath = path.resolve(__dirname,'../../../packages/foundation-native-security/harmony/src/main/ets/FoundationSecurity.ets');
 const LIMIT = 1048576;
 const EMPTY_SHA = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const ABC_SHA = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
@@ -52,7 +52,7 @@ function harness(options = {}) {
   const unused = class { constructor() { throw Error('Unrelated native dependency must not run'); } };
   const raw = fs.readFileSync(sourcePath, 'utf8').replace(/^import .*;\n/gm, '').replace('export class FoundationSecurity', 'class FoundationSecurity');
   const Actual = new Function('UITurboModule', 'crypto', 'util', 'FoundationError', 'HuksStateSeal', 'HuksCredentialStore', 'FoundationFiles',
-    stripTypeScriptTypes(raw) + '\nreturn FoundationSecurity;')(
+    'const defaultSecurityErrorFactory=(code,message)=>new FoundationError(code,message);\n'+stripTypeScriptTypes(raw) + '\nreturn FoundationSecurity;')(
       UITurboModule, crypto, { TextEncoder: Encoder }, FoundationError, unused, unused, unused);
   return { security: new Actual({}), events, options, count: kind => events.filter(e => e.kind === kind).length };
 }

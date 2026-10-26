@@ -8,13 +8,13 @@ import {
   identifier,
   record,
   runtimeIdentifier,
-} from "../../packages/foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
 import {
   catalog,
   policy,
   policyFeatures,
   upgradeDeclaration,
-} from "../../packages/foundation-app-upgrade/src/schema.ts";
+} from "@foundation/app-upgrade/schema";
 
 const fail = (code, status = 400) => {
   throw Object.assign(Error(code), { code, status });

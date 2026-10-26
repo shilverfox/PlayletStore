@@ -46,7 +46,7 @@ jest.mock("../../../packages/foundation-app-info/src/index.ts", () => ({
     }),
   })),
 }));
-jest.mock("../../../packages/foundation-boot/src/index.ts", () => ({
+jest.mock("@foundation/boot", () => ({
   createNativeBoot: () => ({
     attach: async () => ({
       recoveryRequired: false,
@@ -65,13 +65,13 @@ jest.mock("../../../packages/foundation-connectivity/src/index.ts", () => ({
     dispose() {}
   },
 }));
-jest.mock("../../../packages/foundation-lifecycle/src/index.ts", () => ({
+jest.mock("@foundation/lifecycle", () => ({
   LifecycleCoordinator: class {
     async start() {}
     dispose() {}
   },
 }));
-jest.mock("../../../packages/foundation-permissions/src/index.ts", () => ({
+jest.mock("@foundation/permissions", () => ({
   PermissionProvider: class {
     async getStatus() {}
     dispose() {}

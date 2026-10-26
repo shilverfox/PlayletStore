@@ -1,5 +1,9 @@
 package com.boilerplate
 
+import org.foundation.session.SessionTrustedOsBase as FoundationCandidateTrustedOsBaseV1
+
+import org.foundation.storage.*
+
 import android.content.Context
 import android.os.StatFs
 import android.os.SystemClock

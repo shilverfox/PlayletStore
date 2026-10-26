@@ -5,7 +5,7 @@ const { createModulePolicyGate } = require("./src/index.ts");
 const {
   canonical,
   declaration,
-} = require("../foundation-config/src/schema.ts");
+} = require("@foundation/config/schema");
 
 jest.mock("react-native", () => ({
   NativeModules: {
@@ -58,7 +58,7 @@ jest.mock("../foundation-native-debug/src/index.ts", () => ({
 jest.mock("../foundation-native-network/src/index.ts", () => ({
   createNativeNetworkTransport: jest.fn(),
 }));
-jest.mock("../foundation-security/src/index.ts", () => ({
+jest.mock("@foundation/security", () => ({
   createSecureStore: jest.fn(),
   createNativeSignatureVerifier: jest.fn(() => ({
     verify: jest.fn(async () => false),
@@ -88,7 +88,7 @@ jest.mock("../../apps/mobile/src/foundation/releaseFixture.json", () => ({
   ...jest.requireActual("../../apps/mobile/src/foundation/releaseFixture.json"),
   enabled: true,
 }));
-jest.mock("../foundation-boot/src/index.ts", () => ({
+jest.mock("@foundation/boot", () => ({
   createNativeBoot: jest.fn(),
 }));
 jest.mock("../foundation-release-runtime/src/index.ts", () => ({
@@ -109,20 +109,20 @@ const InstallationDiagnostics =
 const DebugHost = require("../../apps/mobile/src/foundation/DebugHost").default;
 const ReleaseHost =
   require("../../apps/mobile/src/foundation/ReleaseHost").default;
-const { createNativeBoot } = require("../foundation-boot/src/index.ts");
+const { createNativeBoot } = require("@foundation/boot");
 const {
   ReleaseRuntime,
   createReleaseValidator,
-} = require("../foundation-release-runtime/src/index.ts");
+} = require("@foundation/release-runtime");
 // Capture before any per-fixture prototype spy; two fixtures in one test must not wrap the same mutable spy recursively.
 const originalReleaseCancelLaunch = ReleaseRuntime.prototype.cancelLaunch;
 const originalReleaseBeginLaunch = ReleaseRuntime.prototype.beginLaunch;
 const {
   createNativeReleaseInstaller,
-} = require("../foundation-release-runtime/src/native-installer.ts");
+} = require("@foundation/release-runtime/native-installer");
 const {
   NativeComboStorage,
-} = require("../foundation-release-runtime/src/native-storage.ts");
+} = require("@foundation/release-runtime/native-storage");
 const { NativeModules, Linking } = require("react-native");
 const {
   createNativeDebug,
@@ -133,19 +133,19 @@ const {
 const {
   useHostServices,
 } = require("../../apps/mobile/src/foundation/HostContext");
-const security = require("../foundation-security/src/index.ts");
+const security = require("@foundation/security");
 const {
   createNativeDownloader,
 } = require("../foundation-native-network/src/download.ts");
 const {
   ModuleInstaller,
-} = require("../foundation-module-runtime/src/index.ts");
+} = require("@foundation/module-runtime");
 const {
   NativeModuleStorage,
-} = require("../foundation-module-runtime/src/native-storage.ts");
+} = require("@foundation/module-runtime/native-storage");
 const {
   RepackLocalRuntime,
-} = require("../foundation-module-runtime/src/repack-local.ts");
+} = require("@foundation/module-runtime/repack-local");
 const { loadRemote } = require("@module-federation/enhanced/runtime");
 const scope = {
   appId: "app",

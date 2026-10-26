@@ -1,0 +1,74 @@
+# CHANGELOG
+
+## Lifecycle 版本化交付 — 2026-10-25
+
+- 完整三端 Lifecycle 原生能力抽为独立 `.0` 库，移除宿主重复实现，保留原有协议、平台差异和鸿蒙 owner／stage／page／generation 准入。
+- Lifecycle RN SDK 公开编译 ESM／完整声明，精确依赖 Core；宿主改用公开包入口。
+- 先复现再修复事件重入倒序、旧事件误清理新资源和关闭期间订阅重放旧状态，增加有界同步处理与幂等关闭回归。
+- 薄壳生成器 `.3` 增加可选鸿蒙 Lifecycle HAR 与标准原生回调适配；默认原生壳和移动双端输出保持，状态核心仍单份 HAR。
+- 十八包、安装后 SDK、原生编译和实际系统运行分别验收。长期包源／远程 runner 按用户要求暂缓，整体整改继续推进。
+
+## iOS 场景宿主与模板修复 — 2026-10-25
+
+- 主宿主接入 UIScene，窗口由场景拥有；Boot 一次准备、早到 Recovery、同窗口 retry 和过期回调围栏继续生效。
+- 独立复核发现并修复同 delegate 下错误物理 scene 回调可拆新窗口的问题，使用实际 Swift ports 先红后绿验证。
+- 薄壳生成器独立升级 `.1`，原生能力依赖版本各自保持；既有 App 需显式迁移 Swift／plist／target Sources 并重建。
+- Simulator 测试签名入口支持明确的 Release／Production 配置与实际嵌入 entitlements 核验，不替代真机签名。
+- 新验证批次按控制流替身、原生构建、实际系统运行分别记录；不以编译通过宣称完整三端整改完成。
+- 主宿主双系统原始入口、测试副本的生命周期／链接／恢复重试及双身份薄壳实际运行通过。并行补齐鸿蒙 AppInfo 真实 RN 初启／冷启，安装身份保持，冻结包不变；自然场景断开、真机和完整业务验收继续单列。
+
+## AppInfo 原生库与 Environment／AppInfo SDK — 2026-10-25
+
+- 完整 AppInfo 抽为 Android library、iOS Pod、Harmony HAR；宿主只接线或转发，安装身份目录、格式、锁和原提交语义保留。
+- 新增公开 Environment／AppInfo `.0`，精确依赖、完整声明和安装后消费者；AppInfo 使用公开 Environment 版本接口。
+- 真实 OS FIFO 复现确认旧 iOS 身份读取在类型检查前阻塞，最小添加 O_NONBLOCK，使既有检查快速拒绝且不改文件。
+- module-acceptance 输入增加实际 SDK dist 和 metadata，防止编译输出变化沿用旧身份；不签发 Production runtimeId。
+- 新交付共十六包；三端构建、外部安装和运行／升级范围在本批验收单列，完整整改仍在推进，长期包源／远端 CI 暂不部署。
+
+## Files 原生库与文件／网络 SDK — 2026-10-25
+
+- 新增 NativeFiles `.0`，完整抽取三端文件、installer metadata 和 OS 锁；默认禁止内部清理，由可信 native policy 注入。
+- 新增 Files／NativeNetwork JS `.0`；完整 fenced 接入和 durable identity 序列化迁出宿主，保留 Zod 严格校验与取消／退休行为。
+- 公开 Files 共通 16 方法与独立 Inspection 合同，保留双端 Security／鸿蒙 Files 的实际差异。
+- 第三方运行依赖须精确登记并核对安装版本；完整消费者检查首方包物理身份唯一，版本图升级与孤立合成升降级分开验证。
+- 修复实际 RN CLI 对构造注解的自动链接遗漏，三端与仓库外构建及 SDK 回归通过；设备和其他整改继续推进。
+- 本机隔离包源实际发布、读取全部十三包并供两个完整消费者安装；为 HTTP 源码归档设置有界 20 MB 请求上限，保留超限拒绝和第三方依赖只读代理。长期服务暂不部署。
+
+## HTTP 原生库与 Image SDK 交付切片 — 2026-10-25
+
+- 新增 native-only HTTP `.0`：Android／iOS 保留 v1 传输与 v2 requestFenced，默认无 Session provider 时拒绝 v2；Harmony 保留 v1，明确拒绝缺失的原生 Session v2。
+- 回调校验覆盖同步范围、线程、次数及 work 正常完成；保留原 Session gate 和原生凭证注入，退休 receipt 在校验后发布。
+- Storage `.1` 独立拥有固定 namespace 的 Android no-replace JNI；native-image `.1` 精确依赖它，Image 原生实现不变。
+- Image JS `.0` 交付编译 ESM、React 组件、原生 adapter、身份清理与完整声明子路径；根目录独立锁定工具链，新增真实安装后的组件／adapter 与类型检查。
+- Harmony HTTP 固定源码、CA 与许可证按版本交付，明确包体预算；构建指纹纳入真实 vendor 字节。公开 native API 基线补齐全部宿主使用及重导出源。
+- 三端正式构建与仓库外安装构建通过；设备、原生修复升级、其余包化及完整发布验收继续推进。长期包源与远端 runner 暂不部署。
+
+## 0.1.0-next.0 原生 Image／Storage 交付切片 — 2026-10-25
+
+- Image 抽为独立 Android library、iOS Pod 与 Harmony HAR；共享移动端提交／crypto primitive 改为单份 Storage 库，宿主保留可信初始化。
+- 默认 HTTPS；移动双端缺有效原生安装材料时拒绝私有图片，保留旧持久格式和清理协议。Harmony 继续旧 URI 桥，不声明 token／identity cleanup v2 等价。
+- 原生包不声明 JS 根入口；增加 native API 基线、文件白名单和安装后消费者验证。图片 TS／React facade 仍待公开交付。
+- 修复旧图片绑定缺少 capabilities 时的错误映射；回归明确拒绝未支持的身份清理，不调用旧 clearPrivate。
+- 三端构建与专项验证分别归档；设备图片渲染／取消竞态、原生修复升级、正式发布及其余十项整改继续推进。
+
+本批接在三端 Production 构建隔离之后；长期包源与独立 runner 继续按用户要求暂不部署。
+
+## 0.1.0-next.0 Connectivity 原生交付切片 — 2026-10-24
+
+- 抽取独立 Android library、iOS Pod 与 Harmony HAR／C++ delegate，原宿主改为库接线并去除重复实现。
+- 增加静态薄壳生成器；Android／iOS 和 Harmony 分别使用已说明的依赖组合，不复制基座实现。
+- 两个外部应用身份完成三端模拟器原生状态与进程冷启动；设备验收修复 Harmony RNApp 加载时序模板问题，原白屏证据保留。
+- 增加精确原生文件发布边界、Connectivity 声明基线、生成器与安装后消费者的快速 CI 检查。
+- 修复交付工具从 stdin 导入以及相对打包目录解析问题。
+
+仍未发布 registry、完成修复版本升级、独立 runner、完整网络／进程内销毁或真机验收。
+
+## 0.1.0-next.0 SDK 交付切片 — 2026-10-24
+
+- 增加 Core、Network、SDK 与 CLI 的精确版本交付清单、npm workspace 及锁文件。
+- 构建 ESM 和类型声明，校验 API 基线、发布依赖与文件白名单。
+- 增加只生成代码与依赖清单的 `create-consumer`，使用实际 npm tarball 验证独立消费者。
+- 增加独立无签名权限的 SDK CI 配置；部署状态单独记录。
+- 重整当前文档入口，原 2026-10-22 提案与旧 README 归档；保留既有缓存修复与安全／恢复实现。
+
+这是首批 SDK 预发布交付，尚未完成原生宿主迁移、三端设备、真实注册表发布和全部十项整改。

@@ -7,7 +7,9 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { stripTypeScriptTypes } = require('node:module');
-const sourcePath = path.join(__dirname, '../harmony/entry/src/main/ets/foundation/FoundationFiles.ets');
+const sourcePath = path.resolve(__dirname, '../../../packages/foundation-native-files/harmony/src/main/ets/FoundationFiles.ets');
+const policySource=fs.readFileSync(path.join(path.dirname(sourcePath),'FilesBuildPolicy.ets'),'utf8');
+const allowDebugCleanup=new Function(stripTypeScriptTypes(policySource).replace(/^export /gm,'')+';return allowDebugCleanup;')();
 
 function harness(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'harmony-files-lock-'));
@@ -51,9 +53,9 @@ function harness(t) {
   class UITurboModule { constructor(ctx) { this.ctx = ctx; } }
   class FoundationError extends Error { constructor(code, message) { super(message); this.code = code; } }
   const source = fs.readFileSync(sourcePath, 'utf8').replace(/^import .*;\n/gm, '').replace('export class FoundationFiles', 'class FoundationFiles');
-  const C = new Function('UITurboModule', 'fs', 'util', 'FoundationError', 'BuildProfile', 'FOUNDATION_INTERNAL_HOST', 'Date', 'setTimeout',
+  const C = new Function('UITurboModule', 'fs', 'util', 'FoundationError', 'allowDebugCleanup', 'Date', 'setTimeout',
     stripTypeScriptTypes(source) + '\nreturn FoundationFiles;')(
-      UITurboModule, nativeFs, { generateRandomUUID: () => crypto.randomUUID() }, FoundationError, { DEBUG: false }, false,
+      UITurboModule, nativeFs, { generateRandomUUID: () => crypto.randomUUID() }, FoundationError, allowDebugCleanup,
       { now: () => now }, (resolve, delay) => { timers.push({ resolve, delay }); });
   const files = new C({ uiAbilityContext: { filesDir: directory } });
   t.after(() => { for (const fd of live.keys()) fs.closeSync(fd); fs.rmSync(directory, { recursive: true, force: true }); });

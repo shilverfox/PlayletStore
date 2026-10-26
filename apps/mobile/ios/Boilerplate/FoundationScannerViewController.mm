@@ -1,4 +1,4 @@
-#import "FoundationPermissions.h"
+#import <FoundationNativePermissions/FoundationPermissions.h>
 #import "FoundationScannerViewController.h"
 @implementation FoundationScannerViewController {
   AVCaptureSession *_session;

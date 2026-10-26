@@ -1,0 +1,47 @@
+{
+  "name": "@foundation/native-lifecycle",
+  "version": "0.1.0-next.0",
+  "description": "Independent Android, iOS and Harmony lifecycle bridge and platform host lifecycle integration",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "ANDROID.md",
+    "IOS.md",
+    "FoundationNativeLifecycle.podspec",
+    "react-native.config.cjs",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/lifecycle/FoundationLifecyclePackage.kt",
+    "ios/FoundationLifecycle.h",
+    "ios/FoundationLifecycle.mm",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/module.json5",
+    "harmony/src/main/cpp/FoundationLifecyclePackage.h",
+    "harmony/src/main/ets/FoundationLifecycle.ets",
+    "harmony/src/main/ets/FoundationLifecyclePackage.ets"
+  ],
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

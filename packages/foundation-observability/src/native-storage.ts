@@ -1,4 +1,4 @@
-import type { ModuleScope } from "../../foundation-core/src/index.ts";
+import type { ModuleScope } from "@foundation/core";
 import {
   DiagnosticError,
   Observability,
@@ -15,7 +15,7 @@ export type NativeStorageOptions = {
   namespace: string;
   maxBytes?: number;
   lockTimeoutMs?: number;
-  owner?: ModuleScope;
+  owner?: ModuleScope | undefined;
   onDisposeError?: (error: unknown) => void;
 };
 /** Match native UTF-8 encoding; malformed surrogate strings are rejected. */

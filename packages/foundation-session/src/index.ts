@@ -1,4 +1,4 @@
-import { ModuleScope } from "../../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 export type Credentials = Readonly<{ accessToken: string }>;
 export type SessionSnapshot = Readonly<{
   generation: number;

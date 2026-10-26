@@ -1,0 +1,21 @@
+require 'json'
+metadata = JSON.parse(File.read(File.join(__dir__, 'package.json')))
+Pod::Spec.new do |s|
+  s.name = 'FoundationNativeSession'
+  s.version = metadata['version']
+  s.summary = 'Foundation native Session ledger, Candidate enrollment and trusted native services'
+  s.homepage = 'https://example.invalid/foundation-native-session'
+  s.license = { :type => 'UNLICENSED' }
+  s.author = 'Foundation maintainers'
+  s.source = { :git => s.homepage, :tag => s.version.to_s }
+  s.platforms = { :ios => '15.1' }
+  s.source_files = 'ios/**/*.{h,m,mm}'
+  s.public_header_files = 'ios/FoundationSession.h', 'ios/FoundationSessionHostConfiguration.h', 'ios/FoundationSessionNativeServices.h', 'ios/FoundationCandidateEnrollmentGate.h', 'ios/FoundationDebugIdentityRegistry.h'
+  s.private_header_files = 'ios/FoundationNetworkLegacyCompositeV3.h', 'ios/FoundationSessionAttachV3.h', 'ios/FoundationSessionCandidateCommitmentV3.h', 'ios/FoundationSessionCandidateEnrollmentGateV1.h', 'ios/FoundationSessionCandidateEnrollmentPublicationV1.h', 'ios/FoundationSessionCandidateKeyEnrollmentV1.h', 'ios/FoundationSessionCandidateKeyPossessionV1.h', 'ios/FoundationSessionCandidateKeyProviderV1.h', 'ios/FoundationSessionCandidateRetainedCommitV1.h', 'ios/FoundationSessionHostInternal.h', 'ios/FoundationSessionLifecyclePolicyV3.h', 'ios/FoundationSessionPayloadCodecV3.h', 'ios/FoundationSessionPersistenceV3.h', 'ios/FoundationSessionPreparedCommitV3.h'
+  s.frameworks = 'Foundation', 'Security'
+  s.dependency 'React-Core'
+  s.dependency 'FoundationNativeBoot', '0.1.0-next.1'
+  s.dependency 'FoundationNativeStorage', '0.1.0-next.1'
+  s.dependency 'FoundationNativeHttp', '0.1.0-next.1'
+  s.pod_target_xcconfig = { 'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20' }
+end

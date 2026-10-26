@@ -4,7 +4,7 @@ import {
   COMBO_RECORD_CAPACITY,
   validateHealthOutbox,
 } from "./health-outbox.ts";
-import { canonicalJson } from "../../foundation-module-runtime/src/index.ts";
+import { canonicalJson } from "@foundation/module-runtime";
 import type { CacheIntegrity, ComboStorage, SealedState } from "./index.ts";
 import type { Scope } from "./validator.ts";
 export interface NativeComboFiles {

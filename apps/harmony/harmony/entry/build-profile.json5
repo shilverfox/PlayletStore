@@ -1,5 +1,5 @@
 {
-  "apiType": 'stageMode',
+  "apiType": "stageMode",
   "buildOption": {
     "externalNativeOptions": {
       "path": "./src/main/cpp/CMakeLists.txt",
@@ -7,16 +7,62 @@
       "abiFilters": [
         "x86_64",
         "arm64-v8a"
-      ],
+      ]
     },
+    "arkOptions": {
+      "buildProfileFields": {
+        "FOUNDATION_PRODUCTION": false
+      }
+    }
   },
   "targets": [
     {
       "name": "default",
-      "runtimeOS": "HarmonyOS"
+      "runtimeOS": "HarmonyOS",
+      "source": {
+        "sourceRoots": [
+          "./src/internal"
+        ]
+      },
+      "resource": {
+        "directories": [
+          "./src/main/resources"
+        ]
+      }
     },
     {
-      "name": "ohosTest",
+      "name": "ohosTest"
+    },
+    {
+      "name": "production",
+      "runtimeOS": "HarmonyOS",
+      "source": {
+        "sourceRoots": [
+          "./src/production"
+        ],
+        "pages": [
+          "pages/ProductionIndex"
+        ],
+        "abilities": [
+          {
+            "name": "EntryAbility"
+          }
+        ]
+      },
+      "resource": {
+        "directories": [
+          "./src/production/resources"
+        ]
+      },
+      "config": {
+        "buildOption": {
+          "arkOptions": {
+            "buildProfileFields": {
+              "FOUNDATION_PRODUCTION": true
+            }
+          }
+        }
+      }
     }
   ]
 }

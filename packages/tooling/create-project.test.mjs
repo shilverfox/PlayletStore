@@ -321,17 +321,17 @@ test("Pod audit permits reviewed relocation/SwiftUI checksums and restores lock 
   );
 });
 
-test("JNI package symbols encode dots and literal underscores independently", async (t) => {
+test("independent Storage JNI symbols remain stable across host identities", async (t) => {
   const f = await fixture(t);
   const source = await fs.readFile(
     new URL(
-      "../../apps/mobile/android/app/src/main/jni/FoundationFileTransactions.cpp",
+      "../../packages/foundation-native-storage/android/src/main/cpp/FoundationFileTransactions.cpp",
       import.meta.url,
     ),
     "utf8",
   );
   await f.put(
-    "apps/mobile/android/app/src/main/jni/FoundationFileTransactions.cpp",
+    "packages/foundation-native-storage/android/src/main/cpp/FoundationFileTransactions.cpp",
     source,
   );
   const out = await generateProject({
@@ -341,13 +341,13 @@ test("JNI package symbols encode dots and literal underscores independently", as
   const cpp = await fs.readFile(
     path.join(
       out.directory,
-      "apps/mobile/android/app/src/main/jni/FoundationFileTransactions.cpp",
+      "packages/foundation-native-storage/android/src/main/cpp/FoundationFileTransactions.cpp",
     ),
     "utf8",
   );
   assert.match(
     cpp,
-    /Java_com_example_1app_native_1probe_FoundationFileTransactions_moveNoReplace\(/,
+    /Java_org_foundation_storage_FoundationFileTransactions_moveNoReplace\(/,
   );
   assert.doesNotMatch(cpp, /Java_com_boilerplate_/);
   assert.equal(

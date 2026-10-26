@@ -17,7 +17,7 @@ import {
   runtimeIdentifier,
   integer,
   record,
-} from "../../packages/foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
 const hash = (v) => createHash("sha256").update(v).digest("hex");
 const fail = (status, code) => {
   throw Object.assign(Error(code), { status });

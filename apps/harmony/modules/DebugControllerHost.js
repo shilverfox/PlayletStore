@@ -1,10 +1,10 @@
-import {ModuleScope} from '../../../packages/foundation-core/src/index.ts';
-import {DebugSessionController} from '../../../packages/foundation-debug/src/debug-controller.ts';
-import {canonicalJson} from '../../../packages/foundation-module-runtime/src/index.ts';
-import {createPortableManifestValidator} from '../../../packages/foundation-module-runtime/src/portable-validator.ts';
-import {createSecureStore,createNativeSignatureVerifier,createNativeDigest} from '../../../packages/foundation-security/src/index.ts';
-import {createNativeNetworkTransport} from '../../../packages/foundation-native-network/src/index.ts';
-import {createNativeDebug} from '../../../packages/foundation-native-debug/src/index.ts';
+import {ModuleScope} from '@foundation/core';
+import {DebugSessionController} from '@foundation/debug/controller';
+import {canonicalJson} from "@foundation/module-runtime";
+import {createPortableManifestValidator} from "@foundation/module-runtime/portable-validator";
+import {createSecureStore,createNativeSignatureVerifier,createNativeDigest} from '@foundation/security';
+import {createNativeNetworkTransport} from '@foundation/native-network';
+import {createNativeDebug} from '@foundation/native-debug';
 import {createHarmonyModuleResources} from '../harmony/entry/src/main/js/HarmonyModuleResources.ts';
 import {createHarmonyInstaller,selectionToLocalPlan} from '../harmony/entry/src/main/js/HarmonyAdapters.ts';
 // No URL parsing replacement: base.js must install the standard RN URL polyfill first.

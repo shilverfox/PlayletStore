@@ -4,3 +4,39 @@ extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autoli
 rootProject.name = 'Boilerplate'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
+
+// Local development consumes the same library project shipped in the npm package.
+include ':foundation-connectivity'
+project(':foundation-connectivity').projectDir = file('../../../packages/foundation-connectivity/android')
+
+include ':foundation-native-storage'
+project(':foundation-native-storage').projectDir = file('../../../packages/foundation-native-storage/android')
+include ':foundation-native-image'
+project(':foundation-native-image').projectDir = file('../../../packages/foundation-native-image/android')
+
+include ':foundation-native-http'
+project(':foundation-native-http').projectDir = file('../../../packages/foundation-native-http/android')
+
+include ':foundation-native-files'
+project(':foundation-native-files').projectDir = file('../../../packages/foundation-native-files/android')
+
+include ':foundation-native-app-info'
+project(':foundation-native-app-info').projectDir = file('../../../packages/foundation-native-app-info/android')
+
+include ':foundation-native-lifecycle'
+project(':foundation-native-lifecycle').projectDir = file('../../../packages/foundation-native-lifecycle/android')
+
+include ':foundation-native-security'
+project(':foundation-native-security').projectDir = file('../../../packages/foundation-native-security/android')
+
+include ':foundation-native-permissions'
+project(':foundation-native-permissions').projectDir = file('../../../packages/foundation-native-permissions/android')
+
+include ':foundation-native-app-store'
+project(':foundation-native-app-store').projectDir = file('../../../packages/foundation-native-app-store/android')
+
+include ':foundation-native-boot'
+project(':foundation-native-boot').projectDir = file('../../../packages/foundation-native-boot/android')
+
+include ":foundation-native-session"
+project(":foundation-native-session").projectDir = file("../../../packages/foundation-native-session/android")

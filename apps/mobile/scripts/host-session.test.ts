@@ -9,19 +9,21 @@ import path from 'node:path';
 import { NetworkClient } from '../../../packages/foundation-network/src/index.ts';
 import { createImageIdentityLedger } from '../../../packages/foundation-image/src/identity-ledger.ts';
 import { imageIdentityKey } from '../../../packages/foundation-image/src/identity-cleanup.ts';
-import { ScopedStorage } from '../../../packages/foundation-storage/src/index.ts';
+import { ScopedStorage } from '@foundation/scoped-storage';
 import { createNodeStorageBinding } from '../../../packages/foundation-storage/src/node.ts';
 import type {
   NativeSessionV2,
   PublicSessionV2,
   SessionReceipt,
   SessionV2Reply,
-} from '../../../packages/foundation-session/src/fenced-v2.ts';
-import { SessionV2Error } from '../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
+import { SessionV2Error } from '@foundation/session/fenced-v2';
 import { createNativeHostSession } from '../src/foundation/host-session-platform.ts';
+import { createNativeHostSession as createRuntimeHostSession } from '../src/foundation/host-session-platform-runtime.ts';
+import { ModuleScope } from '../../../packages/foundation-core/src/index.ts';
 import type { NativeDebugIdentityBinding } from '../src/foundation/host-session-debug.ts';
 import type { NativeFencedNetworkBinding } from '../src/foundation/host-session-network.ts';
-import type { SessionSecrets } from '../../../packages/foundation-session/src/restoration.ts';
+import type { SessionSecrets } from '@foundation/session/restoration';
 import {
   createHostSession,
   type HostSessionOptions,
@@ -894,4 +896,84 @@ test('site admission sees one validated attach and blocks before any begin or to
   await assert.rejects(createHostSession(g.options), /provider-required/);
   assert.deepEqual(g.state(), before);
   assert.deepEqual(g.trace, []);
+});
+
+// Same real filesystem/Query/HTTP producer fixture used by the legacy factory
+// tests above. The production identity runtime must retain all cleanup barriers.
+test('production runtime restores and switches identities without a debug controller factory', async (t) => {
+  const f = await platformFixture(t);
+  const host = await createRuntimeHostSession(f.options);
+  t.after(() => host.dispose());
+  assert.equal(host.snapshot().status, 'ready');
+  await host.switchAccount('account-a', credentials());
+  const first = host.resources();
+  first.query.setQueryData(['private'], 'account-a-only');
+  await first.network.request({ path: 'profile' }).promise;
+  const revision = f.requests.at(-1)!.fence.revision;
+  await host.refresh();
+  await first.network.request({ path: 'profile' }).promise;
+  assert.ok(f.requests.at(-1)!.fence.revision > revision);
+  const owner = new ModuleScope({
+    moduleId: 'debug-host',
+    sessionId: 'production-no-controller',
+  });
+  t.after(() => owner.dispose());
+  const before = f.trace.slice();
+  let debugCalls = 0;
+  const forbidden = async (): Promise<never> => {
+    debugCalls++;
+    throw new Error('debug path called');
+  };
+  assert.throws(
+    () =>
+      host.debugRuntime.createController(
+        first.identity,
+        () => host.snapshot().session.fence,
+        {
+          host: {
+            appId: f.options.appId,
+            platform: 'android',
+            runtimeId: 'runtime',
+            sdkVersion: '1.0.0',
+            enabled: true,
+          },
+          owner,
+          trustedSessionOrigins: ['https://debug.test'],
+          trustedArtifactOrigins: ['https://artifact.test'],
+          fetchJson: forbidden,
+          artifactBaseUrl: () => 'https://artifact.test/',
+          install: forbidden,
+          execute: forbidden,
+          cleanup: forbidden,
+          reload: forbidden,
+        },
+      ),
+    /host-session-debug-controller-unavailable/,
+  );
+  assert.equal(debugCalls, 0);
+  assert.deepEqual(f.trace, before);
+  await host.switchAccount('account-b', credentials());
+  assert.equal(first.query.getQueryData(['private']), undefined);
+  assert.notEqual(host.resources().query, first.query);
+  assert.equal(f.requests[0].authentication, 'native-session');
+  await host.logout();
+  assert.equal(host.snapshot().session.accountId, null);
+  assert.ok(
+    f.trace.some((event) => event.startsWith('debug:close:account-a:')),
+  );
+  assert.ok(
+    f.trace.some((event) => event.startsWith('debug:close:account-b:')),
+  );
+});
+test('production runtime debug identity cleanup failure blocks the new account', async (t) => {
+  const f = await platformFixture(t);
+  const host = await createRuntimeHostSession(f.options);
+  t.after(() => host.dispose());
+  await host.switchAccount('account-a', credentials());
+  f.options.native.debug.completeIdentityCleanup = async () => {
+    throw new Error('native-cleanup-failed');
+  };
+  await assert.rejects(host.switchAccount('account-b', credentials()));
+  assert.equal(host.snapshot().status, 'blocked');
+  assert.notEqual(host.snapshot().session.accountId, 'account-b');
 });

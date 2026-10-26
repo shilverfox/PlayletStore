@@ -5,6 +5,7 @@ import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createModule } from "../create-module.mjs";
+import { copyExpandedRuntimeInputs } from "../runtime-fixture-inputs.mjs";
 import {
   moduleBuildReceiptPath,
   verifyModuleBuildReceipt,
@@ -24,6 +25,7 @@ const tools = [
   "generate-module-manifests",
   "check-module-manifests",
   "runtime-baseline",
+  "runtime-fixture-inputs",
 ];
 const contracts = ["artifact-manifest", "validate-artifacts"];
 const appFiles = [
@@ -75,6 +77,7 @@ export function buildFixture(t) {
   }
   copy("packages/foundation-module-runtime/src/host-acceptance.ts");
   copy("packages/foundation-config/src/schema.ts");
+  copyExpandedRuntimeInputs(root, source);
   copy("packages/foundation-module-runtime/src/host-declarations.ts");
   copy("packages/foundation-ui/assets/foundation-sample.png");
   fs.mkdirSync(path.join(root, "modules"));

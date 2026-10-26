@@ -1,3 +1,4 @@
+import { copyExpandedRuntimeInputs } from "./runtime-fixture-inputs.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -244,19 +245,22 @@ function runtimeRoot(t, platform) {
       path.join(root, `packages/${pkg}/src/index.ts`),
       "export const synthetic=1;\n",
     );
-  put(path.join(root, 'packages/tooling/module-definitions.mjs'), readFileSync(path.join(ROOT, 'packages/tooling/module-definitions.mjs')));
+  put(
+    path.join(root, "packages/tooling/module-definitions.mjs"),
+    readFileSync(path.join(ROOT, "packages/tooling/module-definitions.mjs")),
+  );
   // The new baseline validates real compiled declarations against real descriptor inputs.
   for (const relative of [
     "apps/mobile/host-modules.json",
     "apps/mobile/module-host-acceptance.json",
     "apps/mobile/index.module-acceptance.js",
-    'apps/mobile/src/foundation/host-acceptance.ts',
-    'apps/mobile/src/foundation/ModuleAcceptanceRoot.tsx',
-    'apps/mobile/src/foundation/BootHost.tsx',
-    'apps/mobile/src/foundation/ReleaseHost.tsx',
-    'apps/mobile/src/foundation/host-control-services.ts',
-    'apps/mobile/src/foundation/host-configuration.ts',
-    'apps/mobile/src/foundation/HostContext.tsx',
+    "apps/mobile/src/foundation/host-acceptance.ts",
+    "apps/mobile/src/foundation/ModuleAcceptanceRoot.tsx",
+    "apps/mobile/src/foundation/BootHost.tsx",
+    "apps/mobile/src/foundation/ReleaseHost.tsx",
+    "apps/mobile/src/foundation/host-control-services.ts",
+    "apps/mobile/src/foundation/host-configuration.ts",
+    "apps/mobile/src/foundation/HostContext.tsx",
 
     "packages/tooling/host-acceptance.mjs",
     "packages/tooling/compile-host-acceptance.mjs",
@@ -264,15 +268,19 @@ function runtimeRoot(t, platform) {
     "packages/foundation-config/src/schema.ts",
     "packages/tooling/host-module-declarations.mjs",
     "packages/foundation-module-runtime/src/host-declarations.ts",
-  ]) put(path.join(root, relative), readFileSync(path.join(ROOT, relative)));
+  ])
+    put(path.join(root, relative), readFileSync(path.join(ROOT, relative)));
   for (const name of ["demo-a", "demo-b"])
-    cpSync(path.join(ROOT, "modules", name), path.join(root, "modules", name), { recursive: true });
+    cpSync(path.join(ROOT, "modules", name), path.join(root, "modules", name), {
+      recursive: true,
+    });
   const source = path.join(
     app,
     platform === "android"
-      ? "android/app/src/main/java/com/boilerplate/FoundationAppStoreTargets.kt"
+      ? "android/app/src/internal/java/com/boilerplate/FoundationAppStoreTargets.kt"
       : "ios/Boilerplate/FoundationAppStoreTargets.h",
   );
+  copyExpandedRuntimeInputs(root, ROOT);
   put(source, renderTargets(platform));
   return { root, source };
 }
@@ -378,6 +386,8 @@ test(
     writeFileSync(
       runner,
       `package com.boilerplate
+import org.foundation.appstore.FoundationAppStorePolicy
+import org.foundation.appstore.AppStorePolicyException
 fun main() {
  val target=FoundationAppStoreTargets.targets.single()
  val input:Map<String,Any?> = target.filterKeys { it!="distribution" } + ("protocolVersion" to 1.0)
@@ -412,7 +422,7 @@ fun main() {
         path.join(root, "classes"),
         path.join(
           ROOT,
-          "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationAppStorePolicy.kt",
+          "packages/foundation-native-app-store/android/src/main/java/org/foundation/appstore/FoundationAppStorePolicy.kt",
         ),
         targets,
         runner,
@@ -447,7 +457,7 @@ test(
     writeFileSync(
       runner,
       `#import "FoundationAppStoreTargets.h"
-#import "${ROOT}/apps/mobile/ios/Boilerplate/FoundationAppStorePolicy.h"
+#import "${ROOT}/packages/foundation-native-app-store/ios/FoundationAppStorePolicy.h"
 int main(){@autoreleasepool{
  NSDictionary *target=FoundationAppStoreCompiledTargets().firstObject;NSMutableDictionary *input=[target mutableCopy];[input removeObjectForKey:@"distribution"];input[@"protocolVersion"]=@1;
  NSString *code=nil;NSCAssert(FoundationAppStoreAuthorize(input,@"com.boilerplate",FoundationAppStoreCompiledScope(),FoundationAppStoreCompiledTargets(),&code)!=nil,@"own target");

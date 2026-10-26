@@ -1,7 +1,7 @@
 import type {
   ArtifactManifest,
   HostCompatibility,
-} from "../../module-contracts/artifact-manifest.d.mts";
+} from "@foundation/module-contracts";
 export type { ArtifactManifest, HostCompatibility };
 export type Signature = {
   algorithm: "ecdsa-p256-sha256";
@@ -20,7 +20,7 @@ export type Pointer = {
   launching: string | null;
   failures?: Record<string, number>;
   blocked?: string[];
-  launchStartedAt?: number;
+  launchStartedAt?: number | undefined;
 };
 export function validatePointer(input: unknown): Pointer {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -320,7 +320,7 @@ export class ModuleInstaller {
       [artifactId]: (pointer.failures?.[artifactId] ?? 0) + 1,
     };
     const blocked = new Set(pointer.blocked ?? []);
-    if (failures[artifactId] >= this.crashThreshold) blocked.add(artifactId);
+    if (failures[artifactId]! >= this.crashThreshold) blocked.add(artifactId);
     return {
       ...pointer,
       generation: pointer.generation + 1,

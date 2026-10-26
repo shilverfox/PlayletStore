@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {canonical,digest}=require('./runtime-baseline.cjs');
 async function verify(directory){
- const {validateArtifactDirectory,assertHostCompatibility}=await import('../../../packages/module-contracts/artifact-manifest.mjs');
+ const {validateArtifactDirectory,assertHostCompatibility}=await import("@foundation/module-contracts");
  const read=n=>JSON.parse(fs.readFileSync(path.join(directory,n)));
  const config=read('host-config.internal.json'),envelope=read('signed-artifact.json'),report=read('report.json'),evidence=read('runtime-baseline.json'),session=read('session-host.json');
  if(!config.enabled||!config.allowHttp||report.deviceGate!==false||evidence.deviceGate!==false||report.privateKeyPersisted!==false)throw Error('Invalid internal fixture gate');

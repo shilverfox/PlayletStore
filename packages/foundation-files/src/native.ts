@@ -8,6 +8,27 @@ export interface NativeFileBinding {
   list(prefix: string): Promise<FileRecord[]>;
   freeBytes(): Promise<number>;
 }
+/** Common existing installer/OS-lock bridge, separate from FileService's
+ * bounded small-file adapter. Internal cleanup remains native-policy guarded. */
+export interface NativeInstallationFileBinding extends NativeFileBinding {
+  clearDebugNamespace(namespace: string): Promise<void>;
+  listChildren(path: string): Promise<NativeFileChildRecord[]>;
+  acquireModuleLock(name: string, timeoutMs: number): Promise<string>;
+  releaseModuleLock(token: string): Promise<void>;
+  mkdir(path: string): Promise<void>;
+  removeTree(path: string): Promise<void>;
+  moveDirectory(source: string, destination: string): Promise<void>;
+  readText(path: string): Promise<string | null>;
+  writeTextAtomic(path: string, text: string): Promise<void>;
+  fileUrl(path: string): Promise<string>;
+}
+export type NativeFileChildRecord = { name: string; isDirectory: boolean };
+export type NativeFileInfo = { size: number; sha256: string };
+/** Harmony provides this on Files; Android/iOS currently provide it through
+ * FoundationSecurity. Compose the actual inspector instead of claiming parity. */
+export interface NativeFileInspectionBinding {
+  inspectFile(path: string): Promise<NativeFileInfo>;
+}
 const alphabet =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 export function encodeBytes(bytes: Uint8Array): string {
@@ -74,7 +95,7 @@ export function createNativeFileAdapter(
       if (typeof value !== "string" || value.length > 1398104)
         throw new Error("Invalid or oversized native data");
       const bytes = decodeBytes(value);
-      if(bytes.length>1048576)throw new Error("Small-file limit");
+      if (bytes.length > 1048576) throw new Error("Small-file limit");
       return bytes;
     },
     remove: async (path) => {

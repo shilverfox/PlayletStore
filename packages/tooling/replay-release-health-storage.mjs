@@ -3,11 +3,11 @@ import { createHash, createHmac, createPublicKey, verify } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { NativeComboStorage } from "../foundation-release-runtime/src/native-storage.ts";
-import { createReleaseValidator } from "../foundation-release-runtime/src/validator.ts";
-import { createPortableManifestValidator } from "../foundation-module-runtime/src/portable-validator.ts";
-import { canonicalJson } from "../foundation-module-runtime/src/index.ts";
-import { NodeModuleStorage } from "../foundation-module-runtime/src/node.ts";
+import { NativeComboStorage } from "@foundation/release-runtime/native-storage";
+import { createReleaseValidator } from "@foundation/release-runtime/validator";
+import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
+import { canonicalJson } from "@foundation/module-runtime";
+import { NodeModuleStorage } from "@foundation/module-runtime/node";
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",

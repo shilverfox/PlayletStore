@@ -10,7 +10,7 @@ import {
   writeFileSync,
   rmSync,
 } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../foundation-native-session/tests/native-port-process.mjs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
@@ -71,12 +71,12 @@ function androidHarness() {
   const classpath = [jars[1], jars.at(-1), json].join(":");
   const native = path.join(
     ROOT,
-    "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateCommitmentV3.kt",
+    "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateCommitmentV3.kt",
   );
   const source = path.join(work, "CandidateRunner.kt");
   writeFileSync(
     source,
-    String.raw`package com.boilerplate
+    String.raw`package org.foundation.session
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
@@ -142,7 +142,7 @@ fun main(args:Array<String>){
       run(java, [
         "-cp",
         `${classes}:${classpath}`,
-        "com.boilerplate.CandidateRunnerKt",
+        "org.foundation.session.CandidateRunnerKt",
         path.join(
           ROOT,
           "packages/foundation-native-debug/test-cases/candidate-commitment-v1.json",

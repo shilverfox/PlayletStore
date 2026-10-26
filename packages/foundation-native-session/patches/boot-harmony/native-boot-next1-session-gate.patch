@@ -1,0 +1,49 @@
+--- a/harmony/src/main/ets/FoundationBoot.ets
++++ b/harmony/src/main/ets/FoundationBoot.ets
+@@ -19,7 +19,7 @@
+  private static queue: Promise<void>=Promise.resolve();
+  private static fallbackId=util.generateRandomUUID(false);
+  static failed(): BootState { return {schemaVersion:1,revision:0,bootId:BootCoordinator.fallbackId,hostFailures:0,hostPending:false,recoveryRequired:true,blockedReleaseIds:[],reason:'storage-unavailable'}; }
+- private static async transaction(work: (ledger: BootLedger) => void, fresh: boolean=false, readOnly: boolean=false): Promise<BootState> {
++ private static async transaction(work: (ledger: BootLedger) => void | Promise<void>, fresh: boolean=false, readOnly: boolean=false): Promise<BootState> {
+   const execute=async (): Promise<BootState> => {
+    if(!BootCoordinator.context || BootCoordinator.unavailable)throw new Error('Boot storage unavailable');
+    const root=BootCoordinator.context.filesDir+'/foundation-boot';
+@@ -41,7 +41,7 @@
+      if(!record || Object.keys(record).sort().join(',')!=='payload,tag' || typeof record.payload!=='string' || typeof record.tag!=='string' || !await seal.verifySeal(scope,record.payload,record.tag))throw new Error('Boot authentication failed');
+      ledger=JSON.parse(record.payload) as BootLedger;validateLedger(ledger);
+     }
+-    work(ledger);validateLedger(ledger);
++    await work(ledger);validateLedger(ledger);
+     if(readOnly)return publicState(ledger);
+     const payload=JSON.stringify(ledger);const record: SealedLedger={payload,tag:await seal.seal(scope,payload)};
+     const encoded=new util.TextEncoder().encodeInto(JSON.stringify(record));if(encoded.length>32768)throw new Error('Boot record too large');
+@@ -62,6 +62,18 @@
+    }catch(error){BootCoordinator.unavailable=true;return BootCoordinator.failed();}
+   };
+   BootCoordinator.initialization=start();return BootCoordinator.initialization;
++ }
++ /** Native-only callback: do not reenter Boot; await all protected work before returning.
++  * This read-only transaction holds the canonical queue and ledger OS lock across await.
++  * No timeout detaches the callback or releases its lock early. No JS bridge metadata.
++  */
++ static async withSessionGate<T>(bootId: string, nativeCallback: () => Promise<T>): Promise<T> {
++  let result: T | undefined = undefined;
++  await BootCoordinator.transaction(async (ledger: BootLedger): Promise<void> => {
++   assertBoot(ledger,bootId);
++   result = await nativeCallback();
++  },false,true);
++  return result as T;
+  }
+  static async state(): Promise<BootState> {try{return await BootCoordinator.transaction(()=>{},false,true);}catch(error){BootCoordinator.unavailable=true;return BootCoordinator.failed();}}
+  static async attach(): Promise<BootState> {if(!BootCoordinator.attached){BootCoordinator.attached=true;return BootCoordinator.state();}try{return await BootCoordinator.transaction(s=>rotate(s,BootCoordinator.binaryId,util.generateRandomUUID(false),Date.now()));}catch(error){BootCoordinator.unavailable=true;return BootCoordinator.failed();}}
+--- a/harmony/oh-package.json5
++++ b/harmony/oh-package.json5
+@@ -1,6 +1,6 @@
+ {
+   name: "@foundation/native-boot",
+-  version: "0.1.0-next.0",
++  version: "0.1.0-next.1",
+   description: "Independent native Boot ledger, recovery and release health authority",
+   license: "UNLICENSED",
+   main: "Index.ets",

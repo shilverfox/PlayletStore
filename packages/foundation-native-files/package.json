@@ -1,0 +1,55 @@
+{
+  "name": "@foundation/native-files",
+  "version": "0.1.0-next.0",
+  "description": "Independent native small-file, installation filesystem and OS lock capability",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "ANDROID.md",
+    "IOS.md",
+    "FoundationNativeFiles.podspec",
+    "react-native.config.cjs",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/files/FilesHostConfiguration.kt",
+    "android/src/main/java/org/foundation/files/FoundationFilesModule.kt",
+    "ios/FoundationFiles.h",
+    "ios/FoundationFiles.m",
+    "ios/FoundationFilesHostConfiguration.h",
+    "ios/FoundationFilesHostConfiguration.m",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/module.json5",
+    "harmony/src/main/cpp/FoundationFilesPackage.h",
+    "harmony/src/main/ets/FilesBuildPolicy.ets",
+    "harmony/src/main/ets/FoundationFileError.ets",
+    "harmony/src/main/ets/FoundationFiles.ets",
+    "harmony/src/main/ets/FoundationFilesPackage.ets"
+  ],
+  "dependencies": {
+    "@foundation/native-storage": "0.1.0-next.1"
+  },
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

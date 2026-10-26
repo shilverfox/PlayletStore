@@ -1,11 +1,11 @@
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {spawnSync} from '../foundation-native-session/tests/native-port-process.mjs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 const ROOT=path.resolve(import.meta.dirname,'../..');
-const NATIVE=path.join(ROOT,'apps/mobile/ios/Boilerplate');
+const NATIVE=path.join(ROOT,'packages/foundation-native-session/ios');
 const enabled=process.platform==='darwin'&&process.env.FOUNDATION_NATIVE_LIFECYCLE_TESTS==='1';
 const native=(name,fn)=>test(name,{skip:!enabled},fn);
 let work,binary,serial=0;

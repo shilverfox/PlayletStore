@@ -1,0 +1,104 @@
+# 当前候选测试报告
+
+更新：2026-10-25。实现交付后的测试已恢复。本报告只描述本次实际执行结果；多次执行、端口测试、编译和系统运行分别记账，不累计成平台覆盖率。
+
+后续：2026-10-26 已补齐移动双端 authenticated 跨进程冷启动与原生凭据匹配，见[发布前续验](release-acceptance-20261026.md)。本页保留上一批匿名态冷启的原始范围，不将新结果追写成旧版本已执行。
+
+## 当前候选
+
+41 个归档的冻结清单为 [RC3 packages.json](../../artifacts/foundation-v2/testing-20261025-root/release-candidate-r3/packages.json)，SHA256 `e593d4a2935ed78ff380d8435b15a7958c60e3f37851147d70128ccf6f28e5a7`。
+
+关键坐标：`@foundation/native-consumer@0.1.0-next.9`、`@foundation/native-session@0.1.0-next.1`、`@foundation/session@0.1.0-next.2`。其余精确版本见清单。最终 644 个发布成员逐字节匹配当前公开文件，41 个归档 integrity 正确。RC3 仅 CLI 归档改变，其余 40 档与 RC2 完整字节相同；[核验记录](../../artifacts/foundation-v2/testing-20261025-root/rc3-archive-source-postcheck-r1.json)。旧 implementation、RC1／RC2 和历史封存不覆盖、不替换。
+
+交付下载：[测试后 SDK](../../artifacts/sdk-distribution/foundation-sdk-20261025-tested-r3.tgz)，9,220,774 字节，SHA256 `3b78c40ddc24991d6a018c188b21c097261f5583445ed099912b444ec9d5dd65`。内含 41 个原样归档、可移植路径清单及测试摘要，不含临时工程或依赖树。完整证据入口为[主控汇总](../../artifacts/foundation-v2/testing-20261025-root/verification.json)、[移动双端汇总](../../artifacts/foundation-v2/testing-20261025-mobile/verification-final-r1.json)和[Harmony 汇总](../../artifacts/foundation-v2/testing-20261025-harmony/verification.json)。
+
+CLI `.9` 修复 Android 系统实际发现的目录别名误拒，并通过 14 项实际 Kotlin／POSIX 文件、锁和反例回归。[生成输出对比](../../artifacts/foundation-v2/testing-20261025-consumers/cli9-module-storage/platform-preservation.json)核验 59 个文件，仅 Android ModuleStorage adapter 改变；iOS／Harmony 平台文件保持逐字节相同，因此相应 CLI `.8` 系统运行证据仍按原范围保留，不伪称重跑了 `.9` 系统验证。
+
+## 已执行结果
+
+| 范围 | 结果 | 证据与实际边界 |
+| --- | --- | --- |
+| 统一本地／CI 回归 | 1209 项通过，0 失败，0 跳过 | [JUnit](../../artifacts/foundation-v2/testing-20261025-root/central-native-final-r3.junit.xml)；140 个测试文件，启用 AppStore、Session、Boot、fresh-policy 和 ModuleStorage 原生端口，提供真实 HTTP HAR。测试包含编译端口和模型，不等于全部系统调用均在设备运行。 |
+| Android／iOS 原生故障回归 | 38 个文件、579 项通过，0 失败、0 跳过 | [报告](../../artifacts/foundation-v2/testing-20261025-mobile/native-ports-verification-final-r1.json)；真实 Kotlin／Objective-C++ 算法及文件、锁、WAL、旧记录、恢复行为。RN、KeyStore／Keychain 等系统依赖使用明确测试端口。 |
+| Session／Boot 原生专项 | 33 项通过，0 失败、0 跳过 | 同一原生报告；包含实际完整 Android owner、桥、Store、Boot、HTTP 和清理组合。与上组及统一回归有重叠，不能相加。 |
+| Harmony 故障与能力回归 | 去重后 38 个文件、520 项通过，0 失败、0 跳过；独立 inventory 守卫 15 项通过 | [报告](../../artifacts/foundation-v2/testing-20261025-harmony/node-verification-r4.json)；排除 14 个薄 wrapper 的重复执行，Node 文件／加密和 HUKS／Boot／RN 端口。此前带 wrapper 的 781 次执行不作为独立用例数。 |
+| 最终 RC3 仓库外 SDK | 191 项 Node 行为、22 项 UI，通过且无跳过；68 项严格声明、25 个运行时入口通过 | [完整报告](../../artifacts/foundation-v2/testing-20261025-consumers/installed-final-r3/verification.json)；普通 npm 安装 41 个物理归档、无源码链接、同锁 `npm ci`、安装后的 CLI `.9` 双身份生成。UI 的 RN 控件为测试端口。 |
+| 最终 RC3 基础消费者 | 两个独立身份通过 | [报告](../../artifacts/foundation-v2/testing-20261025-root/installed-sdk-consumers-rc3-r1.json)；严格类型、Boot／Session 协调、唯一依赖身份、版本升级／降级检查。版本升级例为 Network 独立消费者，不推断任意混合版本兼容。 |
+| Image／升级 UI | Image 12 项、升级引导 4 项，通过且无跳过 | [Image](../../artifacts/foundation-v2/testing-20261025-root/image-consumer-rc2-r1.json)、[升级引导](../../artifacts/foundation-v2/testing-20261025-root/upgrade-guide-rc2-r1.json)；这些 SDK 在 RC2／RC3 归档字节相同，保留 RC2 实际执行。物理 npm 包、真实 React renderer、严格声明；RN 控件和原生桥为测试端口。 |
+| 发布白名单与公开契约 | 41 包通过，644 成员无漂移 | [成员核验](../../artifacts/foundation-v2/testing-20261025-root/rc3-archive-source-postcheck-r1.json)；生成的 `harmony/BuildProfile.ets` 不发布，守卫拒绝显式错误登记。 |
+| iOS 主工程 Production | arm64 Simulator 实际编译通过 | [构建日志](../../artifacts/foundation-v2/testing-20261025-root/ios-production-final-r1.log)；正常 Pod 安装匹配 NativeSession `.1`，未做正式设备签名。 |
+| Android 独立薄壳 | CLI `.9` 正常安装／实际生成、APK 构建、首次完整运行／冷启动通过 | [CLI 升级构建](../../artifacts/foundation-v2/testing-20261025-mobile/cli9-installed-r1/verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-mobile/android-runtime-r10/runtime-report.json)；API34 专用模拟器、真实 RN／Hermes／AndroidKeyStore。保留生成器 canonical Gradle 接线，测试宿主另加 Image provider、受限 Debug 桥和 JS 探针；未复制 Session 实现。 |
+| iOS 独立薄壳 | 原生 Release 构建、首次完整运行／冷启动通过 | [原生构建](../../artifacts/foundation-v2/testing-20261025-mobile/ios-installed-r1/verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-mobile/ios-runtime-r1/runtime-report.json)；iOS 26.5 专用模拟器、真实 RN／Hermes／Keychain。测试宿主增加 Image／Debug 接线和探针，使用本地测试签名；运行包只更新 JS，原生 `__text`、Info 和 Keychain 组保持。 |
+| Harmony 独立薄壳 | CLI `.8` 原样生成 HAP 编译通过；专用探针首次／冷启动通过 | [原样生成准备](../../artifacts/foundation-v2/testing-20261025-harmony/external-cli8-r2/prepare-verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-harmony/runtime-r2/verification.json)；API23 模拟器、真实 RN 调用及 HUKS。OS 探针另增加 Image／Debug 原生注册、测试 host 组合和认证 fixture，不代表原样生成器包含这些额外接线。原样 HAP 单独留编译证据。 |
+| Harmony 主工程 | default／Production HAP 实际编译通过 | [报告](../../artifacts/foundation-v2/testing-20261025-harmony/main-build-r1/verification.json)；single／base／a／b／release3 已重建，正式 JS 图解析公开 Session，内部宿主开关始终为 false。属于主工程构建，不混作独立 npm 薄壳运行证据。 |
+
+Harmony 系统运行覆盖 Session 四个桥方法、持久回执重放、冷启凭据恢复、错误围栏和 JS Authorization 拒绝、network／query／images／debug／storage 五域清理、Debug 身份接口及 Production 调试入口拒绝。同一个 HAP、同一 installation，进程从 3000 变为 3263，bootId／realmId 轮换。A／B 测试 App 数据保留，模拟器正常关闭。认证凭据是测试 fixture；未将该结果扩展为生产认证、外部网络传输或私有图片解码验收。
+
+iOS 的 PID 为 9621／9696，installation 和数据容器保持，Boot／realm 轮换，revision 从 7 到 14。实际执行四个 Session 桥方法、切换、合成认证、回执查询和退出，以及 Image 身份持久清理、Debug 空记录 prepare／begin／complete。每轮最终是匿名态，故不把它描述成跨进程认证凭据恢复；network／query／storage 未创建资源，五域 ACK 只证明协议持久化，不能冒充这些域的 IO 删除。专用模拟器正常关闭，数据与 Keychain 保留。
+
+Android 的 PID 为 2000／2214，installation 为同一个 `b905c072-...`，与修复前实际 attach 的安装身份也相同，revision 为 10／17。与 iOS 同样完成 Session 四方法和合成认证／退出、Image、空 Debug 清理；每轮最终匿名态，五域 ACK 不扩展为未创建资源的 IO 删除。目录别名误拒已在实际 Android 上消除。首个 PackageManager 查询为空，额外安装前 raw SHA／UID 分支未执行，故不据此宣称安装边界原始密文比对或历史生产迁移通过。专用 AVD 正常关闭，未卸载、清数据或改旧 App。
+
+## 测试发现与修复
+
+1. **Harmony Session 锁异常路径**：系统文件锁争用错误 `13900010` 未纳入重试，unlock／首次时钟异常可能漏关描述符。NativeSession `.1` 补齐重试和关闭路径，保持原错误优先级、持久化格式、密钥身份与水位；旧 `.0` 的实际失败和新实现 19 项专项结果均保留。
+2. **Harmony 生成器类型适配**：HTTP 身份与 Session 身份为不同 ArkTS 类型。CLI `.7` 使用显式字段验证和类型化对象适配，不以断言或空实现绕过原生检查。
+3. **Harmony HTTP 公开头文件路径**：真实 HAR 将头文件发布在 `include/`，CLI `.7` 仍指向源码路径。CLI `.8` 修正；原样薄壳重新通过实际 C++／HAP 编译。
+4. **原生发布边界**：移除 NativeSession 白名单中的编译生成 `BuildProfile.ets`；新增发布守卫和反例，防止本地编译信息进入 npm 源包。
+5. **失效测试接线**：旧 Session 源文件位置、错误类实例身份、原生包数量和 iOS 配置顺序已按公开包边界修正。保留故障断言和历史红项，没有通过删除负例、模拟成功或修改 Android／iOS 产品算法消除失败。
+6. **UI 字体发布验证**：测试改为核对实际诊断字体构建阶段，并增加断连、重复、缺许可证和 Production 泄漏反例。未将内部展示资源放进公开 UI 包。
+7. **Android 生成器路径别名**：实际 `Context.filesDir=/data/user/0/.../files`，Java canonical 为 `/data/data/.../files`。CLI `.8` 的原始路径相等检查误拒。`.9` 只规范化 OS 可信 base，再对 foundation 子目录保留严格路径、lstat、owner、具名 inode 和描述符检查；实际旧模板红、新模板 14 项正反例、原样生成和安装后的 bin 均留证，见[修复报告](../../artifacts/foundation-v2/testing-20261025-consumers/cli9-module-storage/verification.json)。不宣称抵御任意同 UID 的原子 TOCTOU 攻击。
+
+## 复现入口
+
+需要 Node 24、锁定 npm 依赖及 [项目原生缓存约定](../../CLAUDE.md)。基础回归入口：
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run delivery:build
+npm run delivery:check
+npm run delivery:format
+npm run delivery:test:ci
+```
+
+`tools/delivery/test-patterns.json` 为本地和 Jenkins 共用的唯一回归清单；重复匹配去重，目录越界、符号链接或空匹配立即失败。默认无原生工具链环境会明确跳过 opt-in；本次零跳过运行使用以下开关，并提供已编译 HTTP HAR：
+
+```sh
+FOUNDATION_APP_STORE_ANDROID_TESTS=1 \
+FOUNDATION_NATIVE_SESSION_PORTS=1 \
+FOUNDATION_NATIVE_BOOT_PORTS=1 \
+FOUNDATION_BOOT_CONSUMER_PORTS=1 \
+FOUNDATION_HTTP_HAR=/absolute/foundation_native_http.har \
+node tools/delivery/run-tests.mjs --junit /absolute/results.junit.xml
+```
+
+该命令需要 JDK17／Kotlin、Android SDK、Xcode SDK 及相应原生工具，不能在纯 Node runner 上假定零跳过。Jenkins 配置已接入同一回归入口；本次是在本机执行同入口，没有部署或宣称远端 runner 已运行。
+
+移动原生故障组的独立入口不依赖历史 artifacts 中的命令或测试清单：
+
+```sh
+# 38 个保留故障 harness，579 项对应的命令；约需数分钟。
+node tools/native-consumer/run-session-native-regressions.mjs legacy
+# 当前 NativeSession／NativeBoot，33 项；新入口本次也已实际执行通过。
+node tools/native-consumer/run-session-native-regressions.mjs owner
+```
+
+两者需要同一原生工具链。设置 `JAVA_HOME` 指向 JDK17，或按 harness 支持配置 `FOUNDATION_NATIVE_TEST_JDK`；`legacy` 的各原生 opt-in 由该入口明确打开。`all` 合并两组，结果仍不能与统一回归重复相加。
+
+冻结候选消费者检查不重建、不重打包：
+
+```sh
+node tools/delivery/consumer-smoke.mjs \
+  --archives-ledger /absolute/release-candidate-r3/packages.json \
+  --report /absolute/new-consumer-report.json
+node tools/delivery/upgrade-consumer-check.mjs \
+  --archives-ledger /absolute/release-candidate-r3/packages.json \
+  --report /absolute/new-upgrade-report.json
+```
+
+## 仍需接入方验证的边界
+
+- 生产认证 provider、HTTPS 业务端点、正式签名、商店发布和真实业务账号由接入方配置；本轮未配置这些秘密或执行线上发布。
+- 历史生产安装的保留数据覆盖迁移、真机硬件／断电和系统备份回滚，不由新身份薄壳的首次／冷启或测试端口证明。
+- 完整生产模块 OTA 的签名准入、真实构建身份、组合健康和回退需针对实际发布配置验收。既有测试、Federation 加载和运行时故障回归不扩展为该组合的生产证明。
+- Harmony controlled tokenView、candidate／schema3 业务语义不属于当前支持能力。
+- 长期自部署包源和远端 runner 按用户要求暂不部署；本地安装、自部署配置和可复现测试入口已保留。

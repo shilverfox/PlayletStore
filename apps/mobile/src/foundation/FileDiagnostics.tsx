@@ -1,10 +1,10 @@
-import type { NativeFileBinding } from '../../../../packages/foundation-files/src/native.ts';
+import type { NativeFileBinding } from '@foundation/files/native';
 
 import { useEffect, useState } from 'react';
 import { NativeModules, Text } from 'react-native';
 
-import { FileService } from '../../../../packages/foundation-files/src/index.ts';
-import { createNativeFileAdapter } from '../../../../packages/foundation-files/src/native.ts';
+import { FileService } from '@foundation/files';
+import { createNativeFileAdapter } from '@foundation/files/native';
 export default function FileDiagnostics() {
   const [status, setStatus] = useState('loading');
   useEffect(() => {

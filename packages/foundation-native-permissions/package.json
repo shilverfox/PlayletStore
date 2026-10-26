@@ -1,0 +1,56 @@
+{
+  "name": "@foundation/native-permissions",
+  "version": "0.1.0-next.0",
+  "description": "Independent Android, iOS and Harmony camera permission bridge with native UI ownership and trusted availability configuration",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "ANDROID.md",
+    "IOS.md",
+    "NATIVE-CONTRACT.md",
+    "FoundationNativePermissions.podspec",
+    "react-native.config.cjs",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/permissions/FoundationPermissionsPackage.kt",
+    "android/src/main/java/org/foundation/permissions/PermissionsHostConfiguration.kt",
+    "ios/FoundationPermissions.h",
+    "ios/production/FoundationPermissionsProduction.mm",
+    "ios/camera/FoundationPermissions.mm",
+    "ios/configure-host-variants.rb",
+    "harmony/Index.ets",
+    "harmony/README.md",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/module.json5",
+    "harmony/src/main/cpp/FoundationPermissionsPackage.h",
+    "harmony/src/main/ets/FoundationPermissions.ets",
+    "harmony/src/main/ets/FoundationPermissionsConfiguration.ets",
+    "harmony/src/main/ets/FoundationPermissionsPackage.ets"
+  ],
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1",
+    "@foundation/native-lifecycle": "0.1.0-next.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "@foundation/native-lifecycle": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

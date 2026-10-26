@@ -11,11 +11,12 @@
     "installationFree": false,
     "pages": "$profile:main_pages",
     "requestPermissions": [
-      { "name": "ohos.permission.CAMERA", "reason": "$string:camera_reason", "usedScene": { "abilities": ["EntryAbility", "ModulesAbility"], "when": "inuse" } },
       {
         "name": "ohos.permission.INTERNET"
       },
-      { "name": "ohos.permission.GET_NETWORK_INFO" },
+      {
+        "name": "ohos.permission.GET_NETWORK_INFO"
+      },
       {
         "name": "ohos.permission.VIBRATE"
       }
@@ -23,32 +24,35 @@
     "metadata": [
       {
         "name": "OPTLazyForEach",
-        "value": "true",
+        "value": "true"
       },
       {
         "name": "can_preview_text",
-        "value": "true",
+        "value": "true"
       },
       {
         "name": "halfLeading",
-        "value": "true",
-      },
+        "value": "true"
+      }
     ],
-    "extensionAbilities": [{"name":"FoundationBackup","srcEntry":"./ets/backup/FoundationBackup.ets","type":"backup","exported":false,"metadata":[{"name":"ohos.extension.backup","resource":"$profile:foundation_backup"}]}],
+    "extensionAbilities": [
+      {
+        "name": "FoundationBackup",
+        "srcEntry": "./ets/backup/FoundationBackup.ets",
+        "type": "backup",
+        "exported": false,
+        "metadata": [
+          {
+            "name": "ohos.extension.backup",
+            "resource": "$profile:foundation_backup"
+          }
+        ]
+      }
+    ],
     "abilities": [
       {
-        "name": "ModulesAbility",
-        "srcEntry": "./ets/entryability/ModulesAbility.ets",
-        "description": "$string:EntryAbility_desc",
-        "icon": "$media:layered_image",
-        "label": "$string:EntryAbility_label",
-        "startWindowIcon": "$media:startIcon",
-        "startWindowBackground": "$color:start_window_background",
-        "exported": false
-      },
-      {
         "name": "EntryAbility",
-        "srcEntry": "./ets/entryability/EntryAbility.ets",
+        "srcEntry": "./ets/entryability/FoundationBaseAbility.ets",
         "description": "$string:EntryAbility_desc",
         "icon": "$media:layered_image",
         "label": "$string:EntryAbility_label",
@@ -62,7 +66,7 @@
             ],
             "actions": [
               "action.system.home"
-            ],
+            ]
           }
         ]
       }

@@ -30,7 +30,7 @@ API依据2026-10-14核验：[Android package visibility官方](https://developer
 
 ```sh
 # /secure/trusted-upgrade-catalog.json 仅targets/reasons；不要传service配置/secret
-/Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node packages/tooling/compile-app-store-targets.mjs --platform android --catalog /secure/trusted-upgrade-catalog.json --app-id playletstore --binary-app-id com.boilerplate --environment development --channel internal --output apps/mobile/android/app/src/main/java/com/boilerplate/FoundationAppStoreTargets.kt
+/Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node packages/tooling/compile-app-store-targets.mjs --platform android --catalog /secure/trusted-upgrade-catalog.json --app-id playletstore --binary-app-id com.boilerplate --environment development --channel internal --output apps/mobile/android/app/src/internal/java/com/boilerplate/FoundationAppStoreTargets.kt
 /Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node packages/tooling/compile-app-store-targets.mjs --platform ios --catalog /secure/trusted-upgrade-catalog.json --app-id playletstore --binary-app-id org.reactjs.native.example.Boilerplate --environment development --channel internal --output apps/mobile/ios/Boilerplate/FoundationAppStoreTargets.h
 # Harmony同参数，实际binaryAppId由配置者指定，输出FoundationAppStoreTargets.ets
 ```
@@ -40,7 +40,7 @@ API依据2026-10-14核验：[Android package visibility官方](https://developer
 显式清空（没有隐式默认渠道）后仍需重新构建/计算runtime身份；清空源码不能改已安装包内的旧常量：
 
 ```sh
-/Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node packages/tooling/compile-app-store-targets.mjs --clear --platform android --output apps/mobile/android/app/src/main/java/com/boilerplate/FoundationAppStoreTargets.kt
+/Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node packages/tooling/compile-app-store-targets.mjs --clear --platform android --output apps/mobile/android/app/src/internal/java/com/boilerplate/FoundationAppStoreTargets.kt
 /Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node packages/tooling/compile-app-store-targets.mjs --clear --platform ios --output apps/mobile/ios/Boilerplate/FoundationAppStoreTargets.h
 /Users/lee/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node packages/tooling/compile-app-store-targets.mjs --clear --platform harmony --output apps/harmony/harmony/entry/src/main/ets/foundation/FoundationAppStoreTargets.ets
 ```

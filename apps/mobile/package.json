@@ -58,7 +58,7 @@
     "@react-native/metro-config": "0.84.0",
     "@react-native/typescript-config": "0.84.0",
     "@rspack/core": "2.2.6",
-    "@swc/helpers": "0.5.15",
+    "@swc/helpers": "0.5.23",
     "@testing-library/react-native": "^13.2.2",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.13.17",

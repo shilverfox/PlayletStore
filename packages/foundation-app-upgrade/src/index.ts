@@ -1,16 +1,16 @@
-import { createConfigClient } from "../../foundation-config/src/index.ts";
+import { createConfigClient } from "@foundation/config";
 import type {
   Options as ConfigOptions,
   Snapshot as ConfigSnapshot,
-} from "../../foundation-config/src/index.ts";
+} from "@foundation/config";
 import {
   canonical,
   identifier,
   integer,
   record,
   scope,
-} from "../../foundation-config/src/schema.ts";
-import type { Scope } from "../../foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
+import type { Scope } from "@foundation/config/schema";
 import {
   buildNumber,
   checkCancellation,

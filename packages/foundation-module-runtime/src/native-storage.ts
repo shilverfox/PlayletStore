@@ -21,14 +21,14 @@ export interface NativeModuleFileBinding {
 export class NativeModuleStorage implements ModuleStorage {
   private binding: NativeModuleFileBinding;
   private createId: () => string;
-  private beforeCreateStage?: (
+  private beforeCreateStage: ((
     namespace: string,
     stage: string,
-  ) => Promise<void>;
-  private beforeCreateRepair?: (
+  ) => Promise<void>) | undefined;
+  private beforeCreateRepair: ((
     namespace: string,
     registration: RepairRegistration,
-  ) => Promise<void>;
+  ) => Promise<void>) | undefined;
   constructor(
     binding: NativeModuleFileBinding,
     createId: () => string,

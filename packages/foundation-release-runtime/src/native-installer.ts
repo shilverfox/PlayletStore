@@ -2,17 +2,17 @@ import {
   ModuleInstaller,
   canonicalJson,
   safePath,
-} from "../../foundation-module-runtime/src/index.ts";
+} from "@foundation/module-runtime";
 import type {
   ModuleStorage,
   SignatureVerifier,
   ManifestValidator,
   HostCompatibility,
   SignedArtifact,
-} from "../../foundation-module-runtime/src/index.ts";
-import { createNativeDownloader } from "../../foundation-native-network/src/download.ts";
-import type { NativeDownloadBinding } from "../../foundation-native-network/src/download.ts";
-import type { NetworkOwner } from "../../foundation-native-network/src/index.ts";
+} from "@foundation/module-runtime";
+import { createNativeDownloader } from "@foundation/native-network";
+import type { NativeDownloadBinding } from "@foundation/native-network";
+import type { NetworkOwner } from "@foundation/native-network";
 import type { RuntimeOptions } from "./index.ts";
 export function createNativeReleaseInstaller(options: {
   host: HostCompatibility;

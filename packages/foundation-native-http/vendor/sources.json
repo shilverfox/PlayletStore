@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "file": "archives/curl-8.22.0.tar.xz",
+      "url": "https://curl.se/download/curl-8.22.0.tar.xz",
+      "size": 2953092,
+      "sha256": "f7ef3ae8a22e521f289803fe93543eb64c329b58aa73a9e224dfd915a2a5f4f7"
+    },
+    {
+      "file": "archives/mbedtls-3.6.7.tar.bz2",
+      "url": "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2",
+      "size": 5473689,
+      "sha256": "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6"
+    },
+    {
+      "file": "cacert.pem",
+      "url": "https://curl.se/ca/cacert.pem",
+      "size": 188900,
+      "sha256": "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505"
+    }
+  ],
+  "licenses": [
+    "curl (MIT-style)",
+    "Mbed TLS Apache-2.0",
+    "Mozilla CA MPL-2.0"
+  ],
+  "caSnapshot": "2026-09-25",
+  "deviceGate": false
+}

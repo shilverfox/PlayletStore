@@ -10,14 +10,14 @@ import {
 import {
   createConfigClient,
   canonical,
-} from "../foundation-config/src/index.ts";
-import { declaration } from "../foundation-config/src/schema.ts";
+} from "@foundation/config";
+import { declaration } from "@foundation/config/schema";
 import type {
   ConfigStore,
   Snapshot,
   SignedConfig,
-} from "../foundation-config/src/index.ts";
-import type { Scope } from "../foundation-config/src/schema.ts";
+} from "@foundation/config";
+import type { Scope } from "@foundation/config/schema";
 import { createModulePolicyGate, ModulePolicyError } from "./src/index.ts";
 import type { Options, PolicySource } from "./src/index.ts";
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NodeModuleStorage } from "../../foundation-module-runtime/src/node.ts";
+import { NodeModuleStorage } from "@foundation/module-runtime/node";
 import type { NativeStorageBinding } from "./index.ts";
 /** Real Node filesystem plus Python fcntl process-owned lock, Linux/macOS only. */
 export function createNodeStorageBinding(root: string): NativeStorageBinding {

@@ -1,4 +1,4 @@
-import { validatePublicSessionV2 } from "../foundation-session/src/fenced-v2.ts";
+import { validatePublicSessionV2 } from "@foundation/session/fenced-v2";
 
 export const SESSION_NETWORK_CHECKS = Object.freeze([
   "nativeCapabilities",

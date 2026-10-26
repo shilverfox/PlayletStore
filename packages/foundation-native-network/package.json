@@ -1,7 +1,53 @@
 {
   "name": "@foundation/native-network",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-next.1",
   "type": "module",
-  "exports": "./src/index.ts"
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./fenced": {
+      "types": "./dist/fenced.d.ts",
+      "import": "./dist/fenced.js",
+      "default": "./dist/fenced.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/download.js",
+    "dist/download.d.ts",
+    "dist/upload.js",
+    "dist/upload.d.ts",
+    "dist/session-contract.js",
+    "dist/session-contract.d.ts",
+    "dist/fenced.js",
+    "dist/fenced.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  },
+  "peerDependencies": {
+    "@foundation/native-http": "0.1.0-next.1"
+  },
+  "peerDependenciesMeta": {
+    "@foundation/native-http": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@foundation/network": "0.1.0-next.0",
+    "zod": "4.3.6"
+  }
 }

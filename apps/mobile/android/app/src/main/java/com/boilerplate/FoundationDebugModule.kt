@@ -1,13 +1,16 @@
 package com.boilerplate
 
-import android.Manifest
+import org.foundation.session.DebugIdentityException
+import org.foundation.session.SessionDebugPolicy as FoundationDebugIdentityRegistry
+import org.foundation.session.FoundationSessionDebugGateway as FoundationSessionDebugIdentity
+
+import org.foundation.http.*
+
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import androidx.core.content.ContextCompat
 import com.facebook.react.ReactApplication
 import com.facebook.react.common.LifecycleState
 import com.facebook.react.bridge.*
@@ -73,9 +76,9 @@ class FoundationDebugModule(context: ReactApplicationContext) : ReactContextBase
     val internal = BuildConfig.FOUNDATION_INTERNAL_HOST && !closed.get()
     promise.resolve(Arguments.createMap().apply {
       putBoolean("internalHost", internal)
-      putBoolean("scan", internal && reactApplicationContext.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
+      putBoolean("scan", internal && FoundationInternalDebugAdapter.hasCamera(reactApplicationContext))
       putBoolean("reload", internal && (reactApplicationContext.applicationContext as? ReactApplication)?.reactHost != null)
-      putString("cameraPermission", if (ContextCompat.checkSelfPermission(reactApplicationContext, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) "granted" else "not-granted")
+      putString("cameraPermission", FoundationInternalDebugAdapter.cameraPermission(reactApplicationContext))
     })
   }
   @ReactMethod fun scan(input: ReadableMap, promise: Promise) {
@@ -87,12 +90,12 @@ class FoundationDebugModule(context: ReactApplicationContext) : ReactContextBase
         if (scanning != null || reloads.isNotEmpty()) { promise.reject("E_BUSY", "Debug action already active"); return@post }
         val activity = reactApplicationContext.currentActivity
         if (activity == null || activity.isFinishing || activity.isDestroyed || reactApplicationContext.lifecycleState != LifecycleState.RESUMED) { promise.reject("E_BACKGROUND", "Foreground host required"); return@post }
-        if (!reactApplicationContext.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) { promise.reject("E_NO_CAMERA", "Camera unavailable"); return@post }
+        if (!FoundationInternalDebugAdapter.hasCamera(reactApplicationContext)) { promise.reject("E_NO_CAMERA", "Camera unavailable"); return@post }
         activityCode = if (activityCode >= 60000) 41000 else activityCode + 1
         val task = ScanTask(id, moduleId, sessionId, activityCode, promise)
         scanning = task
-        try { FoundationScanActivity.prepare(id); activity.startActivityForResult(Intent(activity, FoundationScanActivity::class.java).putExtra("requestId", id), task.requestCode) }
-        catch (_: Exception) { FoundationScanActivity.cancel(id); finishScan(task, "E_UNAVAILABLE") }
+        try { FoundationInternalDebugAdapter.launch(activity, id, task.requestCode) }
+        catch (_: Exception) { FoundationInternalDebugAdapter.cancel(id); finishScan(task, "E_UNAVAILABLE") }
       } catch (_: Exception) { promise.reject("E_INVALID_REQUEST", "Invalid debug scan request") }
     }
   }
@@ -102,7 +105,7 @@ class FoundationDebugModule(context: ReactApplicationContext) : ReactContextBase
         val id=identity(input,"requestId"); val moduleId=identity(input,"moduleId"); val sessionId=identity(input,"sessionId")
         val scan=scanning?.takeIf { it.requestId==id }; val reload=reloads[id]
         if ((scan!=null && (scan.moduleId!=moduleId || scan.sessionId!=sessionId)) || (reload!=null && (reload.moduleId!=moduleId || reload.sessionId!=sessionId))) { promise.reject("E_OWNER","Debug ownership mismatch"); return@post }
-        if (scan!=null) { finishScan(scan,"E_CANCELLED"); FoundationScanActivity.cancel(id); promise.resolve(true) }
+        if (scan!=null) { finishScan(scan,"E_CANCELLED"); FoundationInternalDebugAdapter.cancel(id); promise.resolve(true) }
         else if(reload!=null) { main.removeCallbacks(reload.action); reloads.remove(id); remember(id); promise.resolve(true) }
         else promise.resolve(false)
       } catch (_:Exception) { promise.reject("E_INVALID_REQUEST","Invalid debug cancellation") }
@@ -112,7 +115,7 @@ class FoundationDebugModule(context: ReactApplicationContext) : ReactContextBase
     main.post {
       try {
         val moduleId=identity(input,"moduleId"); val sessionId=identity(input,"sessionId");var count=0
-        scanning?.takeIf { it.moduleId==moduleId && it.sessionId==sessionId }?.let { finishScan(it,"E_CANCELLED");FoundationScanActivity.cancel(it.requestId);count++ }
+        scanning?.takeIf { it.moduleId==moduleId && it.sessionId==sessionId }?.let { finishScan(it,"E_CANCELLED");FoundationInternalDebugAdapter.cancel(it.requestId);count++ }
         for(job in reloads.values.filter { it.moduleId==moduleId && it.sessionId==sessionId }) { main.removeCallbacks(job.action);reloads.remove(job.requestId);remember(job.requestId);count++ }
         promise.resolve(count)
       } catch (_:Exception) { promise.reject("E_INVALID_REQUEST","Invalid debug scope") }
@@ -183,7 +186,7 @@ class FoundationDebugModule(context: ReactApplicationContext) : ReactContextBase
         FoundationSessionDebugIdentity.withCleanupPlan(instance.reactApplicationContext,input){record->
           if(record.getString("status")!="completed")for(owner in FoundationDebugIdentityRegistry.sessions(record).map{it.getJSONObject("owner")}){
             val moduleId=owner.getString("moduleId");val sessionId=owner.getString("sessionId")
-            instance.scanning?.takeIf{it.moduleId==moduleId&&it.sessionId==sessionId}?.let{instance.finishScan(it,"E_CANCELLED");FoundationScanActivity.cancel(it.requestId)}
+            instance.scanning?.takeIf{it.moduleId==moduleId&&it.sessionId==sessionId}?.let{instance.finishScan(it,"E_CANCELLED");FoundationInternalDebugAdapter.cancel(it.requestId)}
             for(job in instance.reloads.values.filter{it.moduleId==moduleId&&it.sessionId==sessionId}){instance.main.removeCallbacks(job.action);instance.reloads.remove(job.requestId);instance.remember(job.requestId)}
           }
         }
@@ -221,7 +224,7 @@ class FoundationDebugModule(context: ReactApplicationContext) : ReactContextBase
   override fun invalidate() {
     closed.set(true);reactApplicationContext.removeActivityEventListener(activityListener)
     main.post {
-      scanning?.let { finishScan(it,"E_CANCELLED");FoundationScanActivity.cancel(it.requestId) }
+      scanning?.let { finishScan(it,"E_CANCELLED");FoundationInternalDebugAdapter.cancel(it.requestId) }
       for(job in reloads.values)main.removeCallbacks(job.action);reloads.clear()
     }
     observer.shutdown();super.invalidate()

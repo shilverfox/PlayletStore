@@ -7,7 +7,7 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const write=(p,v)=>fs.writeFileSync(p,JSON.stringify(v,null,2)+'\n');
 function run(command,args,log,env={}){const fd=fs.openSync(log,'w');try{const result=spawnSync(command,args,{cwd:app,env:{...process.env,...env},stdio:['ignore',fd,fd]});if(result.error)throw result.error;if(result.status!==0)throw Error(`Command failed (${result.status}); see ${log}`);}finally{fs.closeSync(fd);}}
 async function generate(out,options={}){
- const {createArtifactManifest,validateArtifactDirectory,assertHostCompatibility}=await import('../../../packages/module-contracts/artifact-manifest.mjs');
+ const {createArtifactManifest,validateArtifactDirectory,assertHostCompatibility}=await import("@foundation/module-contracts");
  if(fs.existsSync(out))throw Error('Output already exists; use a new --out directory');fs.mkdirSync(out,{recursive:true});
  const configFile=path.join(app,'modules/host-config.json'),original=fs.readFileSync(configFile);
  if(JSON.parse(original).enabled!==false)throw Error('Default config must remain disabled');
@@ -24,10 +24,12 @@ async function generate(out,options={}){
   run('npm',['run','bundle'],path.join(out,'metro-main.log'),buildEnv);
   run('sh',['tooling/build-modules.sh'],path.join(out,'metro-seed.log'),buildEnv);
   const first=baseline({root,internalHost:true});
+  write(path.join(out,'runtime-baseline.seed.json'),first);
   config.host.runtimeId=first.runtime.runtimeId;config.host.basePackageFingerprint=first.basePackageFingerprint;write(configFile,config);
   write(path.join(out,'host-config.internal.json'),config);
   run('sh',['tooling/build-modules.sh'],path.join(out,'metro-final.log'),buildEnv);
   const final=baseline({root,internalHost:true});
+  write(path.join(out,'runtime-baseline.pre-native.json'),final);
   if(first.runtime.runtimeId!==final.runtime.runtimeId||first.basePackageFingerprint!==final.basePackageFingerprint)throw Error('Runtime/base fingerprint did not reach fixed point');
   const directory=path.join(out,'public/harmony/demo_harmony');fs.mkdirSync(directory,{recursive:true});
   for(const file of config.orderedPaths)fs.copyFileSync(path.join(raw,'modules',file),path.join(directory,file));

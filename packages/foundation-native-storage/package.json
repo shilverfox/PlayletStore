@@ -1,0 +1,37 @@
+{
+  "name": "@foundation/native-storage",
+  "version": "0.1.0-next.1",
+  "description": "Native recoverable metadata primitives for Foundation platform libraries",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "IOS.md",
+    "ANDROID.md",
+    "android/build.gradle",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/storage/CommitContracts.kt",
+    "android/src/main/java/org/foundation/storage/FoundationCommitAndroidFiles.kt",
+    "android/src/main/java/org/foundation/storage/FoundationRecoverableCommit.kt",
+    "ios/FoundationNativeStorage.h",
+    "ios/FoundationRecoverableMetadataCommit.h",
+    "ios/FoundationSessionCrypto.h",
+    "ios/FoundationSessionCrypto.swift",
+    "FoundationNativeStorage.podspec",
+    "react-native.config.cjs",
+    "android/consumer-rules.pro",
+    "android/src/main/java/org/foundation/storage/FoundationFileTransactions.kt",
+    "android/src/main/cpp/CMakeLists.txt",
+    "android/src/main/cpp/FoundationFileTransactions.cpp"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

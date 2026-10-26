@@ -94,7 +94,7 @@ export function validateImageCleanupReceipt(
 }
 export function createImageIdentityCleanup(binding: ImageIdentityBinding) {
   if (
-    binding.capabilities.durableIdentityCleanup !== 2 ||
+    binding?.capabilities?.durableIdentityCleanup !== 2 ||
     typeof binding.prepareIdentity !== "function" ||
     typeof binding.cleanupIdentity !== "function"
   )

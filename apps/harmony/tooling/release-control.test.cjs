@@ -1,18 +1,30 @@
+// API23 OH util ignoreBOM:true removes the marker; Node uses the opposite option.
 // ACTUAL ArkTS classes with explicit host OS/HUKS/RNOH ports. No SDK/device or HTTP listener.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {stripTypeScriptTypes}=require('node:module');
 const {spawnSync}=require('node:child_process');
 function flock(fd,unlock=false){const code='import fcntl,sys\ntry: fcntl.flock(3, fcntl.LOCK_UN if sys.argv[1]=="unlock" else fcntl.LOCK_EX|fcntl.LOCK_NB)\nexcept BlockingIOError: sys.exit(73)';const r=spawnSync('python3',['-c',code,unlock?'unlock':'lock'],{stdio:['ignore','pipe','pipe',fd],timeout:3000});if(r.status===73)throw {code:13900034};if(r.status!==0)throw Error('host fcntl failed: '+r.stderr);}
 const app=path.resolve(__dirname,'..'),native=path.join(app,'harmony/entry/src/main/ets/foundation');
-function load(file,names,bindings={}){const source=fs.readFileSync(file,'utf8').replace(/^import[^;]+;\s*/gm,'').replace(/\bexport\s+default\s+/g,'').replace(/\bexport\s+/g,'');return Function(...Object.keys(bindings),stripTypeScriptTypes(source,{mode:'transform'})+'\nreturn {'+names.join(',')+'};')(...Object.values(bindings));}
-function ets(name,names,bindings){return load(path.join(native,name+'.ets'),names,bindings);}
+function load(file,names,bindings={}){const source=fs.readFileSync(file,'utf8').replace(/^import[^;]+;\s*/gm,'').replace(/^export\s+\{[^;]+;\s*/gm,'').replace(/\bexport\s+default\s+/g,'').replace(/\bexport\s+/g,'');return Function(...Object.keys(bindings),stripTypeScriptTypes(source,{mode:'transform'})+'\nreturn {'+names.join(',')+'};')(...Object.values(bindings));}
+function ets(name,names,bindings){
+ if(['FoundationSecurity','HuksCredentialStore','HuksStateSeal'].includes(name)){
+  const file=path.resolve(app,'../../packages/foundation-native-security/harmony/src/main/ets',name+'.ets');
+  return load(file,names,{...bindings,defaultSecurityErrorFactory:(code,message)=>new bindings.FoundationError(code,message)});
+ }
+ if(name==='FoundationFiles'){
+  const library=path.resolve(app,'../../packages/foundation-native-files/harmony/src/main/ets');
+  const policy=load(path.join(library,'FilesBuildPolicy.ets'),['allowDebugCleanup']);
+  return load(path.join(library,name+'.ets'),names,{...bindings,...policy});
+ }
+ return load(path.join(native,name+'.ets'),names,bindings);
+}
 const plan=ets('HarmonyReleasePlan',['releaseCanonical','HARMONY_RELEASE_EXECUTION_READY','selectReleaseCombo','validateReleaseTicket']);
-const util={generateRandomUUID:()=>crypto.randomUUID(),TextEncoder:class{encodeInto(s){return new TextEncoder().encode(s);}},TextDecoder:class{constructor(e,o){this.decoder=new TextDecoder(e,o);}decodeWithStream(b){return this.decoder.decode(b);}},Base64Helper:class{encodeToStringSync(b){return Buffer.from(b).toString('base64');}decodeSync(s){return new Uint8Array(Buffer.from(s,'base64'));}}};
+const util={generateRandomUUID:()=>crypto.randomUUID(),TextEncoder:class{encodeInto(s){return new TextEncoder().encode(s);}},TextDecoder:class{constructor(e,o){this.decoder=new TextDecoder(e,{...o,ignoreBOM:!o?.ignoreBOM});}decodeWithStream(b){return this.decoder.decode(b);}decodeToString(b){return this.decoder.decode(b);}},Base64Helper:class{encodeToStringSync(b){return Buffer.from(b).toString('base64');}decodeSync(s){return new Uint8Array(Buffer.from(s,'base64'));}}};
 class UITurboModule{constructor(ctx){this.ctx=ctx;}}
 class FoundationError extends Error{constructor(code,message){super(message);this.code=code;}}
 const window={WindowStageEventType:{SHOWN:1,ACTIVE:2,INACTIVE:3,HIDDEN:4}};
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
-function lifecycle(){return ets('FoundationHostServices',['HostLifecycle'],{util,window,UITurboModule}).HostLifecycle;}
+function lifecycle(){return load(path.resolve(app,'../../packages/foundation-native-lifecycle/harmony/src/main/ets/FoundationLifecycle.ets'),['HostLifecycle'],{util,window,UITurboModule}).HostLifecycle;}
 function ownerContext(name='EntryAbility'){return {abilityInfo:{name,bundleName:'com.playlet.foundation.harmony'},resourceManager:{}};}
 function foreground(L,context,page={}){const stage={};L.registerStage(context,stage);L.ability(context,true);L.attachPage(context,page);L.stageEvent(context,stage,window.WindowStageEventType.ACTIVE);return {stage,page,lease:L.capture(context,page)};}
 function realms(L){return ets('HarmonyReleaseRealm',['HarmonyReleaseRealm','HarmonyReleasePageOwner'],{util,HostLifecycle:L,ResourceJSBundleProvider:class{constructor(manager,url){this.url=url;}}});}
@@ -58,7 +70,7 @@ test('native owner admission binds exact context, stage and page; SHOWN alone is
 });
 test('actual Ability native callbacks revoke before super background; old stage unsubscribe cannot authorize new stage',()=>{
  const L=lifecycle(),ctx=ownerContext(),events=[],page={};class RNAbility{constructor(){this.context=ctx;}onWindowStageCreate(){}onWindowStageWillDestroy(){}onForeground(){}onBackground(){events.push('super');assert.throws(()=>L.capture(ctx,page),/BACKGROUND/);}}
- const Ability=load(path.join(native,'../entryability/EntryAbility.ets'),['EntryAbility'],{RNAbility,HostLifecycle:L,ScanSession:{finish:()=>events.push('scan')}}).EntryAbility;
+ const Ability=load(path.join(native,'../entryability/FoundationBaseAbility.ets'),['FoundationBaseAbility'],{RNAbility,HostLifecycle:L,ScanSession:{finish:()=>events.push('scan')}}).FoundationBaseAbility;
  const stage=()=>({listeners:new Set(),on(n,fn){this.listeners.add(fn);},off(n,fn){this.listeners.delete(fn);},emit(event){for(const fn of this.listeners)fn(event);}}),a=stage(),b=stage(),ability=new Ability();
  ability.onWindowStageCreate(a);ability.onForeground();L.attachPage(ctx,page);a.emit(2);L.assert(L.capture(ctx,page));ability.onBackground();assert.deepEqual(events,['scan','super']);
  ability.onWindowStageCreate(b);assert.equal(a.listeners.size,0);a.emit(2);ability.onForeground();assert.throws(()=>L.capture(ctx,page),/BACKGROUND/);b.emit(2);L.assert(L.capture(ctx,page));ability.onWindowStageWillDestroy();assert.equal(b.listeners.size,0);assert.throws(()=>L.capture(ctx,page),/BACKGROUND/);
@@ -178,7 +190,7 @@ test('each native admission rechecks actual private floor and key; cached memory
 test('actual Index controller methods serialize repeated Retry behind physical detach and one Boot retry',async()=>{
  // Execute actual non-UI methods; the ArkUI build DSL is intentionally excluded,
  // so this does not claim ArkUI rendering or dependency tracking validation.
- let source=fs.readFileSync(path.join(native,'../pages/Index.ets'),'utf8').replace(/^import[^;]+;\s*/gm,'').replace(/@(Entry|Component)\s*/g,'').replace(/@StorageLink\([^\n]*?\)\s*/g,'').replace(/@State\s*/g,'').replace('struct Index','class Index');
+ let source=fs.readFileSync(path.resolve(native,'../../../internal/ets/pages/Index.ets'),'utf8').replace(/^import[^;]+;\s*/gm,'').replace(/^export\s+\{[^;]+;\s*/gm,'').replace(/@(Entry|Component)\s*/g,'').replace(/@StorageLink\([^\n]*?\)\s*/g,'').replace(/@State\s*/g,'').replace('struct Index','class Index');
  const begin=source.indexOf('  build()'),open=source.indexOf('{',begin);let depth=1,end=open+1;while(depth){if(source[end]==='{')depth++;if(source[end]==='}')depth--;end++;}source=source.slice(0,begin)+source.slice(end);
  let savedCreate;const gate=deferred(),calls=[],previous={detach:()=>{calls.push('detach');return gate.promise;},settle:async()=>calls.push('settle')};
  const Index=Function('AppStorage','BuildProfile','FOUNDATION_INTERNAL_HOST','FOUNDATION_PRE_JS_BOOT_FAULT','BootCoordinator','HarmonyReleasePageOwner','getRNOHPackages','getDiagnosticFontResources',stripTypeScriptTypes(source,{mode:'transform'})+';return Index;')({get:()=>true},{DEBUG:false},false,false,{retry:async()=>{calls.push('boot-retry');return {recoveryRequired:false};}},class{constructor(context,create){savedCreate=create;}attach(){calls.push('attach');}},()=>[],()=>({}));
@@ -188,7 +200,7 @@ test('actual Index controller methods serialize repeated Retry behind physical d
 });
 test('actual Ability seeds from the real main-window port after subscribing, while absent/unknown focus stays closed',()=>{
  for(const focused of [true,false]){const L=lifecycle(),ctx=ownerContext(),page={},trace=[];class RNAbility{constructor(){this.context=ctx;}onWindowStageCreate(){trace.push('super');}onForeground(){}onWindowStageWillDestroy(){}}
-  const Ability=load(path.join(native,'../entryability/EntryAbility.ets'),['EntryAbility'],{RNAbility,HostLifecycle:L,window}).EntryAbility;
+  const Ability=load(path.join(native,'../entryability/FoundationBaseAbility.ets'),['FoundationBaseAbility'],{RNAbility,HostLifecycle:L,window}).FoundationBaseAbility;
   const stage={on(){trace.push('subscribe');},off(){},getMainWindowSync(){trace.push('snapshot');return {isWindowShowing:()=>true,isFocused:()=>focused};}};const ability=new Ability();ability.onWindowStageCreate(stage);ability.onForeground();L.attachPage(ctx,page);assert.deepEqual(trace,['subscribe','snapshot','super']);if(focused)L.assert(L.capture(ctx,page));else assert.throws(()=>L.capture(ctx,page),/BACKGROUND/);ability.onWindowStageWillDestroy();
  }
 });

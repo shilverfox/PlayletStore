@@ -1,0 +1,448 @@
+// android/src/main/java/org/foundation/storage/CommitContracts.kt
+package org.foundation.storage
+
+data class FoundationCommitFloor(val version:Long,val digest:String)
+interface FoundationCommitAnchors {
+ fun current(name:String):FoundationCommitFloor?
+ fun advance(name:String,target:FoundationCommitFloor)
+ fun prune(name:String)
+}
+enum class FoundationPreparedCommitResult { COMMITTED, RECOVERED, ALREADY_COMMITTED }
+
+// android/src/main/java/org/foundation/storage/FoundationRecoverableCommit.kt
+package org.foundation.storage
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.UUID
+
+/** Caller owns the existing domain OS lock. Crypto and protected anchors are native adapters;
+ * this production policy/FS implementation is also executable without Android in JVM tests. */
+class FoundationRecoverableCommit(
+ private val root:File,private val activeName:String,private val domain:String,
+ private val appId:String,private val installation:String,private val maxCandidate:Int,
+ private val names:List<String>,private val anchors:FoundationCommitAnchors,
+ private val seal:(ByteArray)->ByteArray,private val open:(ByteArray)->ByteArray,
+ private val syncDirectory:(File)->Unit,
+ private val validateCandidate:(ByteArray,Map<String,FoundationCommitFloor?>)->Unit,
+ private val isSymbolicLink:(File)->Boolean,private val replace:(File,File)->Unit,
+ private val prepared:()->Unit = {},private val cut:(String)->Unit = {},
+ private val beforeAtomicWrite:(String,Int)->Unit = {_,_->},
+) {
+ companion object {
+  const val MAX=9007199254740991L
+  fun hash(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
+  private const val alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  // java.util.Base64 requires Android API26; the host supports API24.
+  private fun encode(bytes:ByteArray):String=buildString {var i=0;while(i<bytes.size){val a=bytes[i++].toInt() and 255;val b=if(i<bytes.size)bytes[i++].toInt() and 255 else -1;val c=if(i<bytes.size)bytes[i++].toInt() and 255 else -1;append(alphabet[a ushr 2]);append(alphabet[((a and 3) shl 4) or (if(b<0)0 else b ushr 4)]);append(if(b<0)'=' else alphabet[((b and 15) shl 2) or (if(c<0)0 else c ushr 6)]);append(if(c<0)'=' else alphabet[c and 63])}}
+  private fun decode(value:String):ByteArray {check(value.length%4==0);val out=java.io.ByteArrayOutputStream();var i=0;while(i<value.length){val a=alphabet.indexOf(value[i++]);val b=alphabet.indexOf(value[i++]);val c=alphabet.indexOf(value[i++]);val d=alphabet.indexOf(value[i++]);check(a>=0&&b>=0);out.write((a shl 2) or (b ushr 4));if(c>=0)out.write((b shl 4) or (c ushr 2));if(d>=0){check(c>=0);out.write((c shl 6) or d)}};return out.toByteArray().also{check(encode(it)==value)}}
+ }
+ private data class Change(val name:String,val before:FoundationCommitFloor?,val after:FoundationCommitFloor?)
+ private data class Plan(val transactionId:String,val before:String?,val hash:String,val candidate:ByteArray,val changes:List<Change>)
+ private val journalName="commit.prepare"
+ private val journalLimit=(maxCandidate.toLong()*4/3+65536).toInt()
+ init {check(domain in setOf("session","image"));check(names.isNotEmpty()&&names.last()=="commit"&&names.distinct()==names);check(maxCandidate in 1..1048576)}
+ private fun file(name:String)=File(root,name).also {check(!isSymbolicLink(root)&&!isSymbolicLink(it)){"Commit path"}}
+ private fun bytes(name:String,limit:Int):ByteArray? {val f=file(name);if(!f.exists())return null;check(f.isFile&&f.length() in 1..limit.toLong()){"Commit file size"};return f.readBytes().also{check(it.size<=limit)}}
+ private fun exact(v:JSONObject,keys:Set<String>){check(v.keys().asSequence().toSet()==keys){"Commit schema"}}
+ private fun integer(v:Any):Long {check(v is Number&&v.toDouble().isFinite()&&v.toDouble()%1.0==0.0&&v.toDouble() in 1.0..MAX.toDouble()){"Commit version"};return v.toLong()}
+ private fun digest(v:Any):String {check(v is String&&v.matches(Regex("[a-f0-9]{64}"))){"Commit digest"};return v}
+ private fun floor(v:Any):FoundationCommitFloor? {if(v==JSONObject.NULL)return null;check(v is JSONObject);exact(v,setOf("version","digest"));return FoundationCommitFloor(integer(v.get("version")),digest(v.get("digest")))}
+ private fun json(v:FoundationCommitFloor?):Any=v?.let{JSONObject().put("version",it.version).put("digest",it.digest)}?:JSONObject.NULL
+ private fun atomic(name:String,data:ByteArray,limit:Int){check(data.size in 1..limit);beforeAtomicWrite(name,data.size);val temp=file(".foundation-commit-${UUID.randomUUID()}.part");try{check(temp.createNewFile());FileOutputStream(temp).use{it.write(data);it.fd.sync()};replace(temp,file(name));syncDirectory(root)}finally{if(temp.exists())check(temp.delete())}}
+ private fun garbage(){var removed=false;root.listFiles()?.filter{it.name.matches(Regex("\\.foundation-commit-[a-f0-9-]{36}\\.part"))}?.forEach{check(!isSymbolicLink(it)&&it.isFile&&it.delete()){"Commit temporary path"};removed=true};if(removed)syncDirectory(root)}
+ fun activeHash():String?=bytes(activeName,maxCandidate)?.let(::hash)
+ private fun parse(raw:ByteArray,validatePayload:Boolean=true)=parseClear(open(raw),validatePayload)
+ private fun parseClear(clear:ByteArray,validatePayload:Boolean=true):Plan {
+  check(clear.size<=journalLimit){"Commit journal limit"};val j=JSONObject(clear.toString(Charsets.UTF_8))
+  exact(j,setOf("formatVersion","transactionId","domain","appId","installation","beforeCipherHash","candidateHash","candidateCipher","floors"))
+  check(j.get("formatVersion") is Number&&j.getDouble("formatVersion")==1.0);check(j.get("domain")==domain&&j.get("appId")==appId&&j.get("installation")==installation){"Commit scope"}
+  check(j.get("transactionId") is String&&j.getString("transactionId").matches(Regex("[a-f0-9-]{36}"))){"Commit transaction"}
+  val before=if(j.isNull("beforeCipherHash"))null else digest(j.get("beforeCipherHash"));val candidateHash=digest(j.get("candidateHash"))
+  val encoded=j.get("candidateCipher");check(encoded is String&&encoded.length<=((maxCandidate+2)/3)*4&&encoded.matches(Regex("[A-Za-z0-9+/]*={0,2}"))){"Commit candidate encoding"}
+  val candidate=decode(encoded);check(candidate.size in 1..maxCandidate&&hash(candidate)==candidateHash){"Commit candidate hash"}
+  val entries=j.getJSONArray("floors");check(entries.length()==names.size);val changes=(0 until entries.length()).map{i->val e=entries.getJSONObject(i);exact(e,setOf("name","before","after"));check(e.get("name")==names[i]);val b=floor(e.get("before"));val a=floor(e.get("after"));check(a==b||(a!=null&&a.version==(b?.version?:0)+1)){"Commit floor transition"};Change(names[i],b,a)}
+  val commit=changes.last();check(commit.after!=null&&commit.after.version==(commit.before?.version?:0)+1&&commit.after.digest==candidateHash){"Commit anchor binding"}
+  if(validatePayload)validateCandidate(candidate,changes.associate{it.name to it.after})
+  return Plan(j.getString("transactionId"),before,candidateHash,candidate,changes)
+ }
+ private fun position(p:Plan):Pair<String?,Boolean> {
+  var beforeSeen=false;var allAfter=true
+  for(c in p.changes){val current=anchors.current(c.name);check(current==c.before||current==c.after){"Commit unknown floor"};if(c.before==c.after)continue
+   if(current==c.before){beforeSeen=true;allAfter=false}else check(!beforeSeen){"Commit non-prefix floors"}}
+  val active=activeHash();check(active==p.before||active==p.hash){"Commit unrelated active cipher"};check(active!=p.hash||allAfter){"Commit candidate ahead of floors"}
+  return active to allAfter
+ }
+ private fun finish(p:Plan,retainInner:Boolean=false){
+  position(p)
+  prepared()
+  for(c in p.changes)if(anchors.current(c.name)!=c.after){check(c.after!=null);anchors.advance(c.name,c.after);check(anchors.current(c.name)==c.after){"Commit floor publication"};cut("floor:${c.name}")}
+  if(activeHash()!=p.hash){check(activeHash()==p.before);atomic(activeName,p.candidate,maxCandidate);cut("candidate")}
+  check(activeHash()==p.hash&&p.changes.all{anchors.current(it.name)==it.after}){"Commit final verification"}
+  cut("verified");if(retainInner)return
+  check(file(journalName).delete());syncDirectory(root);cut("journal-removed")
+  p.changes.forEach{anchors.prune(it.name)};garbage()
+ }
+ fun recover(){
+  val raw=bytes(journalName,journalLimit+64)
+  if(raw!=null){finish(parse(raw));return}
+  val anchor=anchors.current("commit");if(anchor!=null){check(activeHash()==anchor.digest){"Commit anchor mismatch without journal"};validateCandidate(bytes(activeName,maxCandidate)!!,names.associateWith{anchors.current(it)});names.forEach{anchors.prune(it)}}
+  garbage()
+ }
+ fun commit(candidate:ByteArray,expectedBefore:String?,after:Map<String,FoundationCommitFloor?>){
+  recover();check(activeHash()==expectedBefore){"Commit stale before state"};check(after.keys==names.dropLast(1).toSet())
+  val h=hash(candidate);val oldCommit=anchors.current("commit");check((oldCommit?.version?:0)<MAX)
+  val target=after+mapOf("commit" to FoundationCommitFloor((oldCommit?.version?:0)+1,h))
+  val j=JSONObject().put("formatVersion",1).put("transactionId",UUID.randomUUID().toString()).put("domain",domain).put("appId",appId).put("installation",installation)
+   .put("beforeCipherHash",expectedBefore?:JSONObject.NULL).put("candidateHash",h).put("candidateCipher",encode(candidate))
+   .put("floors",JSONArray(names.map{n->JSONObject().put("name",n).put("before",json(anchors.current(n))).put("after",json(target[n]))}))
+  val clear=j.toString().toByteArray(Charsets.UTF_8);check(clear.size<=journalLimit);val sealed=seal(clear);check(sealed.size<=journalLimit+64)
+  // Parse/validate before publishing anything, including candidate payload and all floor bindings.
+  parse(sealed);atomic(journalName,sealed,journalLimit+64);cut("prepared")
+  val durable=bytes(journalName,journalLimit+64)?:error("Commit prepare disappeared")
+  check(MessageDigest.isEqual(sealed,durable)){"Commit durable prepare changed"}
+  finish(parse(durable))
+ }
+ /** Native-private composite handoff. expectedPlan is the EXACT ordinary WAL1
+  * body authenticated by a still-durable outer prepare, including preallocated
+  * transactionId and the complete fixed floor vector. No React/capability API.
+  *
+  * The mandatory native verifier must reopen/authenticate that fixed outer file
+  * and compare the WHOLE plan/full source floor snapshots on every invocation.
+  * It must reject missing/unprovable outer authority, never be an ACK/no-op or a
+  * JS callback. Android floor aliases alone do not authenticate transactionId.
+  * Caller owns the same native gate as commit/recover and verifies migration
+  * assets before handing off. This does not install automatic migration. */
+ fun commitPrepared(expectedPlan:JSONObject,validateDurablePreparedAuthority:(JSONObject)->Unit):FoundationPreparedCommitResult = commitPreparedMode(expectedPlan,validateDurablePreparedAuthority,false)
+ /** Explicit first-enrollment mode. A real durable inner is retained until
+  * native OS FINAL proof authorizes release. Ordinary callers are unchanged. */
+ fun commitPreparedRetainingInner(expectedPlan:JSONObject,validateDurablePreparedAuthority:(JSONObject)->Unit):FoundationPreparedCommitResult = commitPreparedMode(expectedPlan,validateDurablePreparedAuthority,true)
+ private fun commitPreparedMode(expectedPlan:JSONObject,validateDurablePreparedAuthority:(JSONObject)->Unit,retainInner:Boolean):FoundationPreparedCommitResult {
+  // Do not recover/prune/GC an unrelated ordinary WAL before matching it.
+  if(retainInner)retainedNumbers(expectedPlan)
+  val clear=expectedPlan.toString().toByteArray(Charsets.UTF_8)
+  val expected=parseClear(clear,false)
+  check(expected.transactionId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))){"Prepared transaction"}
+  check(expected.changes.last().before?.digest==null||expected.changes.last().before?.digest==expected.before){"Prepared source commit binding"}
+  val existing=bytes(journalName,journalLimit+64)?.let{parse(it,false)}
+  if(existing!=null)check(existing.transactionId==expected.transactionId&&existing.before==expected.before&&existing.hash==expected.hash&&MessageDigest.isEqual(existing.candidate,expected.candidate)&&existing.changes==expected.changes){"Prepared foreign ordinary WAL"}
+  // Pass a defensive copy, so a verifier cannot mutate the plan subsequently
+  // committed. No writes, floor advances or payload callbacks precede proof.
+  validateDurablePreparedAuthority(JSONObject(clear.toString(Charsets.UTF_8)))
+  val (active,allAfter)=position(expected)
+  validateCandidate(expected.candidate,expected.changes.associate{it.name to it.after})
+  if(existing!=null){finish(existing,retainInner);return FoundationPreparedCommitResult.RECOVERED}
+  if(active==expected.hash&&allAfter){check(!retainInner){"Retained commit lineage missing"};return FoundationPreparedCommitResult.ALREADY_COMMITTED}
+  // Authenticated outer authority may restore a missing inner journal at any
+  // legal after-prefix/before-suffix while active is still the exact source.
+  check(active==expected.before){"Prepared source mismatch"}
+  val sealed=seal(clear);check(sealed.size<=journalLimit+64)
+  parse(sealed);atomic(journalName,sealed,journalLimit+64);cut("prepared")
+  val durable=bytes(journalName,journalLimit+64)?:error("Prepared journal disappeared")
+  check(MessageDigest.isEqual(sealed,durable)){"Commit durable prepare changed"}
+  finish(parse(durable),retainInner)
+  return FoundationPreparedCommitResult.COMMITTED
+ }
+ /** Native typed successor preflight: actual original JSON/AEAD sizes, no
+  * recover, floor mutation or temporary file. Existing-only crypto required. */
+ fun preflightPreparedRetaining(expectedPlan:JSONObject):Int {
+  retainedNumbers(expectedPlan);val clear=expectedPlan.toString().toByteArray(Charsets.UTF_8)
+  val p=parseClear(clear,false);check(p.transactionId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))
+  val sealed=seal(clear);check(sealed.size<=journalLimit+64);return sealed.size
+ }
+ /** Strict wrapper authority also authenticates the actual raw inner before
+  * this old ordinary parser can normalize platform numeric representations. */
+ fun inspectPreparedPosition(expectedPlan:JSONObject,authority:(JSONObject)->Unit):Pair<Boolean,Boolean> {
+  retainedNumbers(expectedPlan);val clear=expectedPlan.toString().toByteArray(Charsets.UTF_8);val expected=parseClear(clear,false)
+  val existing=bytes(journalName,journalLimit+64)?.let{parse(it,false)}
+  if(existing!=null)check(existing.transactionId==expected.transactionId&&existing.before==expected.before&&existing.hash==expected.hash&&MessageDigest.isEqual(existing.candidate,expected.candidate)&&existing.changes==expected.changes)
+  authority(JSONObject(clear.toString(Charsets.UTF_8)));val(active,allAfter)=position(expected)
+  validateCandidate(expected.candidate,expected.changes.associate{it.name to it.after})
+  return (active==expected.hash) to allAfter
+ }
+ /** Private immutable facts; hashes identify actual retained WAL bytes, never a
+  * claim that protected floor aliases themselves store a transaction id. */
+ class RetainedInner internal constructor(val transactionId:String,val candidateCipherHash:String,val journalCipherHash:String)
+ private fun retainedNumbers(value:Any,depth:Int=0){
+  check(depth<=16){"Retained nesting"}
+  when(value){
+   is Number->{val text=value.toString();check(text.length<=1024);val n=java.math.BigDecimal(text);check(n>=java.math.BigDecimal.ZERO&&n<=java.math.BigDecimal.valueOf(MAX)&&n.stripTrailingZeros().scale()<=0){"Retained precise integer"}}
+   is JSONObject->value.keys().forEach{retainedNumbers(value.get(it),depth+1)}
+   is JSONArray->(0 until value.length()).forEach{retainedNumbers(value.get(it),depth+1)}
+  }
+ }
+ private fun matchedRetainedPlan(expectedPlan:JSONObject,verify:(JSONObject)->Unit,required:Boolean):Pair<Plan,ByteArray?> {
+  retainedNumbers(expectedPlan)
+  val clear=expectedPlan.toString().toByteArray(Charsets.UTF_8)
+  val expected=parseClear(clear,false)
+  check(expected.transactionId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))){"Retained transaction"}
+  check(expected.changes.last().before?.digest==null||expected.changes.last().before?.digest==expected.before){"Retained source binding"}
+  val raw=bytes(journalName,journalLimit+64)
+  check(!required||raw!=null){"Retained commit lineage missing"}
+  if(raw!=null){val actual=parse(raw,false);check(actual.transactionId==expected.transactionId&&actual.before==expected.before&&actual.hash==expected.hash&&MessageDigest.isEqual(actual.candidate,expected.candidate)&&actual.changes==expected.changes){"Retained foreign ordinary WAL"}}
+  verify(JSONObject(clear.toString(Charsets.UTF_8)))
+  val (active,allAfter)=position(expected)
+  check(active==expected.hash&&allAfter){"Retained incomplete commit"}
+  validateCandidate(expected.candidate,expected.changes.associate{it.name to it.after})
+  return expected to raw
+ }
+ /** No recovery, prune or write. Caller proof reopens exact C/P/R/BOUND and
+  * validates full source/floors/asset before returning. */
+ fun inspectRetainedInner(expectedPlan:JSONObject,validateDurablePreparedAuthority:(JSONObject)->Unit):RetainedInner {
+  val (p,raw)=matchedRetainedPlan(expectedPlan,validateDurablePreparedAuthority,true)
+  return RetainedInner(p.transactionId,p.hash,hash(raw!!))
+ }
+ /** FINAL cleanup is a different scope: its mandatory native verifier must
+  * re-read protected FINAL/P/R and initial binding before allowing journal GC.
+  * Missing inner is tolerated ONLY here to finish a previously authorized GC. */
+ fun releaseRetainedInnerAfterFinal(expectedPlan:JSONObject,validateDurableFinalAuthority:(JSONObject)->Unit){
+  val (p,raw)=matchedRetainedPlan(expectedPlan,validateDurableFinalAuthority,false)
+  if(raw!=null){check(bytes(journalName,journalLimit+64)?.let{MessageDigest.isEqual(it,raw)}==true){"Retained WAL changed"};check(file(journalName).delete())}
+  // FINAL-only retry must durably confirm an already absent inner too.
+  syncDirectory(root)
+  if(raw!=null)cut("retained-journal-removed")
+  p.changes.forEach{anchors.prune(it.name)}
+  // Enrollment cleanup deletes only the exact matched inner. Unrelated temps
+  // are left to separately authenticated native inventory/repair, never swept.
+ }
+
+}
+
+// ios/FoundationSessionCrypto.h
+// Objective-C++ primitive header. Swift underlying module imports only Foundation.
+#if defined(__cplusplus)
+#pragma once
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+// Existing Objective-C ABI; implementation is the single Swift CryptoKit class.
+@interface FSSessionCrypto : NSObject
++ (NSData * _Nullable)seal:(NSData *)payload key:(NSData *)key aad:(NSData *)aad error:(NSError * _Nullable * _Nullable)error;
++ (NSData * _Nullable)open:(NSData *)ciphertext key:(NSData *)key aad:(NSData *)aad error:(NSError * _Nullable * _Nullable)error;
+@end
+NS_ASSUME_NONNULL_END
+
+#endif // __cplusplus
+
+// ios/FoundationRecoverableMetadataCommit.h
+// Objective-C++ primitive header. Swift underlying module imports only Foundation.
+#if defined(__cplusplus)
+#pragma once
+#import <Foundation/Foundation.h>
+#import <CommonCrypto/CommonDigest.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Private persistence protocol. Callers hold their existing OS lock throughout.
+// No public Session revision, credential schema, or cleanup receipt is changed here.
+static const NSUInteger FMCCipherLimit = 1048576, FMCJournalLimit = 2097152;
+static void FMCRequire(BOOL ok) { if (!ok) @throw [NSException exceptionWithName:@"FoundationMetadataCommit" reason:@"Metadata unavailable" userInfo:nil]; }
+static BOOL FMCInteger(id v) { return [v isKindOfClass:NSNumber.class] && CFGetTypeID((__bridge CFTypeRef)v)!=CFBooleanGetTypeID() && isfinite([v doubleValue]) && [v doubleValue]>=0 && [v doubleValue]<=9007199254740991.0 && floor([v doubleValue])==[v doubleValue]; }
+static void FMCExact(id v, NSArray *keys) { FMCRequire([v isKindOfClass:NSDictionary.class] && [[NSSet setWithArray:[v allKeys]] isEqual:[NSSet setWithArray:keys]]); }
+static BOOL FMCHex(id v) { return [v isKindOfClass:NSString.class] && [v length]==64 && [v rangeOfString:@"^[a-f0-9]{64}$" options:NSRegularExpressionSearch].location!=NSNotFound; }
+static NSString *FMCHash(NSData *v) { unsigned char bytes[CC_SHA256_DIGEST_LENGTH]; CC_SHA256(v.bytes,(CC_LONG)v.length,bytes); NSMutableString *s=[NSMutableString new]; for (unsigned i=0;i<sizeof(bytes);i++)[s appendFormat:@"%02x",bytes[i]]; return s; }
+static NSData *FMCJSON(id v, NSUInteger limit) { NSData *b=[NSJSONSerialization dataWithJSONObject:v options:NSJSONWritingSortedKeys error:nil]; FMCRequire(b && b.length<=limit); return b; }
+static id FMCParse(NSData *b, NSUInteger limit) { FMCRequire(b && b.length>0 && b.length<=limit); id v=[NSJSONSerialization JSONObjectWithData:b options:NSJSONReadingMutableContainers error:nil]; FMCRequire(v!=nil); return v; }
+static void FMCCheckDirectory(NSString *root,BOOL missing){FMCRequire(root.isAbsolutePath);NSString *cursor=@"/";for(NSString *part in root.pathComponents){if([part isEqual:@"/"])continue;FMCRequire(![part isEqual:@".."]&&![part isEqual:@"."]);cursor=[cursor stringByAppendingPathComponent:part];struct stat st;if(lstat(cursor.fileSystemRepresentation,&st)!=0){FMCRequire(missing&&errno==ENOENT);continue;}FMCRequire(S_ISDIR(st.st_mode));}}
+// Canonicalize only the OS-returned container base, before appending any managed component.
+// /var -> /private/var is an OS alias; a managed root symlink is never resolved here.
+static NSString *FMCCanonicalContainerBase(NSString *osBase){FMCRequire([osBase isKindOfClass:NSString.class]&&osBase.isAbsolutePath);FMCRequire([NSFileManager.defaultManager createDirectoryAtPath:osBase withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil]);char *resolved=realpath(osBase.fileSystemRepresentation,NULL);FMCRequire(resolved!=NULL);NSString *canonical=[NSFileManager.defaultManager stringWithFileSystemRepresentation:resolved length:strlen(resolved)];free(resolved);FMCRequire(canonical!=nil);FMCCheckDirectory(canonical,NO);return canonical;}
+static void FMCCheckTemps(NSString *root,BOOL remove){NSArray *names=[NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:nil];FMCRequire(names!=nil);NSUInteger count=0;for(NSString *name in names)if([name hasPrefix:@"metadata-tmp-"]){FMCRequire(++count<=16&&[[NSUUID alloc]initWithUUIDString:[name substringFromIndex:13]]!=nil);NSString *file=[root stringByAppendingPathComponent:name];struct stat st;FMCRequire(lstat(file.fileSystemRepresentation,&st)==0&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_uid==geteuid()&&!(st.st_mode&0077)&&st.st_size>=0&&(uint64_t)st.st_size<=FMCJournalLimit);if(remove)FMCRequire(unlink(file.fileSystemRepresentation)==0);}if(count&&remove){int fd=open(root.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);FMCRequire(fd>=0);int result=fsync(fd);close(fd);FMCRequire(result==0);}}
+static void FMCSync(NSString *root) { int fd=open(root.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_NOFOLLOW); FMCRequire(fd>=0); int r=fsync(fd);close(fd);FMCRequire(r==0); }
+static NSData *FMCRead(NSString *file, NSUInteger limit) { int fd=open(file.fileSystemRepresentation,O_RDONLY|O_NONBLOCK|O_NOFOLLOW);if(fd<0){FMCRequire(errno==ENOENT);return nil;}@try{struct stat st;FMCRequire(fstat(fd,&st)==0&&S_ISREG(st.st_mode)&&st.st_size>=0&&(uint64_t)st.st_size<=limit);NSMutableData *b=[NSMutableData dataWithLength:(NSUInteger)st.st_size];NSUInteger p=0;while(p<b.length){ssize_t n=read(fd,(uint8_t*)b.mutableBytes+p,b.length-p);if(n<0&&errno==EINTR)continue;FMCRequire(n>0);p+=(NSUInteger)n;}uint8_t extra;FMCRequire(read(fd,&extra,1)==0);return b;}@finally{close(fd);} }
+static void FMCAtomic(NSString *file, NSData *data, NSUInteger limit, void (^cut)(NSString *)) {
+ FMCRequire(data&&data.length<=limit);NSString *root=file.stringByDeletingLastPathComponent,*tmp=[root stringByAppendingPathComponent:[NSString stringWithFormat:@"metadata-tmp-%@",NSUUID.UUID.UUIDString]];
+ int fd=open(tmp.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);FMCRequire(fd>=0);@try{NSUInteger p=0;while(p<data.length){ssize_t n=write(fd,(const uint8_t*)data.bytes+p,data.length-p);if(n<0&&errno==EINTR)continue;FMCRequire(n>0);p+=(NSUInteger)n;}FMCRequire(fsync(fd)==0);if(cut)cut(@"temp-fsync");close(fd);fd=-1;struct stat st;if(lstat(file.fileSystemRepresentation,&st)==0)FMCRequire(S_ISREG(st.st_mode));else FMCRequire(errno==ENOENT);FMCRequire(rename(tmp.fileSystemRepresentation,file.fileSystemRepresentation)==0);if(cut)cut(@"rename");FMCSync(root);if(cut)cut(@"directory-fsync");}@finally{if(fd>=0)close(fd);unlink(tmp.fileSystemRepresentation);}
+}
+static void FMCRemove(NSString *file) { struct stat st;if(lstat(file.fileSystemRepresentation,&st)!=0){FMCRequire(errno==ENOENT);return;}FMCRequire(S_ISREG(st.st_mode));FMCRequire(unlink(file.fileSystemRepresentation)==0);FMCSync(file.stringByDeletingLastPathComponent); }
+static NSDictionary *FMCBinding(id v) { FMCRequire([v isKindOfClass:NSDictionary.class]&&FMCInteger(v[@"version"])&&[v[@"version"]unsignedLongLongValue]>0&&FMCHex(v[@"digest"]));return @{@"version":v[@"version"],@"digest":v[@"digest"]}; }
+static BOOL FMCSame(id a,id b) { return (a==nil||a==NSNull.null)?(b==nil||b==NSNull.null):[a isEqual:b]; }
+
+struct FMCConfig {
+ NSString *root, *domain, *appId, *installation;
+ NSArray<NSString *> *floorNames;
+ NSUInteger cipherLimit;
+ NSData *(^readActive)(void);
+ void (^publish)(NSData *);
+ NSDictionary *(^readFloor)(NSString *); // first protected floor also carries transactionId
+ void (^writeFloor)(NSString *,NSDictionary *,NSString *,NSData *);
+ void (^validateStable)(NSData *); // verifies all current floors, full original payload/schema
+ void (^validateCandidate)(NSData *,NSArray *);
+ void (^finalize)(NSData *); // normalize pending file anchor, no business/resource effects
+ NSData *(^seal)(NSData *,NSData *);
+ NSData *(^open)(NSData *,NSData *);
+ void (^cut)(NSString *);
+};
+static NSString *FMCJournalPath(FMCConfig &c){return [c.root stringByAppendingPathComponent:@"metadata-prepare.enc"];}
+static NSData *FMCAAD(FMCConfig &c,NSString *tx){return [[NSString stringWithFormat:@"foundation-metadata-prepare-v1\n%@\n%@\n%@\n%@",c.appId,c.installation,c.domain,tx]dataUsingEncoding:NSUTF8StringEncoding];}
+static void FMCCut(FMCConfig &c,NSString *phase){
+#ifdef FOUNDATION_METADATA_COMMIT_TEST_CUT
+ FOUNDATION_METADATA_COMMIT_TEST_CUT(phase);
+#endif
+ if(c.cut)c.cut(phase);}
+static void FMCConfigCheck(FMCConfig &c){FMCCheckDirectory(c.root,NO);FMCCheckTemps(c.root,NO);for(NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:c.root error:nil])if([name hasPrefix:@"metadata-prepare"]&&![name isEqual:@"metadata-prepare.enc"])FMCRequire(NO);FMCRequire(c.root.length&&c.appId.length&&c.installation.length&&[@[@"session",@"image"]containsObject:c.domain]&&c.floorNames.count>0&&c.floorNames.count<=4&&[NSSet setWithArray:c.floorNames].count==c.floorNames.count&&c.cipherLimit>0&&c.cipherLimit<=FMCCipherLimit);FMCRequire([c.floorNames isEqual:([c.domain isEqual:@"session"]?@[@"session-protected",@"session-file-anchor"]:@[@"image-protected",@"image-legacy-floor"])]);}
+static NSDictionary *FMCDecode(FMCConfig &c,NSData *raw){
+ id outer=FMCParse(raw,FMCJournalLimit);FMCExact(outer,@[@"formatVersion",@"transactionId",@"cipher"]);FMCRequire(FMCInteger(outer[@"formatVersion"])&&[outer[@"formatVersion"]isEqual:@1]);NSString *tx=outer[@"transactionId"];FMCRequire([tx isKindOfClass:NSString.class]&&tx.length==36&&[[NSUUID alloc]initWithUUIDString:tx]!=nil&&[outer[@"cipher"]isKindOfClass:NSString.class]);NSData *sealed=[[NSData alloc]initWithBase64EncodedString:outer[@"cipher"]options:0];FMCRequire(sealed&&sealed.length<=FMCJournalLimit);NSData *clear=c.open(sealed,FMCAAD(c,tx));id j=FMCParse(clear,FMCJournalLimit);FMCExact(j,@[@"formatVersion",@"transactionId",@"domain",@"appId",@"installation",@"beforeCipherHash",@"candidateHash",@"candidateCipher",@"floors"]);
+ FMCRequire(FMCInteger(j[@"formatVersion"])&&[j[@"formatVersion"]isEqual:@1]&&[j[@"transactionId"]isEqual:tx]&&[j[@"domain"]isEqual:c.domain]&&[j[@"appId"]isEqual:c.appId]&&[j[@"installation"]isEqual:c.installation]&&(j[@"beforeCipherHash"]==NSNull.null||FMCHex(j[@"beforeCipherHash"]))&&FMCHex(j[@"candidateHash"])&&[j[@"candidateCipher"]isKindOfClass:NSString.class]);
+ NSData *candidate=[[NSData alloc]initWithBase64EncodedString:j[@"candidateCipher"]options:0];FMCRequire(candidate&&candidate.length>0&&candidate.length<=c.cipherLimit&&[FMCHash(candidate)isEqual:j[@"candidateHash"]]);NSArray *rows=j[@"floors"];FMCRequire([rows isKindOfClass:NSArray.class]&&rows.count==c.floorNames.count);for(NSUInteger i=0;i<rows.count;i++){id r=rows[i];FMCExact(r,@[@"name",@"before",@"after"]);FMCRequire([r[@"name"]isEqual:c.floorNames[i]]);if(r[@"before"]!=NSNull.null){FMCExact(r[@"before"],@[@"version",@"digest"]);FMCBinding(r[@"before"]);}FMCExact(r[@"after"],@[@"version",@"digest"]);FMCBinding(r[@"after"]);unsigned long long prior=r[@"before"]==NSNull.null?0:[r[@"before"][@"version"]unsignedLongLongValue],next=[r[@"after"][@"version"]unsignedLongLongValue];FMCRequire(i==0||[c.domain isEqual:@"image"]?next==prior+1:(r[@"before"]==NSNull.null?next==1:(next==prior||next==prior+1)));}
+ FMCRequire([rows[0][@"after"][@"digest"]isEqual:j[@"candidateHash"]]);c.validateCandidate(candidate,rows);return j;
+}
+static void FMCRecover(FMCConfig &c){
+ FMCConfigCheck(c);NSData *raw=FMCRead(FMCJournalPath(c),FMCJournalLimit);if(!raw){NSData *active=c.readActive();if(active){c.validateStable(active);FMCCheckTemps(c.root,YES);}return;}NSDictionary *j=FMCDecode(c,raw);NSArray *rows=j[@"floors"];NSData *candidate=[[NSData alloc]initWithBase64EncodedString:j[@"candidateCipher"]options:0],*active=c.readActive();NSString *activeHash=active?FMCHash(active):nil;BOOL activeAfter=[activeHash isEqual:j[@"candidateHash"]];FMCRequire(activeAfter||FMCSame(activeHash,j[@"beforeCipherHash"]));BOOL beforeSeen=NO,allAfter=YES;
+ for(NSUInteger i=0;i<rows.count;i++){id r=rows[i];NSDictionary *actual=c.readFloor(r[@"name"]);id binding=actual?FMCBinding(actual):NSNull.null;BOOL after=FMCSame(binding,r[@"after"]),before=FMCSame(binding,r[@"before"]);FMCRequire(after||before);if(after&&!before){FMCRequire(!beforeSeen);if(i==0)FMCRequire([actual[@"transactionId"]isEqual:j[@"transactionId"]]);}if(!after){beforeSeen=YES;allAfter=NO;}}
+ FMCRequire(!activeAfter||allAfter);
+ for(NSUInteger i=0;i<rows.count;i++){id r=rows[i];NSDictionary *current=c.readFloor(r[@"name"]);if(!FMCSame(current?FMCBinding(current):NSNull.null,r[@"after"])){c.writeFloor(r[@"name"],r[@"after"],j[@"transactionId"],candidate);FMCCut(c,[@"floor:" stringByAppendingString:r[@"name"]]);}}
+ for(id r in rows){NSDictionary *actual=c.readFloor(r[@"name"]);FMCRequire(actual&&FMCSame(FMCBinding(actual),r[@"after"]));if([r[@"name"]isEqual:c.floorNames[0]])FMCRequire([actual[@"transactionId"]isEqual:j[@"transactionId"]]);}
+ if(!activeAfter){c.publish(candidate);FMCCut(c,@"published");}if(c.finalize)c.finalize(candidate);FMCCut(c,@"finalized");c.validateStable(candidate);FMCRequire([c.readActive()isEqual:candidate]);for(id r in rows)FMCRequire(FMCSame(FMCBinding(c.readFloor(r[@"name"])),r[@"after"]));FMCCut(c,@"verified");FMCRemove(FMCJournalPath(c));FMCCut(c,@"journal-gc");FMCCheckTemps(c.root,YES);
+}
+static void FMCCommit(FMCConfig &c,NSData *candidate,NSArray *afterBindings){
+ FMCRecover(c);NSData *before=c.readActive();c.validateStable(before);FMCRequire(candidate&&candidate.length>0&&candidate.length<=c.cipherLimit&&afterBindings.count==c.floorNames.count);NSString *tx=NSUUID.UUID.UUIDString;NSMutableArray *rows=[NSMutableArray new];for(NSUInteger i=0;i<c.floorNames.count;i++){NSDictionary *old=c.readFloor(c.floorNames[i]);[rows addObject:@{@"name":c.floorNames[i],@"before":old?FMCBinding(old):NSNull.null,@"after":FMCBinding(afterBindings[i])}];}NSDictionary *j=@{@"formatVersion":@1,@"transactionId":tx,@"domain":c.domain,@"appId":c.appId,@"installation":c.installation,@"beforeCipherHash":before?FMCHash(before):NSNull.null,@"candidateHash":FMCHash(candidate),@"candidateCipher":[candidate base64EncodedStringWithOptions:0],@"floors":rows};NSData *clear=FMCJSON(j,FMCJournalLimit),*sealed=c.seal(clear,FMCAAD(c,tx));FMCRequire(sealed&&sealed.length<=FMCJournalLimit);NSData *outer=FMCJSON(@{@"formatVersion":@1,@"transactionId":tx,@"cipher":[sealed base64EncodedStringWithOptions:0]},FMCJournalLimit);FMCDecode(c,outer);FMCAtomic(FMCJournalPath(c),outer,FMCJournalLimit,^(NSString *phase){FMCCut(c,[@"journal:" stringByAppendingString:phase]);});FMCCut(c,@"prepared");FMCRequire([FMCRead(FMCJournalPath(c),FMCJournalLimit)isEqual:outer]);FMCRecover(c);
+}
+
+// A private B15b entry point for a still-durable authenticated OUTER prepare.
+// It never authenticates a caller's Boolean/proof claim. The mandatory native
+// validator must re-read/authenticate that fixed outer prepare and compare the
+// complete expected inner plan, including tx, source floors and exact cipher.
+// Session callers additionally validate complete native source/target anchors.
+// Ordinary FMCCommit/FMCRecover retain their existing behavior and limits.
+enum class FMCPreparedCommitResult { COMMITTED, RECOVERED, ALREADY_COMMITTED };
+// Decode/authenticate the ordinary WAL envelope and its complete fixed plan,
+// deferring candidate semantics until it is proven to be THIS external plan.
+// The original FMCDecode and ordinary recovery are unchanged.
+static NSDictionary *FMCDecodePreparedShape(FMCConfig &c,NSData *raw) {
+  FMCConfig structural=c;
+  structural.validateCandidate=^(NSData *,NSArray *){};
+  return FMCDecode(structural,raw);
+}
+static FMCPreparedCommitResult FMCCommitPrepared(
+    FMCConfig &c, NSDictionary *expectedInnerPlan,
+    void (^validateDurablePreparedAuthority)(NSDictionary *)) {
+  FMCRequire(validateDurablePreparedAuthority!=nil&&c.readActive&&c.readFloor&&
+             c.writeFloor&&c.publish&&c.validateStable&&c.validateCandidate&&
+             c.seal&&c.open);
+  FMCConfigCheck(c); // Read-only checks; never recover/GC an unverified WAL.
+  NSData *clear=FMCJSON(expectedInnerPlan,FMCJournalLimit);
+  NSDictionary *snapshot=FMCParse(clear,FMCJournalLimit);
+  NSString *tx=snapshot[@"transactionId"];
+  FMCRequire([tx isKindOfClass:NSString.class]&&tx.length==36&&
+             [[NSUUID alloc]initWithUUIDString:tx]!=nil);
+  NSData *sealed=c.seal(clear,FMCAAD(c,tx));
+  FMCRequire(sealed&&sealed.length<=FMCJournalLimit);
+  NSData *outer=FMCJSON(@{@"formatVersion":@1,@"transactionId":tx,
+                        @"cipher":[sealed base64EncodedStringWithOptions:0]},FMCJournalLimit);
+  NSDictionary *plan=FMCDecodePreparedShape(c,outer); // Strict AEAD/shape/context/hash/rows/bytes.
+  NSData *candidate=[[NSData alloc]initWithBase64EncodedString:plan[@"candidateCipher"]options:0];
+  id protectedBefore=plan[@"floors"][0][@"before"];
+  if(protectedBefore!=NSNull.null)FMCRequire([protectedBefore[@"digest"]isEqual:plan[@"beforeCipherHash"]]);
+  NSData *existingRaw=FMCRead(FMCJournalPath(c),FMCJournalLimit);
+  if(existingRaw){
+    NSDictionary *existing=FMCDecodePreparedShape(c,existingRaw);
+    FMCRequire([existing isEqual:plan]); // Foreign WAL remains completely untouched.
+  }
+  // Only this proven plan may reach candidate semantics or the durable native
+  // outer validator. Foreign WALs cause zero provider-validation callbacks.
+  validateDurablePreparedAuthority(FMCParse(FMCJSON(plan,FMCJournalLimit),FMCJournalLimit));
+  c.validateCandidate(candidate,plan[@"floors"]);
+
+  NSData *active=c.readActive();NSString *activeHash=active?FMCHash(active):nil;
+  BOOL activeAfter=[activeHash isEqual:plan[@"candidateHash"]];
+  FMCRequire(activeAfter||FMCSame(activeHash,plan[@"beforeCipherHash"]));
+  BOOL beforeSeen=NO,allAfter=YES,allBefore=YES;
+  for(NSDictionary *row in plan[@"floors"]){
+    NSDictionary *actual=c.readFloor(row[@"name"]);
+    id binding=actual?FMCBinding(actual):NSNull.null;
+    BOOL after=FMCSame(binding,row[@"after"]),before=FMCSame(binding,row[@"before"]);
+    FMCRequire(after||before);
+    if(after&&!before){
+      FMCRequire(!beforeSeen);
+      if([row[@"name"]isEqual:c.floorNames[0]])FMCRequire([actual[@"transactionId"]isEqual:tx]);
+    }
+    if(!after){beforeSeen=YES;allAfter=NO;}
+    if(!before)allBefore=NO;
+  }
+  FMCRequire(!activeAfter||allAfter);
+  if(existingRaw){
+    // No ordinary recovery is attempted until BOTH the durable external
+    // authority and this exact ordinary plan have been verified.
+    FMCRecover(c);
+    return FMCPreparedCommitResult::RECOVERED;
+  }
+  if(activeAfter){
+    // A native full-source validator must also prove stable completion (for
+    // Session, committed file-anchor/tag and protected tx). No finalize, temp
+    // GC, floor write or fresh journal is allowed on this no-WAL replay path.
+    FMCRequire(allAfter);
+    c.validateStable(active);
+    return FMCPreparedCommitResult::ALREADY_COMMITTED;
+  }
+  if(allBefore)c.validateStable(active);
+  // A valid authenticated outer prepare can reconstruct its SAME missing inner
+  // WAL at a legal after-prefix/before-suffix with active-before. It never uses
+  // the unjournaled partial state as permission to mint a new transaction.
+  FMCAtomic(FMCJournalPath(c),outer,FMCJournalLimit,^(NSString *phase){
+    FMCCut(c,[@"journal:" stringByAppendingString:phase]);
+  });
+  FMCCut(c,@"prepared");
+  NSData *readback=FMCRead(FMCJournalPath(c),FMCJournalLimit);
+  FMCRequire([readback isEqual:outer]&&[FMCDecode(c,readback)isEqual:plan]);
+  FMCRecover(c);
+  return FMCPreparedCommitResult::COMMITTED;
+}
+
+#endif // __cplusplus
+
+// android/src/main/java/org/foundation/storage/FoundationFileTransactions.kt
+package org.foundation.storage
+
+/** Caller must validate controlled paths before invoking this internal syscall bridge. */
+object FoundationFileTransactions {
+  init { System.loadLibrary("foundation_storage") }
+  @JvmStatic
+  @Throws(java.io.IOException::class)
+  external fun moveNoReplace(source: String, destination: String)
+}
+
+// android/src/main/java/org/foundation/storage/FoundationCommitAndroidFiles.kt
+package org.foundation.storage
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.FileDescriptor
+import java.io.FileInputStream
+
+/** API21 Android adapter. The production commit policy does not link API26 java.nio.file. */
+object FoundationCommitAndroidFiles {
+ fun isSymbolicLink(file:File):Boolean=try{OsConstants.S_ISLNK(Os.lstat(file.path).st_mode)}catch(e:ErrnoException){if(e.errno==OsConstants.ENOENT)false else throw e}
+ fun replace(from:File,to:File){check(!isSymbolicLink(from)&&!isSymbolicLink(to));Os.rename(from.path,to.path)}
+ fun openRegularRead(file:File):FileInputStream {
+  val descriptor=Os.open(file.path,OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or OsConstants.O_NONBLOCK,0)
+  try {
+   check(OsConstants.S_ISREG(Os.fstat(descriptor).st_mode)){"Expected regular file"}
+   return OwnedInputStream(descriptor)
+  } catch(error:Throwable){Os.close(descriptor);throw error}
+ }
+ // Android's public FileInputStream(fd) is non-owning. Keep the Os.open
+ // ownership with the returned stream, including channel-close and repeat-close.
+ private class OwnedInputStream(private val descriptor:FileDescriptor):FileInputStream(descriptor) {
+  private var ownerClosed=false
+  @Synchronized override fun close(){
+   if(ownerClosed)return
+   ownerClosed=true
+   try{super.close()}finally{Os.close(descriptor)}
+  }
+ }
+}
+
+// ios/FoundationNativeStorage.h
+#pragma once
+#import <Foundation/Foundation.h>
+// Swift underlying module excludes manual Objective-C ABI declarations and C++
+// commit primitives. Native consumers import those explicit public headers.

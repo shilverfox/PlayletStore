@@ -17,7 +17,7 @@ import {
   integer,
   record,
   scope,
-} from "../foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
 
 // Explicit internal-host fault acceptance. ONLY the public pointer may be mutated.
 // Never restore the previous file after recovery: its version is now below secure floor.

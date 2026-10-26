@@ -28,7 +28,7 @@ import {
   createNativeBoot,
   type NativeBootBinding,
   type BootState,
-} from '../../../packages/foundation-boot/src/index.ts';
+} from "@foundation/boot";
 
 /** Actual ReleaseRuntime/Boot SDK, ECDSA manifest validation, HMAC sealed state
  * and real disk writes. Native Boot/realm and admission changes are explicit

@@ -7,7 +7,7 @@ import { createReleaseService } from './service.mjs';
 import {
   createArtifactManifest,
   canonicalJson,
-} from '../../packages/module-contracts/artifact-manifest.mjs';
+} from "@foundation/module-contracts";
 
 export async function paginationFixture(t, count = 0) {
   const directory = await fs.mkdtemp(

@@ -9,7 +9,7 @@ import {
 import path from "node:path";
 import { plainPath, projectRoot } from "./module-definitions.mjs";
 import { readHostModuleDeclarations } from "./host-module-declarations.mjs";
-import { validateHostAcceptance } from "../foundation-module-runtime/src/host-acceptance.ts";
+import { validateHostAcceptance } from "@foundation/module-runtime/host-acceptance";
 export const acceptanceEntry = "./index.module-acceptance.js";
 export function selectHostEntry({ entry, moduleId, acceptance }) {
   if (

@@ -1,0 +1,1 @@
+-keepclassmembers class org.foundation.permissions.FoundationPermissionsModule { @com.facebook.react.bridge.ReactMethod <methods>; }

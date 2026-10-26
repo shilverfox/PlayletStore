@@ -4,9 +4,9 @@ import {
   identifier,
   integer,
   scope,
-} from "../../foundation-config/src/schema.ts";
-import type { Declaration, Scope } from "../../foundation-config/src/schema.ts";
-import type { Snapshot as ConfigSnapshot } from "../../foundation-config/src/index.ts";
+} from "@foundation/config/schema";
+import type { Declaration, Scope } from "@foundation/config/schema";
+import type { Snapshot as ConfigSnapshot } from "@foundation/config";
 
 /** A trusted ConfigClient, never an unsigned remote policy adapter. */
 export type PolicySource = Readonly<{

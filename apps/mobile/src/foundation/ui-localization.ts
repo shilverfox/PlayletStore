@@ -1,7 +1,7 @@
 import type {
   UIDirection,
   UIMessages,
-} from '../../../../packages/foundation-ui/src/theme';
+} from '@foundation/ui/theme';
 import type { UIShowcase } from '../../../../packages/foundation-ui/src/UIShowcase';
 
 import { useTranslation } from 'react-i18next';

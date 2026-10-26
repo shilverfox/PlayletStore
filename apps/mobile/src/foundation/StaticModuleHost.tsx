@@ -1,7 +1,7 @@
 import type {
   EntryPermit,
   MountLease,
-} from '../../../../packages/foundation-module-policy/src/index.ts';
+} from '@foundation/module-policy';
 import type { HostModuleAdmission } from './host-module-admission';
 import type { HostServices } from './HostContext';
 import type { ComponentType } from 'react';

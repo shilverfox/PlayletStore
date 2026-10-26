@@ -1,0 +1,1 @@
+{"schemaVersion":1,"base":"release/base.bundle.js","modules":[{"moduleId":"module-a","entry":"module-a.bundle.js","dependsOn":[],"imagePath":"resources/sample.png","fontPath":"resources/font.ttf"},{"moduleId":"module-b","entry":"module-b.bundle.js","dependsOn":["module-a"],"imagePath":"resources/sample.png","fontPath":"resources/font.ttf"}]}

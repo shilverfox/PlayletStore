@@ -6,7 +6,7 @@ import type {
   ImageRequest,
   ImageToken,
 } from "./src/controlled.ts";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 const owner = { moduleId: "pictures", sessionId: "module-session" };
 const privateRequest: ImageRequest = {
   privacy: "private",

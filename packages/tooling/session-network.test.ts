@@ -5,7 +5,7 @@ import {
   createNetworkClient,
   createFetchTransport,
 } from "../foundation-network/src/index.ts";
-import { SessionManager } from "../foundation-session/src/index.ts";
+import { SessionManager } from "@foundation/session";
 import { createSessionAuthProvider } from "../../apps/mobile/src/foundation/sessionAuth.ts";
 test("real session adapter merges refresh across parallel HTTP requests", async (t) => {
   let refreshes = 0;

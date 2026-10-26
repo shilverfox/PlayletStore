@@ -1,12 +1,12 @@
 /* Explicit native session protocol encodes anonymous credentials/account as null. */
 /* eslint-disable unicorn/no-null */
-import type { NativeBootBinding } from '../../../../packages/foundation-boot/src/index.ts';
-import type { NativeNetworkBinding } from '../../../../packages/foundation-native-network/src/index.ts';
+import type { NativeBootBinding } from "@foundation/boot";
+import type { NativeNetworkBinding } from '@foundation/native-network';
 import type {
   NativeSessionV2,
   PublicSessionV2,
   SessionV2Request,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
 import type { HostSessionIdentity } from './host-session';
 import type {
   FencedNativeNetworkRequest,
@@ -17,11 +17,11 @@ import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Text } from 'react-native';
 import { z } from 'zod';
 
-import { createNativeBoot } from '../../../../packages/foundation-boot/src/index.ts';
+import { createNativeBoot } from "@foundation/boot";
 import {
   CLEANUP_DOMAINS,
   validatePublicSessionV2,
-} from '../../../../packages/foundation-session/src/fenced-v2.ts';
+} from '@foundation/session/fenced-v2';
 import { useHostServices } from './HostContext';
 
 const REPORT = 'staging/session-network-diagnostic-report.json';

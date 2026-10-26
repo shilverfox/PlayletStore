@@ -9,7 +9,7 @@ import { ModuleScope } from '../../../packages/foundation-core/src/index.ts';
 import { createDebugLink } from '../../../packages/foundation-debug/src/index.ts';
 import { NativeModuleStorage } from '../../../packages/foundation-module-runtime/src/native-storage.ts';
 import { NodeModuleStorage } from '../../../packages/foundation-module-runtime/src/node.ts';
-import type { SessionFence } from '../../../packages/foundation-session/src/fenced-v2.ts';
+import type { SessionFence } from '@foundation/session/fenced-v2';
 import {
   createDurableHostSessionDebugProvider,
   type NativeDebugIdentityBinding,

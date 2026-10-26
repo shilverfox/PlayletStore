@@ -1,5 +1,5 @@
-import type { Snapshot } from '../../../../packages/foundation-config/src/index.ts';
-import type { NativeConfigFiles } from '../../../../packages/foundation-config/src/native-storage.ts';
+import type { Snapshot } from '@foundation/config';
+import type { NativeConfigFiles } from '@foundation/config/native-storage';
 
 import { useEffect, useRef, useState } from 'react';
 import { NativeModules, Platform, Pressable, Text, View } from 'react-native';

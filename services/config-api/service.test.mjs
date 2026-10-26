@@ -11,7 +11,7 @@ import { request as httpRequest } from "node:http";
 import {
   canonical,
   declaration,
-} from "../../packages/foundation-config/src/schema.ts";
+} from "@foundation/config/schema";
 const NODE = process.execPath,
   BOOT = "b".repeat(48),
   decl = {

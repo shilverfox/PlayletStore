@@ -1,12 +1,12 @@
 import type {
   EntryPermit,
   MountLease,
-} from '../../../../packages/foundation-module-policy/src/index.ts';
-import type { HostCompatibility } from '../../../../packages/foundation-module-runtime/src/index.ts';
-import type { NativeModuleFileBinding } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import type { NativeDebugBinding } from '../../../../packages/foundation-native-debug/src/index.ts';
-import type { NativeDownloadBinding } from '../../../../packages/foundation-native-network/src/download.ts';
-import type { NativeSecurityBinding } from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/module-policy';
+import type { HostCompatibility } from "@foundation/module-runtime";
+import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NativeDebugBinding } from '@foundation/native-debug';
+import type { NativeDownloadBinding } from '@foundation/native-network';
+import type { NativeSecurityBinding } from '@foundation/security';
 import type { ComponentType } from 'react';
 
 import { ScriptManager } from '@callstack/repack/client';
@@ -24,17 +24,17 @@ import {
   canonicalJson,
   ModuleInstaller,
   moduleNamespace,
-} from '../../../../packages/foundation-module-runtime/src/index.ts';
-import { NativeModuleStorage } from '../../../../packages/foundation-module-runtime/src/native-storage.ts';
-import { createPortableManifestValidator } from '../../../../packages/foundation-module-runtime/src/portable-validator.ts';
-import { RepackLocalRuntime } from '../../../../packages/foundation-module-runtime/src/repack-local.ts';
-import { createNativeDownloader } from '../../../../packages/foundation-native-network/src/download.ts';
+} from "@foundation/module-runtime";
+import { NativeModuleStorage } from "@foundation/module-runtime/native-storage";
+import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
+import { RepackLocalRuntime } from "@foundation/module-runtime/repack-local";
+import { createNativeDownloader } from '@foundation/native-network';
 import {
   createNativeDigest,
   createNativeFileInspector,
   createNativeSignatureVerifier,
   createSecureStore,
-} from '../../../../packages/foundation-security/src/index.ts';
+} from '@foundation/security';
 import { useHostServices } from './HostContext';
 import fixture from './installationFixture.json';
 import PolicyRemoteFrame from './PolicyRemoteFrame';

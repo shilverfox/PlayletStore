@@ -1,0 +1,813 @@
+// android/src/main/java/org/foundation/security/FoundationSecurityModule.kt
+package org.foundation.security
+
+import org.foundation.storage.*
+import org.json.JSONObject
+import android.util.JsonReader
+import android.util.JsonToken
+import java.io.StringReader
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import com.facebook.react.bridge.*
+import com.facebook.react.module.annotations.ReactModule
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.UUID
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.Mac
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+@ReactModule(name = FoundationSecurityModule.NAME)
+class FoundationSecurityModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+  companion object { const val NAME = "FoundationSecurity"; private const val ALIAS = "foundation.aesgcm.v1"; private val INTEGRITY_LOCK = Any() }
+  private val queue = Executors.newSingleThreadExecutor()
+  private var releaseRealmClaimed = false
+  private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+  override fun getName() = NAME
+  @ReactMethod fun claimReleaseRealm(promise: Promise) = perform(promise, "E_REALM") {
+    require(!releaseRealmClaimed) { "Release realm already claimed" }
+    releaseRealmClaimed = true
+    UUID.randomUUID().toString()
+  }
+  private fun perform(promise: Promise, code: String, work: () -> Any?) {
+    try { queue.execute { try { promise.resolve(work()) } catch (_: Exception) { promise.reject(code, "Foundation security operation failed") } } }
+    catch (_: Exception) { promise.reject("E_DISPOSED", "Foundation security disposed") }
+  }
+  private fun segment(value: String) { require(value.length <= 128 && value.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*"))) { "Invalid namespace/key" } }
+  private fun secureFile(namespace: String, key: String): File {
+    segment(namespace); segment(key)
+    require(!namespace.lowercase().startsWith("foundation-session") && !namespace.lowercase().startsWith("session-v2")) { "Reserved session namespace" }
+    val root = File(reactApplicationContext.noBackupFilesDir, "foundation-secure").apply { mkdirs() }
+    require(root.isDirectory && !FoundationCommitAndroidFiles.isSymbolicLink(root)) { "Invalid secure root" }
+    val name = MessageDigest.getInstance("SHA-256").digest((namespace + "\u0000" + key).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    return File(root, "$name.enc").also { require(!FoundationCommitAndroidFiles.isSymbolicLink(it)) { "Invalid secure file" } }
+  }
+  private fun aad(namespace: String, key: String) = (reactApplicationContext.packageName + "\u0000" + namespace + "\u0000" + key).toByteArray(Charsets.UTF_8)
+  private fun aesKey(create: Boolean): SecretKey {
+    val existing = store.getKey(ALIAS, null)
+    if (existing is SecretKey) return existing
+    require(create) { "Secure key unavailable" }
+    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    generator.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).setRandomizedEncryptionRequired(true).build())
+    return generator.generateKey()
+  }
+  @ReactMethod fun read(namespace: String, key: String, promise: Promise) = perform(promise, "E_STORAGE") {
+    val file = secureFile(namespace, key)
+    if (!file.exists()) return@perform null
+    require(file.isFile && file.length() in 32L..65568L) { "Invalid encrypted record" }
+    val data = file.readBytes(); require(data.copyOfRange(0, 4).contentEquals(byteArrayOf(70,83,86,49))) { "Invalid encrypted format" }
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.DECRYPT_MODE, aesKey(false), GCMParameterSpec(128, data.copyOfRange(4, 16))); cipher.updateAAD(aad(namespace,key))
+    val clear = cipher.doFinal(data, 16, data.size - 16)
+    Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(clear)).toString()
+  }
+  @ReactMethod fun write(namespace: String, key: String, value: String, promise: Promise) = perform(promise, "E_STORAGE") {
+    val file = secureFile(namespace,key); val clear = value.toByteArray(Charsets.UTF_8); require(clear.size <= 65536) { "Secure value too large" }
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, aesKey(true)); cipher.updateAAD(aad(namespace,key)); require(cipher.iv.size == 12) { "Unexpected IV" }
+    val encrypted = byteArrayOf(70,83,86,49) + cipher.iv + cipher.doFinal(clear)
+    val temp = File(file.parentFile, UUID.randomUUID().toString() + ".tmp")
+    try { require(temp.createNewFile()); FileOutputStream(temp).use { it.write(encrypted); it.flush(); it.fd.sync() }; secureFile(namespace,key); FoundationCommitAndroidFiles.replace(temp, file) }
+    finally { temp.delete() }; null
+  }
+  @ReactMethod fun delete(namespace: String, key: String, promise: Promise) = perform(promise, "E_STORAGE") { val file = secureFile(namespace,key); require(!file.exists() || file.delete()) { "Delete failed" }; null }
+  @ReactMethod fun verify(input: ReadableMap, promise: Promise) = perform(promise, "E_SECURITY") {
+    require(input.getString("algorithm") == "ecdsa-p256-sha256") { "Unsupported algorithm" }
+    val payload = input.getString("payload") ?: throw IllegalArgumentException(); require(payload.toByteArray(Charsets.UTF_8).size <= 1048576)
+    val publicValue = input.getString("publicKey") ?: throw IllegalArgumentException(); require(publicValue.length <= 256)
+    val signatureValue = input.getString("signature") ?: throw IllegalArgumentException(); require(signatureValue.length <= 128)
+    val publicBytes = Base64.decode(publicValue,Base64.NO_WRAP)
+    val prefix = byteArrayOf(0x30,0x59,0x30,0x13,0x06,0x07,0x2a,0x86.toByte(),0x48,0xce.toByte(),0x3d,0x02,0x01,0x06,0x08,0x2a,0x86.toByte(),0x48,0xce.toByte(),0x3d,0x03,0x01,0x07,0x03,0x42,0x00)
+    require(publicBytes.size == 91 && publicBytes.copyOfRange(0,26).contentEquals(prefix) && publicBytes[26] == 4.toByte()) { "Only P256 SPKI supported" }
+    val signature = Base64.decode(signatureValue,Base64.NO_WRAP); require(signature.size in 8..80) { "Invalid DER signature" }
+    val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicBytes))
+    val verifier = Signature.getInstance("SHA256withECDSA"); verifier.initVerify(key); verifier.update(payload.toByteArray(Charsets.UTF_8))
+    try { verifier.verify(signature) } catch (_: java.security.SignatureException) { false }
+  }
+  @ReactMethod fun sha256(payload: String, promise: Promise) = perform(promise, "E_SECURITY") {
+    val bytes = payload.toByteArray(Charsets.UTF_8); require(bytes.size <= 1048576)
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+  }
+  private fun integrityKey(scope: String, create: Boolean): SecretKey? = synchronized(INTEGRITY_LOCK) {
+    require(scope.matches(Regex("[a-f0-9]{64}")))
+    val alias = "foundation.integrity.hmac.v1.$scope"
+    val existing = store.getKey(alias, null)
+    if (existing != null) { require(existing is SecretKey && existing.algorithm == KeyProperties.KEY_ALGORITHM_HMAC_SHA256); return@synchronized existing }
+    require(!store.containsAlias(alias)) { "Integrity key unavailable" }
+    if (!create) return@synchronized null
+    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, "AndroidKeyStore")
+    generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY).setKeySize(256).setDigests(KeyProperties.DIGEST_SHA256).build())
+    generator.generateKey()
+  }
+  private fun integrityPayload(scope: String, payload: String): ByteArray {
+    require(scope.matches(Regex("[a-f0-9]{64}")))
+    require(payload.toByteArray(Charsets.UTF_8).size <= 1048576)
+    return ("foundation-release-state-v1\u0000" + reactApplicationContext.packageName + "\u0000" + scope + "\u0000" + payload).toByteArray(Charsets.UTF_8)
+  }
+  @ReactMethod fun seal(scope: String, payload: String, promise: Promise) = perform(promise, "E_SEAL") {
+    val bytes = integrityPayload(scope, payload)
+    val mac = Mac.getInstance("HmacSHA256"); mac.init(integrityKey(scope, true) ?: throw IllegalStateException())
+    Base64.encodeToString(mac.doFinal(bytes), Base64.NO_WRAP)
+  }
+  @ReactMethod fun verifySeal(scope: String, payload: String, tag: String, promise: Promise) = perform(promise, "E_SEAL") {
+    val bytes = integrityPayload(scope, payload)
+    if (!tag.matches(Regex("[A-Za-z0-9+/]{43}="))) return@perform false
+    val decoded = Base64.decode(tag, Base64.NO_WRAP)
+    if (decoded.size != 32 || Base64.encodeToString(decoded, Base64.NO_WRAP) != tag) return@perform false
+    val key = integrityKey(scope, false) ?: return@perform false
+    val mac = Mac.getInstance("HmacSHA256"); mac.init(key)
+    MessageDigest.isEqual(mac.doFinal(bytes), decoded)
+  }
+  @ReactMethod fun inspectFile(handle: String, promise: Promise) = perform(promise, "E_FILE") {
+    require(handle.length <= 1024 && handle.split('/').all { it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]*")) && it != "." && it != ".." })
+    val root = File(reactApplicationContext.filesDir,"foundation"); require(!FoundationCommitAndroidFiles.isSymbolicLink(root))
+    var file = root; handle.split('/').forEach { file = File(file,it); require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) }
+    require(file.canonicalPath.startsWith(root.canonicalPath + File.separator) && file.isFile && file.length() <= 512L*1024*1024)
+    val digest = MessageDigest.getInstance("SHA-256"); var count = 0L
+    file.inputStream().use { stream -> val bytes = ByteArray(65536); while (true) { val read = stream.read(bytes); if (read < 0) break; count += read; require(count <= 512L*1024*1024); digest.update(bytes,0,read) } }
+    Arguments.createMap().apply { putDouble("size",count.toDouble()); putString("sha256",digest.digest().joinToString("") { "%02x".format(it) }) }
+  }
+
+  // ASCII wire transport avoids RN's NUL-terminated native string conversion.
+  // Existing methods retain their original crypto, persistence and queue policy.
+  private fun wireString(value: String): Boolean {
+    var index = 0
+    while (index < value.length) {
+      val unit = value[index++]
+      if (unit.isHighSurrogate()) {
+        if (index == value.length || !value[index++].isLowSurrogate()) return false
+      } else if (unit.isLowSurrogate()) return false
+    }
+    return true
+  }
+  private fun wireResponse(value: Any?): String {
+    val plain = when (value) { is WritableMap -> JSONObject(value.toHashMap()); else -> value }
+    val json = JSONObject().put("protocolVersion", 1).put("value", plain ?: JSONObject.NULL).toString()
+    return buildString(json.length) {
+      for (unit in json) {
+        if (unit.code !in 32..126) append("\\u").append(unit.code.toString(16).padStart(4, '0')) else append(unit)
+      }
+    }
+  }
+  @ReactMethod fun executeEncoded(input: String, promise: Promise) {
+    val operation: String
+    val values: Map<String, String>
+    try {
+      require(input.length <= 6 * 1048576 + 4096 && input.all { it.code in 32..126 })
+      var parsedOperation: String? = null
+      var versionValid = false
+      val parsedValues = mutableMapOf<String, String>()
+      JsonReader(StringReader(input)).use { reader ->
+        reader.isLenient = false
+        val frameKeys = mutableSetOf<String>()
+        reader.beginObject()
+        while (reader.hasNext()) {
+          val name = reader.nextName(); require(frameKeys.add(name))
+          when (name) {
+            "protocolVersion" -> { require(reader.peek() == JsonToken.NUMBER); versionValid = reader.nextString().toDoubleOrNull() == 1.0 }
+            "operation" -> { require(reader.peek() == JsonToken.STRING); parsedOperation = reader.nextString() }
+            "arguments" -> {
+              reader.beginObject()
+              while (reader.hasNext()) {
+                val field = reader.nextName(); require(!parsedValues.containsKey(field) && parsedValues.size < 4 && reader.peek() == JsonToken.STRING)
+                val value = reader.nextString(); require(wireString(value)); parsedValues[field] = value
+              }
+              reader.endObject()
+            }
+            else -> throw IllegalArgumentException()
+          }
+        }
+        reader.endObject()
+        require(frameKeys == setOf("protocolVersion", "operation", "arguments") && versionValid && reader.peek() == JsonToken.END_DOCUMENT)
+      }
+      operation = parsedOperation ?: throw IllegalArgumentException()
+      val fields = when (operation) {
+        "read", "delete" -> setOf("namespace", "key")
+        "write" -> setOf("namespace", "key", "value")
+        "verify" -> setOf("algorithm", "payload", "signature", "publicKey")
+        "sha256" -> setOf("payload")
+        "inspectFile" -> setOf("handle")
+        "seal" -> setOf("scope", "payload")
+        "verifySeal" -> setOf("scope", "payload", "tag")
+        else -> throw IllegalArgumentException()
+      }
+      require(parsedValues.keys == fields)
+      values = parsedValues
+    } catch (_: Exception) {
+      promise.reject("E_INVALID_REQUEST", "Invalid encoded security request"); return
+    }
+    val response = object : Promise by promise {
+      override fun resolve(value: Any?) {
+        val encoded = try { wireResponse(value) } catch (_: Exception) {
+          promise.reject("E_INVALID_REQUEST", "Invalid encoded security response"); return
+        }
+        promise.resolve(encoded)
+      }
+    }
+    fun arg(name: String) = checkNotNull(values[name])
+    when (operation) {
+      "read" -> read(arg("namespace"), arg("key"), response)
+      "write" -> write(arg("namespace"), arg("key"), arg("value"), response)
+      "delete" -> delete(arg("namespace"), arg("key"), response)
+      "sha256" -> sha256(arg("payload"), response)
+      "inspectFile" -> inspectFile(arg("handle"), response)
+      "seal" -> seal(arg("scope"), arg("payload"), response)
+      "verifySeal" -> verifySeal(arg("scope"), arg("payload"), arg("tag"), response)
+      "verify" -> verify(JavaOnlyMap.of("algorithm", arg("algorithm"), "payload", arg("payload"), "signature", arg("signature"), "publicKey", arg("publicKey")), response)
+    }
+  }
+  override fun invalidate() { queue.shutdown(); super.invalidate() }
+}
+
+// android/src/main/java/org/foundation/security/FoundationSecurityPackage.kt
+package org.foundation.security
+import com.facebook.react.BaseReactPackage
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.module.model.ReactModuleInfo
+import com.facebook.react.module.model.ReactModuleInfoProvider
+class FoundationSecurityPackage : BaseReactPackage() {
+  override fun getModule(name: String, context: ReactApplicationContext): NativeModule? = if (name == FoundationSecurityModule.NAME) FoundationSecurityModule(context) else null
+  override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = ReactModuleInfoProvider { mapOf(FoundationSecurityModule.NAME to ReactModuleInfo(FoundationSecurityModule.NAME,FoundationSecurityModule::class.java.name,false,false,false,false)) }
+}
+
+// ios/FoundationSecurity.h
+#import <Foundation/Foundation.h>
+#import <React/RCTBridgeModule.h>
+@interface FoundationSecurity : NSObject <RCTBridgeModule>
+@end
+
+// ios/FoundationSecurity.mm
+#import "FoundationSecurity.h"
+#import <Security/Security.h>
+#import <CommonCrypto/CommonDigest.h>
+#import <CommonCrypto/CommonHMAC.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+
+@implementation FoundationSecurity {
+  dispatch_queue_t _queue;
+  BOOL _releaseRealmClaimed;
+}
+RCT_EXPORT_METHOD(claimReleaseRealm:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  @synchronized(self) {
+    if (_releaseRealmClaimed) { reject(@"E_REALM",@"Release realm already claimed",nil); return; }
+    _releaseRealmClaimed=YES;
+    resolve(NSUUID.UUID.UUIDString);
+  }
+}
+RCT_EXPORT_MODULE(FoundationSecurity)
++ (BOOL)requiresMainQueueSetup { return NO; }
+- (instancetype)init { if ((self=[super init])) _queue=dispatch_queue_create("foundation.security",DISPATCH_QUEUE_SERIAL); return self; }
+- (dispatch_queue_t)methodQueue { return _queue; }
+- (BOOL)segment:(id)value {
+  if (![value isKindOfClass:NSString.class] || [value length] > 128) return NO;
+  NSRegularExpression *rule=[NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9][A-Za-z0-9._-]*$" options:0 error:nil];
+  return [rule numberOfMatchesInString:value options:0 range:NSMakeRange(0,[value length])] == 1;
+}
+- (NSMutableDictionary *)query:(NSString *)namespaceValue key:(NSString *)key {
+  if (![self segment:namespaceValue] || ![self segment:key] || [namespaceValue hasPrefix:@"session-v2"] || [namespaceValue hasPrefix:@"foundation-session-v2"]) return nil;
+  NSString *service=[NSString stringWithFormat:@"foundation.secure.%@.%@",NSBundle.mainBundle.bundleIdentifier ?: @"app",namespaceValue];
+  return [@{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,(__bridge id)kSecAttrService:service,(__bridge id)kSecAttrAccount:key} mutableCopy];
+}
+RCT_EXPORT_METHOD(read:(NSString *)namespaceValue key:(NSString *)key resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSMutableDictionary *query=[self query:namespaceValue key:key]; if (!query) { reject(@"E_INVALID_REQUEST",@"Invalid secure namespaceValue",nil); return; }
+  query[(__bridge id)kSecReturnData]=@YES; query[(__bridge id)kSecMatchLimit]=(__bridge id)kSecMatchLimitOne;
+  CFTypeRef result=NULL; OSStatus status=SecItemCopyMatching((__bridge CFDictionaryRef)query,&result);
+  if (status==errSecItemNotFound) { resolve(NSNull.null); return; }
+  if (status!=errSecSuccess) { if (result) CFRelease(result); reject(@"E_STORAGE",[NSString stringWithFormat:@"Keychain read failed (%d)",(int)status],[NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil]); return; }
+  NSData *data=CFBridgingRelease(result); NSString *value=[self credentialText:data];
+  if (!value || data.length>65536) { reject(@"E_STORAGE",@"Invalid secure record",nil); return; }
+  resolve(value);
+}
+RCT_EXPORT_METHOD(write:(NSString *)namespaceValue key:(NSString *)key value:(NSString *)value resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSMutableDictionary *query=[self query:namespaceValue key:key]; NSData *data=[value isKindOfClass:NSString.class] ? [value dataUsingEncoding:NSUTF8StringEncoding] : nil;
+  if (!query || !data || data.length>65536) { reject(@"E_INVALID_REQUEST",@"Invalid secure value",nil); return; }
+  NSDictionary *attributes=@{(__bridge id)kSecValueData:data,(__bridge id)kSecAttrAccessible:(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly};
+  OSStatus status=SecItemUpdate((__bridge CFDictionaryRef)query,(__bridge CFDictionaryRef)attributes);
+  if (status==errSecItemNotFound) { [query addEntriesFromDictionary:attributes]; status=SecItemAdd((__bridge CFDictionaryRef)query,NULL); }
+  if (status!=errSecSuccess) { reject(@"E_STORAGE",[NSString stringWithFormat:@"Keychain write failed (%d)",(int)status],[NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil]); return; } resolve(nil);
+}
+RCT_EXPORT_METHOD(delete:(NSString *)namespaceValue key:(NSString *)key resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSMutableDictionary *query=[self query:namespaceValue key:key]; if (!query) { reject(@"E_INVALID_REQUEST",@"Invalid secure namespaceValue",nil); return; }
+  OSStatus status=SecItemDelete((__bridge CFDictionaryRef)query);
+  if (status!=errSecSuccess && status!=errSecItemNotFound) { reject(@"E_STORAGE",[NSString stringWithFormat:@"Keychain delete failed (%d)",(int)status],[NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil]); return; } resolve(nil);
+}
+RCT_EXPORT_METHOD(verify:(NSDictionary *)input resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  id payloadValue=input[@"payload"], signatureValue=input[@"signature"], publicValue=input[@"publicKey"];
+  if (![input[@"algorithm"] isEqual:@"ecdsa-p256-sha256"] || ![payloadValue isKindOfClass:NSString.class] || ![signatureValue isKindOfClass:NSString.class] || ![publicValue isKindOfClass:NSString.class] || [signatureValue length]>128 || [publicValue length]>256) { reject(@"E_INVALID_REQUEST",@"Invalid signature input",nil); return; }
+  NSData *payload=[payloadValue dataUsingEncoding:NSUTF8StringEncoding], *signature=[[NSData alloc]initWithBase64EncodedString:signatureValue options:0], *publicKey=[[NSData alloc]initWithBase64EncodedString:publicValue options:0];
+  const uint8_t prefix[]={0x30,0x59,0x30,0x13,0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01,0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07,0x03,0x42,0x00};
+  if (!payload || payload.length>1048576 || !signature || signature.length<8 || signature.length>80 || publicKey.length!=91 || memcmp(publicKey.bytes,prefix,sizeof(prefix))!=0 || ((const uint8_t *)publicKey.bytes)[26]!=4) { reject(@"E_SECURITY",@"Invalid P256 signature/key",nil); return; }
+  NSData *point=[publicKey subdataWithRange:NSMakeRange(26,65)];
+  NSDictionary *attributes=@{(__bridge id)kSecAttrKeyType:(__bridge id)kSecAttrKeyTypeECSECPrimeRandom,(__bridge id)kSecAttrKeyClass:(__bridge id)kSecAttrKeyClassPublic,(__bridge id)kSecAttrKeySizeInBits:@256};
+  CFErrorRef error=NULL; SecKeyRef key=SecKeyCreateWithData((__bridge CFDataRef)point,(__bridge CFDictionaryRef)attributes,&error);
+  if (!key) { if(error)CFRelease(error); reject(@"E_SECURITY",@"Invalid public key",nil); return; }
+  BOOL valid=SecKeyVerifySignature(key,kSecKeyAlgorithmECDSASignatureMessageX962SHA256,(__bridge CFDataRef)payload,(__bridge CFDataRef)signature,&error);
+  CFRelease(key); if(error)CFRelease(error); resolve(@(valid));
+}
+- (NSString *)controlled:(NSString *)handle {
+  if (![handle isKindOfClass:NSString.class] || handle.length==0 || handle.length>1024) return nil;
+  NSString *base=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES)firstObject]; NSString *root=[base stringByAppendingPathComponent:@"foundation"];
+  NSFileManager *fm=NSFileManager.defaultManager; if ([[fm attributesOfItemAtPath:root error:nil][NSFileType]isEqual:NSFileTypeSymbolicLink])return nil;
+  NSRegularExpression *rule=[NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9_][A-Za-z0-9._-]*$" options:0 error:nil]; NSString *current=root;
+  for(NSString *part in [handle componentsSeparatedByString:@"/"]) { if([rule numberOfMatchesInString:part options:0 range:NSMakeRange(0,part.length)]!=1 || [part isEqual:@"."] || [part isEqual:@".."])return nil; current=[current stringByAppendingPathComponent:part]; if([[fm attributesOfItemAtPath:current error:nil][NSFileType]isEqual:NSFileTypeSymbolicLink])return nil; } return current;
+}
+RCT_EXPORT_METHOD(sha256:(NSString *)payload resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSData *data=[payload isKindOfClass:NSString.class] ? [payload dataUsingEncoding:NSUTF8StringEncoding] : nil;
+  if(!data || data.length>1048576) {reject(@"E_INVALID_REQUEST",@"Invalid digest payload",nil);return;}
+  unsigned char bytes[CC_SHA256_DIGEST_LENGTH]; CC_SHA256(data.bytes,(CC_LONG)data.length,bytes);
+  NSMutableString *hash=[NSMutableString new];for(NSUInteger i=0;i<CC_SHA256_DIGEST_LENGTH;i++)[hash appendFormat:@"%02x",bytes[i]];
+  resolve(hash);
+}
+- (NSData *)integrityPayload:(NSString *)scope payload:(NSString *)payload {
+  if (![scope isKindOfClass:NSString.class] || scope.length!=64 || ![payload isKindOfClass:NSString.class]) return nil;
+  NSRegularExpression *rule=[NSRegularExpression regularExpressionWithPattern:@"^[a-f0-9]{64}$" options:0 error:nil];
+  if ([rule numberOfMatchesInString:scope options:0 range:NSMakeRange(0,scope.length)]!=1) return nil;
+  NSData *body=[payload dataUsingEncoding:NSUTF8StringEncoding]; if(!body || body.length>1048576)return nil;
+  NSMutableData *data=[NSMutableData data]; uint8_t separator=0;
+  for(NSString *part in @[@"foundation-release-state-v1",NSBundle.mainBundle.bundleIdentifier ?: @"app",scope]) { [data appendData:[part dataUsingEncoding:NSUTF8StringEncoding]];[data appendBytes:&separator length:1]; }
+  [data appendData:body];return data;
+}
+- (NSData *)integrityKey:(NSString *)scope create:(BOOL)create status:(OSStatus *)status {
+  NSString *service=[NSString stringWithFormat:@"foundation.integrity.%@.v1",NSBundle.mainBundle.bundleIdentifier ?: @"app"];
+  NSMutableDictionary *query=[@{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,(__bridge id)kSecAttrService:service,(__bridge id)kSecAttrAccount:scope,(__bridge id)kSecAttrSynchronizable:@NO} mutableCopy];
+  NSMutableDictionary *read=[query mutableCopy];read[(__bridge id)kSecReturnData]=@YES;read[(__bridge id)kSecMatchLimit]=(__bridge id)kSecMatchLimitOne;
+  CFTypeRef found=NULL;*status=SecItemCopyMatching((__bridge CFDictionaryRef)read,&found);
+  if(*status==errSecSuccess) { NSData *key=CFBridgingRelease(found);if(key.length!=32){*status=errSecDecode;return nil;}return key; }
+  if(found)CFRelease(found);if(*status!=errSecItemNotFound || !create)return nil;
+  NSMutableData *key=[NSMutableData dataWithLength:32];*status=SecRandomCopyBytes(kSecRandomDefault,key.length,key.mutableBytes);if(*status!=errSecSuccess)return nil;
+  query[(__bridge id)kSecValueData]=key;query[(__bridge id)kSecAttrAccessible]=(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly;
+  *status=SecItemAdd((__bridge CFDictionaryRef)query,NULL);
+  if(*status==errSecDuplicateItem)return [self integrityKey:scope create:NO status:status];
+  return *status==errSecSuccess ? key : nil;
+}
+RCT_EXPORT_METHOD(seal:(NSString *)scope payload:(NSString *)payload resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSData *data=[self integrityPayload:scope payload:payload];if(!data){reject(@"E_INVALID_REQUEST",@"Invalid state seal input",nil);return;}
+  OSStatus status;NSData *key=[self integrityKey:scope create:YES status:&status];if(!key){reject(@"E_SEAL",@"State integrity key unavailable",nil);return;}
+  uint8_t tag[CC_SHA256_DIGEST_LENGTH];CCHmac(kCCHmacAlgSHA256,key.bytes,key.length,data.bytes,data.length,tag);
+  resolve([[NSData dataWithBytes:tag length:sizeof(tag)]base64EncodedStringWithOptions:0]);
+}
+RCT_EXPORT_METHOD(verifySeal:(NSString *)scope payload:(NSString *)payload tag:(NSString *)tag resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSData *data=[self integrityPayload:scope payload:payload];if(!data){reject(@"E_INVALID_REQUEST",@"Invalid state seal input",nil);return;}
+  NSData *received=[tag isKindOfClass:NSString.class] && tag.length==44 ? [[NSData alloc]initWithBase64EncodedString:tag options:0] : nil;
+  if(received.length!=32 || ![[received base64EncodedStringWithOptions:0]isEqual:tag]){resolve(@NO);return;}
+  OSStatus status;NSData *key=[self integrityKey:scope create:NO status:&status];if(!key){if(status==errSecItemNotFound){resolve(@NO);return;}reject(@"E_SEAL",@"State integrity key unavailable",nil);return;}
+  uint8_t expected[CC_SHA256_DIGEST_LENGTH];CCHmac(kCCHmacAlgSHA256,key.bytes,key.length,data.bytes,data.length,expected);
+  const uint8_t *actual=(const uint8_t *)received.bytes;uint8_t different=0;for(NSUInteger i=0;i<sizeof(expected);i++)different|=expected[i]^actual[i];resolve(@(different==0));
+}
+RCT_EXPORT_METHOD(inspectFile:(NSString *)handle resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSString *file=[self controlled:handle]; NSDictionary *attributes=file ? [NSFileManager.defaultManager attributesOfItemAtPath:file error:nil] : nil;
+  if (!file || ![attributes[NSFileType]isEqual:NSFileTypeRegular] || [attributes[NSFileSize]unsignedLongLongValue]>512ULL*1024*1024) { reject(@"E_FILE",@"Invalid file handle",nil); return; }
+  int fd=open(file.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW); if(fd<0) { reject(@"E_FILE",@"File open failed",nil); return; }
+  CC_SHA256_CTX context; CC_SHA256_Init(&context); uint8_t buffer[65536]; uint64_t size=0; BOOL failed=NO;
+  while(YES) { ssize_t count=read(fd,buffer,sizeof(buffer)); if(count<0 && errno==EINTR)continue; if(count<0) {failed=YES;break;} if(count==0)break; size+=(uint64_t)count; if(size>512ULL*1024*1024) {failed=YES;break;} CC_SHA256_Update(&context,buffer,(CC_LONG)count); }
+  close(fd); if(failed) {reject(@"E_FILE",@"File inspect failed",nil);return;}
+  unsigned char bytes[CC_SHA256_DIGEST_LENGTH]; CC_SHA256_Final(bytes,&context); NSMutableString *hash=[NSMutableString new]; for(NSUInteger i=0;i<CC_SHA256_DIGEST_LENGTH;i++) [hash appendFormat:@"%02x",bytes[i]];
+  resolve(@{@"size":@(size),@"sha256":hash});
+}
+// ASCII wire transport bypasses RN's NUL-terminated native string conversion.
+// Calls stay on the existing methodQueue and reuse the original operation bodies.
+// Foundation treats a leading BOM as encoding metadata even in a JSON string.
+// A temporary ASCII prefix keeps every original code unit as data. The prefix
+// never reaches persisted bytes, native operation arguments or the public wire.
+- (NSString *)credentialText:(NSData *)data {
+  NSMutableData *prefixed=[NSMutableData dataWithBytes:"x" length:1];
+  [prefixed appendData:data];
+  NSString *text=[[NSString alloc]initWithData:prefixed encoding:NSUTF8StringEncoding];
+  return text ? [text substringFromIndex:1] : nil;
+}
+- (NSDictionary *)wireDictionary:(NSDictionary *)object {
+  NSMutableDictionary *result=[NSMutableDictionary new];
+  for(NSString *key in object) {
+    if(![key isKindOfClass:NSString.class] || ![key hasPrefix:@"x"])return nil;
+    id value=object[key];
+    if([value isKindOfClass:NSString.class]) {
+      if(![value hasPrefix:@"x"])return nil;
+      value=[value substringFromIndex:1];
+    }
+    result[[key substringFromIndex:1]]=value;
+  }
+  return result;
+}
+- (id)wireJSON:(NSString *)input {
+  NSMutableString *prefixed=[NSMutableString new];
+  BOOL quoted=NO,escaped=NO;
+  for(NSUInteger i=0;i<input.length;i++) {
+    unichar unit=[input characterAtIndex:i];
+    if(!quoted && unit=='"') { [prefixed appendString:@"\"x"];quoted=YES;escaped=NO;continue; }
+    [prefixed appendFormat:@"%C",unit];
+    if(quoted) {
+      if(escaped)escaped=NO;
+      else if(unit=='\\')escaped=YES;
+      else if(unit=='"')quoted=NO;
+    }
+  }
+  // Foundation still owns all JSON grammar, type and escape validation.
+  id parsed=[NSJSONSerialization JSONObjectWithData:[prefixed dataUsingEncoding:NSUTF8StringEncoding] options:NSJSONReadingFragmentsAllowed error:nil];
+  if([parsed isKindOfClass:NSString.class])return [parsed hasPrefix:@"x"] ? [parsed substringFromIndex:1] : nil;
+  if(![parsed isKindOfClass:NSDictionary.class])return parsed;
+  NSMutableDictionary *frame=[[self wireDictionary:parsed]mutableCopy];
+  if([frame[@"arguments"]isKindOfClass:NSDictionary.class]) {
+    NSDictionary *arguments=[self wireDictionary:frame[@"arguments"]];
+    if(!arguments)return nil;
+    frame[@"arguments"]=arguments;
+  }
+  return frame;
+}
+- (BOOL)wireString:(NSString *)value {
+  for (NSUInteger index=0;index<value.length;index++) {
+    unichar unit=[value characterAtIndex:index];
+    if (CFStringIsSurrogateHighCharacter(unit)) {
+      if (++index>=value.length || !CFStringIsSurrogateLowCharacter([value characterAtIndex:index])) return NO;
+    } else if (CFStringIsSurrogateLowCharacter(unit)) return NO;
+  }
+  return YES;
+}
+// Called after the Foundation parser and flat frame/schema validation.
+// Track decoded key names, including escaped spellings, without parsing values twice.
+- (BOOL)wireUniqueKeys:(NSString *)input {
+  NSMutableArray<NSMutableSet *> *objects=[NSMutableArray new];
+  NSMutableArray<NSNumber *> *expects=[NSMutableArray new];
+  for(NSUInteger i=0;i<input.length;i++) {
+    unichar unit=[input characterAtIndex:i];
+    if(unit=='{'){[objects addObject:[NSMutableSet new]];[expects addObject:@YES];}
+    else if(unit=='}'){if(objects.count==0)return NO;[objects removeLastObject];[expects removeLastObject];}
+    else if(unit==',' && objects.count)expects[expects.count-1]=@YES;
+    else if(unit==':' && objects.count)expects[expects.count-1]=@NO;
+    else if(unit=='"') {
+      NSUInteger start=i;BOOL ended=NO;
+      while(++i<input.length){unichar next=[input characterAtIndex:i];if(next=='\\'){i++;continue;}if(next=='"'){ended=YES;break;}}
+      if(!ended)return NO;
+      if(objects.count && expects.lastObject.boolValue) {
+        NSString *fragment=[input substringWithRange:NSMakeRange(start,i-start+1)];
+        id key=[self wireJSON:fragment];
+        if(![key isKindOfClass:NSString.class] || [objects.lastObject containsObject:key])return NO;
+        [objects.lastObject addObject:key];
+      }
+    }
+  }
+  return objects.count==0;
+}
+- (NSString *)wireResponse:(id)value {
+  NSData *data=[NSJSONSerialization dataWithJSONObject:@{@"protocolVersion":@1,@"value":value?:NSNull.null} options:0 error:nil];
+  if(!data)return nil;
+  NSString *json=[[NSString alloc]initWithData:data encoding:NSUTF8StringEncoding];
+  NSMutableString *ascii=[NSMutableString new];
+  for(NSUInteger i=0;i<json.length;i++){unichar unit=[json characterAtIndex:i];if(unit<32 || unit>126)[ascii appendFormat:@"\\u%04x",unit];else[ascii appendFormat:@"%C",unit];}
+  return ascii;
+}
+RCT_EXPORT_METHOD(executeEncoded:(NSString *)input resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  void(^invalid)(void)=^{reject(@"E_INVALID_REQUEST",@"Invalid encoded security request",nil);};
+  if(![input isKindOfClass:NSString.class] || input.length>6*1048576+4096){invalid();return;}
+  for(NSUInteger i=0;i<input.length;i++)if([input characterAtIndex:i]<32 || [input characterAtIndex:i]>126){invalid();return;}
+  id frame=[self wireJSON:input];
+  if(![frame isKindOfClass:NSDictionary.class] || ![[NSSet setWithArray:[frame allKeys]]isEqual:[NSSet setWithArray:@[@"protocolVersion",@"operation",@"arguments"]]]){invalid();return;}
+  id version=frame[@"protocolVersion"],operation=frame[@"operation"],args=frame[@"arguments"];
+  if(![version isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)version)==CFBooleanGetTypeID() || [version doubleValue]!=1.0 || ![operation isKindOfClass:NSString.class] || ![args isKindOfClass:NSDictionary.class]){invalid();return;}
+  NSDictionary *schemas=@{@"read":@[@"namespace",@"key"],@"delete":@[@"namespace",@"key"],@"write":@[@"namespace",@"key",@"value"],@"verify":@[@"algorithm",@"payload",@"signature",@"publicKey"],@"sha256":@[@"payload"],@"inspectFile":@[@"handle"],@"seal":@[@"scope",@"payload"],@"verifySeal":@[@"scope",@"payload",@"tag"]};
+  NSArray *fields=schemas[operation];
+  if(!fields || ![[NSSet setWithArray:[args allKeys]]isEqual:[NSSet setWithArray:fields]]){invalid();return;}
+  for(NSString *field in fields)if(![args[field]isKindOfClass:NSString.class] || ![self wireString:args[field]]){invalid();return;}
+  if(![self wireUniqueKeys:input]){invalid();return;}
+  RCTPromiseResolveBlock response=^(id value){NSString *encoded=[self wireResponse:value];if(!encoded){reject(@"E_INVALID_REQUEST",@"Invalid encoded security response",nil);return;}resolve(encoded);};
+  if([operation isEqual:@"read"])[self read:args[@"namespace"] key:args[@"key"] resolver:response rejecter:reject];
+  else if([operation isEqual:@"write"])[self write:args[@"namespace"] key:args[@"key"] value:args[@"value"] resolver:response rejecter:reject];
+  else if([operation isEqual:@"delete"])[self delete:args[@"namespace"] key:args[@"key"] resolver:response rejecter:reject];
+  else if([operation isEqual:@"sha256"])[self sha256:args[@"payload"] resolver:response rejecter:reject];
+  else if([operation isEqual:@"inspectFile"])[self inspectFile:args[@"handle"] resolver:response rejecter:reject];
+  else if([operation isEqual:@"seal"])[self seal:args[@"scope"] payload:args[@"payload"] resolver:response rejecter:reject];
+  else if([operation isEqual:@"verifySeal"])[self verifySeal:args[@"scope"] payload:args[@"payload"] tag:args[@"tag"] resolver:response rejecter:reject];
+  else if([operation isEqual:@"verify"])[self verify:args resolver:response rejecter:reject];
+}
+
+@end
+
+// harmony/Index.ets
+export { FoundationSecurity, VerifyInput as SecurityVerifyInput, FileInfo as SecurityFileInfo } from './src/main/ets/FoundationSecurity';
+export { HuksCredentialStore } from './src/main/ets/HuksCredentialStore';
+export { HuksStateSeal } from './src/main/ets/HuksStateSeal';
+export { SecurityErrorFactory, FoundationSecurityError, defaultSecurityErrorFactory } from './src/main/ets/FoundationSecurityError';
+export { FoundationSecurityPackage } from './src/main/ets/FoundationSecurityPackage';
+
+// harmony/src/main/ets/FoundationSecurity.ets
+import { UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';
+import { HuksStateSeal } from './HuksStateSeal';
+import { HuksCredentialStore } from './HuksCredentialStore';
+import crypto from '@ohos.security.cryptoFramework';
+import fs from '@ohos.file.fs';
+import util from '@ohos.util';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { SecurityErrorFactory, defaultSecurityErrorFactory } from './FoundationSecurityError';
+import { FoundationFiles } from '@foundation/native-files';
+export interface VerifyInput { algorithm: string; payload: string; signature: string; publicKey: string; }
+export interface FileInfo { size: number; sha256: string; }
+export class FoundationSecurity extends UITurboModule {
+  private errorFactory: SecurityErrorFactory;
+  constructor(ctx: UITurboModuleContext, errorFactory: SecurityErrorFactory = defaultSecurityErrorFactory) { super(ctx); this.errorFactory = errorFactory; }
+  async seal(scope: string, payload: string): Promise<string> { return new HuksStateSeal(this.ctx.uiAbilityContext.abilityInfo.bundleName, false, this.errorFactory).seal(scope, payload); }
+  async verifySeal(scope: string, payload: string, tag: string): Promise<boolean> { return new HuksStateSeal(this.ctx.uiAbilityContext.abilityInfo.bundleName, false, this.errorFactory).verifySeal(scope, payload, tag); }
+  async write(namespace: string, key: string, value: string): Promise<void> {
+    return new HuksCredentialStore(this.ctx.uiAbilityContext.filesDir, this.errorFactory).write(namespace, key, value);
+  }
+  async read(namespace: string, key: string): Promise<string | null> {
+    return new HuksCredentialStore(this.ctx.uiAbilityContext.filesDir, this.errorFactory).read(namespace, key);
+  }
+  async delete(namespace: string, key: string): Promise<void> {
+    return new HuksCredentialStore(this.ctx.uiAbilityContext.filesDir, this.errorFactory).delete(namespace, key);
+  }
+  async verify(input: VerifyInput): Promise<boolean> {
+    if (input.algorithm !== 'ecdsa-p256-sha256' || input.payload.length > 1048576 || input.publicKey.length > 4096 || input.signature.length > 512) throw this.errorFactory('E_SECURITY', 'Invalid signature input');
+    const b64 = new util.Base64Helper();
+    try {
+      const pair = await crypto.createAsyKeyGenerator('ECC256').convertKey({ data: b64.decodeSync(input.publicKey) }, null);
+      const verifier = crypto.createVerify('ECC256|SHA256');
+      await verifier.init(pair.pubKey);
+      return await verifier.verify({ data: new util.TextEncoder().encodeInto(input.payload) }, { data: b64.decodeSync(input.signature) });
+    } catch (error) { throw this.errorFactory('E_SECURITY', 'Signature check failed'); }
+  }
+  async sha256(payload: string): Promise<string> {
+    const bytes = payload.length === 0 ? new Uint8Array(0) : new util.TextEncoder().encodeInto(payload);
+    if (bytes.length > 1048576) throw this.errorFactory('E_SECURITY', 'Hash payload limit');
+    const md = crypto.createMd('SHA256'); if (bytes.length > 0) await md.update({ data: bytes });
+    return Array.from((await md.digest()).data).map((b: number) => b.toString(16).padStart(2, '0')).join('');
+  }
+  async inspectFile(handle: string): Promise<FileInfo> {
+    return new FoundationFiles(this.ctx).inspectFile(handle);
+  }
+}
+
+// harmony/src/main/ets/FoundationSecurityPackage.ets
+import { RNOHPackage, RNPackageContext, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';
+import { FoundationSecurity } from './FoundationSecurity';
+import { SecurityErrorFactory, defaultSecurityErrorFactory } from './FoundationSecurityError';
+export class FoundationSecurityPackage extends RNOHPackage {
+  private errorFactory: SecurityErrorFactory;
+  constructor(ctx: RNPackageContext, errorFactory: SecurityErrorFactory = defaultSecurityErrorFactory) { super(ctx); this.errorFactory = errorFactory; }
+  override getUITurboModuleFactoryByNameMap(): Map<string, (ctx: UITurboModuleContext) => UITurboModule | null> {
+    return new Map<string, (ctx: UITurboModuleContext) => UITurboModule | null>()
+      .set('FoundationSecurity', (ctx: UITurboModuleContext) => new FoundationSecurity(ctx, this.errorFactory));
+  }
+}
+
+// harmony/src/main/ets/FoundationSecurityError.ets
+/** Native constructors only. This factory is never an RN bridge method. */
+export type SecurityErrorFactory = (code: string, message: string) => Error;
+export class FoundationSecurityError extends Error {
+  code: string;
+  constructor(code: string, message: string) { super(message); this.code = code; }
+}
+export function defaultSecurityErrorFactory(code: string, message: string): Error {
+  return new FoundationSecurityError(code, message);
+}
+
+// harmony/src/main/ets/HuksCredentialStore.ets
+import huks from '@ohos.security.huks';
+import crypto from '@ohos.security.cryptoFramework';
+import fs from '@ohos.file.fs';
+import util from '@ohos.util';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { SecurityErrorFactory, defaultSecurityErrorFactory } from './FoundationSecurityError';
+interface Envelope { version: number; nonce: string; ciphertext: string; }
+export class HuksCredentialStore {
+  private static queue: Promise<void> = Promise.resolve();
+  private filesDir: string;
+  private errorFactory: SecurityErrorFactory;
+  constructor(filesDir: string, errorFactory: SecurityErrorFactory = defaultSecurityErrorFactory) { this.filesDir = filesDir; this.errorFactory = errorFactory; }
+  private run<T>(work: () => Promise<T>): Promise<T> {
+    const result = HuksCredentialStore.queue.then(work).catch(() => { throw this.errorFactory('E_STORAGE', 'Secure storage operation failed'); });
+    HuksCredentialStore.queue = result.then(() => {}, () => {});
+    return result;
+  }
+  private identity(namespace: string, key: string): string {
+    if (![namespace, key].every((v: string) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(v))) throw this.errorFactory('E_INVALID_REQUEST', 'Invalid secure storage key');
+    const md = crypto.createMd('SHA256');
+    md.updateSync({ data: new util.TextEncoder().encodeInto('foundation-huks-v1/' + namespace + '/' + key) });
+    return Array.from(md.digestSync().data).map((v: number) => v.toString(16).padStart(2, '0')).join('');
+  }
+  private exists(path: string): boolean {
+    try { const info = fs.lstatSync(path); if (info.isSymbolicLink()) throw new Error('Symlink'); return true; }
+    catch (error) { if ((error as BusinessError).code === 13900002) return false; throw this.errorFactory('E_STORAGE', 'Secure path invalid'); }
+  }
+  private root(): string {
+    const path = this.filesDir + '/foundation-secure';
+    if (!this.exists(path)) fs.mkdirSync(path);
+    if (!fs.lstatSync(path).isDirectory()) throw this.errorFactory('E_STORAGE', 'Secure directory invalid');
+    return path;
+  }
+  private syncRoot(): void {
+    const fd = fs.openSync(this.root(), fs.OpenMode.READ_ONLY | fs.OpenMode.DIR | fs.OpenMode.NOFOLLOW);
+    try { fs.fsyncSync(fd.fd); } finally { fs.closeSync(fd); }
+  }
+  private properties(purpose: number): huks.HuksParam[] {
+    return [
+      { tag: huks.HuksTag.HUKS_TAG_ALGORITHM, value: huks.HuksKeyAlg.HUKS_ALG_AES },
+      { tag: huks.HuksTag.HUKS_TAG_KEY_SIZE, value: huks.HuksKeySize.HUKS_AES_KEY_SIZE_256 },
+      { tag: huks.HuksTag.HUKS_TAG_PURPOSE, value: purpose },
+      { tag: huks.HuksTag.HUKS_TAG_BLOCK_MODE, value: huks.HuksCipherMode.HUKS_MODE_GCM },
+      { tag: huks.HuksTag.HUKS_TAG_PADDING, value: huks.HuksKeyPadding.HUKS_PADDING_NONE }
+    ];
+  }
+  private async crypt(alias: string, data: Uint8Array, nonce: Uint8Array, decrypt: boolean): Promise<Uint8Array> {
+    const props = this.properties(decrypt ? huks.HuksKeyPurpose.HUKS_KEY_PURPOSE_DECRYPT : huks.HuksKeyPurpose.HUKS_KEY_PURPOSE_ENCRYPT);
+    props.push({ tag: huks.HuksTag.HUKS_TAG_NONCE, value: nonce });
+    props.push({ tag: huks.HuksTag.HUKS_TAG_ASSOCIATED_DATA, value: new util.TextEncoder().encodeInto(alias + '/v1') });
+    if (decrypt) props.push({ tag: huks.HuksTag.HUKS_TAG_AE_TAG, value: data.slice(data.length - 16) });
+    const options: huks.HuksOptions = { properties: props, inData: decrypt ? data.slice(0, data.length - 16) : data };
+    const session = await huks.initSession(alias, options);
+    try {
+      const result = await huks.finishSession(session.handle, options);
+      if (!result.outData) throw new Error('HUKS output absent');
+      return result.outData;
+    } catch (error) {
+      try { await huks.abortSession(session.handle, { properties: [] }); } catch (abortError) {}
+      throw this.errorFactory('E_STORAGE', 'HUKS operation or authentication failed');
+    }
+  }
+  async write(namespace: string, key: string, value: string): Promise<void> {
+    // Empty UTF-8 has an exact representation; do not depend on platform empty codec output.
+    const id = this.identity(namespace, key); const bytes = value.length === 0 ? new Uint8Array(0) : new util.TextEncoder().encodeInto(value);
+    if (bytes.length > 65536) { bytes.fill(0); throw this.errorFactory('E_STORAGE', 'Credential exceeds 64 KiB UTF-8'); }
+    try {
+    return await this.run<void>(async () => {
+      const alias = 'foundation.' + id;
+      // Query errors must not create a directory, record or replacement key.
+      const keyExists = await huks.hasKeyItem(alias, { properties: [] });
+      const path = this.root() + '/' + id + '.json';
+      if (!keyExists) {
+        if (this.exists(path)) throw this.errorFactory('E_STORAGE', 'Existing record key missing');
+        const props = this.properties(huks.HuksKeyPurpose.HUKS_KEY_PURPOSE_ENCRYPT | huks.HuksKeyPurpose.HUKS_KEY_PURPOSE_DECRYPT);
+        props.push({ tag: huks.HuksTag.HUKS_TAG_KEY_STORAGE_FLAG, value: huks.HuksKeyStorageType.HUKS_STORAGE_PERSISTENT });
+        await huks.generateKeyItem(alias, { properties: props });
+      }
+      const nonce = (await crypto.createRandom().generateRandom(12)).data;
+      // One-byte version marker permits empty strings without zero-length HUKS input.
+      const plaintext = new Uint8Array(bytes.length + 1); plaintext[0] = 1; plaintext.set(bytes, 1);
+      let encrypted: Uint8Array;
+      try { encrypted = await this.crypt(alias, plaintext, nonce, false); }
+      finally { plaintext.fill(0); }
+      if (encrypted.length !== plaintext.length + 16) throw this.errorFactory('E_STORAGE', 'Invalid encrypted result');
+      const b64 = new util.Base64Helper();
+      const envelope: Envelope = { version: 1, nonce: b64.encodeToStringSync(nonce), ciphertext: b64.encodeToStringSync(encrypted) };
+      const temp = path + '.' + util.generateRandomUUID(true) + '.tmp';
+      this.exists(path); if (this.exists(temp)) throw this.errorFactory('E_STORAGE', 'Temporary conflict');
+      try {
+      const file = fs.openSync(temp, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.NOFOLLOW);
+      try {
+        const encoded = new util.TextEncoder().encodeInto(JSON.stringify(envelope)); let offset = 0;
+        while (offset < encoded.length) { const n = fs.writeSync(file.fd, encoded.slice(offset).buffer); if (n <= 0) throw new Error('Short write'); offset += n; }
+        fs.fsyncSync(file.fd);
+      } finally { fs.closeSync(file); }
+      this.exists(path); fs.renameSync(temp, path); this.syncRoot();
+      } finally { if (this.exists(temp)) fs.unlinkSync(temp); }
+    });
+    } finally { bytes.fill(0); }
+  }
+  async read(namespace: string, key: string): Promise<string | null> {
+    const id = this.identity(namespace, key);
+    return this.run<string | null>(async () => {
+      const path = this.root() + '/' + id + '.json'; if (!this.exists(path)) return null;
+      const info = fs.lstatSync(path); if (!info.isFile() || info.size > 100000) throw this.errorFactory('E_STORAGE', 'Secure record invalid');
+      const file = fs.openSync(path, fs.OpenMode.READ_ONLY | fs.OpenMode.NOFOLLOW); const raw = new Uint8Array(info.size);
+      try { let offset = 0; while (offset < raw.length) { const part = new ArrayBuffer(raw.length - offset); const n = fs.readSync(file.fd, part); if (n <= 0) throw new Error('Short read'); raw.set(new Uint8Array(part, 0, n), offset); offset += n; } }
+      finally { fs.closeSync(file); }
+      try {
+        const record = JSON.parse(new util.TextDecoder('utf-8', { fatal: true }).decodeWithStream(raw)) as Envelope;
+        if (record.version !== 1 || typeof record.nonce !== 'string' || typeof record.ciphertext !== 'string') throw new Error('Envelope invalid');
+        const b64 = new util.Base64Helper(); const nonce = b64.decodeSync(record.nonce); const ciphertext = b64.decodeSync(record.ciphertext);
+        if (nonce.length !== 12 || ciphertext.length < 17 || ciphertext.length > 65553) throw new Error('Cipher length invalid');
+        const plaintext = await this.crypt('foundation.' + id, ciphertext, nonce, true);
+        try {
+          if (plaintext.length < 1 || plaintext[0] !== 1 || plaintext.length > 65537) throw new Error('Plaintext format invalid');
+          return plaintext.length === 1 ? '' : new util.TextDecoder('utf-8', { fatal: true }).decodeToString(plaintext.subarray(1));
+        } finally { plaintext.fill(0); }
+      } catch (error) { throw this.errorFactory('E_STORAGE', 'Secure record authentication or decoding failed'); }
+    });
+  }
+  async delete(namespace: string, key: string): Promise<void> {
+    const id = this.identity(namespace, key);
+    return this.run<void>(async () => {
+      const alias = 'foundation.' + id;
+      // A failed existence query is not permission to delete a readable record.
+      const keyExists = await huks.hasKeyItem(alias, { properties: [] });
+      const path = this.root() + '/' + id + '.json';
+      if (this.exists(path)) { fs.unlinkSync(path); this.syncRoot(); }
+      if (keyExists) await huks.deleteKeyItem(alias, { properties: [] });
+    });
+  }
+}
+
+// harmony/src/main/ets/HuksStateSeal.ets
+import huks from '@ohos.security.huks';
+import util from '@ohos.util';
+import { SecurityErrorFactory, defaultSecurityErrorFactory } from './FoundationSecurityError';
+// App-private persistent HUKS keys. This authenticates state, not arbitrary JS isolation.
+export class HuksStateSeal {
+  private bundleId: string;
+  private bootDomain: boolean;
+  private errorFactory: SecurityErrorFactory;
+  constructor(bundleId: string, bootDomain: boolean = false, errorFactory: SecurityErrorFactory = defaultSecurityErrorFactory) { this.bundleId = bundleId; this.bootDomain = bootDomain; this.errorFactory = errorFactory; }
+  private alias(scope: string): string { return (this.bootDomain ? 'foundation.boot.v1.' : 'foundation.state.v1.') + scope; }
+  async hasKey(scope: string): Promise<boolean> { return huks.hasKeyItem(this.alias(scope), {properties: []}); }
+  private static queue: Promise<void> = Promise.resolve();
+  private properties(): huks.HuksParam[] {
+    return [
+      { tag: huks.HuksTag.HUKS_TAG_ALGORITHM, value: huks.HuksKeyAlg.HUKS_ALG_HMAC },
+      { tag: huks.HuksTag.HUKS_TAG_KEY_SIZE, value: huks.HuksKeySize.HUKS_AES_KEY_SIZE_256 },
+      { tag: huks.HuksTag.HUKS_TAG_PURPOSE, value: huks.HuksKeyPurpose.HUKS_KEY_PURPOSE_MAC },
+      { tag: huks.HuksTag.HUKS_TAG_DIGEST, value: huks.HuksKeyDigest.HUKS_DIGEST_SHA256 }
+    ];
+  }
+  private input(scope: string, payload: string): Uint8Array {
+    if (typeof scope !== 'string' || !/^[a-f0-9]{64}$/.test(scope) || typeof payload !== 'string') throw this.errorFactory('E_SECURITY', 'Invalid seal input');
+    const bytes = new util.TextEncoder().encodeInto(payload);
+    if (bytes.length > 1048576) throw this.errorFactory('E_SECURITY', 'Seal body exceeds 1 MiB UTF-8');
+    return new util.TextEncoder().encodeInto(this.bootDomain ? 'foundation-native-boot-v1\u0000' + this.bundleId + '\u0000' + payload : 'foundation-release-state-v1\u0000' + this.bundleId + '\u0000' + scope + '\u0000' + payload);
+  }
+  private run<T>(work: () => Promise<T>): Promise<T> {
+    const result = HuksStateSeal.queue.then(work).catch(() => { throw this.errorFactory('E_SECURITY', 'State authentication unavailable'); });
+    HuksStateSeal.queue = result.then(() => {}, () => {}); return result;
+  }
+  private async mac(alias: string, bytes: Uint8Array): Promise<Uint8Array> {
+    const properties = this.properties();
+    const session = await huks.initSession(alias, { properties: properties });
+    try {
+      // Keep each IPC input bounded; every payload byte enters exactly once.
+      let offset = 0;
+      while (bytes.length - offset > 4096) {
+        await huks.updateSession(session.handle, { properties: properties, inData: bytes.slice(offset, offset + 4096) });
+        offset += 4096;
+      }
+      const result = await huks.finishSession(session.handle, { properties: properties, inData: bytes.slice(offset) });
+      if (!result.outData || result.outData.length !== 32) throw new Error('Invalid HUKS MAC length');
+      return result.outData;
+    } catch (error) {
+      try { await huks.abortSession(session.handle, { properties: [] }); } catch (abortError) {}
+      throw this.errorFactory('E_SECURITY', 'HUKS state MAC operation failed');
+    }
+  }
+  async seal(scope: string, payload: string): Promise<string> {
+    const bytes = this.input(scope, payload);
+    return this.run<string>(async () => {
+      const alias = this.alias(scope);
+      if (!(await huks.hasKeyItem(alias, { properties: [] }))) {
+        const properties = this.properties();
+        properties.push({ tag: huks.HuksTag.HUKS_TAG_KEY_STORAGE_FLAG, value: huks.HuksKeyStorageType.HUKS_STORAGE_PERSISTENT });
+        await huks.generateKeyItem(alias, { properties: properties });
+      }
+      return new util.Base64Helper().encodeToStringSync(await this.mac(alias, bytes));
+    });
+  }
+  async verifySeal(scope: string, payload: string, tag: string): Promise<boolean> {
+    const bytes = this.input(scope, payload);
+    if (typeof tag !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(tag)) return false;
+    const b64 = new util.Base64Helper(); const expected = b64.decodeSync(tag);
+    if (expected.length !== 32 || b64.encodeToStringSync(expected) !== tag) return false;
+    return this.run<boolean>(async () => {
+      const alias = this.alias(scope);
+      if (!(await huks.hasKeyItem(alias, { properties: [] }))) return false;
+      const actual = await this.mac(alias, bytes);
+      // Fixed 32-byte traversal; no content-dependent early return. ArkTS timing is not hardware attested.
+      let mismatch = 0;
+      for (let i = 0; i < 32; i++) mismatch |= actual[i] ^ expected[i];
+      return mismatch === 0;
+    });
+  }
+}
+
+// harmony/src/main/cpp/FoundationSecurityPackage.h
+#pragma once
+#include "RNOH/Package.h"
+#include "RNOH/ArkTSTurboModule.h"
+namespace foundation::security {
+class SecurityModule final : public rnoh::ArkTSTurboModule {
+ public:
+  explicit SecurityModule(const rnoh::ArkTSTurboModule::Context ctx) : ArkTSTurboModule(ctx, "FoundationSecurity") {
+    methodMap_ = {ARK_ASYNC_METHOD_METADATA(seal,2),ARK_ASYNC_METHOD_METADATA(verifySeal,3),ARK_ASYNC_METHOD_METADATA(read,2),ARK_ASYNC_METHOD_METADATA(write,3),ARK_ASYNC_METHOD_METADATA(delete,2),ARK_ASYNC_METHOD_METADATA(verify,1),ARK_ASYNC_METHOD_METADATA(inspectFile,1),ARK_ASYNC_METHOD_METADATA(sha256,1)};
+  }
+};
+class SecurityDelegate final : public rnoh::TurboModuleFactoryDelegate {
+ public:
+  SharedTurboModule createTurboModule(Context ctx, const std::string& name) const override {
+    if (name == "FoundationSecurity") return std::make_shared<SecurityModule>(ctx);
+    return nullptr;
+  }
+};
+class SecurityPackage final : public rnoh::Package {
+ public:
+  explicit SecurityPackage(rnoh::Package::Context ctx) : Package(ctx) {}
+  std::unique_ptr<rnoh::TurboModuleFactoryDelegate> createTurboModuleFactoryDelegate() override { return std::make_unique<SecurityDelegate>(); }
+};
+} // namespace foundation::security

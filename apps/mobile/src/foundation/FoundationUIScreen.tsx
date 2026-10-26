@@ -1,4 +1,4 @@
-import type { UIPage } from '../../../../packages/foundation-ui/src/index.ts';
+import type { UIPage } from '@foundation/ui';
 import type { UIShowcaseItem } from '../../../../packages/foundation-ui/src/UIShowcase.tsx';
 
 import { useCallback, useMemo, useState } from 'react';
@@ -9,7 +9,7 @@ import type { Paths } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 import { useTheme } from '@/theme';
 
-import { validateAppInfo } from '../../../../packages/foundation-environment/src/index.ts';
+import { validateAppInfo } from '@foundation/environment';
 import {
   formatUIDate,
   formatUINumber,
@@ -19,7 +19,7 @@ import {
   UIButton,
   UINotice,
   UIText,
-} from '../../../../packages/foundation-ui/src/index.ts';
+} from '@foundation/ui';
 import { diagnosticFont } from '../../../../packages/foundation-ui/src/native-font.ts';
 import { UIShowcase } from '../../../../packages/foundation-ui/src/UIShowcase.tsx';
 import { useHostSite } from './HostSiteContext';

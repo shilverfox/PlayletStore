@@ -8,7 +8,7 @@ import {
 import {
   createNetworkClient,
   NetworkError,
-} from "../foundation-network/src/index.ts";
+} from "@foundation/network";
 const owner = { moduleId: "module-a", sessionId: "session-a" };
 const request = {
   requestId: "task-1",

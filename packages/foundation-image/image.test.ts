@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ImageLoadController, ImageService } from "./src/index.ts";
 import type { ImageCacheAdapter } from "./src/index.ts";
-import { ModuleScope } from "../foundation-core/src/index.ts";
+import { ModuleScope } from "@foundation/core";
 function deferred<T>() {
   let resolve!: (v: T) => void;
   let reject!: (e: Error) => void;
