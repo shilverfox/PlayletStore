@@ -117,7 +117,7 @@ macOS／Xcode 平台运行实际 Foundation SDK 配置／旧 private spec 准入
 
 ```sh
 node --test packages/foundation-native-image/tests/ios-native-configuration.test.mjs
-FOUNDATION_IOS_METADATA_TESTS=1 node --test packages/foundation-native-metadata/ios-commit.test.mjs
+FOUNDATION_IOS_METADATA_TESTS=1 node --test tests/native/mobile-host/metadata/ios-commit.test.mjs
 ```
 
 这些测试中的 OS／Keychain／RN 替身及 native 源体切片各有明确范围；完整构建、设备图片渲染与
