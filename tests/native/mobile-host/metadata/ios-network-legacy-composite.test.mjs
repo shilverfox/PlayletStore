@@ -1,7 +1,7 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,readdirSync,rmSync,lstatSync,existsSync,symlinkSync,realpathSync,readlinkSync} from 'node:fs';
-import {spawnSync,spawn} from '../foundation-native-session/tests/native-port-process.mjs';
+import {spawnSync,spawn} from '../../../../packages/foundation-native-session/tests/native-port-process.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,7 @@ const native=(name,fn)=>test(name,{skip:!enabled},fn);
 let work,binary,serial=0;
 function command(program,args){const r=spawnSync(program,args,{cwd:ROOT,encoding:'utf8'});assert.equal(r.status,0,r.stderr||r.stdout);return r.stdout.trim();}
 function prepare(){if(work)return;work=realpathSync(mkdtempSync(path.join(tmpdir(),'b15-ios-network-composite-')));const app=path.join(work,'Composite.app/Contents');mkdirSync(path.join(app,'MacOS'),{recursive:true});writeFileSync(path.join(app,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.NetworkCompositeTest</string><key>CFBundleExecutable</key><string>composite</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');binary=path.join(app,'MacOS/composite');const lib=path.join(work,'libCompositeCrypto.dylib');command('xcrun',['swiftc','-emit-library',path.join(process.cwd(),'packages/foundation-native-storage/ios/FoundationSessionCrypto.swift'),'-o',lib]);
-const old=readFileSync(path.join(ROOT,'packages/foundation-native-metadata/ios-commit.test.mjs'),'utf8');const prefix=old.slice(old.indexOf('String.raw`')+11,old.indexOf('` +\n    s +'));const functions=old.slice(old.indexOf('static id TestSession'),old.indexOf('int main(int argc'));
+const old=readFileSync(path.join(ROOT,'tests/native/mobile-host/metadata/ios-commit.test.mjs'),'utf8');const prefix=old.slice(old.indexOf('String.raw`')+11,old.indexOf('` +\n    s +'));const functions=old.slice(old.indexOf('static id TestSession'),old.indexOf('int main(int argc'));
 const session=readFileSync(path.join(ROOT, 'packages/foundation-native-session/ios/FoundationSession.mm'),'utf8'),image=readFileSync(path.join(process.cwd(),'packages/foundation-native-image/ios/FoundationImage.mm'),'utf8');
 const source=prefix+String.raw`
 static ssize_t TCWrite(NSString *name,int fd,const void *bytes,size_t count){NSString *fault=NSProcessInfo.processInfo.environment[@"COMPOSITE_IO_FAULT"],*file=NSProcessInfo.processInfo.environment[@"COMPOSITE_IO_FILE"]?:@"outer.prepare";if([file isEqual:name]&&[fault isEqual:@"short-write"])return write(fd,bytes,MIN(count,(size_t)31));if([file isEqual:name]&&[fault isEqual:@"disk-full"]){static BOOL partial=NO;if(!partial){partial=YES;return write(fd,bytes,MIN(count,(size_t)31));}errno=ENOSPC;return -1;}return write(fd,bytes,count);}

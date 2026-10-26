@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {spawnSync} from '../foundation-native-session/tests/native-port-process.mjs';
+import {spawnSync} from '../../../../packages/foundation-native-session/tests/native-port-process.mjs';
 import {createHash} from 'node:crypto';
 const root=process.cwd(),enabled=process.platform==='darwin'&&process.env.FOUNDATION_IOS_CANDIDATE_GATE_TU_TESTS==='1';
 let work;

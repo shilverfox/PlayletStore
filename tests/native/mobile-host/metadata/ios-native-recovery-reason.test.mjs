@@ -1,4 +1,4 @@
-import { legacyEquivalentIOSBoot } from "../foundation-native-boot/tests/source-locations.mjs";
+import { legacyEquivalentIOSBoot } from "../../../../packages/foundation-native-boot/tests/source-locations.mjs";
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';

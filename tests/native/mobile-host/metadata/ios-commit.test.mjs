@@ -14,7 +14,7 @@ import {
   symlinkSync,
   renameSync,
 } from "node:fs";
-import { spawnSync, spawn } from "../foundation-native-session/tests/native-port-process.mjs";
+import { spawnSync, spawn } from "../../../../packages/foundation-native-session/tests/native-port-process.mjs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 const ROOT = process.cwd(),
