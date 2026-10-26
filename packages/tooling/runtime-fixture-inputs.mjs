@@ -7,11 +7,13 @@ import {resolveFederationBuildPackage} from './federation-build-inputs.mjs';
 // Core/policy package identities as a workspace. These links are test setup only;
 // installed-archive consumer acceptance is a separate delivery gate.
 export function copyPublicPolicyRuntimeInputs(root, source) {
-  for (const name of ['core', 'config', 'app-upgrade']) {
-    const relative = 'packages/foundation-' + name;
+  for (const name of ['core', 'config', 'app-upgrade', 'module-runtime', 'module-contracts']) {
+    const relative = name === 'module-contracts' ? 'packages/module-contracts' : 'packages/foundation-' + name;
     const destination = path.join(root, relative);
     fs.mkdirSync(destination, {recursive: true});
-    for (const file of ['package.json', 'dist']) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(source, relative, 'package.json'), 'utf8'));
+    const files = name === 'module-contracts' ? ['package.json', ...manifest.files] : ['package.json', 'dist'];
+    for (const file of files) {
       fs.cpSync(path.join(source, relative, file), path.join(destination, file), {recursive: true});
     }
     const link = path.join(root, 'node_modules/@foundation', name);
@@ -67,4 +69,17 @@ export function copyExpandedRuntimeInputs(root, source) {
   try { fs.lstatSync(path.join(source,'apps/mobile/package-lock.json')); optionalNpmLock=true; }
   catch(error) { if(error.code!=='ENOENT')throw error; }
   if(optionalNpmLock)copy('apps/mobile/package-lock.json');
+}
+
+// Controlled source bytes for receipt hashing tests. No native compiler output or
+// device/ABI claim: these tests check input drift against a synthetic child CLI.
+export function writeGeneratedRuntimeFixture(root) {
+  for (const relative of [
+    'android/app/build/generated/autolinking/FixtureAutolinking.java',
+    'ios/build/generated/ios/FixtureAutolinking.h',
+  ]) {
+    const file = path.join(root, 'apps/mobile', relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, '// controlled receipt fixture: version 1\n');
+  }
 }

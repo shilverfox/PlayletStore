@@ -635,6 +635,12 @@ test("manager provenance binds actual platform source independently of project r
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(source, item.path), target);
   }
+  // The manager provenance list is not a complete module-import closure.
+  // Supply the runtime baseline loader dependency without changing that snapshot.
+  fs.copyFileSync(
+    path.join(source, "packages/tooling/federation-build-inputs.mjs"),
+    path.join(platform, "packages/tooling/federation-build-inputs.mjs"),
+  );
   copyPublicPolicyRuntimeInputs(platform, source);
   const cli = path.join(
     platform,

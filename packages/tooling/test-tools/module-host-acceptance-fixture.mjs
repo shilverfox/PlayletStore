@@ -5,7 +5,7 @@ import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createModule } from "../create-module.mjs";
-import { copyExpandedRuntimeInputs } from "../runtime-fixture-inputs.mjs";
+import { copyExpandedRuntimeInputs, writeGeneratedRuntimeFixture } from "../runtime-fixture-inputs.mjs";
 import {
   moduleBuildReceiptPath,
   verifyModuleBuildReceipt,
@@ -103,26 +103,7 @@ export function buildFixture(t) {
   copy(
     "apps/mobile/node_modules/react-native/sdks/hermes-engine/version.properties",
   );
-  // Real generated source bytes, reduced fixture inventory; never a substitute fingerprint in production.
-  for (const rel of [
-    "android/app/build/generated/autolinking",
-    "ios/build/generated/ios",
-  ]) {
-    const original = path.join(source, "apps/mobile", rel);
-    const walk = (dir) =>
-      fs
-        .readdirSync(dir, { withFileTypes: true })
-        .flatMap((e) =>
-          e.isDirectory()
-            ? walk(path.join(dir, e.name))
-            : e.isFile() && /\.(h|m|mm|cpp|java)$/.test(e.name)
-              ? [path.join(dir, e.name)]
-              : [],
-        );
-    const first = walk(original)[0];
-    assert.ok(first);
-    copy(path.relative(source, first));
-  }
+  writeGeneratedRuntimeFixture(root);
   // Explicit synthetic child CLI tests the actual parent process/FS/receipt flow, not Re.Pack compilation.
   const cli = path.join(
     root,

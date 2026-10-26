@@ -1,4 +1,4 @@
-import {copyExpandedRuntimeInputs} from './runtime-fixture-inputs.mjs';
+import {copyExpandedRuntimeInputs,writeGeneratedRuntimeFixture} from './runtime-fixture-inputs.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -35,12 +35,7 @@ function fixture(t) {
   const pkg=JSON.parse(fs.readFileSync(path.join(source,'apps/mobile/package.json')));
   for(const name of new Set([...Object.keys(pkg.dependencies),'@react-native-community/cli','@callstack/repack','@callstack/repack-plugin-reanimated','@rspack/core','@babel/core']))copy(`apps/mobile/node_modules/${name}/package.json`);
   copy('apps/mobile/node_modules/react-native/sdks/hermes-engine/version.properties');
-  // Real generated source bytes, reduced fixture inventory; never a substitute fingerprint in production.
-  for(const rel of ['android/app/build/generated/autolinking','ios/build/generated/ios']) {
-    const original=path.join(source,'apps/mobile',rel);
-    const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):e.isFile()&&/\.(h|m|mm|cpp|java)$/.test(e.name)?[path.join(dir,e.name)]:[]);
-    const first=walk(original)[0];assert.ok(first);copy(path.relative(source,first));
-  }
+  writeGeneratedRuntimeFixture(root);
   // Explicit synthetic child CLI tests the actual parent process/FS/receipt flow, not Re.Pack compilation.
   const cli=path.join(root,'apps/mobile/node_modules/@react-native-community/cli/build/bin.js');fs.mkdirSync(path.dirname(cli),{recursive:true});
   fs.writeFileSync(cli,`const fs=require('node:fs'),p=require('node:path');

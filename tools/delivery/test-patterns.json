@@ -107,6 +107,9 @@
     "apps/harmony/tooling/native-image-identity.test.cjs",
     "apps/harmony/tooling/native-debug-identity.test.cjs",
     "apps/harmony/tooling/native-session-bootstrap.test.mjs",
-    "packages/foundation-native-boot/tests/mobile-configuration.test.mjs"
+    "packages/foundation-native-boot/tests/mobile-configuration.test.mjs",
+    "packages/tooling/host-acceptance.test.mjs",
+    "packages/tooling/module-build-receipt.test.mjs",
+    "packages/tooling/module-host-acceptance-lifecycle.test.mjs"
   ]
 }
