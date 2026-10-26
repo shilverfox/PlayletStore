@@ -59,3 +59,9 @@
 - [整改批次历史](../history/foundation-v2-remediation-20261026.md)：原状态页与各批次原结论，含当时未完成项；不作为当前状态清单。
 - [Federation 薄壳原生验收历史](../history/foundation-federation-native-consumers-20261026.md)：CLI `.5` 截点的六项构建、八项运行及其限制。
 - [可靠性矩阵](reliability-risk-matrix.md)、[维护库存](maintenance-inventory.md)、[支持与补丁](support-and-patches.md)：机制依据和维护决策。
+
+## 第二批交付
+
+- [x] 23项archive已归档（Git历史，提交待定）；测试fixture修复，54项单独/联合通过。
+- [x] 默认清单接入57个Node、3个修复文件、3个Python；Node共2083项（83项opt-in），Python13项通过。
+- [x] 新默认回归连续三轮通过：Node 2083 / 2000 pass / 83 skipped / 0 fail，Python 13 / 13 pass / 0 skipped / 0 fail；Node与Python JUnit均生成。复现与JUnit口径见[测试报告](testing-report.md#复现入口)。

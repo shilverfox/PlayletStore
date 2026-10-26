@@ -6,7 +6,7 @@
 
 基座以版本依赖交付，当前登记 41 个公开包。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
-2026-10-26 复核：默认回归 1226 项，1180 通过、46 项原生 opt-in 跳过、0 失败；开启原生开关并具备所需工具链和真实 HTTP HAR 时，维护记录为 1226 项全部通过，详见[复现前提](docs/foundation-v2/testing-report.md#复现入口)。
+第二批默认回归连续三轮通过：Node 2083 项，2000 通过、83 项原生/依赖 opt-in 跳过、0 失败；Python 3 文件、13 项全部通过。首批正常默认结果与原生工具链全通过记录见[复现入口](docs/foundation-v2/testing-report.md#复现入口)。
 
 41 包最终候选与本次维护源码的验证分开记录，维护约束见[当前看板](docs/foundation-v2/remediation-status.md)。平台原生端口、独立薄壳系统运行和构建结果分别记录在[测试报告](docs/foundation-v2/testing-report.md)，不与历史批次累计。长期私有包源和远端 CI runner 按用户要求暂不部署。
 

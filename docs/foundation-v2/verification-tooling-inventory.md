@@ -1,12 +1,12 @@
 # 验证工具清单与收敛方案
 
-2026-10-26；分支 `codex/remediation-1`。本轮仅修订方案，不删除工具、不变更测试调度、不做原生构建。B 删除的四个旧生成器文件已扣除。
+2026-10-26；分支 `codex/remediation-1`。第二批已获批准执行 archive 与默认 adopt，Python 支持同批交付；不做原生构建，不处理 63 个 opt-in 或手工 CLI 兼容调整。B 删除的四个旧生成器文件已扣除。
 
 ## 数据与范围
 
-[逐文件附录](verification-tooling-inventory-appendix.md)覆盖 12 个目录、608 文件，含用途、调用方、环境、默认调度、实测结果、分类及执行建议。范围：`packages/tooling`、`tools/runtime-acceptance`、`tools/release-boundary`、`tools/delivery`、`tools/registry`、`tools/artifacts-retention`、`tools/native-consumer`、`packages/foundation-native-debug`、`packages/foundation-native-metadata`、`packages/foundation-protocol-vectors`、`apps/mobile/scripts`、`apps/harmony/tooling`。
+[逐文件附录](verification-tooling-inventory-appendix.md)覆盖 12 个目录、基线 608 文件（archive 后现存 585 文件），含用途、调用方、环境、默认调度、实测结果、分类及执行建议。范围：`packages/tooling`、`tools/runtime-acceptance`、`tools/release-boundary`、`tools/delivery`、`tools/registry`、`tools/artifacts-retention`、`tools/native-consumer`、`packages/foundation-native-debug`、`packages/foundation-native-metadata`、`packages/foundation-protocol-vectors`、`apps/mobile/scripts`、`apps/harmony/tooling`。
 
-正常环境数据来自 Claude 对 192 个测试文件的逐个执行：不开原生开关、每文件上限 180 秒。原始结果见 [verification-tooling-test-status.tsv](verification-tooling-test-status.tsv)，SHA256 `65dafee92911eda37c32fbdd7600fbee6f9dd458624793ab6390add2f0044078`。逐文件日志未入库；需要时用 `tools/with-node24.sh node --test <文件>` 单独复现。
+正常环境数据来自 Claude 对 192 个测试文件的逐个执行：不开原生开关、每文件上限 180 秒。首批基线结果见 [verification-tooling-test-status.tsv](verification-tooling-test-status.tsv)，SHA256 `65dafee92911eda37c32fbdd7600fbee6f9dd458624793ab6390add2f0044078`。逐文件日志未入库；需要时用 `tools/with-node24.sh node --test <文件>` 单独复现。
 
 | 默认调度 | 默认结果 | 文件数 |
 | --- | --- | ---: |
@@ -17,15 +17,15 @@
 | no | all-skipped | 63 |
 | no | fail | 3 |
 
-默认全仓回归已由 Claude 于 2026-10-26 复核为 1226 tests / 1180 pass / 46 skipped / 0 fail。这里的 60 个默认测试文件仅是本清单范围内的子集，不能与全仓文件数混用；逐文件成功也不证明并行运行没有资源冲突。
+首批默认全仓回归已由 Claude 于 2026-10-26 复核为 1226 tests / 1180 pass / 46 skipped / 0 fail。这里的 60 个默认测试文件仅是本清单范围内的子集，不能与全仓文件数混用；逐文件成功也不证明并行运行没有资源冲突。
 
-源码按 `.mjs/.cjs/.js/.jsx/.ts/.tsx/.py/.kt/.mm/.m/.h/.swift/.cpp/.c/.ets/.sh/.rb` 的物理行计数，含实现、测试和原生 fixture；其他扩展名计非源码（JSON/向量/文档/配置）。总计 **129,186 源码行 + 347,747 非源码行**。不删除或压缩向量来制造源码降幅。
+源码按 `.mjs/.cjs/.js/.jsx/.ts/.tsx/.py/.kt/.mm/.m/.h/.swift/.cpp/.c/.ets/.sh/.rb` 的物理行计数，含实现、测试和原生 fixture；其他扩展名计非源码（JSON/向量/文档/配置）。基线总计 **129,186 源码行 + 347,747 非源码行**；23 项 archive 已退出 **4,447 源码行 + 296 非源码行**，归档后的存量为 **124,739 源码行 + 347,451 非源码行**（不含本批后续 runner／fixture 新增量）。不删除或压缩向量来制造源码降幅。
 
 ## 分类规则与重算结果
 
 - `product`：交付、构建或既有工程流水线必需的入口及资源。
 - `ci-keep`：默认清单或明确 npm/专项 Jenkins 已调度且默认通过的测试；已调度 opt-in 例外必须注明开关和工具链，all-skipped 不代表原生通过。辅助文件须有通向这类测试的已核对导入/读取链；不能仅因在测试目录就保留。
-- `adopt`：未调度但通过且对应现存实现/契约的测试，以及其辅助文件；63 个未调度 opt-in 和三个失败文件分别标注“新增专项验证后”及“修复后”，不能立即计为通过。
+- `adopt`：未调度但通过且对应现存实现/契约的测试，以及其辅助文件；63 个未调度 opt-in 保留“新增专项验证后”；本批三个失败文件修复后已接入默认。
 - `merge`：相同职责的 runner、构建装配、图扫描及未统一调度的 renderer/runtime 流程，保留场景后替换重复入口；附录逐文件标明目标。不是已通过的 CI。
 - `archive`：退休轮次、一次性诊断、过时来源快照及无持续消费的辅助内容；仅依赖 Git 历史，不新建压缩备份。删除前解除实际引用；独有覆盖先迁移，不能以“无静态调用方”作为唯一删除依据。
 
@@ -34,44 +34,44 @@
 | 分类 | 文件数 | 源码行 | 非源码行 |
 | --- | ---: | ---: | ---: |
 | `product` | 122 | 13,961 | 9,197 |
-| `ci-keep` | 111 | 22,149 | 1,029 |
-| `adopt` | 213 | 49,940 | 336,268 |
+| `ci-keep` | 174 | 40,547 | 1,094 |
+| `adopt` | 150 | 31,742 | 336,268 |
 | `merge` | 139 | 38,689 | 957 |
-| `archive` | 23 | 4,447 | 296 |
-| 合计 | 608 | 129,186 | 347,747 |
+| `archive`（待执行） | 0 | 0 | 0 |
+| 现存合计（含本批 runner/fixture） | 585 | 124,939 | 347,516 |
+
+已归档（Git 历史，提交待定）：23 文件／4,447 源码行／296 非源码行。附录保留删除前记录，不计入现存合计。逐一复核完整路径和文件名、全部 npm/Jenkins 配置、默认清单及目录读取；7 个 `test-cases/*-source*.json` 是来源快照，不是被测试读取的向量。NativeSession harness 虽链接整个 `test-cases` 目录，但显式读取的四个向量均保留。唯一当前文档链接位于 `docs/development-progress.md`，已改为 Git 历史定位；无因产品或 CI 消费而保留的 archive 项。
 
 63 个未调度 opt-in **全部列为 adopt**：38 个有 `tools/native-consumer/run-session-native-regressions.mjs` 显式文件数组，1 个有 age 镜像 CLI，另外 24 个尚无专项；前两类也缺 npm/专项 Jenkins 调度。附录逐项列当前 CLI、环境开关及工具链，建议新增 `verification:native:contracts` 的平台子任务；age 单列容器任务，不能和 Kotlin/Xcode 任务混跑。接入前逐项启用执行，失败不得转 ci-keep。
 
-## 三个失败文件：修复后 adopt
+## 三个失败文件：修复并接入默认
 
-三个文件在正常环境单独运行时均失败，错误都是 `ERR_MODULE_NOT_FOUND`，不是本轮生成器删除造成。
+测试装配补齐 `@foundation/module-contracts` 与 `@foundation/module-runtime` 的公开文件和隔离依赖链接；平台快照补齐 federation loader。receipt 与 lifecycle 的 generated 源码改为确定性测试 fixture，不读取本机原生输出。未改产品代码、未删改断言、无新增 skip。
 
-| 文件（packages/tooling/） | 实测 | 原因与处置 |
-| --- | --- | --- |
-| `host-acceptance.test.mjs` | 7 / 6 pass / 1 fail | :145 只拷契约源码，:147 链接 apps/mobile/node_modules，不是 tooling 的祖先依赖目录；子进程缺 `@foundation/module-contracts`，还未进入目标行为断言。补齐公开包 fixture 后 adopt，保留禁用入口拒绝覆盖。 |
-| `module-build-receipt.test.mjs` | 22 / 0 pass / 22 fail | :18、:25 只复制契约源码，:65 的子进程成功断言被缺包阻断；不是 22 个产品缺陷。修复 fixture 后 adopt，保留 receipt 输入绑定与篡改拒绝。:38–42 还读取本机 generated 原生文件，须改成可复现受控 fixture，或移到明确专项后才接入。 |
-| `module-host-acceptance-lifecycle.test.mjs` | 25 / 11 pass / 14 fail | 13 项构建子进程、1 项 release-api 平台快照子进程缺同一包；fixture :69–80 和测试 :633–643 没注册完整公开依赖。修复后 adopt，保留 CAS/身份/发布生命周期覆盖。 |
+| 文件（packages/tooling/） | 单文件 tests / pass / skipped / fail |
+| --- | --- |
+| host-acceptance.test.mjs | 7 / 7 / 0 / 0 |
+| module-build-receipt.test.mjs | 22 / 22 / 0 / 0 |
+| module-host-acceptance-lifecycle.test.mjs | 25 / 25 / 0 / 0 |
 
-共同问题在 `runtime-fixture-inputs.mjs:10,35,58`：只登记若干 foundation 包并遍历 `foundation-*`，漏掉 `module-contracts`；真实源码 `module-definitions.mjs:4`、`services/release-api/service.mjs:7–8` 已改用裸包导入。当前证据支持测试装配腐化，**没有足够证据认定真实产品逻辑缺陷**。补依赖后必须重新执行，不能保证不存在后续失败；若暴露产品缺陷，单独建修复项，不归档。三文件未纳入下述立即增量。
+三文件联合执行为 54 项全部通过；原故障为 fixture 装配腐化，修复后没有发现需要修改产品代码的缺陷。
 
 ## 收敛目标与增量
 
-源码从 **129,186** 行出发，archive 退出 **4,447** 行后剩 **124,739** 行；merge 当前 **38,689** 源码行，按净减少 25%–40%（包括新公共实现成本）估算，全部执行后目标为 **109,264–115,067** 源码行。此比例是规划估算，不是已证实收益；先完成一个共享 runner 原型再校准。新 adopt runner/修复增加的代码需计入复盘，不把迁出目录当删除。
+源码从 **129,186** 行出发，archive 已退出 **4,447** 行，剩 **124,739** 行；merge 当前 **38,689** 源码行，按净减少 25%–40%（包括新公共实现成本）估算，全部执行后目标为 **109,264–115,067** 源码行。此比例是规划估算，不是已证实收益；先完成一个共享 runner 原型再校准。新 adopt runner/修复增加的代码需计入复盘，不把迁出目录当删除。
 
-未默认调度的 66 个通过文件中，6 个已有明确专项（4 个 iOS 测试、backup-policy Python、retention Python），保留 ci-keep。其余 **60 个文件 / 809 个用例**采用 adopt：57 个 Node 文件 / 796 用例，3 个 Python 文件 / 13 用例。
+本批已登记57个Node文件（796用例）、3个修复文件（54用例）和3个Python文件（13用例）；runner新增7个Node单测。范围内默认调度由60增至 **123文件**（120 Node + 3 Python），不含63个未批准opt-in文件。
 
-1. 先将 57 个 Node 文件加入 `test-patterns.json`：范围内默认文件数 **60 → 117**，全仓用例预计 **1226 → 2022**。
-2. Python 的 `test_inventory.py`、`android-app-info-boundaries.test.py`、`core-federation-log.test.py` 不能交给 Node `--test`。为统一 runner 增加显式 Python 段、退出码与计数汇总，再纳入默认调度：范围内 **117 → 120 文件**，跨语言预计 **2035 用例 / 1989 pass / 46 skipped**。如只新增独立 Python 专项，则默认仍为 117，不能宣称 120。
-3. 63 个 opt-in 和 3 个失败文件暂不计入立即默认覆盖增量，修复/启用验收后分别增加，避免用 skip 充覆盖。
+Node 新清单共 **2083用例**：`1226 + 796 + 54 + 7`。相对原预计+796，多出的61来自修复测试54和runner7。新增通过文件含37个原有条件跳过，故默认opt-in计数由46增至 **83**，不能把“文件pass”当作文件内每个用例均pass。Python为 **3文件/13用例**，单独汇总，JUnit按文件计3条case；不与Node的2083混算。
 
-60 个 adopt 文件现有日志串行时长合计 **54.752 秒**（Node 54.748 秒；Python 日志 0.004 秒不含解释器启动）。计划默认任务增加约 **15–70 秒**，用于容量预估而非 SLA；并发4理想下界约14秒，冷启动、进程开销和资源争用需以接入后的统一执行校准。无端到端数据时不声称线性加速。
+接入与连续三轮回归已完成：Node 2083 / 2000 pass / 83 skipped / 0 fail，Python 13 / 13 pass / 0 skipped / 0 fail；实际全程81.380、64.087、64.295秒，见[测试报告](testing-report.md#复现入口)。首批+15–70秒是容量估计，实际连续运行时长见本批日志与交付回复；三个修复测试和runner新测试不在首批57文件估计范围内。后续对照同机正常环境校准。
 
 ## 执行顺序与验收
 
 | 步骤 | 动作、涉及文件 | 风险与验收 |
 | --- | --- | --- |
-| 1 archive | 附录23项：退休 Lifecycle 空壳与原型、Security旧轮次及诊断、无消费的 source 快照/旧参考/历史 preload、replay/transfer 诊断。只依赖 Git 历史。三个失败文件暂不删除；先修复装配，若确认对应断言已失效再单独移入 archive。 | 先处理明确 retired 入口；Security 以 `SECURITY.md` 的 r6 与 codec/BOM 长期回归逐项对照；其余项需确认无动态使用且不丢独有断言。默认测试文件/用例集合应不变；删除前后 grep、调用闭包与默认回归对照。没有覆盖替代的项不得执行删除。 |
-| 2 adopt | 57 Node 加清单；3 Python 增明确执行段；63 opt-in 加分平台专项；三个失败文件修复公开依赖 fixture 后再接入。 | 对照正常 TSV 的文件/用例名；立即目标120文件、+809用例，逐项解释差额。专项必须检验工具链并启用原生开关，不允许 all-skipped 标为成功。必须保留 receipt/CAS/入口拒绝和共享向量覆盖。 |
+| 1 archive（已完成） | 附录23项已归档（Git 历史，提交待定）：退休 Lifecycle 空壳与原型、Security旧轮次及诊断、无消费的 source 快照/旧参考/历史 preload、replay/transfer 诊断。只依赖 Git 历史。三个失败文件已修复并保留，未归档。 | 先处理明确 retired 入口；Security 以 `SECURITY.md` 的 r6 与 codec/BOM 长期回归逐项对照；其余项需确认无动态使用且不丢独有断言。默认测试文件/用例集合应不变；删除前后 grep、调用闭包与默认回归对照。没有覆盖替代的项不得执行删除。 |
+| 2 adopt（本批已完成） | 57 Node、3修复文件、3 Python已接默认；Python runner及失败传播/JUnit已实现。63 opt-in仍未处理。 | 范围内123文件；Node2083、Python13用例分开汇总。保留receipt/CAS/入口拒绝与向量断言；连续三轮及JUnit已通过；63项原生专项仍待独立批准。 |
 | 3 迁移位置 | native-debug 产品 `src/index.ts`/manifest/发布白名单保留；测试、ports、向量迁 `tests/native/debug/`。消费者验收迁 `tests/consumers/`，协议迁 `tests/contracts/`。 | 比较实际发布成员字节、向量 SHA、用例身份和调用闭包；迁移只改路径，不改数据或错误语义。当前 npm files 已排除测试，不虚构泄漏整改。 |
 | 4 merge | 附录139项：accept/runtime超时与cleanup → `tests/runtime/runner/`；重复graph扫描 → 共用图检查；build/prepare → 平台适配；renderer → 明确调度的renderer专项；消费者支持材料随新入口合并。 | 每个旧命令有新场景映射，保留冷启/身份/权限/故障/回退断言。先委托兼容，再删旧实现；计入新增共享代码后核验净源码降幅。未覆盖的手工设备场景保持原命令直至替代通过。 |
 
@@ -79,9 +79,9 @@
 
 ## 需要用户决策
 
-1. 是否批准下一批先执行 archive 与默认 adopt；归档方式已按要求确定为 Git 历史，无需再次选择备份方式。
-2. Python 默认 runner 支持是否与57个Node接入同批交付；建议同批，否则先以117文件为验收目标。
+1. 已批准：本批先执行 archive 与默认 adopt；归档仅依赖 Git 历史。
+2. 已批准：Python 默认 runner 与 57 个 Node 测试接入同批交付。
 3. 63个原生专项的维护负责人、runner资源与执行频率；不改变“暂不部署远端CI/包源”的既有决定。
 4. 旧手工 CLI 兼容窗口（建议一轮发布），以及 merge 原型验证后是否采纳25%–40%净减少预算。
 
-本次只改文档；没有把分类提案当作删代码授权，也没有重跑完整回归或原生测试。
+archive 删除严格限于本批批准的 23 项；未触及手工 CLI 的其他文件、原生实现或历史记录目录。默认 adopt 与完整回归结果由本批统一验收更新。

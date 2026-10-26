@@ -50,6 +50,20 @@ Android 的 PID 为 2000／2214，installation 为同一个 `b905c072-...`，与
 
 ## 复现入口
 
+第二批默认清单：**Node 2083项，包含83项原生/依赖opt-in；Python 3文件、13项用例**。连续三轮 Node 均为 **2000 pass / 83 skipped / 0 fail**，Python 均为 **13 pass / 0 skipped / 0 fail**；三个fixture修复文件54项全部通过。以下1226项记录仅为首批维护基线，不代表第二批结果。
+
+| 第二批直接命令轮次 | Node tests/pass/skipped/fail | Python tests/pass/skipped/fail | 总时长 |
+| --- | --- | --- | ---: |
+| 1 | 2083 / 2000 / 83 / 0 | 13 / 13 / 0 / 0 | 81.380s |
+| 2 | 2083 / 2000 / 83 / 0 | 13 / 13 / 0 / 0 | 64.087s |
+| 3 | 2083 / 2000 / 83 / 0 | 13 / 13 / 0 / 0 | 64.295s |
+
+结果见 [汇总](../../artifacts/codex-batch2/final-default-summary.json)；Node增加857项＝57文件796项＋修复54项＋runner单测7项。新增文件自带37项条件跳过，故83＝46＋37。原15–70秒为增量估算，本批成功全程64.087–81.380秒；没有同条件改动前成功计时，不把绝对时长当增量或声称精确性能改善。
+
+Python默认使用 `python3`，可通过 `FOUNDATION_TEST_PYTHON` 指定解释器。`test-patterns.json` 的 `pythonPatterns` 与Node清单分别校验；两段任一非零退出使总任务失败，Python输出文件级pass/fail及原始unittest用例数。
+
+`delivery:test:ci` 默认生成 Node `artifacts/foundation-v2/delivery.junit.xml` 与 Python `artifacts/foundation-v2/delivery.junit.python.xml`；Python按文件生成3条case，13个unittest的明细摘要写入system-out。设置 `FOUNDATION_TEST_JUNIT=artifacts/codex-batch2/delivery.junit.xml` 可将本批两份报告写入新目录，避免覆盖历史记录。Jenkins同时采集两份报告，要求Node24与Python3.9+。
+
 以下区分维护基线的执行环境，不能将原生 opt-in 记录写成默认命令结果：
 
 | 执行环境                                                             | tests | pass | skipped | fail | 来源与限制                                                                                                                                    |
