@@ -271,6 +271,7 @@ async function healthFixture(t: any, cut: string, reporting = false) {
       },
     };
     const releaseId = `r-${await digest(canonicalJson(spec))}`;
+    const issuedAt = Date.now();
     const payload = {
       schemaVersion: 1,
       ...scope,
@@ -286,8 +287,8 @@ async function healthFixture(t: any, cut: string, reporting = false) {
         releaseId,
         spec,
       }),
-      issuedAt: Date.now(),
-      expiresAt: Date.now() + 300000,
+      issuedAt,
+      expiresAt: issuedAt + 300000,
       artifacts: envelopes.map((a) => ({
         ...a,
         baseUrl: `https://release.example/v1/blobs/app/${a.manifest.artifactId}`,
