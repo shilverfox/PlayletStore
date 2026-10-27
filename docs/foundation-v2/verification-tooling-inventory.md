@@ -58,7 +58,11 @@
 
 ## 收敛目标与增量
 
-源码从 **129,186** 行出发，archive 已退出 **4,447** 行，剩 **124,739** 行；merge 当前 **38,689** 源码行，按净减少 25%–40%（包括新公共实现成本）估算，全部执行后目标为 **109,264–115,067** 源码行。此比例是规划估算，不是已证实收益；先完成一个共享 runner 原型再校准。新 adopt runner/修复增加的代码需计入复盘，不把迁出目录当删除。
+源码从 **129,186** 行出发，archive 已退出 **4,447** 行，剩 **124,739** 行；merge 当前 **38,689** 源码行。原先按净减少25%–40%估算的 **109,264–115,067** 目标行数**不再作为预算，待逐项评估**。第六批原型证明该比例不适用于本次 accept 类抽取：六个脚本由5089行变为5076行，加上177行共享实现后总量为 **5253行，净增164行（+3.22%）**，另需 **830行单测**，含测试净增994行。新 adopt runner/修复增加的代码仍需计入复盘，不把迁出目录当删除。
+
+这些实现表面重复但细节不同：超时为10/15/20/180秒，缓冲为8 MiB或512 KiB，失败判定分别为仅status、error与status、error/signal/status与stderr；锁有flock与目录锁，输出目录末段有可存在与须不存在两种语义。保持兼容需要显式参数，包装成本超过删除的重复；`command()` 策略对象变长，`claimOwner`、`adbArguments` 等仅增加一层调用，降低可读性。因此用户决定不合入委托代码与共享模块，仅保留原型实测结论。
+
+原型行为等价已验证：965组参数、217组spawn、30组非法CLI均无差异，六份旧测试未改且通过，41个发布包不变。原型曾新增43项单测，默认回归为2126项；**这些是未合入原型的数据，不是当前测试清单**。撤回后保留原2083项默认回归。实测来源为本地 `artifacts/codex-batch6/line-counts.json` 与 `verification-summary.json`。
 
 本批已登记57个Node文件（796用例）、3个修复文件（54用例）和3个Python文件（13用例）；runner新增7个Node单测。范围内默认调度由60增至 **123文件**（120 Node + 3 Python），不含63个未批准opt-in文件。
 
@@ -73,7 +77,9 @@ Node 新清单共 **2083用例**：`1226 + 796 + 54 + 7`。相对原预计+796�
 | 1 archive（已完成） | 附录23项已归档（Git 历史，提交待定）：退休 Lifecycle 空壳与原型、Security旧轮次及诊断、无消费的 source 快照/旧参考/历史 preload、replay/transfer 诊断。只依赖 Git 历史。三个失败文件已修复并保留，未归档。 | 先处理明确 retired 入口；Security 以 `SECURITY.md` 的 r6 与 codec/BOM 长期回归逐项对照；其余项需确认无动态使用且不丢独有断言。默认测试文件/用例集合应不变；删除前后 grep、调用闭包与默认回归对照。没有覆盖替代的项不得执行删除。 |
 | 2 adopt（本批已完成） | 57 Node、3修复文件、3 Python已接默认；Python runner及失败传播/JUnit已实现。63 opt-in仍未处理。 | 范围内123文件；Node2083、Python13用例分开汇总。保留receipt/CAS/入口拒绝与向量断言；连续三轮及JUnit已通过；63项原生专项仍待独立批准。 |
 | 3 迁移位置（已完成） | native-debug 产品 `src/index.ts`/manifest/发布白名单保留；native-debug 的45个宿主测试与工具/向量共104文件、native-metadata的15测试已迁至 `tests/native/mobile-host/` 及其 `metadata/`；产品 `debug.test.ts` 留原位。第四批 contracts 已迁至 `tests/contracts/protocol-vectors/`，消费者验收已迁至 `tests/consumers/`；运维入口与发布白名单保留原位，merge未执行。 | 比较实际发布成员字节、向量 SHA、用例身份和调用闭包；迁移只改路径，不改数据或错误语义。当前 npm files 已排除测试，不虚构泄漏整改。 |
-| 4 merge | 附录139项：accept/runtime超时与cleanup → `tests/runtime/runner/`；重复graph扫描 → 共用图检查；build/prepare → 平台适配；renderer → 明确调度的renderer专项；消费者支持材料随新入口合并。 | 每个旧命令有新场景映射，保留冷启/身份/权限/故障/回退断言。先委托兼容，再删旧实现；计入新增共享代码后核验净源码降幅。未覆盖的手工设备场景保持原命令直至替代通过。 |
+| 4 merge（原型完成，未合入） | 第六批仅试验六个 accept 脚本（config-recovery、host-connectivity、host-upgrade、managed-host、release-cancellation、release-health）委托至 `tests/runtime/runner/`。行为等价，但实现5089→5253行、净增164行（+3.22%），另需830行单测，包装降低可读性，故委托代码和共享模块未合入；旧入口保留，其他133项未处理。补丁见下文，仅供备查。 | 后续不再按整体比例推进，逐项评估：只有能删除真正相同的实现，或合并后可读性不下降时才合并，执行前给出该项预计净行数（计入公共实现，测试单列）。每个旧命令有新场景映射，保留冷启/身份/权限/故障/回退断言；未覆盖的手工设备场景保持原命令直至替代通过。 |
+
+第六批补丁仅供备查：`artifacts/codex-batch6/task-1-shared-runner.patch`、`task-2-delegate.patch`、`task-3-docs.patch`（三者均位于同一目录）。`artifacts/` 是本地 Git 忽略目录，不随仓库交付；原补丁保留未合入原型，不代表当前实现。`tests/runtime/` 已随原型撤回。
 
 工具与产品边界：`packages/` 保持实际交付内容；`tools/delivery` 保留 build/pack/BOM/发布检查，测试发现归统一 runner；`tools/native-consumer` 保留发布生成器和模板。原生测试执行按 Android/iOS/鸿蒙分平台，宿主 IO 不抽成伪跨平台实现。本批明确保留 prepare/Pods 文件，不在此方案里提前删除。
 
@@ -82,7 +88,7 @@ Node 新清单共 **2083用例**：`1226 + 796 + 54 + 7`。相对原预计+796�
 1. 已批准：本批先执行 archive 与默认 adopt；归档仅依赖 Git 历史。
 2. 已批准：Python 默认 runner 与 57 个 Node 测试接入同批交付。
 3. 63个原生专项的维护负责人、runner资源与执行频率；不改变“暂不部署远端CI/包源”的既有决定。
-4. 旧手工 CLI 兼容窗口（建议一轮发布），以及 merge 原型验证后是否采纳25%–40%净减少预算。
+4. 旧手工 CLI 兼容窗口（建议一轮发布）仍待决策；原型数据不支持25%–40%净减少预算，已改为逐项按收益评估。
 
 archive 删除严格限于本批批准的 23 项；未触及手工 CLI 的其他文件、原生实现或历史记录目录。默认 adopt 与完整回归结果由本批统一验收更新。
 
