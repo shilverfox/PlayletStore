@@ -48,7 +48,7 @@ test("BOM regenerates deterministically from all41 actual manifests without alte
   assert.deepEqual(byName(actual, "@foundation/native-debug").native, {});
   assert.equal(
     byName(actual, "@foundation/native-consumer").version,
-    "0.1.0-next.9",
+    "0.1.0-next.10",
   );
 });
 test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates retain actual meaning", () => {

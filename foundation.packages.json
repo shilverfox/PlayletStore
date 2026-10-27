@@ -56,7 +56,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.9"
+      "version": "0.1.0-next.10"
     },
     {
       "directory": "packages/foundation-native-storage",

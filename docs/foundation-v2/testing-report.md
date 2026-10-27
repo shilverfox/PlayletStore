@@ -4,11 +4,13 @@
 
 后续：2026-10-26 已补齐移动双端 authenticated 跨进程冷启动与原生凭据匹配，见[发布前续验](release-acceptance-20261026.md)。本页保留上一批匿名态冷启的原始范围，不将新结果追写成旧版本已执行。
 
-## 当前候选
+## 当前源码候选与冻结测试归档
+
+2026-10-27：当前源码登记的生成器为 `@foundation/native-consumer@0.1.0-next.10`，仅修订验证文档路径，模板及运行行为不变。下方 RC3 归档与原生验收仍对应 `.9`，未重新打包或追写历史结论。
 
 41 个归档的冻结清单为 [RC3 packages.json](../../artifacts/foundation-v2/testing-20261025-root/release-candidate-r3/packages.json)，SHA256 `e593d4a2935ed78ff380d8435b15a7958c60e3f37851147d70128ccf6f28e5a7`。
 
-关键坐标：`@foundation/native-consumer@0.1.0-next.9`、`@foundation/native-session@0.1.0-next.1`、`@foundation/session@0.1.0-next.2`。其余精确版本见清单。最终 644 个发布成员逐字节匹配当前公开文件，41 个归档 integrity 正确。RC3 仅 CLI 归档改变，其余 40 档与 RC2 完整字节相同；[核验记录](../../artifacts/foundation-v2/testing-20261025-root/rc3-archive-source-postcheck-r1.json)。旧 implementation、RC1／RC2 和历史封存不覆盖、不替换。
+关键坐标：`@foundation/native-consumer@0.1.0-next.9`、`@foundation/native-session@0.1.0-next.1`、`@foundation/session@0.1.0-next.2`。其余精确版本见清单。验收时最终 644 个发布成员逐字节匹配当时公开文件，41 个归档 integrity 正确。RC3 仅 CLI 归档改变，其余 40 档与 RC2 完整字节相同；[核验记录](../../artifacts/foundation-v2/testing-20261025-root/rc3-archive-source-postcheck-r1.json)。旧 implementation、RC1／RC2 和历史封存不覆盖、不替换。
 
 交付下载：[测试后 SDK](../../artifacts/sdk-distribution/foundation-sdk-20261025-tested-r3.tgz)，9,220,774 字节，SHA256 `3b78c40ddc24991d6a018c188b21c097261f5583445ed099912b444ec9d5dd65`。内含 41 个原样归档、可移植路径清单及测试摘要，不含临时工程或依赖树。完整证据入口为[主控汇总](../../artifacts/foundation-v2/testing-20261025-root/verification.json)、[移动双端汇总](../../artifacts/foundation-v2/testing-20261025-mobile/verification-final-r1.json)和[Harmony 汇总](../../artifacts/foundation-v2/testing-20261025-harmony/verification.json)。
 

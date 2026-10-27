@@ -13,7 +13,7 @@
 | `@foundation/sdk`                                                                             | `0.1.0-next.0`；能力与请求信封，精确依赖 Core      | 将 SDK 与其声明的 Core 版本一起审查，避免重复类身份                                              |
 | `@foundation/connectivity`                                                                    | `0.1.0-next.1`；JS 观察器和已登记的三端原生源码    | `.1` 的 JS 重入修复见历史回归；原生是否变化以归档与 lock 差异为准，HAR 身份独立核对              |
 | `@foundation/cli`                                                                             | `0.1.0-next.0`；`foundation create-consumer`       | 只生成 SDK 消费者；升级工具不会修改已生成的应用                                                  |
-| `@foundation/native-consumer`                                                                 | `0.1.0-next.9`；`foundation-native-consumer`       | 生成独立原生薄壳；模板修复须对既有宿主做明确迁移，不会随能力包安装自动回填                       |
+| `@foundation/native-consumer`                                                                 | `0.1.0-next.10`；`foundation-native-consumer`       | 生成独立原生薄壳；模板修复须对既有宿主做明确迁移，不会随能力包安装自动回填                       |
 | `@foundation/native-image`                                                                    | `0.1.0-next.2`；三端图片原生实现，协议差异保留     | 更新精确依赖和 Storage，重建原生包；Android 显式接入 Storage project；私有材料配置不可由 JS 替代 |
 | `@foundation/native-storage`                                                                  | `0.1.0-next.1`；移动双端共享提交／crypto primitive | 与调用方一起验证锁、持久数据和恢复；无 JS 或独立账号 API                                         |
 | `@foundation/native-http`                                                                     | `0.1.0-next.1`；HTTP／transfer 原生实现            | 修改原生后重建；Session provider 仍由可信宿主提供                                                |
@@ -52,7 +52,7 @@ export FOUNDATION_LAUNCHER="$(mktemp -d)"
 cd "$FOUNDATION_LAUNCHER"
 printf '{"name":"foundation-launcher","private":true}\n' > package.json
 npm install --ignore-scripts --save-dev --save-exact \
-  "$FOUNDATION_ARCHIVES/foundation-native-consumer-0.1.0-next.9.tgz"
+  "$FOUNDATION_ARCHIVES/foundation-native-consumer-0.1.0-next.10.tgz"
 ./node_modules/.bin/foundation-native-consumer \
   --destination "$FOUNDATION_LAUNCHER/ConsumerA" \
   --name ConsumerA --application-id org.example.consumera \

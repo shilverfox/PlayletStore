@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.10
+
+- Update repository verification command paths to `tests/consumers/native-consumer/` and clarify their source-checkout requirement. Documentation only; no generator, template, native or protocol behavior changes.
+
 ## 0.1.0-next.9
 
 - Accept legitimate Android Context base-directory aliases in the generated ModuleStorage IO adapter while retaining exact private child paths, no-follow metadata checks, named directory identity checks and real lock ownership.

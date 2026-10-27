@@ -12,7 +12,7 @@ network、query、images、debug、storage 五个域的真实清理完成后，�
 
 ## 宿主初始化
 
-新建薄壳使用 `@foundation/native-consumer@0.1.0-next.9` 的 `--base foundation`。省略该参数生成的是 Connectivity 示例，不包含 Session 初始化。Android Foundation 模板显式配置 `:foundation-native-storage`、`:foundation-native-boot`、`:foundation-native-http`、`:foundation-native-session` 等 Gradle project，目录指向已安装 npm 包；相应包的 Android autolinking 关闭，RN package 只手工注册一次。已有宿主接入也需保持这些 canonical project 名称；不要同时保留 RN 自动生成的另一份同库 project。iOS 使用正常 Pod 发现。
+新建薄壳使用 `@foundation/native-consumer@0.1.0-next.10` 的 `--base foundation`。省略该参数生成的是 Connectivity 示例，不包含 Session 初始化。Android Foundation 模板显式配置 `:foundation-native-storage`、`:foundation-native-boot`、`:foundation-native-http`、`:foundation-native-session` 等 Gradle project，目录指向已安装 npm 包；相应包的 Android autolinking 关闭，RN package 只手工注册一次。已有宿主接入也需保持这些 canonical project 名称；不要同时保留 RN 自动生成的另一份同库 project。iOS 使用正常 Pod 发现。
 
 Android 在 `MainApplication` 的 RN 初始化前调用 `FoundationSessionHost.configure(SessionHostConfiguration(...))`，再配置并启动 Boot。配置包含签名构建中的 applicationId、internalHost、candidateKeyProviderEnabled、candidateKeySigningPolicyHash 和 `SessionModuleStoragePort`。该 port 提供真实模块目录独占锁与 legacy inventory 校验；目录不为空时不能虚报空清单。Boot preflight 调用 `FoundationSessionHost.preBootCheck(context)`。HTTP 通过公开 `FoundationSessionHttpService` 接入。只注册一个 `FoundationSessionPackage`，不要同时启用自动链接和手工重复注册。
 

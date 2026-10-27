@@ -6,7 +6,7 @@
 
 当前登记 41 个公开版本包：11 个 native-only 能力包（含 NativeSession），Connectivity 三端库，RN 基础 SDK，ModuleContracts／ModuleRuntime／ReleaseRuntime，Federation 构建工具，以及两个用途不同的 CLI。新增 Debug／NativeDebug JS adapter、ModulePolicy、Observability、Routing、UI 通用组件均通过公开包入口交付；仓内诊断页面与展示资源不进入 UI 产品包。
 
-本轮测试后的候选采用 CLI `.9`、NativeBoot／BootJS／NativeHTTP／NativeNetworkJS `.1`、NativeImage `.2`、ImageJS `.1`、SessionJS `.2`、NativeSession `.1`；Security SDK／原生库为 `.3`，其余精确坐标以 `foundation.packages.json` 为准。生成器支持 `--base foundation` 的原生会话基座；完整说明见[生成器 README](../../tools/native-consumer/README.md)。
+当前源码候选采用 CLI `.10`（仅文档路径修订）、NativeBoot／BootJS／NativeHTTP／NativeNetworkJS `.1`、NativeImage `.2`、ImageJS `.1`、SessionJS `.2`、NativeSession `.1`；Security SDK／原生库为 `.3`，其余精确坐标以 `foundation.packages.json` 为准。生成器支持 `--base foundation` 的原生会话基座；完整说明见[生成器 README](../../tools/native-consumer/README.md)。
 
 冻结 RC3 在开启原生 opt-in、具备相应原生工具链及 HTTP HAR 时完成 1209 项回归；默认回归与原生 opt-in 的执行前提见[复现入口](testing-report.md#复现入口)。41 个最终候选归档的 644 个成员与当前公开发布文件一致；原生端口与系统运行分开验收。历史封存验收保留原范围，长期包源及远端 runner 暂不部署。
 

@@ -1,6 +1,6 @@
 # 本轮实现交付
 
-2026-10-25。以下保留最初 implementation 交付的范围与清单；当时按要求暂缓测试。用户随后要求恢复测试，当前候选已更新为 CLI `.9`／NativeSession `.1`／SessionJS `.2`，实际回归、独立安装和系统运行见[当前测试报告](testing-report.md)。旧 implementation 归档仍保持原样，不能混作测试后的最新归档。长期包源／远端 CI 继续暂不部署。
+2026-10-25。以下保留最初 implementation 交付的范围与清单；当时按要求暂缓测试。用户随后要求恢复测试，当前源码候选已更新为 CLI `.10`（仅文档路径修订）／NativeSession `.1`／SessionJS `.2`，实际回归、独立安装和系统运行见[当前测试报告](testing-report.md)。旧 implementation 归档仍保持原样，不能混作测试后的最新归档。长期包源／远端 CI 继续暂不部署。
 
 - [x] 41 个公开版本包完成 ESM／声明或原生发布边界，完整归档位于 `artifacts/sdk-distribution/20261025-implementation/`。
 - [x] Android／iOS 完整 NativeSession 抽入 Gradle library／Pod，主宿主改用可信初始化与受限服务；原有数据和密钥身份保留。
