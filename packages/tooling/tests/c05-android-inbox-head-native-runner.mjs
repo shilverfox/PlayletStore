@@ -1,13 +1,15 @@
 /** Complete real production20TU compiler + host POSIX/JCA harness. Only
  * KeyStore and Android fd metadata are modeled. No ART/OS rollback claim. */
 import {readFileSync,writeFileSync,mkdirSync,mkdtempSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {spawnSync} from '../../foundation-native-session/tests/native-port-process.mjs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {ROOT,OLD_SOURCES,NEW_SOURCES,environment as baseEnvironment,hash} from './c05-android-inbox-prepared-native-runner.mjs';
 export {ROOT,hash};
 export const NEW_HEAD_SOURCES=['Namespace','HeadProvider','HeadWriter','HeadBootstrap','ExistingLoader'].map(n=>'apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInbox'+n+'V1.kt');
 export const SOURCES=[...new Set([...OLD_SOURCES,...NEW_SOURCES,...NEW_HEAD_SOURCES])];
+// Current head implementations also link the Store V2 codec dependencies.
+export const DEPENDENCY_SOURCES=['Codec','Crypto','PreparedCodec','PreparedCrypto'].map(n=>'apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStore'+n+'V2.kt');
 const EXTRA=String.raw`
 private typealias HP=FoundationDeepLinkInboxHeadProviderV1
 private typealias HW=FoundationDeepLinkInboxHeadWriterV1
@@ -241,10 +243,10 @@ let retained;
 export function environment(){if(retained)return retained;const e=baseEnvironment();const work=mkdtempSync(path.join(process.env.FOUNDATION_ANDROID_INBOX_HEAD_ARTIFACTS??tmpdir(),'c05-head-'));let count=0;
  function command(bin,args,timeout=900000){const id=++count;const r=spawnSync(bin,args,{cwd:ROOT,encoding:'utf8',timeout,maxBuffer:32*1024*1024});writeFileSync(path.join(work,'command-'+id+'.log'),JSON.stringify({bin,args,status:r.status,error:r.error?.message})+'\n'+(r.stdout??'')+'\nSTDERR\n'+(r.stderr??''));if(r.status!==0)throw Error('failed; retained '+path.join(work,'command-'+id+'.log'));return r.stdout.trim()}
  const hostInput=readFileSync(path.join(ROOT,'tests/native/mobile-host/test-tools/DeepLinkInboxBootstrapRunner.kt'),'utf8');const prefix=hostInput.slice(0,hostInput.indexOf('fun main(args:Array<String>)')).replace('private val app = "com.foundation.synthetic.bootstrap"','private val app = System.getProperty("foundation.head.test.app") ?: "com.foundation.synthetic.bootstrap"');
- const harness=path.join(work,'HeadRunner.kt');writeFileSync(harness,prefix+EXTRA);const classes=path.join(work,'classes');command(e.java,[...e.compiler,'-classpath',e.cp,'-d',classes,...SOURCES.map(p=>path.join(ROOT,p)),harness]);return retained={...e,work,classes,command};
+ const harness=path.join(work,'HeadRunner.kt');writeFileSync(harness,prefix+EXTRA);const classes=path.join(work,'classes');command(e.java,[...e.compiler,'-classpath',e.cp,'-d',classes,...[...SOURCES,...DEPENDENCY_SOURCES].map(p=>path.join(ROOT,p)),harness]);return retained={...e,work,classes,command};
 }
 let result;
 export function nativeResult(){if(result)return result;const e=environment();const state=path.join(e.work,'fs');mkdirSync(state);const stdout=e.command(e.java,['-Xmx768m','-cp',e.classes+':'+e.cp,'com.boilerplate.HeadRunnerKt',state,path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-head-v1-vectors.json')]);const parsed=JSON.parse(stdout);writeFileSync(path.join(e.work,'native-summary.json'),JSON.stringify(parsed,null,2)+'\n');return result={...parsed,work:e.work}}
-export function compileSdk(){const e=environment();e.command(e.java,[...e.compiler,'-classpath',[e.jars[1],e.jars.at(-1),e.android].join(':'),'-d',path.join(e.work,'sdk-classes'),...SOURCES.map(p=>path.join(ROOT,p))]);return {productionTUs:SOURCES.length,platform:'android-36',androidJarSha256:hash(e.android),work:e.work,noModelsOrHostJson:true,androidARTExecuted:false}}
+export function compileSdk(){const e=environment();e.command(e.java,[...e.compiler,'-classpath',[e.jars[1],e.jars.at(-1),e.android].join(':'),'-d',path.join(e.work,'sdk-classes'),...[...SOURCES,...DEPENDENCY_SOURCES].map(p=>path.join(ROOT,p))]);return {productionTUs:SOURCES.length,platform:'android-36',androidJarSha256:hash(e.android),work:e.work,noModelsOrHostJson:true,androidARTExecuted:false}}
 
 export function maximumResult(){const e=environment();const fs=path.join(e.work,'max-fs');mkdirSync(fs);const raw=e.command(e.java,['-Xmx768m','-Dfoundation.head.test.app='+ 'a'.repeat(256),'-cp',e.classes+':'+e.cp,'com.boilerplate.HeadRunnerKt',fs,'--maximum',path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-prepared-v1-vectors.json')]);const parsed=JSON.parse(raw);writeFileSync(path.join(e.work,'maximum-summary.json'),JSON.stringify(parsed,null,2)+'\n');return parsed}

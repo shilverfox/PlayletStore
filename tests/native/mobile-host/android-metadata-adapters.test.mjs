@@ -158,7 +158,7 @@ object Os {
   const store =
     session.slice(
       session.indexOf("internal class FoundationSessionStore"),
-      session.indexOf("/** Boot -> Session OS lock"),
+      session.indexOf("/**\n * Boot -> Session OS lock"),
     ) +
     "\n" +
     trustedOsBaseKotlin();

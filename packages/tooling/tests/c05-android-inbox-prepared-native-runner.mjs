@@ -2,7 +2,7 @@ import { androidNativeRelativeSource } from "./android-native-sources.mjs";
 /** Build/run complete16TUs; generated harness is confined to candidate build.
  * Host JCA + public synthetic key, never ART/OS keys/current/WAL authority. */
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawnSync } from '../../foundation-native-session/tests/native-port-process.mjs';
 import { createHash } from 'node:crypto';
 import { homedir,tmpdir } from 'node:os';
 import path from 'node:path';

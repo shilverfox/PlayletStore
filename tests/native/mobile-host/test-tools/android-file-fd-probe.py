@@ -15,8 +15,13 @@ import subprocess
 import uuid
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 NATIVE = Path("apps/mobile/android/app/src/main/java/com/boilerplate")
+SOURCE_DIRECTORIES = {
+    "FoundationCommitAndroidFiles.kt": Path("packages/foundation-native-storage/android/src/main/java/org/foundation/storage"),
+    "FoundationNetworkLegacyFiles.kt": Path("packages/foundation-native-session/android/src/main/java/org/foundation/session"),
+    "FoundationImageModule.kt": Path("packages/foundation-native-image/android/src/main/java/org/foundation/image"),
+}
 FILES = ["FoundationCommitAndroidFiles.kt", "FoundationNetworkLegacyFiles.kt", "FoundationImageModule.kt"]
 
 
@@ -40,6 +45,7 @@ def checked(argv, log=None, timeout=90):
 
 
 RUNNER = r'''package com.boilerplate
+__NATIVE_IMPORTS__
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
@@ -100,7 +106,7 @@ def build(out, baseline):
     jars = [next((cache / name).rglob("*.jar")) for name in names]
     android = max((p for p in (sdk / "platforms").iterdir() if re.fullmatch(r"android-\d+", p.name)), key=lambda p: int(p.name.split("-")[1])) / "android.jar"
     d8 = max((p for p in (sdk / "build-tools").iterdir() if re.fullmatch(r"\d+\.\d+\.\d+", p.name)), key=lambda p: tuple(map(int, p.name.split(".")))) / "d8"
-    interface_source = (ROOT / NATIVE / "FoundationNetworkLegacyComposite.kt").read_text()
+    interface_source = (ROOT / SOURCE_DIRECTORIES["FoundationNetworkLegacyFiles.kt"] / "FoundationNetworkLegacyComposite.kt").read_text()
     interface = interface_source[interface_source.index("internal interface FoundationNetworkCompositeFiles {"):interface_source.index("internal interface FoundationNetworkCompositeCrypto {")]
     variants = {"current": ROOT}
     if baseline:
@@ -111,15 +117,18 @@ def build(out, baseline):
         at.mkdir()
         sources = {}
         for file in FILES:
-            original = source_root / NATIVE / file
+            original = source_root / (SOURCE_DIRECTORIES[file] if name == "current" else NATIVE) / file
             sources[str(original)] = sha(original)
             shutil.copyfile(original, at / file)
         image = (at / "FoundationImageModule.kt").read_text()
-        method = image[image.index("  fun <T> exclusive(work:()->T):T {"):image.index("  private fun syncDirectory()", image.index("  fun <T> exclusive(work:()->T):T {"))]
+        method_start = "  fun <T> exclusive(work: () -> T): T {" if name == "current" else "  fun <T> exclusive(work:()->T):T {"
+        method = image[image.index(method_start):image.index("  private fun syncDirectory()", image.index(method_start))]
         (at / "image-exclusive.extracted.txt").write_text(method)
         runner = at / "FileFdRunner.kt"
-        runner.write_text(RUNNER.replace("__IMAGE_LOCK__", method))
-        (at / "CompositeInterface.kt").write_text("package com.boilerplate\nimport java.io.File\n" + interface)
+        native_imports = "import org.foundation.storage.FoundationCommitAndroidFiles\nimport org.foundation.session.FoundationNetworkLegacyFiles" if name == "current" else ""
+        runner.write_text(RUNNER.replace("__IMAGE_LOCK__", method).replace("__NATIVE_IMPORTS__", native_imports))
+        interface_package = "org.foundation.session" if name == "current" else "com.boilerplate"
+        (at / "CompositeInterface.kt").write_text("package " + interface_package + "\nimport java.io.File\n" + interface)
         classes = at / "classes"
         classes.mkdir()
         compiled = [at / FILES[0], at / FILES[1], at / "CompositeInterface.kt", runner]

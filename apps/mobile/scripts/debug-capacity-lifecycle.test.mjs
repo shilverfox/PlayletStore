@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from '../../../packages/foundation-native-session/tests/native-port-process.mjs';
+import { androidNativeSource } from '../../../packages/tooling/tests/android-native-sources.mjs';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
@@ -60,6 +61,9 @@ async function policyRPC(root) {
   await writeFile(
     source,
     String.raw`package com.boilerplate
+import org.foundation.session.FoundationDebugIdentityRegistry
+import org.foundation.session.DebugIdentityException
+import org.foundation.http.NetworkFenceException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -112,7 +116,7 @@ fun main(args:Array<String>){
         'FoundationNetworkFenceGuard.kt',
         'FoundationDebugIdentityRegistry.kt',
         'FoundationDebugIdentityFilePolicy.kt',
-      ].map((v) => path.join(native, v)),
+      ].map((v) => androidNativeSource(native, v)),
       source,
     ],
     { encoding: 'utf8', timeout: 60000 },

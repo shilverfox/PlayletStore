@@ -47,10 +47,10 @@ test(
     try {
       const store = readFileSync(inputs[0], "utf8");
       const start = store.indexOf(
-        " fun candidateEnrollmentRootExisting():File {",
+        "  fun candidateEnrollmentRootExisting(): File {",
       );
       const end = store.indexOf(
-        " fun candidateEnrollmentInstallationExisting",
+        "  fun candidateEnrollmentInstallationExisting",
         start,
       );
       assert.ok(start > 0 && end > start);

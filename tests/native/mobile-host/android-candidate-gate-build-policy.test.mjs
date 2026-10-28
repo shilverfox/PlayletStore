@@ -40,7 +40,7 @@ test(
       "utf8",
     );
     const from = build.indexOf("def candidateEnabledText =");
-    const to = build.indexOf("\nandroid {", from);
+    const to = build.indexOf("\n// production is a separate distribution boundary", from);
     assert.ok(from > 0 && to > from);
     work = mkdtempSync(path.join(tmpdir(), "native-candidate-build-policy-"));
     const script = path.join(work, "ActualBuildPolicy.groovy");

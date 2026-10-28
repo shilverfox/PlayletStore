@@ -178,8 +178,8 @@ object Base64 {const val NO_WRAP=2;fun decode(s:String,flags:Int)=java.util.Base
     "utf8",
   );
   const actualAttach = sessionText.slice(
-    sessionText.indexOf(" @ReactMethod fun attach("),
-    sessionText.indexOf(" @ReactMethod fun inspect("),
+    sessionText.indexOf("  @ReactMethod\n  fun attach("),
+    sessionText.indexOf("  @ReactMethod\n  fun inspect("),
   );
   const methods = [
     " private fun clone(",
@@ -193,7 +193,12 @@ object Base64 {const val NO_WRAP=2;fun decode(s:String,flags:Int)=java.util.Base
     " private fun bump(",
   ];
   const methodLines = methods.map((prefix) =>
-    sessionText.split("\n").find((line) => line.startsWith(prefix)),
+    sessionText.match(
+      new RegExp(
+        `^ ${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^]*?(?=\\n  private fun|\\n  @ReactMethod)`,
+        "m",
+      ),
+    )?.[0],
   );
   assert.ok(methodLines.every(Boolean));
   file(
@@ -217,7 +222,7 @@ ${actualAttach}
   );
   const store = source.slice(
     source.indexOf("internal class FoundationSessionStore"),
-    source.indexOf("/** Boot -> Session OS lock"),
+    source.indexOf("/**\n * Boot -> Session OS lock"),
   );
   file(
     "ActualSessionV3.kt",
