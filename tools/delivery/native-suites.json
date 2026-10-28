@@ -202,7 +202,11 @@
           "environment": {
             "FOUNDATION_S4_P1_HOST_TESTS": "1"
           },
-          "requirements": ["deps:FOUNDATION_S4_P1_DEPS"]
+          "requirements": ["deps:FOUNDATION_S4_P1_DEPS"],
+          "derivedInputs": {
+            "FOUNDATION_S4_P1_DEPS": "kotlin-deps"
+          },
+          "workDirectories": ["FOUNDATION_S4_P1_HOST_WORK"]
         }
       ],
       "clearEnvironment": ["FOUNDATION_S4_P1_HOST_WORK"]
@@ -415,7 +419,12 @@
             "deps:FOUNDATION_STORE_JOURNAL_DEPS",
             "types:FOUNDATION_STORE_JOURNAL_ANDROID_TYPES"
           ],
-          "testNamePattern": "android StoreJournal"
+          "testNamePattern": "android StoreJournal",
+          "derivedInputs": {
+            "FOUNDATION_STORE_JOURNAL_DEPS": "kotlin-deps",
+            "FOUNDATION_STORE_JOURNAL_ANDROID_TYPES": "android-types"
+          },
+          "workDirectories": ["FOUNDATION_STORE_JOURNAL_WORK"]
         },
         {
           "platforms": ["ios"],
@@ -688,11 +697,11 @@
           "environment": {
             "FOUNDATION_IOS_CANDIDATE_GATE_TU_TESTS": "1"
           },
-          "requirements": ["xcode", "gate-responses", "isolated-response-cache"]
+          "requirements": ["xcode", "gate-responses"]
         }
       ],
       "clearEnvironment": [],
-      "notes": "Reads shared artifacts/ios-derived compiler response files; compiler may populate shared module caches. No app build or simulator execution."
+      "notes": "Compiles against shared artifacts/ios-derived response files and reuses artifacts/ios-derived/ModuleCache.noindex; object outputs stay in the test temporary directory. No app build or simulator execution."
     },
     {
       "file": "tests/native/mobile-host/metadata/ios-candidate-enrollment-gate.test.mjs",

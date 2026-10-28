@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { root } from "./catalog.mjs";
 import {
   validateManifest,
   parseArguments,
   probeRequirement,
   runNativeSuites,
+  kotlinCoordinates,
 } from "./run-native-suites.mjs";
 
 function fixture(t) {
@@ -225,5 +227,225 @@ test("native probes missing dependencies without installing or starting devices"
     ["/jre/bin/javac", ["-version"]],
   ]);
   assert.match(jre.detail, /java.*17\.0\.20\.1.*javac: unavailable/);
-  assert.equal(probeRequirement("isolated-response-cache").available, false);
+});
+
+function derivedFixture(t) {
+  const f = fixture(t);
+  const run = f.manifest.suites[0].runs[0];
+  run.platforms = ["android"];
+  run.requirements = [
+    "deps:FOUNDATION_TEST_DEPS",
+    "types:FOUNDATION_TEST_TYPES",
+  ];
+  run.derivedInputs = {
+    FOUNDATION_TEST_DEPS: "kotlin-deps",
+    FOUNDATION_TEST_TYPES: "android-types",
+  };
+  run.workDirectories = ["FOUNDATION_TEST_WORK"];
+  f.manifest.suites[0].clearEnvironment.push(
+    "FOUNDATION_TEST_WORK",
+    "FOUNDATION_TEST_DEPS",
+  );
+  fs.appendFileSync(
+    path.join(f.base, "suite.test.mjs"),
+    "process.env.FOUNDATION_TEST_DEPS;process.env.FOUNDATION_TEST_TYPES;process.env.FOUNDATION_TEST_WORK;\n",
+  );
+  const cache = path.join(f.base, "read-only-cache"),
+    sdk = path.join(f.base, "read-only-sdk");
+  const files = new Map(
+    kotlinCoordinates.map((c) => {
+      const [, artifact, version] = c.split("/");
+      return [
+        path.join(cache, c, "hash", artifact + "-" + version + ".jar"),
+        Buffer.from("fixture " + c),
+      ];
+    }),
+  );
+  files.set(
+    path.join(sdk, "platforms/android-36/android.jar"),
+    Buffer.from("fixture Android types"),
+  );
+  const fileSystem = {
+    ...fs,
+    globSync: (pattern, { cwd }) =>
+      [...files.keys()]
+        .filter((file) =>
+          file.startsWith(path.join(cwd, pattern.split("/*/")[0]) + path.sep),
+        )
+        .map((file) => path.relative(cwd, file)),
+    readFileSync: (file, ...args) =>
+      files.has(file) ? files.get(file) : fs.readFileSync(file, ...args),
+  };
+  const probe = (name) => {
+    assert.equal(name, "jdk");
+    return {
+      available: true,
+      detail: "injected Java 17",
+      environment: { FOUNDATION_NATIVE_TEST_JAVA: "/fake-jdk/bin/java" },
+    };
+  };
+  return {
+    ...f,
+    env: { FOUNDATION_KOTLIN_MAVEN_CACHE: cache, ANDROID_HOME: sdk },
+    fileSystem,
+    probe,
+    files,
+  };
+}
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+test("native derived inputs hash the complete compiler/runtime closure and SDK types before spawning", async (t) => {
+  const f = derivedFixture(t);
+  const result = await runNativeSuites({
+    ...f,
+    spawn: (program, args, { env }) => {
+      const deps = JSON.parse(fs.readFileSync(env.FOUNDATION_TEST_DEPS));
+      assert.deepEqual(Object.keys(deps), [
+        "java",
+        "jars",
+        "stdlib",
+        "annotations",
+        "json",
+      ]);
+      assert.equal(deps.java, "/fake-jdk/bin/java");
+      assert.equal(deps.jars.length, 8);
+      for (const jar of deps.jars)
+        assert.equal(jar.sha256, digest(f.files.get(jar.path)));
+      assert.equal(deps.stdlib, deps.jars[1].path);
+      assert.equal(deps.annotations, deps.jars[6].path);
+      assert.equal(deps.json, deps.jars[7].path);
+      const types = JSON.parse(fs.readFileSync(env.FOUNDATION_TEST_TYPES));
+      assert.equal(types.sha256, digest(f.files.get(types.path)));
+      for (const key of [
+        "FOUNDATION_TEST_DEPS",
+        "FOUNDATION_TEST_TYPES",
+        "FOUNDATION_TEST_WORK",
+      ])
+        assert.equal(path.dirname(env[key]), f.base);
+      assert.equal(fs.statSync(env.FOUNDATION_TEST_WORK).mode & 0o777, 0o700);
+      assert.deepEqual(fs.readdirSync(env.FOUNDATION_TEST_WORK), []);
+      return tap(1);
+    },
+  });
+  assert.equal(result.summary.pass, 1);
+  assert.equal(Object.keys(result.results[0].derivedInputs).length, 2);
+});
+test("native derived inputs missing one compiler jar remain not-run and create no inputs or work", async (t) => {
+  const f = derivedFixture(t);
+  const missing = [...f.files.keys()].find((p) => p.includes("kotlin-reflect"));
+  f.files.delete(missing);
+  const result = await runNativeSuites({
+    ...f,
+    spawn: () => assert.fail("missing jar cannot execute"),
+  });
+  assert.equal(result.summary["not-run"], 1);
+  assert.match(
+    result.results[0].prerequisites[0].detail,
+    /Missing jar:.*kotlin-reflect/,
+  );
+  assert.deepEqual(fs.readdirSync(f.base).sort(), [
+    "result.json",
+    "suite.test.mjs",
+  ]);
+});
+test("native explicit deps, types and fresh work directory override derivation and output sanitization", async (t) => {
+  const f = derivedFixture(t);
+  const supplied = {
+    FOUNDATION_TEST_DEPS: "/caller/deps.json",
+    FOUNDATION_TEST_TYPES: "/caller/types.json",
+    FOUNDATION_TEST_WORK: path.join(f.base, "caller-work"),
+  };
+  const calls = [];
+  const result = await runNativeSuites({
+    ...f,
+    env: { ...f.env, ...supplied },
+    probe: (name) => {
+      calls.push(name);
+      return { available: true, detail: "injected supplied manifest" };
+    },
+    fileSystem: {
+      ...f.fileSystem,
+      globSync: () => assert.fail("explicit manifests cannot derive"),
+    },
+    spawn: (program, args, { env }) => {
+      for (const [key, value] of Object.entries(supplied))
+        assert.equal(env[key], value);
+      assert.ok(fs.statSync(env.FOUNDATION_TEST_WORK).isDirectory());
+      return tap(1);
+    },
+  });
+  assert.equal(result.summary.pass, 1);
+  assert.deepEqual(calls, [
+    "deps:FOUNDATION_TEST_DEPS",
+    "types:FOUNDATION_TEST_TYPES",
+  ]);
+  assert.deepEqual(fs.readdirSync(f.base).sort(), [
+    "caller-work",
+    "result.json",
+    "suite.test.mjs",
+  ]);
+});
+test("native derived JSON collision never overwrites existing evidence or starts a suite", async (t) => {
+  const f = derivedFixture(t),
+    existing = path.join(f.base, "001-FOUNDATION_TEST_TYPES.json");
+  fs.writeFileSync(existing, "original evidence");
+  await assert.rejects(
+    runNativeSuites({
+      ...f,
+      spawn: () => assert.fail("collision cannot execute"),
+    }),
+    /already exists/,
+  );
+  assert.equal(fs.readFileSync(existing, "utf8"), "original evidence");
+  assert.equal(
+    fs.existsSync(path.join(f.base, "001-FOUNDATION_TEST_DEPS.json")),
+    false,
+  );
+  assert.equal(
+    fs.existsSync(path.join(f.base, "001-FOUNDATION_TEST_WORK")),
+    false,
+  );
+});
+test("native explicit existing work directory is rejected without generated inputs", async (t) => {
+  const f = derivedFixture(t),
+    existing = path.join(f.base, "caller-work");
+  fs.mkdirSync(existing);
+  fs.writeFileSync(path.join(existing, "keep.log"), "keep");
+  await assert.rejects(
+    runNativeSuites({
+      ...f,
+      env: { ...f.env, FOUNDATION_TEST_WORK: existing },
+      spawn: () => assert.fail("existing work cannot execute"),
+    }),
+    /already exists/,
+  );
+  assert.equal(
+    fs.readFileSync(path.join(existing, "keep.log"), "utf8"),
+    "keep",
+  );
+  assert.equal(
+    fs.existsSync(path.join(f.base, "001-FOUNDATION_TEST_DEPS.json")),
+    false,
+  );
+});
+test("native manifest rejects unknown derived input types", (t) => {
+  const f = derivedFixture(t);
+  f.manifest.suites[0].runs[0].derivedInputs.FOUNDATION_TEST_DEPS =
+    "download-jars";
+  assert.throws(
+    () => validateManifest(f.manifest, f.base, f.fileSystem),
+    /Invalid derived input/,
+  );
+});
+test("native derived list probes inputs without creating JSON or work directories", async (t) => {
+  const f = derivedFixture(t);
+  const result = await runNativeSuites({
+    ...f,
+    list: true,
+    spawn: () => assert.fail("list cannot execute"),
+  });
+  assert.equal(result.summary.ready, 1);
+  assert.deepEqual(fs.readdirSync(f.base).sort(), [
+    "result.json",
+    "suite.test.mjs",
+  ]);
 });

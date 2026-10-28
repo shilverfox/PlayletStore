@@ -60,7 +60,11 @@ tools/with-node24.sh npm run -s delivery:native -- --platform ios
 tools/with-node24.sh npm run -s delivery:native -- --platform android --report artifacts/native-suites/manual-android/report.json
 ```
 
-提交的 [native-suites.json](../../tools/delivery/native-suites.json) 登记 63 个逻辑文件；5 个双平台文件分开选择测试名称或 gate 值，共 68 个执行实例。两个平台无关 host 专项只执行一次；`--platform harmony` 仅选择这两个公共专项，不代表 Harmony 原生覆盖。每项先做只读工具链/输入探测；缺少 JDK、Kotlin 缓存、SDK、冻结输入或可安全写入的前提时记录 `not-run`，不算通过。`all-skipped` 单独列出；非零退出、超时或无有效测试汇总算失败。默认报告写到独立的 `artifacts/native-suites/<时间戳及随机标识>/report.json`，指定报告已存在则拒绝执行。继承的专项 gate、证据输出覆盖和可选设备 serial 会清除，防止误写旧证据或连接设备。此入口只运行 host harness，不安装工具链、不运行 App 构建、不连接设备；gate TU 依赖共享响应文件可能写入已有缓存，在缺少隔离写入条件时明确不执行。
+提交的 [native-suites.json](../../tools/delivery/native-suites.json) 登记 63 个逻辑文件；5 个双平台文件分开选择测试名称或 gate 值，共 68 个执行实例。两个平台无关 host 专项只执行一次；`--platform harmony` 仅选择这两个公共专项，不代表 Harmony 原生覆盖。每项先做只读工具链/输入探测；缺少 JDK、Kotlin 缓存、SDK、冻结输入或可安全写入的前提时记录 `not-run`，不算通过。`all-skipped` 单独列出；非零退出、超时或无有效测试汇总算失败。默认报告写到独立的 `artifacts/native-suites/<时间戳及随机标识>/report.json`，指定报告已存在则拒绝执行。继承的专项 gate、未声明的证据输出覆盖和可选设备 serial 会清除，防止误写旧证据或连接设备。
+
+清单中的 `derivedInputs` 声明 `kotlin-deps` / `android-types`：从现有 JDK 17、固定版本 Gradle jar 缓存和 SDK 36 现场计算 SHA256，在本次报告目录生成不覆盖的 JSON；`workDirectories` 声明的证据目录必须新建。用户显式提供的依赖 JSON 和工作目录变量优先，工作目录已存在则拒绝复用；缺少任一输入时记为 `not-run`，不生成残缺清单。`--list` 只探测，不生成派生输入或工作目录。
+
+此入口只运行 host harness，不安装工具链、不运行 App 构建、不连接设备。iOS gate TU 复用响应文件指定的 `artifacts/ios-derived/ModuleCache.noindex`，目标文件写入测试临时目录，不另建主工程缓存。本机前提探测只剩 `ops-age-backup` 为 `not-run`：缺少 `age` 及预配置的私有测试环境；安装 `age` 仍需用户决策，本批不处理。前提满足不等于测试通过，实际 pass/fail/all-skipped 以运行报告为准。
 
 负责人、资源与执行频率仍属于清单决策 3，尚未确定；一键入口不意味着这些专项已经持续调度或通过。
 

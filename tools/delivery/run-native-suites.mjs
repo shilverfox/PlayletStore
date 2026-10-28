@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { directInvocation, root } from "./catalog.mjs";
 
 const platforms = ["android", "ios", "harmony"];
@@ -22,12 +22,12 @@ const requirementNames = new Set([
   "iphoneos",
   "react-pods",
   "gate-responses",
-  "isolated-response-cache",
   "recovery-inputs",
   "signing-tools",
   "private-age-root",
 ]);
-export function validateManifest(manifest, base = root) {
+export function validateManifest(manifest, base = root, fileSystem = fs) {
+  const fs = fileSystem;
   if (
     manifest.schemaVersion !== 1 ||
     !Array.isArray(manifest.suites) ||
@@ -72,6 +72,34 @@ export function validateManifest(manifest, base = root) {
         )
           throw Error("Gate not read by suite: " + key);
       }
+      for (const [key, type] of Object.entries(run.derivedInputs || {})) {
+        if (
+          !/^[A-Z][A-Z0-9_]+$/.test(key) ||
+          !["kotlin-deps", "android-types"].includes(type) ||
+          !new RegExp("process\\.env\\." + key + "\\b").test(source) ||
+          !run.requirements?.includes(
+            (type === "kotlin-deps" ? "deps:" : "types:") + key,
+          )
+        )
+          throw Error("Invalid derived input: " + key);
+      }
+      if (
+        run.derivedInputs &&
+        (typeof run.derivedInputs !== "object" ||
+          Array.isArray(run.derivedInputs))
+      )
+        throw Error("Invalid derived inputs");
+      if (
+        run.workDirectories &&
+        (!Array.isArray(run.workDirectories) ||
+          run.workDirectories.some(
+            (key) =>
+              typeof key !== "string" ||
+              !/^[A-Z][A-Z0-9_]+$/.test(key) ||
+              !new RegExp("process\\.env\\." + key + "\\b").test(source),
+          ))
+      )
+        throw Error("Invalid work directories");
       if (
         !Array.isArray(run.requirements) ||
         run.requirements.some(
@@ -243,10 +271,6 @@ export function probeRequirement(
       detail =
         responses.join(", ") +
         "; generate separately via npm run ios:simulator:build if absent";
-    } else if (name === "isolated-response-cache") {
-      detail =
-        "The gate-TU test consumes shared @response files without overriding compiler cache writes. No isolated-write path is currently supported; read-only existing-artifact policy prevents execution even when responses exist.";
-      ok = false;
     } else if (name === "recovery-inputs") {
       const paths = [
         "artifacts/p1-batch15b-ios-native-recovery-reason-r1/before-source.json",
@@ -324,6 +348,78 @@ export function probeRequirement(
   };
 }
 
+// Fixed compiler closure used by both opt-in Kotlin harnesses. JSON is also
+// hashed in jars because the harness verifies jars before compiling/running.
+export const kotlinCoordinates = [
+  "org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20",
+  "org.jetbrains.kotlin/kotlin-stdlib/2.1.20",
+  "org.jetbrains.kotlin/kotlin-script-runtime/2.1.20",
+  "org.jetbrains.kotlin/kotlin-reflect/1.6.10",
+  "org.jetbrains.intellij.deps/trove4j/1.0.20181211",
+  "org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0",
+  "org.jetbrains/annotations/13.0",
+  "org.json/json/20180813",
+];
+export async function probeDerivedInput(
+  type,
+  {
+    base = root,
+    env = process.env,
+    probe = probeRequirement,
+    fileSystem = fs,
+  } = {},
+) {
+  try {
+    const sha = (file) =>
+      createHash("sha256").update(fileSystem.readFileSync(file)).digest("hex");
+    if (type === "android-types") {
+      const file = path.join(
+        env.ANDROID_HOME || path.join(os.homedir(), "Library/Android/sdk"),
+        "platforms/android-36/android.jar",
+      );
+      return {
+        available: true,
+        detail: file,
+        input: { path: file, sha256: sha(file) },
+      };
+    }
+    if (type !== "kotlin-deps")
+      throw Error("Unknown derived input type: " + type);
+    const jdk = await probe("jdk", { base, env });
+    if (!jdk.available) return jdk;
+    const java = jdk.environment?.FOUNDATION_NATIVE_TEST_JAVA;
+    if (!java) throw Error("JDK probe did not return its Java executable");
+    const cache =
+      env.FOUNDATION_KOTLIN_MAVEN_CACHE ||
+      path.join(os.homedir(), ".gradle/caches/modules-2/files-2.1");
+    const jars = kotlinCoordinates.map((coordinate) => {
+      const [, artifact, version] = coordinate.split("/");
+      const matches = [
+        ...fileSystem.globSync(
+          coordinate + "/*/" + artifact + "-" + version + ".jar",
+          { cwd: cache },
+        ),
+      ].sort();
+      if (!matches.length) throw Error("Missing jar: " + coordinate);
+      const file = path.resolve(cache, matches[0]);
+      return { path: file, sha256: sha(file) };
+    });
+    return {
+      available: true,
+      detail: java + "; " + jars.map((j) => j.path).join(", "),
+      input: {
+        java,
+        jars,
+        stdlib: jars[1].path,
+        annotations: jars[6].path,
+        json: jars[7].path,
+      },
+    };
+  } catch (error) {
+    return { available: false, detail: type + ": " + error.message };
+  }
+}
+
 export function parseArguments(args) {
   const options = {};
   for (let i = 0; i < args.length; i++) {
@@ -355,14 +451,16 @@ export async function runNativeSuites({
   probe = probeRequirement,
   spawn = spawnSync,
   log = console.log,
+  fileSystem = fs,
 } = {}) {
+  const fs = fileSystem;
   manifest ??= JSON.parse(
     fs.readFileSync(
       path.join(base, "tools/delivery/native-suites.json"),
       "utf8",
     ),
   );
-  validateManifest(manifest, base);
+  validateManifest(manifest, base, fs);
   if (platform && !platforms.includes(platform))
     throw Error("Invalid platform");
   const target = path.resolve(
@@ -378,6 +476,7 @@ export async function runNativeSuites({
   const fd = fs.openSync(target, "wx", 0o600);
   const results = [],
     cache = new Map();
+  let execution = 0;
   const gates = manifest.suites.flatMap((s) =>
     s.runs.flatMap((r) => Object.keys(r.environment)),
   );
@@ -386,10 +485,26 @@ export async function runNativeSuites({
       for (const run of suite.runs) {
         if (platform && !run.platforms.includes(platform)) continue;
         const prerequisites = [];
+        const derived = {};
+        const prefix = String(++execution).padStart(3, "0") + "-";
         for (const name of run.requirements) {
-          if (!cache.has(name))
-            cache.set(name, await probe(name, { base, env }));
-          prerequisites.push({ name, ...cache.get(name) });
+          const key = name.split(":")[1];
+          const type = key && run.derivedInputs?.[key];
+          if (type && env[key] === undefined) {
+            const found = await probeDerivedInput(type, {
+              base,
+              env,
+              probe,
+              fileSystem: fs,
+            });
+            const { input, ...status } = found;
+            prerequisites.push({ name, ...status });
+            if (found.available) derived[key] = input;
+          } else {
+            if (!cache.has(name))
+              cache.set(name, await probe(name, { base, env }));
+            prerequisites.push({ name, ...cache.get(name) });
+          }
         }
         const missing = prerequisites.filter((p) => !p.available);
         const row = {
@@ -420,6 +535,42 @@ export async function runNativeSuites({
           for (const p of prerequisites)
             Object.assign(childEnv, p.environment || {});
           Object.assign(childEnv, run.environment);
+          const inputs = Object.entries(derived).map(([key, value]) => ({
+            key,
+            file: path.join(path.dirname(target), prefix + key + ".json"),
+            content: JSON.stringify(value, null, 2) + "\n",
+          }));
+          const directories = (run.workDirectories || []).map((key) => ({
+            key,
+            file: path.resolve(
+              base,
+              env[key] ?? path.join(path.dirname(target), prefix + key),
+            ),
+          }));
+          // Check the whole output set before creating anything; wx and non-recursive
+          // mkdir still protect against races. Never reuse an existing work directory.
+          for (const { file } of [...inputs, ...directories])
+            if (fs.existsSync(file))
+              throw Error("Derived input/work path already exists: " + file);
+          for (const { key, file, content } of inputs) {
+            fs.writeFileSync(file, content, { flag: "wx", mode: 0o600 });
+            childEnv[key] = file;
+          }
+          for (const { key, file } of directories) {
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.mkdirSync(file, { mode: 0o700 });
+            childEnv[key] = file;
+          }
+          // Explicit manifests retain precedence, including when another suite's
+          // output sanitization list contains the same variable.
+          for (const key of Object.keys(run.derivedInputs || {}))
+            if (env[key] !== undefined) childEnv[key] = env[key];
+          row.derivedInputs = Object.fromEntries(
+            inputs.map(({ key, file }) => [key, file]),
+          );
+          row.workDirectories = Object.fromEntries(
+            directories.map(({ key, file }) => [key, file]),
+          );
           const args = [
             "--test",
             "--test-reporter=tap",
