@@ -10,19 +10,10 @@
 
 41 包最终候选与本次维护源码的验证分开记录，维护约束见[当前看板](docs/foundation-v2/remediation-status.md)。平台原生端口、独立薄壳系统运行和构建结果分别记录在[测试报告](docs/foundation-v2/testing-report.md)，不与历史批次累计。长期私有包源和远端 CI runner 按用户要求暂不部署。
 
-- [本轮实现交付清单](docs/foundation-v2/implementation-delivery.md)
-- [本轮测试结果与复现](docs/foundation-v2/testing-report.md)
-- [10 月 26 日续验](docs/foundation-v2/release-acceptance-20261026.md)：双端认证状态冷启动、发布条件及接入文档修正。
+- [快速开始](docs/foundation-v2/quick-start.md) · [文档索引](docs/README.md)：按接入使用、架构与契约、测试与验收、维护与发布查阅，历史截点单独标识。
 - [测试后 SDK 归档](releases/foundation-sdk-20261025-tested-r3/foundation-sdk-20261025-tested-r3.tgz)：41 个精确版本包，含清单与范围摘要；文件与校验清单已纳入 Git，未向远端发布。
-- [快速开始](docs/foundation-v2/quick-start.md)
 - [完整基座薄壳生成器](tools/native-consumer/README.md)：`--base foundation`，Android／iOS 与 Harmony 独立依赖树。
-- [NativeSession 接入](docs/foundation-v2/native-session-integration.md)：原生初始化、持久化、围栏与恢复边界。
-- [模块和发布运行时](docs/foundation-v2/module-release-runtime.md)：公开依赖、模块安装、健康确认和回退。
-- [全部能力与接入指南](docs/foundation-v2/README.md)
-- [精确版本组合 BOM](docs/foundation-v2/BOM.md)
-- [公开契约与兼容规则](docs/foundation-v2/public-contracts.md)
-- [整改实施状态](docs/foundation-v2/remediation-status.md)
-- [自部署包源](docs/foundation-v2/package-registry.md)与[发布服务](services/release-api/README.md)
+- [发布服务](services/release-api/README.md)：服务配置与运行说明。
 
 ## 开发和构建
 
