@@ -1,0 +1,981 @@
+{
+  "schemaVersion": 1,
+  "description": "63 unscheduled opt-in files from reviewed TSV; 5 cross-platform files yield 68 isolated runs. Two host suites apply to all platforms, run once. No scheduling policy.",
+  "suites": [
+    {
+      "file": "apps/mobile/scripts/debug-capacity-lifecycle.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_DEBUG_IDENTITY_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_CAPACITY_RESULT"]
+    },
+    {
+      "file": "apps/mobile/scripts/storage-retention-capacity.test.mjs",
+      "kind": "host",
+      "runs": [
+        {
+          "platforms": ["android", "ios", "harmony"],
+          "environment": {
+            "FOUNDATION_NATIVE_DEBUG_IDENTITY_TESTS": "1"
+          },
+          "requirements": []
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_STORAGE_CAPACITY_RESULT"],
+      "notes": "Platform-independent host regression, executed once. Does not verify Harmony native implementation."
+    },
+    {
+      "file": "tests/native/mobile-host/android-candidate-composite-stage.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_CANDIDATE_STAGE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-candidate-enrollment-builder.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_CANDIDATE_BUILDER_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-candidate-enrollment-gate.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_CANDIDATE_GATE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_NATIVE_SCHEMA3_ATTACH_ONLY"]
+    },
+    {
+      "file": "tests/native/mobile-host/android-candidate-enrollment-records.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_ENROLLMENT_RECORD_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_ANDROID_ENROLLMENT_RECORD_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/android-candidate-existing-root.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_EXISTING_ROOT_TESTS": "1"
+          },
+          "requirements": ["fixed-jdk", "fixed-kotlin"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-candidate-gate-build-policy.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_CANDIDATE_GATE_TESTS": "1"
+          },
+          "requirements": ["fixed-jdk", "groovy"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-candidate-key-provider.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_CANDIDATE_KEY_PROVIDER_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": [
+        "FOUNDATION_ANDROID_CANDIDATE_KEY_PROVIDER_EVIDENCE_DIR"
+      ]
+    },
+    {
+      "file": "tests/native/mobile-host/android-deep-link-inbox-bootstrap.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_INBOX_BOOTSTRAP_TESTS": "1"
+          },
+          "requirements": [
+            "jdk",
+            "kotlin",
+            "android-sdk",
+            "android-36",
+            "json-jar"
+          ]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-deep-link-inbox-crypto.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_INBOX_CRYPTO_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-deep-link-inbox-files.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_INBOX_FILES_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-deep-link-inbox-key-provider.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_INBOX_KEY_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-deep-link-inbox-store-p1.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_S4_P1_HOST_TESTS": "1"
+          },
+          "requirements": ["deps:FOUNDATION_S4_P1_DEPS"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_S4_P1_HOST_WORK"]
+    },
+    {
+      "file": "tests/native/mobile-host/android-enrollment-publication.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_ENROLLMENT_PUBLICATION_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-file-descriptor-ownership.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_FILE_FD_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "d8", "python"]
+        }
+      ],
+      "clearEnvironment": [
+        "FOUNDATION_ANDROID_FILE_FD_OUTPUT",
+        "FOUNDATION_ANDROID_FILE_FD_SERIAL"
+      ],
+      "notes": "Build-only host probe; inherited device serial is removed, never runs adb device probe."
+    },
+    {
+      "file": "tests/native/mobile-host/android-identity.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_DEBUG_IDENTITY_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-lifecycle-v3-policy.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_LIFECYCLE_V3_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-metadata-adapters.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_METADATA_COMMIT_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-network-legacy-composite.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_NETWORK_COMPOSITE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-prepared-commit.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_PREPARED_COMMIT_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-recoverable-commit.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_METADATA_COMMIT_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-retained-commit.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_RETAINED_COMMIT_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-retained-composite.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_RETAINED_COMPOSITE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/android-schema3-attach.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_SCHEMA3_ATTACH_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_NATIVE_SCHEMA3_ATTACH_ONLY"]
+    },
+    {
+      "file": "tests/native/mobile-host/android-session-v3-persistence.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_SESSION_V3_PERSISTENCE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/candidate-commitment-native.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_CANDIDATE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"],
+          "testNamePattern": "Kotlin"
+        },
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_CANDIDATE_TESTS": "1"
+          },
+          "requirements": ["xcode"],
+          "testNamePattern": "Objective-C"
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/deep-link-inbox-store-journal.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_STORE_JOURNAL_HOST_TESTS": "android"
+          },
+          "requirements": [
+            "deps:FOUNDATION_STORE_JOURNAL_DEPS",
+            "types:FOUNDATION_STORE_JOURNAL_ANDROID_TYPES"
+          ],
+          "testNamePattern": "android StoreJournal"
+        },
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_STORE_JOURNAL_HOST_TESTS": "ios"
+          },
+          "requirements": ["xcode"],
+          "testNamePattern": "ios StoreJournal"
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_STORE_JOURNAL_WORK"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-bootstrap.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_BOOTSTRAP_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_IOS_INBOX_BOOTSTRAP_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-crypto.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_CRYPTO_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_IOS_INBOX_CRYPTO_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-default-acl-writer.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_WRITER_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_IOS_INBOX_WRITER_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-head.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_HEAD_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_IOS_INBOX_HEAD_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-journal.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_JOURNAL_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_IOS_INBOX_JOURNAL_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-key-provider.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_KEYS_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_IOS_INBOX_KEYS_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-prepared.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_PREPARED_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_IOS_INBOX_PREPARED_EVIDENCE_DIR"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-store-codec.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_INBOX_STORE_CODEC_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_INBOX_STORE_EVIDENCE"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-deep-link-inbox-store-p1.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_S4_P1_HOST_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_S4_P1_HOST_WORK"]
+    },
+    {
+      "file": "tests/native/mobile-host/ios-identity.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_DEBUG_IDENTITY_TESTS": "1"
+          },
+          "requirements": ["xcode", "react-pods"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/ios-lifecycle-policy.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_LIFECYCLE_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/key-possession-native.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_KEY_POSSESSION_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"],
+          "testNamePattern": "Kotlin"
+        },
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_KEY_POSSESSION_TESTS": "1"
+          },
+          "requirements": ["xcode"],
+          "testNamePattern": "Objective-C"
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/session-deep-link-commit-p1.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_S4_COMMIT_HOST_TESTS": "1"
+          },
+          "requirements": ["commit-deps", "python"],
+          "testNamePattern": "S4 Floor/Commit android"
+        },
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_S4_COMMIT_HOST_TESTS": "1"
+          },
+          "requirements": ["xcode", "python"],
+          "testNamePattern": "S4 Floor/Commit ios"
+        }
+      ],
+      "clearEnvironment": ["FOUNDATION_S4_COMMIT_WORK"]
+    },
+    {
+      "file": "tests/native/mobile-host/session-payload-native.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_PAYLOAD_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-sdk", "json-jar"],
+          "testNamePattern": "Kotlin"
+        },
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_PAYLOAD_TESTS": "1"
+          },
+          "requirements": ["xcode"],
+          "testNamePattern": "Objective-C"
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-bound-publication.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_PUBLICATION_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-enrollment-formal.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_FORMAL_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-enrollment-gate-tu.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_GATE_TU_TESTS": "1"
+          },
+          "requirements": ["xcode", "gate-responses", "isolated-response-cache"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Reads shared artifacts/ios-derived compiler response files; compiler may populate shared module caches. No app build or simulator execution."
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-enrollment-gate.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_GATE_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-enrollment-publication.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_ENROLLMENT_PUBLICATION_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-key-enrollment.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_ENROLLMENT_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-key-provider.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_PROVIDER_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-candidate-retained-commit.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_RETAINED_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-commit.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_METADATA_TESTS": "1"
+          },
+          "requirements": ["xcode", "react-pods"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-native-recovery-reason.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_RECOVERY_REASON_TESTS": "1"
+          },
+          "requirements": ["xcode", "recovery-inputs"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-network-legacy-composite.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_NETWORK_COMPOSITE_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-prepared-commit.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_PREPARED_COMMIT_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-schema3-attach-caller.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_SCHEMA3_ATTACH_CALLER_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-schema3-attach.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_SCHEMA3_ATTACH_TESTS": "1"
+          },
+          "requirements": ["xcode", "iphoneos"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "tests/native/mobile-host/metadata/ios-session-v3-persistence.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_SESSION_V3_PERSISTENCE_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "packages/tooling/ci-ios-artifact-actual.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_CI_IOS_SIGNING_TESTS": "1"
+          },
+          "requirements": ["xcode", "signing-tools"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "packages/tooling/ios-candidate-key-signing-actual.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_CANDIDATE_SIGNING_TESTS": "1"
+          },
+          "requirements": ["xcode", "signing-tools"]
+        }
+      ],
+      "clearEnvironment": []
+    },
+    {
+      "file": "packages/tooling/ops-age-backup.test.mjs",
+      "kind": "host",
+      "runs": [
+        {
+          "platforms": ["android", "ios", "harmony"],
+          "environment": {
+            "FOUNDATION_OPS_AGE_TESTS": "1"
+          },
+          "requirements": ["private-age-root", "python"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Platform-independent host regression, executed once. Does not verify Harmony native implementation."
+    },
+    {
+      "file": "packages/tooling/tests/c05-android-inbox-head-native.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_INBOX_HEAD_TESTS": "1"
+          },
+          "requirements": [
+            "jdk",
+            "kotlin",
+            "android-sdk",
+            "android-36",
+            "json-jar"
+          ]
+        }
+      ],
+      "clearEnvironment": [
+        "FOUNDATION_ANDROID_INBOX_PREPARED_ARTIFACTS",
+        "FOUNDATION_ANDROID_INBOX_HEAD_ARTIFACTS",
+        "FOUNDATION_ANDROID_INBOX_JOURNAL_ARTIFACTS"
+      ]
+    },
+    {
+      "file": "packages/tooling/tests/c05-android-inbox-journal-native.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_INBOX_JOURNAL_TESTS": "1"
+          },
+          "requirements": [
+            "jdk",
+            "kotlin",
+            "android-sdk",
+            "android-36",
+            "json-jar"
+          ]
+        }
+      ],
+      "clearEnvironment": [
+        "FOUNDATION_ANDROID_INBOX_PREPARED_ARTIFACTS",
+        "FOUNDATION_ANDROID_INBOX_HEAD_ARTIFACTS",
+        "FOUNDATION_ANDROID_INBOX_JOURNAL_ARTIFACTS"
+      ]
+    },
+    {
+      "file": "packages/tooling/tests/c05-android-inbox-prepared-native.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_INBOX_PREPARED_TESTS": "1"
+          },
+          "requirements": [
+            "jdk",
+            "kotlin",
+            "android-sdk",
+            "android-36",
+            "json-jar"
+          ]
+        }
+      ],
+      "clearEnvironment": [
+        "FOUNDATION_ANDROID_INBOX_PREPARED_ARTIFACTS",
+        "FOUNDATION_ANDROID_INBOX_HEAD_ARTIFACTS",
+        "FOUNDATION_ANDROID_INBOX_JOURNAL_ARTIFACTS"
+      ]
+    }
+  ]
+}

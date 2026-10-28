@@ -52,6 +52,18 @@ Android 的 PID 为 2000／2214，installation 为同一个 `b905c072-...`，与
 
 ## 复现入口
 
+原生专项手动入口（不加入默认回归或定时 CI）：
+
+```sh
+tools/with-node24.sh npm run -s delivery:native -- --list
+tools/with-node24.sh npm run -s delivery:native -- --platform ios
+tools/with-node24.sh npm run -s delivery:native -- --platform android --report artifacts/native-suites/manual-android/report.json
+```
+
+提交的 [native-suites.json](../../tools/delivery/native-suites.json) 登记 63 个逻辑文件；5 个双平台文件分开选择测试名称或 gate 值，共 68 个执行实例。两个平台无关 host 专项只执行一次；`--platform harmony` 仅选择这两个公共专项，不代表 Harmony 原生覆盖。每项先做只读工具链/输入探测；缺少 JDK、Kotlin 缓存、SDK、冻结输入或可安全写入的前提时记录 `not-run`，不算通过。`all-skipped` 单独列出；非零退出、超时或无有效测试汇总算失败。默认报告写到独立的 `artifacts/native-suites/<时间戳及随机标识>/report.json`，指定报告已存在则拒绝执行。继承的专项 gate、证据输出覆盖和可选设备 serial 会清除，防止误写旧证据或连接设备。此入口只运行 host harness，不安装工具链、不运行 App 构建、不连接设备；gate TU 依赖共享响应文件可能写入已有缓存，在缺少隔离写入条件时明确不执行。
+
+负责人、资源与执行频率仍属于清单决策 3，尚未确定；一键入口不意味着这些专项已经持续调度或通过。
+
 第二批默认清单：**Node 2083项，包含83项原生/依赖opt-in；Python 3文件、13项用例**。连续三轮 Node 均为 **2000 pass / 83 skipped / 0 fail**，Python 均为 **13 pass / 0 skipped / 0 fail**；三个fixture修复文件54项全部通过。以下1226项记录仅为首批维护基线，不代表第二批结果。
 
 | 第二批直接命令轮次 | Node tests/pass/skipped/fail | Python tests/pass/skipped/fail | 总时长 |

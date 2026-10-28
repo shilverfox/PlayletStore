@@ -62,6 +62,7 @@
     "delivery:audit": "node tools/delivery/audit-foundation.mjs",
     "delivery:build": "node tools/delivery/build-packages.mjs",
     "delivery:check": "node tools/delivery/check-packages.mjs",
+    "delivery:native": "node tools/delivery/run-native-suites.mjs",
     "delivery:test": "node tools/delivery/run-tests.mjs",
     "delivery:smoke": "node tools/delivery/consumer-smoke.mjs",
     "delivery:verify": "npm run delivery:build && npm run delivery:check && npm run delivery:test && npm run delivery:smoke && npm run delivery:consumer-check && npm run delivery:image-check",

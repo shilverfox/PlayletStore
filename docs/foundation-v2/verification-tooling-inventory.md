@@ -42,7 +42,7 @@
 
 已归档（Git 历史，提交待定）：23 文件／4,447 源码行／296 非源码行。附录保留删除前记录，不计入现存合计。逐一复核完整路径和文件名、全部 npm/Jenkins 配置、默认清单及目录读取；7 个 `test-cases/*-source*.json` 是来源快照，不是被测试读取的向量。NativeSession harness 虽链接整个 `test-cases` 目录，但显式读取的四个向量均保留。唯一当前文档链接位于 `docs/development-progress.md`，已改为 Git 历史定位；无因产品或 CI 消费而保留的 archive 项。
 
-63 个未调度 opt-in **全部列为 adopt**：38 个有 `tests/consumers/native-consumer/run-session-native-regressions.mjs` 显式文件数组，1 个有 age 镜像 CLI，另外 24 个尚无专项；前两类也缺 npm/专项 Jenkins 调度。附录逐项列当前 CLI、环境开关及工具链，建议新增 `verification:native:contracts` 的平台子任务；age 单列容器任务，不能和 Kotlin/Xcode 任务混跑。接入前逐项启用执行，失败不得转 ci-keep。
+63 个未调度 opt-in **全部列为 adopt**：38 个有 `tests/consumers/native-consumer/run-session-native-regressions.mjs` 显式文件数组，1 个有 age 镜像 CLI，另外 24 个尚无专项；前两类也缺 npm/专项 Jenkins 调度。附录逐项列当前 CLI、环境开关及工具链，第七批新增手动 `delivery:native` 入口，提交清单逐文件核对 gate 与前提；63 个逻辑文件拆为 68 个执行实例，age 与 storage 两个公共 host 专项只执行一次，不冒充 Harmony 原生覆盖。运行器不将缺前提的 not-run 或全部 skip 计为通过，不改变默认回归或 Jenkins 调度。负责人、资源与执行频率仍为决策 3，尚未确定。接入前逐项启用执行，失败不得转 ci-keep。
 
 ## 三个失败文件：修复并接入默认
 
@@ -75,7 +75,7 @@ Node 新清单共 **2083用例**：`1226 + 796 + 54 + 7`。相对原预计+796�
 | 步骤 | 动作、涉及文件 | 风险与验收 |
 | --- | --- | --- |
 | 1 archive（已完成） | 附录23项已归档（Git 历史，提交待定）：退休 Lifecycle 空壳与原型、Security旧轮次及诊断、无消费的 source 快照/旧参考/历史 preload、replay/transfer 诊断。只依赖 Git 历史。三个失败文件已修复并保留，未归档。 | 先处理明确 retired 入口；Security 以 `SECURITY.md` 的 r6 与 codec/BOM 长期回归逐项对照；其余项需确认无动态使用且不丢独有断言。默认测试文件/用例集合应不变；删除前后 grep、调用闭包与默认回归对照。没有覆盖替代的项不得执行删除。 |
-| 2 adopt（本批已完成） | 57 Node、3修复文件、3 Python已接默认；Python runner及失败传播/JUnit已实现。63 opt-in仍未处理。 | 范围内123文件；Node2083、Python13用例分开汇总。保留receipt/CAS/入口拒绝与向量断言；连续三轮及JUnit已通过；63项原生专项仍待独立批准。 |
+| 2 adopt（本批已完成） | 57 Node、3修复文件、3 Python已接默认；Python runner及失败传播/JUnit已实现。63 opt-in已有手动 delivery:native 入口，持续调度仍待决策3。 | 范围内123文件；Node2083、Python13用例分开汇总。保留receipt/CAS/入口拒绝与向量断言；连续三轮及JUnit已通过；63项原生专项仍待独立批准。 |
 | 3 迁移位置（已完成） | native-debug 产品 `src/index.ts`/manifest/发布白名单保留；native-debug 的45个宿主测试与工具/向量共104文件、native-metadata的15测试已迁至 `tests/native/mobile-host/` 及其 `metadata/`；产品 `debug.test.ts` 留原位。第四批 contracts 已迁至 `tests/contracts/protocol-vectors/`，消费者验收已迁至 `tests/consumers/`；运维入口与发布白名单保留原位，merge未执行。 | 比较实际发布成员字节、向量 SHA、用例身份和调用闭包；迁移只改路径，不改数据或错误语义。当前 npm files 已排除测试，不虚构泄漏整改。 |
 | 4 merge（原型完成，未合入） | 第六批仅试验六个 accept 脚本（config-recovery、host-connectivity、host-upgrade、managed-host、release-cancellation、release-health）委托至 `tests/runtime/runner/`。行为等价，但实现5089→5253行、净增164行（+3.22%），另需830行单测，包装降低可读性，故委托代码和共享模块未合入；旧入口保留，其他133项未处理。补丁见下文，仅供备查。 | 后续不再按整体比例推进，逐项评估：只有能删除真正相同的实现，或合并后可读性不下降时才合并，执行前给出该项预计净行数（计入公共实现，测试单列）。每个旧命令有新场景映射，保留冷启/身份/权限/故障/回退断言；未覆盖的手工设备场景保持原命令直至替代通过。 |
 
