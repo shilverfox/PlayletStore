@@ -167,7 +167,8 @@
     "tools/runtime-acceptance/ios-scene-state.test.mjs",
     "packages/tooling/host-acceptance.test.mjs",
     "packages/tooling/module-build-receipt.test.mjs",
-    "packages/tooling/module-host-acceptance-lifecycle.test.mjs"
+    "packages/tooling/module-host-acceptance-lifecycle.test.mjs",
+    "packages/tooling/tests/deeplink-native-sources.test.mjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",

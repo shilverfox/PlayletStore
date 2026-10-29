@@ -1,3 +1,4 @@
+import { deepLinkAndroidSource } from "./deeplink-native-sources.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +86,8 @@ const imageNames = new Set([
 ]);
 /** Exact source ownership map; no old-path fallback or copied compatibility source. */
 export function androidNativeSource(host, name) {
+  if (/^Foundation(?:DeepLink|SessionDeepLink)/u.test(name))
+    return deepLinkAndroidSource(name);
   if (sessionNames.has(name)) return path.join(session, name);
   if (bootNames.has(name)) return path.join(boot, name);
   if (name === "FoundationAppInfoPackage.kt") return path.join(appInfo, name);

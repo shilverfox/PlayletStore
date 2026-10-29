@@ -1,3 +1,4 @@
+import { deepLinkIosRoot, deepLinkIosSource } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Real macOS POSIX/CryptoKit + explicit SecItem ports; no Keychain/iOS device. */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,18 +8,18 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 const enabled=process.env.FOUNDATION_IOS_INBOX_BOOTSTRAP_TESTS==='1';
-const root=path.resolve(import.meta.dirname,'../../..'),native=path.join(root,'apps/mobile/ios/Boilerplate'),runner=path.join(import.meta.dirname,'test-tools/DeepLinkInboxBootstrapIOSRunner.mm');
+const root=path.resolve(import.meta.dirname,'../../..'),native=deepLinkIosRoot,runner=path.join(import.meta.dirname,'test-tools/DeepLinkInboxBootstrapIOSRunner.mm');
 const work=mkdtempSync(path.join(tmpdir(),'c05-ios-inbox-bootstrap-')),commands=[];
 const names=['FoundationDeepLinkInboxCryptoV1','FoundationDeepLinkInboxBootstrapCodecV1','FoundationDeepLinkInboxKeychainV1','FoundationDeepLinkInboxKeyProviderV1','FoundationDeepLinkInboxNamespaceV1','FoundationDeepLinkInboxProcessOwnerV1','FoundationDeepLinkInboxFilesV1','FoundationDeepLinkInboxBootstrapFilesV1','FoundationDeepLinkInboxBootstrapKeysV1','FoundationDeepLinkInboxBootstrapV1','FoundationDeepLinkInboxHeadBootstrapV1'];
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const inputs=[...names.flatMap(n=>['h','mm'].map(e=>path.join(native,n+'.'+e))),path.join(native,'FoundationDeepLinkInboxCodecV1.h'),path.join(native,'FoundationDeepLinkInboxCryptoKitV1.swift'),runner];
+const inputs=[...names.flatMap(n=>['h','mm'].map(e=>deepLinkIosSource(n+'.'+e))),deepLinkIosSource('FoundationDeepLinkInboxCodecV1.h'),deepLinkIosSource('FoundationDeepLinkInboxCryptoKitV1.swift'),runner];
 const before=inputs.map(p=>[p,hash(readFileSync(p))]);
 const env={...process.env,CLANG_MODULE_CACHE_PATH:path.join(work,'clang-cache')};
 function command(argv,expected=0){const n=String(commands.length+1).padStart(3,'0'),r=spawnSync(argv[0],argv.slice(1),{cwd:root,env,encoding:'utf8',timeout:90000,maxBuffer:8*1024*1024});writeFileSync(path.join(work,`command-${n}.stdout`),r.stdout??'');writeFileSync(path.join(work,`command-${n}.stderr`),r.stderr??'');commands.push({argv,status:r.status,signal:r.signal,error:r.error?.code,stdoutSHA256:hash(r.stdout??''),stderrSHA256:hash(r.stderr??'')});writeFileSync(path.join(work,'commands.json'),JSON.stringify(commands,null,2)+'\n');if(expected===0)assert.equal(r.status,0,r.stderr||r.stdout||r.error?.message);else assert.notEqual(r.status,0);return r;}
 const base=['/usr/bin/xcrun','clang++','-std=c++17','-fobjc-arc','-fobjc-exceptions','-fobjc-arc-exceptions','-fexceptions','-Werror','-I',native];
 const macros=['-DFOUNDATION_INBOX_KEYS_TEST_PORTS=1','-DFOUNDATION_INBOX_BOOTSTRAP_TEST_PORTS=1','-DFOUNDATION_INBOX_FILES_TEST_BACKEND=1'];
 const frameworks=['-Xlinker','-lc++',...['Foundation','CryptoKit','Security','LocalAuthentication'].flatMap(n=>['-framework',n])];
-function compile(dir,ports){mkdirSync(dir);const objects=[path.join(dir,'CryptoKit.o')];command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-name','FoundationInboxCryptoV1','-module-cache-path',path.join(work,'swift-cache'),path.join(native,'FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',objects[0]]);for(const n of names){const o=path.join(dir,n+'.o');command([...base,...(ports?macros:[]),'-c',path.join(native,n+'.mm'),'-o',o]);objects.push(o);}return objects;}
+function compile(dir,ports){mkdirSync(dir);const objects=[path.join(dir,'CryptoKit.o')];command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-name','FoundationInboxCryptoV1','-module-cache-path',path.join(work,'swift-cache'),deepLinkIosSource('FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',objects[0]]);for(const n of names){const o=path.join(dir,n+'.o');command([...base,...(ports?macros:[]),'-c',deepLinkIosSource(n+'.mm'),'-o',o]);objects.push(o);}return objects;}
 test('complete actual classes: bootstrap cold recovery, 168 precise cuts and real owned kernel locks',{skip:!enabled},()=>{
  const dir=path.join(work,'host'),objects=compile(dir,true),o=path.join(dir,'Runner.o');command([...base,...macros,'-c',runner,'-o',o]);objects.push(o);const bin=path.join(dir,'runner');command(['/usr/bin/xcrun','swiftc',...objects,...frameworks,'-o',bin]);
  const result=path.join(dir,'core.json');command([bin,path.join(dir,'core-homes'),result,'core']);const core=JSON.parse(readFileSync(result));assert.equal(core.passed,39);assert.equal(core.realKeychain,false);assert.equal(core.device,false);assert.equal(core.iOSSDK,false);assert.equal(core.HostOrIngressReady,false);

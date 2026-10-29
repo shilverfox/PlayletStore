@@ -1,3 +1,4 @@
+import { deepLinkIosRoot, deepLinkIosRelativeSource } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Complete new native-private production headers. macOS Foundation execution
  * and real iOS SDK object compilation; no iOS runtime/MAC/IO/authority claims. */
 import test, {after} from 'node:test';
@@ -10,13 +11,13 @@ import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'../../..');
 const enabled=process.env.FOUNDATION_IOS_DEEP_LINK_INGRESS_TESTS==='1';
 const fixture='tests/native/mobile-host/test-tools/c05-ingress-golden-v1-r2.json';
-const sources=['apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxCodecV1.h','apps/mobile/ios/Boilerplate/FoundationDeepLinkIngressReducerV1.h','tests/native/mobile-host/test-tools/DeepLinkIngressIOSRunner.mm',fixture];
+const sources=[deepLinkIosRelativeSource('FoundationDeepLinkInboxCodecV1.h'),deepLinkIosRelativeSource('FoundationDeepLinkIngressReducerV1.h'),'tests/native/mobile-host/test-tools/DeepLinkIngressIOSRunner.mm',fixture];
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const frozen=sources.map(relative=>({relative,sha256:sha(readFileSync(path.join(root,relative)))}));
 const work=mkdtempSync(path.join(tmpdir(),'foundation-ios-ingress-'));
 after(()=>{try{for(const f of frozen)assert.equal(sha(readFileSync(path.join(root,f.relative))),f.sha256,f.relative);}finally{rmSync(work,{recursive:true,force:true});}});
 function command(args){const r=spawnSync('/usr/bin/xcrun',args,{cwd:root,encoding:'utf8',timeout:180000,maxBuffer:16*1024*1024});assert.equal(r.status,0,r.stderr||r.stdout||String(r.error));return r.stdout.trim();}
-const include=path.join(root,'apps/mobile/ios/Boilerplate'),runner=path.join(root,sources[2]);
+const include=deepLinkIosRoot,runner=path.join(root,sources[2]);
 test('shared fixed golden keeps 14 complete canonical bytes/hashes and explicit platform branches',()=>{
  const raw=readFileSync(path.join(root,fixture));assert.equal(sha(raw),'13d07eaa82fec87c8db2fef0a3dde10dddfe6cdbeea3e8ec301d3f7edfa08228');
  const data=JSON.parse(raw);assert.equal(data.syntheticOnly,true);assert.equal(data.notAuthority,true);assert.equal(data.vectors.length,14);assert.equal(data.urls.length,59);assert.equal(data.numeric.length,17);

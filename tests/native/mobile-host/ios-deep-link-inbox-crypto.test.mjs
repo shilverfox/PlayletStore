@@ -1,3 +1,4 @@
+import { deepLinkIosRoot, deepLinkIosSource } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Complete ObjC++ validator + public CryptoKit Swift TU. Explicit opt-in;
  * no device/App/key discovery/Files/WAL/Session or production caller. */
 import test, { after } from "node:test";
@@ -18,7 +19,7 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "../../..");
 const enabled = process.env.FOUNDATION_IOS_INBOX_CRYPTO_TESTS === "1";
 const work = mkdtempSync(path.join(tmpdir(), "c05-ios-inbox-crypto-"));
-const native = path.join(root, "apps/mobile/ios/Boilerplate");
+const native = deepLinkIosRoot;
 const fixture = path.join(
   root,
   "tests/native/mobile-host/test-tools/c05-inbox-crypto-v1.json",
@@ -38,7 +39,7 @@ const inputs = [
     "FoundationDeepLinkInboxCryptoV1.mm",
     "FoundationDeepLinkInboxCryptoKitV1.swift",
     "FoundationDeepLinkInboxCodecV1.h",
-  ].map((x) => path.join(native, x)),
+  ].map((x) => deepLinkIosSource(x)),
   fixture,
   runner,
   generator,
@@ -178,7 +179,7 @@ function compile(dir, { sdk, target } = {}) {
     "-emit-objc-header-path",
     path.join(dir, "InboxCrypto-Swift.h"),
     ...swiftTarget,
-    path.join(native, "FoundationDeepLinkInboxCryptoKitV1.swift"),
+    deepLinkIosSource("FoundationDeepLinkInboxCryptoKitV1.swift"),
     "-o",
     path.join(dir, "CryptoKit.o"),
   ]);
@@ -186,7 +187,7 @@ function compile(dir, { sdk, target } = {}) {
     ...clangBase,
     ...clangTarget,
     "-c",
-    path.join(native, "FoundationDeepLinkInboxCryptoV1.mm"),
+    deepLinkIosSource("FoundationDeepLinkInboxCryptoV1.mm"),
     "-o",
     path.join(dir, "Crypto.o"),
   ]);

@@ -1,3 +1,4 @@
+import { deepLinkAndroidRelativeSource, deepLinkKotlinClass } from "./deeplink-native-sources.mjs";
 /** Complete real production20TU compiler + host POSIX/JCA harness. Only
  * KeyStore and Android fd metadata are modeled. No ART/OS rollback claim. */
 import {readFileSync,writeFileSync,mkdirSync,mkdtempSync} from 'node:fs';
@@ -6,10 +7,10 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {ROOT,OLD_SOURCES,NEW_SOURCES,environment as baseEnvironment,hash} from './c05-android-inbox-prepared-native-runner.mjs';
 export {ROOT,hash};
-export const NEW_HEAD_SOURCES=['Namespace','HeadProvider','HeadWriter','HeadBootstrap','ExistingLoader'].map(n=>'apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInbox'+n+'V1.kt');
+export const NEW_HEAD_SOURCES=['Namespace','HeadProvider','HeadWriter','HeadBootstrap','ExistingLoader'].map(n=>deepLinkAndroidRelativeSource('FoundationDeepLinkInbox'+n+'V1.kt'));
 export const SOURCES=[...new Set([...OLD_SOURCES,...NEW_SOURCES,...NEW_HEAD_SOURCES])];
 // Current head implementations also link the Store V2 codec dependencies.
-export const DEPENDENCY_SOURCES=['Codec','Crypto','PreparedCodec','PreparedCrypto'].map(n=>'apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStore'+n+'V2.kt');
+export const DEPENDENCY_SOURCES=['Codec','Crypto','PreparedCodec','PreparedCrypto'].map(n=>deepLinkAndroidRelativeSource('FoundationDeepLinkInboxStore'+n+'V2.kt'));
 const EXTRA=String.raw`
 private typealias HP=FoundationDeepLinkInboxHeadProviderV1
 private typealias HW=FoundationDeepLinkInboxHeadWriterV1
@@ -107,7 +108,7 @@ fun main(args:Array<String>){
   }};f.f.keys.values.putAll(template.f.keys.values);f.f.keys.creates=5
   if(seed)f.seed();f.reset();return f
  }
- fun child(f:HeadFixture)=ProcessBuilder(System.getProperty("java.home")+"/bin/java","-cp",System.getProperty("java.class.path"),"com.boilerplate.HeadRunnerKt",f.f.base.toString(),"--child-lock").start()
+ fun child(f:HeadFixture)=ProcessBuilder(System.getProperty("java.home")+"/bin/java","-cp",System.getProperty("java.class.path"),"${deepLinkKotlinClass('HeadRunnerKt')}",f.f.base.toString(),"--child-lock").start()
  fun finish(p:Process){check(p.waitFor(4000,java.util.concurrent.TimeUnit.MILLISECONDS)&&p.exitValue()==0);p.inputStream.close();p.errorStream.close();p.outputStream.close()}
  val aliases=vectors.getJSONArray("aliases");val all=(0 until aliases.length()).map{aliases.getString(it)};val vectorApp=vectors.getJSONObject("scope").getString("appId")
  val mk=OsKeys(Events());for(a in all)mk.create(a,a.contains(".aes."));val vk=HeadKeys(mk,mk.events)
@@ -246,7 +247,7 @@ export function environment(){if(retained)return retained;const e=baseEnvironmen
  const harness=path.join(work,'HeadRunner.kt');writeFileSync(harness,prefix+EXTRA);const classes=path.join(work,'classes');command(e.java,[...e.compiler,'-classpath',e.cp,'-d',classes,...[...SOURCES,...DEPENDENCY_SOURCES].map(p=>path.join(ROOT,p)),harness]);return retained={...e,work,classes,command};
 }
 let result;
-export function nativeResult(){if(result)return result;const e=environment();const state=path.join(e.work,'fs');mkdirSync(state);const stdout=e.command(e.java,['-Xmx768m','-cp',e.classes+':'+e.cp,'com.boilerplate.HeadRunnerKt',state,path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-head-v1-vectors.json')]);const parsed=JSON.parse(stdout);writeFileSync(path.join(e.work,'native-summary.json'),JSON.stringify(parsed,null,2)+'\n');return result={...parsed,work:e.work}}
+export function nativeResult(){if(result)return result;const e=environment();const state=path.join(e.work,'fs');mkdirSync(state);const stdout=e.command(e.java,['-Xmx768m','-cp',e.classes+':'+e.cp,deepLinkKotlinClass('HeadRunnerKt'),state,path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-head-v1-vectors.json')]);const parsed=JSON.parse(stdout);writeFileSync(path.join(e.work,'native-summary.json'),JSON.stringify(parsed,null,2)+'\n');return result={...parsed,work:e.work}}
 export function compileSdk(){const e=environment();e.command(e.java,[...e.compiler,'-classpath',[e.jars[1],e.jars.at(-1),e.android].join(':'),'-d',path.join(e.work,'sdk-classes'),...[...SOURCES,...DEPENDENCY_SOURCES].map(p=>path.join(ROOT,p))]);return {productionTUs:SOURCES.length,platform:'android-36',androidJarSha256:hash(e.android),work:e.work,noModelsOrHostJson:true,androidARTExecuted:false}}
 
-export function maximumResult(){const e=environment();const fs=path.join(e.work,'max-fs');mkdirSync(fs);const raw=e.command(e.java,['-Xmx768m','-Dfoundation.head.test.app='+ 'a'.repeat(256),'-cp',e.classes+':'+e.cp,'com.boilerplate.HeadRunnerKt',fs,'--maximum',path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-prepared-v1-vectors.json')]);const parsed=JSON.parse(raw);writeFileSync(path.join(e.work,'maximum-summary.json'),JSON.stringify(parsed,null,2)+'\n');return parsed}
+export function maximumResult(){const e=environment();const fs=path.join(e.work,'max-fs');mkdirSync(fs);const raw=e.command(e.java,['-Xmx768m','-Dfoundation.head.test.app='+ 'a'.repeat(256),'-cp',e.classes+':'+e.cp,deepLinkKotlinClass('HeadRunnerKt'),fs,'--maximum',path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-prepared-v1-vectors.json')]);const parsed=JSON.parse(raw);writeFileSync(path.join(e.work,'maximum-summary.json'),JSON.stringify(parsed,null,2)+'\n');return parsed}

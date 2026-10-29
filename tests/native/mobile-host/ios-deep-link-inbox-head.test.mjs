@@ -1,3 +1,4 @@
+import { deepLinkIosRoot, deepLinkIosSource } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Real macOS POSIX/CryptoKit + explicit SecItem ports; no Keychain/iOS device. */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,11 +8,11 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 const enabled=process.env.FOUNDATION_IOS_INBOX_HEAD_TESTS==='1';
-const root=path.resolve(import.meta.dirname,'../../..'),native=path.join(root,'apps/mobile/ios/Boilerplate'),runner=path.join(import.meta.dirname,'test-tools/DeepLinkInboxHeadIOSRunner.mm');
+const root=path.resolve(import.meta.dirname,'../../..'),native=deepLinkIosRoot,runner=path.join(import.meta.dirname,'test-tools/DeepLinkInboxHeadIOSRunner.mm');
 const work=mkdtempSync(path.join(tmpdir(),'c05-ios-inbox-head-')),commands=[];
 const names=['FoundationDeepLinkInboxCryptoV1','FoundationDeepLinkInboxBootstrapCodecV1','FoundationDeepLinkInboxKeychainV1','FoundationDeepLinkInboxKeyProviderV1','FoundationDeepLinkInboxNamespaceV1','FoundationDeepLinkInboxProcessOwnerV1','FoundationDeepLinkInboxFilesV1','FoundationDeepLinkInboxBootstrapFilesV1','FoundationDeepLinkInboxBootstrapKeysV1','FoundationDeepLinkInboxBootstrapV1','FoundationDeepLinkInboxHeadBootstrapV1','FoundationDeepLinkInboxPreparedCodecV1','FoundationDeepLinkInboxPreparedCryptoV1','FoundationDeepLinkInboxHeadV1',...['Codec','Crypto','PreparedCodec','PreparedCrypto','Journal'].map(n=>'FoundationDeepLinkInboxStore'+n+'V2')];
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const inputs=[...names.flatMap(n=>['h','mm'].map(e=>path.join(native,n+'.'+e))),path.join(native,'FoundationDeepLinkInboxCodecV1.h'),path.join(native,'FoundationDeepLinkInboxCryptoKitV1.swift'),runner];
+const inputs=[...names.flatMap(n=>['h','mm'].map(e=>deepLinkIosSource(n+'.'+e))),deepLinkIosSource('FoundationDeepLinkInboxCodecV1.h'),deepLinkIosSource('FoundationDeepLinkInboxCryptoKitV1.swift'),runner];
 inputs.push(...['generate-c05-ios-inbox-head-v1.mjs','c05-ios-inbox-head-v1.json','c05-ios-inbox-prepared-reference.mjs'].map(n=>path.join(import.meta.dirname,'test-tools',n)));
 const before=inputs.map(p=>[p,hash(readFileSync(p))]);
 const env={...process.env,CLANG_MODULE_CACHE_PATH:path.join(work,'clang-cache')};
@@ -19,7 +20,7 @@ function command(argv,expected=0){const n=String(commands.length+1).padStart(3,'
 const base=['/usr/bin/xcrun','clang++','-std=c++17','-fobjc-arc','-fobjc-exceptions','-fobjc-arc-exceptions','-fexceptions','-Werror','-I',native];
 const macros=['-DFOUNDATION_INBOX_KEYS_TEST_PORTS=1','-DFOUNDATION_INBOX_BOOTSTRAP_TEST_PORTS=1','-DFOUNDATION_INBOX_FILES_TEST_BACKEND=1'];
 const frameworks=['-Xlinker','-lc++',...['Foundation','CryptoKit','Security','LocalAuthentication'].flatMap(n=>['-framework',n])];
-function compile(dir,ports){mkdirSync(dir);const objects=[path.join(dir,'CryptoKit.o')];command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-name','FoundationInboxCryptoV1','-module-cache-path',path.join(work,'swift-cache'),path.join(native,'FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',objects[0]]);for(const n of names){const o=path.join(dir,n+'.o');command([...base,...(ports?macros:[]),'-c',path.join(native,n+'.mm'),'-o',o]);objects.push(o);}return objects;}
+function compile(dir,ports){mkdirSync(dir);const objects=[path.join(dir,'CryptoKit.o')];command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-name','FoundationInboxCryptoV1','-module-cache-path',path.join(work,'swift-cache'),deepLinkIosSource('FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',objects[0]]);for(const n of names){const o=path.join(dir,n+'.o');command([...base,...(ports?macros:[]),'-c',deepLinkIosSource(n+'.mm'),'-o',o]);objects.push(o);}return objects;}
 test('ordinary head writer and existing-only loader actual native host matrix',{skip:!enabled},()=>{
  const fixture=path.join(import.meta.dirname,'test-tools/c05-ios-inbox-head-v1.json'),regenerated=path.join(work,'oracle.json');command([process.execPath,path.join(import.meta.dirname,'test-tools/generate-c05-ios-inbox-head-v1.mjs'),regenerated]);assert.deepEqual(readFileSync(fixture),readFileSync(regenerated));
  const dir=path.join(work,'host'),objects=compile(dir,true),o=path.join(dir,'Runner.o');command([...base,...macros,'-c',runner,'-o',o]);objects.push(o);const bin=path.join(dir,'runner');command(['/usr/bin/xcrun','swiftc',...objects,...frameworks,'-o',bin]);

@@ -1,3 +1,4 @@
+import { deepLinkKotlinClass } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 import {
   androidNativeSource,
   androidNativeCompileSources,
@@ -24,7 +25,6 @@ import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const enabled = process.env.FOUNDATION_ANDROID_INBOX_FILES_TESTS === "1";
 const work = mkdtempSync(path.join(tmpdir(), "c05-inbox-files-tests-"));
-const base = "apps/mobile/android/app/src/main/java/com/boilerplate/";
 const native = [
   "FoundationDeepLinkInboxProcessOwnerV1.kt",
   "FoundationDeepLinkInboxFilesV1.kt",
@@ -141,7 +141,7 @@ function args(root, mode) {
   return [
     "-cp",
     e.classes + ":" + e.cp,
-    "com.boilerplate.DeepLinkInboxFilesRunnerKt",
+    deepLinkKotlinClass("DeepLinkInboxFilesRunnerKt"),
     root,
     ...(mode ? [mode] : []),
   ];

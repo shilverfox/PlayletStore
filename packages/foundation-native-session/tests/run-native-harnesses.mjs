@@ -1,3 +1,9 @@
+import {
+  deepLinkAndroidNames,
+  deepLinkIosNames,
+  deepLinkAndroidRelativeSource,
+  deepLinkIosRelativeSource,
+} from "../../tooling/tests/deeplink-native-sources.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -139,9 +145,19 @@ function main() {
     ["apps/mobile/ios/Boilerplate", [".h", ".m", ".mm"]],
   ]) {
     for (const file of fs.readdirSync(path.join(root, directory)))
-      if (suffixes.includes(path.extname(file)))
+      if (
+        suffixes.includes(path.extname(file)) &&
+        !deepLinkAndroidNames.includes(file) &&
+        !deepLinkIosNames.includes(file)
+      )
         protectedPaths.push(directory + "/" + file);
   }
+  protectedPaths.push(
+    ...deepLinkAndroidNames.map(deepLinkAndroidRelativeSource),
+    ...deepLinkIosNames
+      .filter((file) => [".h", ".m", ".mm"].includes(path.extname(file)))
+      .map(deepLinkIosRelativeSource),
+  );
   const protectedInputs = protectedPaths.sort().map((file) => ({
     path: file,
     sha256: digest(fs.readFileSync(path.join(root, file))),

@@ -1,3 +1,4 @@
+import { deepLinkAndroidRelativeSource, deepLinkKotlinClass } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Full native TU/JCA + independent Node reference; no device, production
  * key/provider/Files/WAL/Session integration, or authorization. */
 import test, { after } from "node:test";
@@ -10,11 +11,10 @@ import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const enabled = process.env.FOUNDATION_ANDROID_INBOX_CRYPTO_TESTS === "1";
 const work = mkdtempSync(path.join(tmpdir(), "c05-inbox-crypto-tests-"));
-const prefix = "apps/mobile/android/app/src/main/java/com/boilerplate/";
 const production = [
   "FoundationDeepLinkInboxCodecV1.kt",
   "FoundationDeepLinkInboxCryptoV1.kt",
-].map((x) => prefix + x);
+].map((x) => deepLinkAndroidRelativeSource(x));
 const runner =
   "tests/native/mobile-host/test-tools/DeepLinkInboxCryptoRunner.kt";
 const generator =
@@ -150,7 +150,7 @@ test(
       command(java, [
         "-cp",
         e.classes + ":" + e.cp,
-        "com.boilerplate.DeepLinkInboxCryptoRunnerKt",
+        deepLinkKotlinClass("DeepLinkInboxCryptoRunnerKt"),
         path.join(ROOT, golden),
       ]),
     );

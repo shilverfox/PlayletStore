@@ -1,5 +1,5 @@
 #import <Foundation/Foundation.h>
-#import "../../../../apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxStoreCodecV2.h"
+#import "FoundationDeepLinkInboxStoreCodecV2.h"
 static void Require(BOOL ok,NSString *caseId){if(!ok)@throw[NSException exceptionWithName:@"CandidateTestFailure" reason:caseId userInfo:nil];}
 int main(int argc,char **argv){@autoreleasepool{@try{
  Require(argc==2,@"fixture argument");NSData*raw=[NSData dataWithContentsOfFile:[NSString stringWithUTF8String:argv[1]]];NSDictionary*fixture=[NSJSONSerialization JSONObjectWithData:raw options:NSJSONReadingMutableContainers error:nil];Require([fixture[@"syntheticOnly"]boolValue]&&![fixture[@"nativeAuthority"]boolValue],@"synthetic-only");NSMutableArray*passed=[NSMutableArray new];

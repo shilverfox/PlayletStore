@@ -1,3 +1,4 @@
+import { deepLinkIosRoot, deepLinkIosSource } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** iOS S3a host-only full actual ObjC++/CryptoKit primitives. Default opt-out.
  * No iOS SDK target, simulator, Keychain calls, Files, head or authority. */
 import test, { after } from 'node:test';
@@ -8,10 +9,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openPrepared, sha } from './test-tools/c05-ios-inbox-prepared-reference.mjs';
 const enabled=process.env.FOUNDATION_IOS_INBOX_PREPARED_TESTS==='1';
-const root=path.resolve(import.meta.dirname,'../../..'),native=path.join(root,'apps/mobile/ios/Boilerplate'),tools=path.join(import.meta.dirname,'test-tools');
+const root=path.resolve(import.meta.dirname,'../../..'),native=deepLinkIosRoot,tools=path.join(import.meta.dirname,'test-tools');
 const work=mkdtempSync(path.join(tmpdir(),'c05-ios-inbox-prepared-host-')),commands=[];
 const names=['FoundationDeepLinkInboxCryptoV1','FoundationDeepLinkInboxPreparedCodecV1','FoundationDeepLinkInboxPreparedCryptoV1'];
-const inputs=[...names.flatMap(n=>['h','mm'].map(e=>path.join(native,n+'.'+e))),...['FoundationDeepLinkInboxCodecV1.h','FoundationDeepLinkInboxCryptoKitV1.swift'].map(n=>path.join(native,n)),...['DeepLinkInboxPreparedIOSRunner.mm','c05-ios-inbox-prepared-reference.mjs','c05-ios-inbox-prepared-v1.json'].map(n=>path.join(tools,n)),path.join(import.meta.dirname,'ios-deep-link-inbox-prepared.test.mjs')];
+const inputs=[...names.flatMap(n=>['h','mm'].map(e=>deepLinkIosSource(n+'.'+e))),...['FoundationDeepLinkInboxCodecV1.h','FoundationDeepLinkInboxCryptoKitV1.swift'].map(n=>deepLinkIosSource(n)),...['DeepLinkInboxPreparedIOSRunner.mm','c05-ios-inbox-prepared-reference.mjs','c05-ios-inbox-prepared-v1.json'].map(n=>path.join(tools,n)),path.join(import.meta.dirname,'ios-deep-link-inbox-prepared.test.mjs')];
 const before=inputs.map(p=>[p,sha(readFileSync(p))]);
 const env={...process.env,CLANG_MODULE_CACHE_PATH:path.join(work,'clang-cache')};
 function command(argv,expected=0){
@@ -21,7 +22,7 @@ function command(argv,expected=0){
 }
 const base=['/usr/bin/xcrun','clang++','-std=c++17','-fobjc-arc','-fobjc-exceptions','-fobjc-arc-exceptions','-fexceptions','-Werror','-I',native];
 let objects;
-function compile(){const dir=path.join(work,'host');mkdirSync(dir);const sw=path.join(dir,'CryptoKit.o'),bridge=path.join(dir,'FoundationOnly.h');writeFileSync(bridge,'#import <Foundation/Foundation.h>\n');command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-cache-path',path.join(work,'swift-cache'),'-module-name','FoundationInboxCryptoV1','-import-objc-header',bridge,'-emit-objc-header-path',path.join(dir,'InboxCrypto-Swift.h'),path.join(native,'FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',sw]);const out=[sw];for(const name of names){const o=path.join(dir,name+'.o');command([...base,'-c',path.join(native,name+'.mm'),'-o',o]);out.push(o);}const contract=path.join(dir,'HeaderContract.mm'),contractO=path.join(dir,'HeaderContract.o');writeFileSync(contract,'#import "InboxCrypto-Swift.h"\nNSData *HeaderContract(NSData*p,NSData*k,NSData*a,NSError**e){NSData*s=[FDIInboxCryptoKitV1 sealActive:p key:k aad:a error:e];return [FDIInboxCryptoKitV1 openActive:s key:k aad:a error:e];}\n');command([...base,'-I',dir,'-c',contract,'-o',contractO]);out.push(contractO);return out;}
+function compile(){const dir=path.join(work,'host');mkdirSync(dir);const sw=path.join(dir,'CryptoKit.o'),bridge=path.join(dir,'FoundationOnly.h');writeFileSync(bridge,'#import <Foundation/Foundation.h>\n');command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-cache-path',path.join(work,'swift-cache'),'-module-name','FoundationInboxCryptoV1','-import-objc-header',bridge,'-emit-objc-header-path',path.join(dir,'InboxCrypto-Swift.h'),deepLinkIosSource('FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',sw]);const out=[sw];for(const name of names){const o=path.join(dir,name+'.o');command([...base,'-c',deepLinkIosSource(name+'.mm'),'-o',o]);out.push(o);}const contract=path.join(dir,'HeaderContract.mm'),contractO=path.join(dir,'HeaderContract.o');writeFileSync(contract,'#import "InboxCrypto-Swift.h"\nNSData *HeaderContract(NSData*p,NSData*k,NSData*a,NSError**e){NSData*s=[FDIInboxCryptoKitV1 sealActive:p key:k aad:a error:e];return [FDIInboxCryptoKitV1 openActive:s key:k aad:a error:e];}\n');command([...base,'-I',dir,'-c',contract,'-o',contractO]);out.push(contractO);return out;}
 const link=['-Xlinker','-lc++','-framework','Foundation','-framework','CryptoKit'];
 test('independent exact Node golden and real maximum dual-ledger bytes',{skip:!enabled},()=>{
  const fixture=path.join(tools,'c05-ios-inbox-prepared-v1.json');const generated=JSON.parse(command([process.execPath,path.join(tools,'c05-ios-inbox-prepared-reference.mjs'),'--check']).stdout);assert.equal(generated.positive,7);assert.equal(generated.negative,42);const g=JSON.parse(readFileSync(fixture));

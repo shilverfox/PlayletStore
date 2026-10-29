@@ -1,3 +1,4 @@
+import { deepLinkAndroidRelativeSource, deepLinkKotlinClass } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Actual complete new Kotlin TUs on JVM org.json; separate Android SDK compile.
  * Synthetic scope/native evidence. No ART/device/IO/MAC/Session/React authority. */
 import test, { after } from "node:test";
@@ -17,8 +18,8 @@ import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const enabled = process.env.FOUNDATION_ANDROID_DEEP_LINK_INGRESS_TESTS === "1";
 const relativeSources = [
-  "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxCodecV1.kt",
-  "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkIngressReducerV1.kt",
+  deepLinkAndroidRelativeSource("FoundationDeepLinkInboxCodecV1.kt"),
+  deepLinkAndroidRelativeSource("FoundationDeepLinkIngressReducerV1.kt"),
   "tests/native/mobile-host/test-tools/DeepLinkIngressRunner.kt",
 ];
 const commonFixture =
@@ -119,7 +120,7 @@ test(
       run([
         "-cp",
         `${e.classes}:${e.hostClasspath}`,
-        "com.boilerplate.DeepLinkIngressRunnerKt",
+        deepLinkKotlinClass("DeepLinkIngressRunnerKt"),
         path.join(ROOT, commonFixture),
       ]),
     );

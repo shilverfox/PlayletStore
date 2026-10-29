@@ -1,3 +1,4 @@
+import { deepLinkAndroidRelativeSource, deepLinkKotlinClass } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Full native S2a TUs + JCA, model backend/host JSON and real SDK compile.
  * No device, real KeyStore execution, Files/bootstrap/Session integration. */
 import test, { after } from "node:test";
@@ -10,14 +11,13 @@ import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const enabled = process.env.FOUNDATION_ANDROID_INBOX_KEY_TESTS === "1";
 const work = mkdtempSync(path.join(tmpdir(), "c05-inbox-key-tests-"));
-const prefix = "apps/mobile/android/app/src/main/java/com/boilerplate/";
 const production = [
   "FoundationDeepLinkInboxCodecV1.kt",
   "FoundationDeepLinkInboxCryptoV1.kt",
   "FoundationDeepLinkInboxBootstrapCodecV1.kt",
   "FoundationDeepLinkInboxKeyProviderV1.kt",
   "FoundationDeepLinkInboxNamespaceV1.kt",
-].map((x) => prefix + x);
+].map((x) => deepLinkAndroidRelativeSource(x));
 const runner =
   "tests/native/mobile-host/test-tools/DeepLinkInboxKeyProviderRunner.kt";
 const generator =
@@ -191,7 +191,7 @@ test(
       command(java, [
         "-cp",
         e.classes + ":" + e.cp,
-        "com.boilerplate.DeepLinkInboxKeyProviderRunnerKt",
+        deepLinkKotlinClass("DeepLinkInboxKeyProviderRunnerKt"),
         path.join(ROOT, golden),
       ]),
     );

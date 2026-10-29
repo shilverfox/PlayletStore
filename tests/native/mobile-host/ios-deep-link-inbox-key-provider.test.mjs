@@ -1,3 +1,4 @@
+import { deepLinkIosRoot, deepLinkIosSource } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Native S2a host contract. SecItem injection, never real Keychain/iOS device. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,16 +8,16 @@ import { createHash, createDecipheriv, createHmac } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 const enabled=process.env.FOUNDATION_IOS_INBOX_KEYS_TESTS==='1';
-const root=path.resolve(import.meta.dirname,'../../..'),native=path.join(root,'apps/mobile/ios/Boilerplate'),tools=path.join(import.meta.dirname,'test-tools');
+const root=path.resolve(import.meta.dirname,'../../..'),native=deepLinkIosRoot,tools=path.join(import.meta.dirname,'test-tools');
 const work=mkdtempSync(path.join(tmpdir(),'c05-ios-inbox-keys-host-')),commands=[];
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const names=['FoundationDeepLinkInboxBootstrapCodecV1','FoundationDeepLinkInboxKeychainV1','FoundationDeepLinkInboxKeyProviderV1','FoundationDeepLinkInboxNamespaceV1'];
-const inputs=[...names.flatMap(n=>['h','mm'].map(e=>path.join(native,`${n}.${e}`))),...['FoundationDeepLinkInboxCodecV1.h','FoundationDeepLinkInboxCryptoV1.h','FoundationDeepLinkInboxCryptoV1.mm','FoundationDeepLinkInboxCryptoKitV1.swift'].map(n=>path.join(native,n)),...['DeepLinkInboxKeyProviderIOSRunner.mm','DeepLinkInboxKeychainPolicyIOSCases.h','generate-c05-ios-inbox-bootstrap-v1.mjs','c05-ios-inbox-bootstrap-v1.json'].map(n=>path.join(tools,n))];
+const inputs=[...names.flatMap(n=>['h','mm'].map(e=>deepLinkIosSource(`${n}.${e}`))),...['FoundationDeepLinkInboxCodecV1.h','FoundationDeepLinkInboxCryptoV1.h','FoundationDeepLinkInboxCryptoV1.mm','FoundationDeepLinkInboxCryptoKitV1.swift'].map(n=>deepLinkIosSource(n)),...['DeepLinkInboxKeyProviderIOSRunner.mm','DeepLinkInboxKeychainPolicyIOSCases.h','generate-c05-ios-inbox-bootstrap-v1.mjs','c05-ios-inbox-bootstrap-v1.json'].map(n=>path.join(tools,n))];
 const before=inputs.map(p=>[p,hash(readFileSync(p))]);
 const env={...process.env,CLANG_MODULE_CACHE_PATH:path.join(work,'clang-cache')};
 function command(argv,expected=0){const r=spawnSync(argv[0],argv.slice(1),{cwd:root,env,encoding:'utf8',timeout:90000});const n=String(commands.length+1).padStart(2,'0');writeFileSync(path.join(work,`command-${n}.stdout`),r.stdout??'');writeFileSync(path.join(work,`command-${n}.stderr`),r.stderr??'');commands.push({argv,status:r.status,error:r.error?.code,stdoutSHA256:hash(r.stdout??''),stderrSHA256:hash(r.stderr??'')});writeFileSync(path.join(work,'commands.json'),JSON.stringify(commands,null,2)+'\n');if(expected===0)assert.equal(r.status,0,r.stderr||r.stdout||r.error?.message);else assert.notEqual(r.status,0);return r;}
 const base=['/usr/bin/xcrun','clang++','-std=c++17','-fobjc-arc','-fobjc-exceptions','-fobjc-arc-exceptions','-fexceptions','-Werror','-I',native];
-function compile(dir,ports){mkdirSync(dir);const sw=path.join(dir,'CryptoKit.o');command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-cache-path',path.join(work,'swift-cache'),'-module-name','FoundationInboxCryptoV1',path.join(native,'FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',sw]);const objects=[sw];for(const n of ['FoundationDeepLinkInboxCryptoV1',...names]){const o=path.join(dir,n+'.o');command([...base,...(ports?['-DFOUNDATION_INBOX_KEYS_TEST_PORTS=1']:[]),'-c',path.join(native,n+'.mm'),'-o',o]);objects.push(o);}return objects;}
+function compile(dir,ports){mkdirSync(dir);const sw=path.join(dir,'CryptoKit.o');command(['/usr/bin/xcrun','swiftc','-parse-as-library','-emit-object','-module-cache-path',path.join(work,'swift-cache'),'-module-name','FoundationInboxCryptoV1',deepLinkIosSource('FoundationDeepLinkInboxCryptoKitV1.swift'),'-o',sw]);const objects=[sw];for(const n of ['FoundationDeepLinkInboxCryptoV1',...names]){const o=path.join(dir,n+'.o');command([...base,...(ports?['-DFOUNDATION_INBOX_KEYS_TEST_PORTS=1']:[]),'-c',deepLinkIosSource(n+'.mm'),'-o',o]);objects.push(o);}return objects;}
 const frameworks=['-Xlinker','-lc++',...['Foundation','CryptoKit','Security','LocalAuthentication'].flatMap(n=>['-framework',n])];
 let compiledHostRunner,hostRunnerFailure;
 function hostRunner(){if(hostRunnerFailure)throw hostRunnerFailure;if(compiledHostRunner)return compiledHostRunner;try{const dir=path.join(work,'host'),objects=compile(dir,true),o=path.join(dir,'Runner.o');command([...base,'-DFOUNDATION_INBOX_KEYS_TEST_PORTS=1','-c',path.join(tools,'DeepLinkInboxKeyProviderIOSRunner.mm'),'-o',o]);objects.push(o);const bin=path.join(dir,'runner');command(['/usr/bin/xcrun','swiftc',...objects,...frameworks,'-o',bin]);compiledHostRunner=bin;return bin;}catch(error){hostRunnerFailure=error;throw error;}}

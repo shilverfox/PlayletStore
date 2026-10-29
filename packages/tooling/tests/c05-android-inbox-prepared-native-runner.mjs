@@ -1,3 +1,4 @@
+import { deepLinkAndroidRelativeRoot, deepLinkKotlinPackage, deepLinkKotlinClass } from "./deeplink-native-sources.mjs";
 import { androidNativeRelativeSource } from "./android-native-sources.mjs";
 /** Build/run complete16TUs; generated harness is confined to candidate build.
  * Host JCA + public synthetic key, never ART/OS keys/current/WAL authority. */
@@ -7,11 +8,11 @@ import { createHash } from 'node:crypto';
 import { homedir,tmpdir } from 'node:os';
 import path from 'node:path';
 export const ROOT=path.resolve(import.meta.dirname,'../../..');
-export const SOURCE_PREFIX='apps/mobile/android/app/src/main/java/com/boilerplate/';
+export const SOURCE_PREFIX=deepLinkAndroidRelativeRoot+'/';
 export const NEW_SOURCES=['FoundationDeepLinkInboxPreparedCodecV1.kt','FoundationDeepLinkInboxPreparedCryptoV1.kt'].map(x=>androidNativeRelativeSource(x));
 export const OLD_SOURCES=["FoundationDeepLinkInboxNamespaceV1.kt","FoundationDeepLinkInboxProcessOwnerV1.kt","FoundationDeepLinkInboxCodecV1.kt","FoundationDeepLinkInboxCryptoV1.kt","FoundationDeepLinkInboxBootstrapCodecV1.kt","FoundationDeepLinkInboxKeyProviderV1.kt","FoundationDeepLinkInboxFilesV1.kt","FoundationCommitAndroidFiles.kt","FoundationSessionCandidateKeyProviderV1.kt","FoundationSessionCandidateKeyPossessionV1.kt","FoundationSessionCandidateCommitmentV3.kt","FoundationDeepLinkInboxBootstrapV1.kt","FoundationDeepLinkInboxBootstrapKeysV1.kt","FoundationDeepLinkInboxBootstrapFilesV1.kt"].map(x=>androidNativeRelativeSource(x));
 export const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
-const HARNESS=String.raw`package com.boilerplate
+const HARNESS=String.raw`package ${deepLinkKotlinPackage}
 import org.foundation.storage.*
 import org.json.JSONObject
 import org.json.JSONArray
@@ -114,5 +115,5 @@ export function environment() {
  return prepared={work,java,jars,json,android,cp,compiler,classes,command};
 }
 let result;
-export function nativeResult(){if(result)return result;const e=environment();const output=path.join(e.work,'samples');mkdirSync(output);const raw=e.command(e.java,['-Xmx768m','-cp',e.classes+':'+e.cp,'com.boilerplate.PreparedRunnerKt',path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-prepared-v1-vectors.json'),output]);const parsed=JSON.parse(raw);writeFileSync(path.join(e.work,'native-summary.json'),JSON.stringify(parsed,null,2)+'\n');return result={...parsed,work:e.work,sampleDirectory:output}}
+export function nativeResult(){if(result)return result;const e=environment();const output=path.join(e.work,'samples');mkdirSync(output);const raw=e.command(e.java,['-Xmx768m','-cp',e.classes+':'+e.cp,deepLinkKotlinClass('PreparedRunnerKt'),path.join(ROOT,'packages/tooling/tests/fixtures/c05-inbox-prepared-v1-vectors.json'),output]);const parsed=JSON.parse(raw);writeFileSync(path.join(e.work,'native-summary.json'),JSON.stringify(parsed,null,2)+'\n');return result={...parsed,work:e.work,sampleDirectory:output}}
 export function compileSdk(){const e=environment();e.command(e.java,[...e.compiler,'-classpath',[e.jars[1],e.jars.at(-1),e.android].join(':'),'-d',path.join(e.work,'sdk-classes'),...[...OLD_SOURCES,...NEW_SOURCES].map(s=>path.join(ROOT,s))]);return {productionTUs:OLD_SOURCES.length+NEW_SOURCES.length,newProductionTUs:2,platform:'android-36',androidJarSha256:hash(e.android),work:e.work,androidArtExecuted:false,osKeysOrStoreWalCurrent:false}}

@@ -1,3 +1,4 @@
+import { deepLinkAndroidRelativeSource, deepLinkKotlinClass } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Actual Kotlin classes on JVM; no Android SDK, device, provider or authority. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,8 +39,8 @@ test('actual complete Kotlin Store V2 + frozen V1 execute candidate plans on hos
  const classpath=[names[1],names[6],'json-20180813.jar'].map(n=>path.join(jars,n)).join(path.delimiter);
  function run(label,args){const r=spawnSync(java,args,{cwd:root,env:{HOME:work,PATH:'/usr/bin:/bin',LANG:'en_US.UTF-8'},encoding:'utf8',timeout:60000,maxBuffer:16*1024*1024});writeFileSync(path.join(work,label+'.stdout'),r.stdout??'');writeFileSync(path.join(work,label+'.stderr'),r.stderr??'');writeFileSync(path.join(work,label+'.json'),JSON.stringify({argv:[java,...args],exit:r.status,signal:r.signal,error:r.error?.code??null}));assert.equal(r.status,0,r.stderr||String(r.error));return r.stdout;}
  try {
-  run('compile',['-cp',names.map(n=>path.join(jars,n)).join(path.delimiter),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-classpath',classpath,'-d',path.join(work,'classes'),...['apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxCodecV1.kt','apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDeepLinkInboxStoreCodecV2.kt','tests/native/mobile-host/test-tools/DeepLinkInboxStoreCodecRunner.kt'].map(p=>path.join(root,p))]);
+  run('compile',['-cp',names.map(n=>path.join(jars,n)).join(path.delimiter),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-classpath',classpath,'-d',path.join(work,'classes'),...[deepLinkAndroidRelativeSource('FoundationDeepLinkInboxCodecV1.kt'),deepLinkAndroidRelativeSource('FoundationDeepLinkInboxStoreCodecV2.kt'),'tests/native/mobile-host/test-tools/DeepLinkInboxStoreCodecRunner.kt'].map(p=>path.join(root,p))]);
   const selected=process.env.FOUNDATION_INBOX_STORE_FIXTURE??fixture;const data=JSON.parse(readFileSync(selected,'utf8'));
-  const r=JSON.parse(run('execute',['-cp',path.join(work,'classes')+path.delimiter+classpath,'com.boilerplate.DeepLinkInboxStoreCodecRunnerKt',selected]));assert.equal(r.passed,data.cases.filter(c=>c.scope.platform==='android').length);assert.equal(r.cases.length,new Set(r.cases).size);for(const key of ['providerRegistered','syntheticFactsAreAuthority','SessionOrHostReady','device'])assert.equal(r[key],false);process.stdout.write(JSON.stringify(r)+'\n');
+  const r=JSON.parse(run('execute',['-cp',path.join(work,'classes')+path.delimiter+classpath,deepLinkKotlinClass('DeepLinkInboxStoreCodecRunnerKt'),selected]));assert.equal(r.passed,data.cases.filter(c=>c.scope.platform==='android').length);assert.equal(r.cases.length,new Set(r.cases).size);for(const key of ['providerRegistered','syntheticFactsAreAuthority','SessionOrHostReady','device'])assert.equal(r[key],false);process.stdout.write(JSON.stringify(r)+'\n');
  }finally{if(!explicit)rmSync(work,{recursive:true,force:true});}
 });

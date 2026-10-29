@@ -1,3 +1,4 @@
+import { deepLinkIosRoot, deepLinkIosRelativeSource } from "../../../packages/tooling/tests/deeplink-native-sources.mjs";
 /** Complete independent existing-only Darwin implementation. Opt-in macOS POSIX
  * execution and actual default-production SDK compilation; no AppUID/runtime proof. */
 import test, {after} from 'node:test';
@@ -9,13 +10,13 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'../../..');
 const enabled=process.env.FOUNDATION_IOS_INBOX_FILES_TESTS==='1';
-const support='apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxCodecV1.h';
-const production=['apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxFilesV1.h','apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxFilesV1.mm','apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxProcessOwnerV1.h','apps/mobile/ios/Boilerplate/FoundationDeepLinkInboxProcessOwnerV1.mm'];
+const support=deepLinkIosRelativeSource('FoundationDeepLinkInboxCodecV1.h');
+const production=[deepLinkIosRelativeSource('FoundationDeepLinkInboxFilesV1.h'),deepLinkIosRelativeSource('FoundationDeepLinkInboxFilesV1.mm'),deepLinkIosRelativeSource('FoundationDeepLinkInboxProcessOwnerV1.h'),deepLinkIosRelativeSource('FoundationDeepLinkInboxProcessOwnerV1.mm')];
 const callers=['tests/native/mobile-host/test-tools/DeepLinkInboxFilesIOSRunner.mm','tests/native/mobile-host/test-tools/DeepLinkInboxFilesCrossTU.mm'];
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const frozen=[support,...production,...callers].map(relative=>({relative,sha256:sha(readFileSync(path.join(root,relative)))}));
 const work=mkdtempSync(path.join(tmpdir(),'foundation-ios-inbox-files-'));
-const include=path.join(root,'apps/mobile/ios/Boilerplate');
+const include=deepLinkIosRoot;
 after(()=>{try{for(const f of frozen)assert.equal(sha(readFileSync(path.join(root,f.relative))),f.sha256,f.relative);}finally{rmSync(work,{recursive:true,force:true});}});
 function command(args){const r=spawnSync('/usr/bin/xcrun',args,{cwd:root,encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});assert.equal(r.status,0,r.stderr||r.stdout||String(r.error));return r.stdout.trim();}
 let binary;
