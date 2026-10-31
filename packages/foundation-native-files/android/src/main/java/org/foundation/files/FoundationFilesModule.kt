@@ -193,13 +193,22 @@ constructor(
 
   @ReactMethod
   fun getLifecycleCapabilitiesV3(input: ReadableMap, promise: Promise) {
-    // The V3 implementation is not yet qualified for the old V2 migration path.
-    // Discovery must not advertise a complete domain while that path is missing.
     try {
       val request = FoundationResourceJsonV3.parse(captureStorageV3(input)) as org.json.JSONObject
       FoundationResourceJsonV3.exact(request, setOf("protocolVersion"))
       require(FoundationResourceJsonV3.uint(request.get("protocolVersion")) == 3L)
-      promise.reject("E_STORAGE_V3_NOT_READY", "Storage V3 migration qualification pending")
+      if (configuration.storageV3 == null) {
+        promise.reject("E_STORAGE_V3_UNAVAILABLE", "Native Storage V3 owner is not configured")
+        return
+      }
+      promise.resolve(
+          Arguments.makeNativeMap(
+              mapOf(
+                  "protocolVersion" to 3,
+                  "domain" to "storage",
+                  "coverageRetirement" to 1,
+                  "recoverableCommit" to 1,
+                  "nativeProducerGate" to true)))
     } catch (_: Exception) {
       promise.reject("E_STORAGE_INPUT", "Invalid V3 storage request")
     }

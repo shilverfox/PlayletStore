@@ -75,6 +75,8 @@ internal class FoundationStorageDomainHeadV3(val appId: String, val installation
     val generations = HashSet<String>()
     val paths = HashSet<String>()
     val operations = HashSet<String>()
+    val epochs = HashSet<String>()
+    val writeTargets = HashSet<String>()
     for (kind in listOf("live", "legacy")) {
       val rows = head.getJSONArray(kind)
       require(rows.length() <= 256) { "E_STORAGE_CAPACITY" }
@@ -108,6 +110,10 @@ internal class FoundationStorageDomainHeadV3(val appId: String, val installation
         exact(payload, "accountEpoch", "scopes", "writes")
         val epoch = FoundationResourceJsonV3.string(payload.get("accountEpoch"))
         resourceIdV3(epoch)
+        if (row.get("status") != "completed")
+            require(epochs.add(epoch)) {
+              "E_STORAGE_DUPLICATE_EPOCH"
+            }
         val scopes = payload.getJSONArray("scopes")
         val modules = HashSet<String>()
         require(scopes.length() <= 4096) { "E_STORAGE_CAPACITY" }
@@ -118,7 +124,9 @@ internal class FoundationStorageDomainHeadV3(val appId: String, val installation
           resourceModuleV3(module)
           require(
               modules.add(module) &&
-                  item.get("path") == scopePath(identity, epoch, module) &&
+                  item.get("path") ==
+                      (if (kind == "legacy") legacyScopePath(identity, module)
+                      else scopePath(identity, epoch, module)) &&
                   paths.add(item.getString("path"))) {
                 "E_STORAGE_SCOPE_PATH"
               }
@@ -132,16 +140,21 @@ internal class FoundationStorageDomainHeadV3(val appId: String, val installation
           resourceIdV3(id)
           val module = FoundationResourceJsonV3.string(item.get("moduleId"))
           resourceModuleV3(module)
-          val target = scopePath(identity, epoch, module)
+          val target =
+              if (kind == "legacy") legacyScopePath(identity, module)
+              else scopePath(identity, epoch, module)
           require(
               modules.contains(module) &&
                   operations.add(id) &&
+                  writeTargets.add(target) &&
                   item.get("target") == target &&
-                  item.get("temp") == pendingPath(identity, epoch, module)) {
+                  (if (kind == "legacy") legacyTempId(item.getString("temp"), target) != null
+                  else item.get("temp") == pendingPath(identity, epoch, module))) {
                 "E_STORAGE_WRITE_PATH"
               }
           require(
-              item.get("backup") === JSONObject.NULL || item.get("backup") == target + ".backup") {
+              item.get("backup") === JSONObject.NULL ||
+                  (kind != "legacy" && item.get("backup") == target + ".backup")) {
                 "E_STORAGE_WRITE_PATH"
               }
         }
@@ -193,6 +206,41 @@ internal class FoundationStorageDomainHeadV3(val appId: String, val installation
 
     fun pendingPath(identity: ResourceIdentityV3, epoch: String, moduleId: String): String =
         scopePath(identity, epoch, moduleId).substringBeforeLast('/') + "/commit.prepare"
+
+    fun legacyScopePath(identity: ResourceIdentityV3, moduleId: String): String {
+      resourceModuleV3(moduleId)
+      require(identity.accountId != null) { "E_STORAGE_LEGACY_SCOPE" }
+      return "pointers/storage/" +
+          hash(
+              FoundationResourceJsonV3.bytes(
+                  JSONObject()
+                      .put("appId", identity.appId)
+                      .put("environment", identity.environment)
+                      .put("accountId", identity.accountId)
+                      .put("moduleId", moduleId))) +
+          ".json"
+    }
+
+    fun legacyAccountPath(identity: ResourceIdentityV3): String {
+      require(identity.accountId != null) { "E_STORAGE_LEGACY_SCOPE" }
+      return "pointers/storage-accounts/" +
+          hash(
+              FoundationResourceJsonV3.bytes(
+                  JSONObject()
+                      .put("appId", identity.appId)
+                      .put("environment", identity.environment)
+                      .put("accountId", identity.accountId))) +
+          ".json"
+    }
+
+    fun legacyTempId(path: String, target: String): String? {
+      if (!path.startsWith("$target.") || !path.endsWith(".tmp")) return null
+      val token = path.substring(target.length + 1, path.length - 4)
+      if (!token.matches(
+          Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")))
+          return null
+      return token
+    }
 
     private fun exact(value: JSONObject, vararg keys: String) =
         FoundationResourceJsonV3.exact(value, keys.toSet())

@@ -37,7 +37,9 @@
     "android/src/main/java/org/foundation/storage/FoundationStorageProtectedSlotV3.kt",
     "android/src/main/java/org/foundation/storage/FoundationStorageScopeV3.kt",
     "ios/FoundationResourceJsonV3.h",
-    "ios/FoundationResourceJsonV3.mm"
+    "ios/FoundationResourceJsonV3.mm",
+    "android/src/main/java/org/foundation/storage/FoundationStorageLegacyPlanV3.kt",
+    "android/src/main/java/org/foundation/storage/FoundationStorageLegacyManifestV3.kt"
   ],
   "engines": {
     "node": ">=24"

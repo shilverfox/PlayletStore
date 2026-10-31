@@ -1,0 +1,9 @@
+// Opt-in test application, never part of the consumer or Production graph.
+gradle.settingsEvaluated { settings ->
+    def taskRepository = settings.settingsDir
+    while (taskRepository != null && !new File(taskRepository, 'foundation.packages.json').isFile()) taskRepository = taskRepository.parentFile
+    if (taskRepository != null && settings.settingsDir == new File(taskRepository, 'apps/mobile/android')) {
+        settings.include ':foundation-storage-runtime-probe'
+        settings.project(':foundation-storage-runtime-probe').projectDir = new File(taskRepository, 'packages/foundation-native-storage/tests/fixtures/android-runtime')
+    }
+}

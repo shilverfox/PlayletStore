@@ -1,0 +1,15 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+android {
+    namespace 'org.foundation.storage.v3probe'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.foundation.storage.v3probe.r1'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1'
+    }
+}
+dependencies { implementation project(':foundation-native-storage') }

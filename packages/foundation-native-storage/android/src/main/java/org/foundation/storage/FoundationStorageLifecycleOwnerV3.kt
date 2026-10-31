@@ -36,7 +36,10 @@ class FoundationStorageLifecycleOwnerV3(
   private fun read(base: File, installation: String, recover: Boolean): JSONObject? {
     val slot = slot(base, installation)
     if (recover) slot.recover()
-    return slot.readOnly()?.let { codec(installation).decode(it) }
+    val head = slot.readOnly()?.let { codec(installation).decode(it) }
+    val manifest = FoundationStorageLegacyManifestV3(context, base, installation).read(recover)
+    if (head != null) FoundationStorageLegacyPlanV3.verifyHead(head, manifest)
+    return head
   }
 
   private fun save(base: File, installation: String, head: JSONObject): JSONObject {
@@ -95,17 +98,12 @@ class FoundationStorageLifecycleOwnerV3(
         var head = read(base, identity.installation, true)
         if (head == null) {
           require(scope.enrollment(domain) == null) { "E_STORAGE_LOST_HEAD" }
-          // Nonempty V2 inventory needs real identity mapping. It must
-          // never be relabelled as a fresh empty generation.
-          for (name in listOf("storage", "storage-accounts")) {
-            val directory = File(context.filesDir, "foundation/pointers/$name")
-            if (directory.exists()) {
-              FoundationStorageProtectedSlotV3.checkDirectory(directory)
-              require(directory.list()?.isEmpty() == true) { "E_STORAGE_LEGACY_MAPPING_REQUIRED" }
-            }
-          }
-          head = codec(identity.installation).fresh()
-          slot(base, identity.installation).ensureEnrollmentKey()
+          head =
+              FoundationStorageLegacyManifestV3(context, base, identity.installation).createHead(
+                  scope) {
+                    slot(base, identity.installation).ensureEnrollmentKey()
+                  }
+          head = save(base, identity.installation, head)
         }
         val environments = head.getJSONObject("environments")
         val existing = environments.optJSONObject(identity.environment)
@@ -126,6 +124,7 @@ class FoundationStorageLifecycleOwnerV3(
                     "E_STORAGE_COVERAGE"
                   }
             }
+        FoundationStorageLegacyManifestV3(context, base, identity.installation).collect(scope, head)
         scope.recordEnrollment(domain, FoundationResourceJsonV3.canonical(head))
       }
     }
@@ -419,13 +418,17 @@ class FoundationStorageLifecycleOwnerV3(
                   checkNotNull(codec(previousIdentity.installation).row(head, previousIdentity))
               val payload = actual.getJSONObject("payload")
               val scopes = payload.getJSONArray("scopes")
-              for (i in 0 until scopes.length()) FoundationStorageScopeV3(
-                      context,
-                      base,
-                      scope,
-                      scopes.getJSONObject(i).getString("moduleId"),
-                      payload.getString("accountEpoch"))
-                  .erase()
+              if (actual.has("sourceVersion")) {
+                FoundationStorageLegacyManifestV3(context, base, previousIdentity.installation)
+                    .erase(scope, actual)
+              } else
+                  for (i in 0 until scopes.length()) FoundationStorageScopeV3(
+                          context,
+                          base,
+                          scope,
+                          scopes.getJSONObject(i).getString("moduleId"),
+                          payload.getString("accountEpoch"))
+                      .erase()
               payload.put("scopes", JSONArray()).put("writes", JSONArray())
               actual.put("status", "completed")
               head = save(base, previousIdentity.installation, head)
@@ -554,6 +557,7 @@ class FoundationStorageLifecycleOwnerV3(
         val coverage = coverage(head, scope)
         val changed = compactCompleted(head, scope)
         if (changed) head = save(base, fence.installation, head)
+        FoundationStorageLegacyManifestV3(context, base, fence.installation).collect(scope, head)
         JSONObject()
             .put("status", "completed")
             .put("coverageId", coverage.getString("coverageId"))
