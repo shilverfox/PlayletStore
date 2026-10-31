@@ -734,7 +734,8 @@
       "entry": "src/index.ts",
       "sourceFiles": [
         "src/index.ts",
-        "src/canonical.ts"
+        "src/canonical.ts",
+        "src/v3.ts"
       ],
       "legacyImports": {},
       "versionedDocuments": [
