@@ -54,7 +54,7 @@ private constructor(
             context,
             store,
             { v -> FoundationSessionCandidateKeyProviderV1(context, v) },
-            AndroidFiles(store.candidateEnrollmentRootExisting()),
+            AndroidFiles(store.candidateEnrollmentRootExisting(), 4194304),
             FoundationSessionCandidateEnrollmentBudgetV1.AndroidInventory(
                 store.candidateEnrollmentRootExisting()),
             {},
@@ -1247,7 +1247,12 @@ private constructor(
         }
   }
 
-  internal class AndroidFiles(private val root: File) : Files {
+  internal class AndroidFiles(private val root: File, private val publicationLimit: Int = LIMIT) :
+      Files {
+    init {
+      check(publicationLimit == LIMIT || publicationLimit == 4194304)
+    }
+
     private val delegate = FoundationSessionCandidateEnrollmentSidecarsV1.AndroidFiles
     private val identity = stat()
 
@@ -1278,7 +1283,19 @@ private constructor(
 
     override fun publish(temp: File, target: File) {
       guardRoot(root)
-      delegate.publish(temp, target)
+      val business = publicationLimit == 4194304
+      val name = if (business) BUSINESS_FORMAL else FORMAL
+      val prefix = if (business) BUSINESS_TEMP else TEMP_PREFIX
+      check(
+          target.parentFile == root &&
+              temp.parentFile == root &&
+              target.name == name &&
+              temp.name.matches(
+                  Regex(
+                      Regex.escape(prefix) +
+                          "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}" +
+                          Regex.escape(".part"))))
+      delegate.publishBounded(temp, target, publicationLimit)
       guardRoot(root)
     }
 
