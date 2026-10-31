@@ -349,9 +349,7 @@
         "src/v3.ts"
       ],
       "legacyImports": {},
-      "externalDependencies": {
-        "zod": "4.3.6"
-      },
+      "externalDependencies": { "zod": "4.3.6" },
       "version": "0.1.0-next.1"
     },
     {
@@ -493,10 +491,7 @@
       ],
       "version": "0.1.0-next.3",
       "versionedDocuments": [
-        {
-          "file": "README.md",
-          "packages": ["@foundation/native-security"]
-        },
+        { "file": "README.md", "packages": ["@foundation/native-security"] },
         {
           "file": "ANDROID.md",
           "packages": [
@@ -504,10 +499,7 @@
             "@foundation/native-storage"
           ]
         },
-        {
-          "file": "IOS.md",
-          "packages": ["@foundation/native-security"]
-        },
+        { "file": "IOS.md", "packages": ["@foundation/native-security"] },
         {
           "file": "harmony/README.md",
           "packages": [
@@ -573,18 +565,12 @@
         "harmony/src/main/ets/FoundationPermissionsPackage.ets"
       ],
       "versionedDocuments": [
-        {
-          "file": "README.md",
-          "packages": ["@foundation/native-permissions"]
-        },
+        { "file": "README.md", "packages": ["@foundation/native-permissions"] },
         {
           "file": "ANDROID.md",
           "packages": ["@foundation/native-permissions"]
         },
-        {
-          "file": "IOS.md",
-          "packages": ["@foundation/native-permissions"]
-        },
+        { "file": "IOS.md", "packages": ["@foundation/native-permissions"] },
         {
           "file": "harmony/README.md",
           "packages": [
@@ -639,18 +625,9 @@
         "harmony/src/main/ets/FoundationAppStorePackage.ets"
       ],
       "versionedDocuments": [
-        {
-          "file": "README.md",
-          "packages": ["@foundation/native-app-store"]
-        },
-        {
-          "file": "ANDROID.md",
-          "packages": ["@foundation/native-app-store"]
-        },
-        {
-          "file": "IOS.md",
-          "packages": ["@foundation/native-app-store"]
-        },
+        { "file": "README.md", "packages": ["@foundation/native-app-store"] },
+        { "file": "ANDROID.md", "packages": ["@foundation/native-app-store"] },
+        { "file": "IOS.md", "packages": ["@foundation/native-app-store"] },
         {
           "file": "harmony/README.md",
           "packages": [
@@ -667,10 +644,7 @@
       "sourceFiles": ["src/index.ts", "src/schema.ts", "src/native-storage.ts"],
       "legacyImports": {},
       "versionedDocuments": [
-        {
-          "file": "README.md",
-          "packages": ["@foundation/config"]
-        }
+        { "file": "README.md", "packages": ["@foundation/config"] }
       ]
     },
     {
@@ -723,10 +697,7 @@
       "sourceFiles": ["src/index.ts", "src/canonical.ts", "src/v3.ts"],
       "legacyImports": {},
       "versionedDocuments": [
-        {
-          "file": "README.md",
-          "packages": ["@foundation/scoped-storage"]
-        }
+        { "file": "README.md", "packages": ["@foundation/scoped-storage"] }
       ]
     },
     {
@@ -739,14 +710,12 @@
         "src/fenced-v2.ts",
         "src/storage-cleanup.ts",
         "src/image-cleanup.ts",
-        "src/lifecycle-v3.ts"
+        "src/lifecycle-v3.ts",
+        "src/host-v3.ts"
       ],
       "legacyImports": {},
       "versionedDocuments": [
-        {
-          "file": "README.md",
-          "packages": ["@foundation/session"]
-        }
+        { "file": "README.md", "packages": ["@foundation/session"] }
       ],
       "version": "0.1.0-next.2"
     },
@@ -813,10 +782,7 @@
       "sourceFiles": ["src/index.ts", "src/validation.ts"],
       "legacyImports": {},
       "versionedDocuments": [
-        {
-          "file": "README.md",
-          "packages": ["@foundation/release-contracts"]
-        }
+        { "file": "README.md", "packages": ["@foundation/release-contracts"] }
       ]
     },
     {

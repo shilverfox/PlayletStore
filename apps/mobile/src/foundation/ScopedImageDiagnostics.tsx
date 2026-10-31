@@ -3,19 +3,13 @@ import type {
   ImageBinding,
   ImageRequest,
   ScopedImageLoader,
-} from '../../../../packages/foundation-image/src/controlled.ts';
+} from '@foundation/image';
 import type { ResourceScope } from '@foundation/image';
-import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NativeModuleFileBinding } from '@foundation/module-runtime/native-storage';
 import type { NativeDebugBinding } from '@foundation/native-debug';
 
 import { useEffect, useRef, useState } from 'react';
-import {
-  NativeModules,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { NativeModules, Platform, Pressable, Text, View } from 'react-native';
 import { z } from 'zod';
 
 import {
@@ -121,10 +115,24 @@ export default function ScopedImageDiagnostics() {
   const reportWrites = useRef(Promise.resolve());
   useEffect(() => {
     const files = NativeModules.FoundationFiles as NativeModuleFileBinding;
-    const report = JSON.stringify({ completed: !busy, observedAt: Date.now(), platform: Platform.OS, previews: states, rows, schemaVersion: 1 });
-    reportWrites.current = reportWrites.current.then(async () => {
-      await files.writeTextAtomic('staging/image-diagnostic-report.json', report);
-    }).catch(() => { /* Diagnostic evidence failure never substitutes a successful probe. */ });
+    const report = JSON.stringify({
+      completed: !busy,
+      observedAt: Date.now(),
+      platform: Platform.OS,
+      previews: states,
+      rows,
+      schemaVersion: 1,
+    });
+    reportWrites.current = reportWrites.current
+      .then(async () => {
+        await files.writeTextAtomic(
+          'staging/image-diagnostic-report.json',
+          report,
+        );
+      })
+      .catch(() => {
+        /* Diagnostic evidence failure never substitutes a successful probe. */
+      });
   }, [busy, rows, states]);
   useEffect(() => {
     let alive = true;
@@ -216,7 +224,9 @@ export default function ScopedImageDiagnostics() {
       }
     };
     const run = async () => {
-      const capabilities = await (NativeModules.FoundationDebug as NativeDebugBinding).getCapabilities();
+      const capabilities = await (
+        NativeModules.FoundationDebug as NativeDebugBinding
+      ).getCapabilities();
       if (!capabilities.internalHost) {
         record('内部宿主门禁', 'disabled', undefined);
         return;

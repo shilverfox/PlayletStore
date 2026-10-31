@@ -17,15 +17,12 @@ import type {
   PublicSessionV2,
   SessionFence,
 } from '@foundation/session/fenced-v2';
+import type { HostSessionV3 } from '@foundation/session/host-v3';
 import type {
   SessionAuthProvider,
   SessionSecrets,
 } from '@foundation/session/restoration';
-import type {
-  Json,
-  Options,
-  Scope,
-} from '@foundation/scoped-storage';
+import type { Json, Options, Scope } from '@foundation/scoped-storage';
 
 import { QueryClient } from '@tanstack/react-query';
 
@@ -99,7 +96,9 @@ type Resource = {
 };
 
 /** NativeSession owns credentials; the host never writes an independent token store. */
-export type HostSession = Awaited<ReturnType<typeof createHostSession>>;
+export type HostSession =
+  | Awaited<ReturnType<typeof createHostSession>>
+  | HostSessionV3<QueryClient>;
 
 const DEFAULT_TIMEOUT_MS = 5000;
 export async function createHostSession(options: HostSessionOptions) {
@@ -306,6 +305,7 @@ export async function createHostSession(options: HostSessionOptions) {
     });
     await transition(() => session().restore());
     return {
+      resourceProtocol: 2 as const,
       logout() {
         return transition(() => session().logout());
       },
@@ -388,6 +388,7 @@ export async function createHostSession(options: HostSessionOptions) {
       throw new Error('host-session-admission-closed');
     const selected = active;
     return {
+      resourceProtocol: 2 as const,
       captureFence: (): SessionFence => {
         guard();
         if (

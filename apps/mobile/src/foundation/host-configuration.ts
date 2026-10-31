@@ -6,6 +6,7 @@ import type {
   NativeSecurityBinding,
 } from '@foundation/security';
 import type { CompiledHostAcceptance } from './host-acceptance';
+import type { HostControlNetwork } from './host-control-network';
 
 import { z } from 'zod';
 
@@ -63,6 +64,7 @@ export async function createNativeHostConfiguration(options: {
   installationId: string;
   internalHost: boolean;
   network: NativeNetworkBinding;
+  controlNetwork?: HostControlNetwork;
   platform: 'android' | 'ios';
   runtimeId: string;
   security: NativeIntegrityBinding & NativeSecurityBinding;
@@ -108,10 +110,12 @@ export async function createNativeHostConfiguration(options: {
     moduleId: 'host-configuration',
     sessionId: `configuration-${Date.now()}`,
   };
-  const network = createNativeNetworkTransport(options.network, {
-    maxResponseBytes: RESPONSE_LIMIT,
-    owner: () => owner,
-  });
+  const network =
+    options.controlNetwork?.create('host-configuration', RESPONSE_LIMIT) ??
+    createNativeNetworkTransport(options.network, {
+      maxResponseBytes: RESPONSE_LIMIT,
+      owner: () => owner,
+    });
   const get = async (
     url: string,
     requestSignal: AbortSignal,

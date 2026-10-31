@@ -1,6 +1,6 @@
 # @foundation/session
 
-Session 状态协调、恢复及原生围栏协议 SDK。交付五个公开实现入口，并在 fenced-v2 入口提供显式 V3 协调分支，依赖公开 Core、ScopedStorage 和 Image identity 合同。原生 Boot／Session 仍是身份与持久化权威；安装 JS 包不会产生原生能力。
+Session 状态协调、恢复及原生围栏协议 SDK。当前开发版本提供六个公开实现入口，并在 fenced-v2 入口提供显式 V3 协调分支，依赖公开 Core、ScopedStorage、Image 和 Network 合同。原生 Boot／Session 仍是身份与持久化权威；安装 JS 包不会产生原生能力。
 
 <!-- foundation-current-packages:start -->
 
@@ -19,6 +19,7 @@ npm install --save-exact @foundation/session@0.1.0-next.2
 | `@foundation/session/fenced-v2`       | 完整 `FencedSessionCoordinator`、`NativeSessionV2`、状态／围栏／收据、`SessionV2Error`、验证器和原有 resume-only 存储清理适配器 |
 | `@foundation/session/storage-cleanup` | 固定原始身份、事务 ID 与 epoch 的持久化 ScopedStorage 清理适配器                                                                |
 | `@foundation/session/image-cleanup`   | 固定原始身份和受信 appId 的原生图片清理适配器                                                                                   |
+| `@foundation/session/host-v3`         | 持有真实 Query／Network／Storage 实例的共享宿主内核；必须配合完整原生 V3 四域接线                                                 |
 
 所有入口引用同一公开 Core 和包内实现，不复制错误类。`SessionRestoreError`、`SessionV2Error` 保留原有代码；不要分别打包源码与已安装 dist 导致错误类或 WeakMap 所有权分叉。
 
@@ -39,7 +40,7 @@ export async function restoreSession(options: FencedSessionOptions) {
 
 未知提交结果只查询原 operation receipt，不重发变更。清理、鉴权、原生状态和取消检查失败时保持原有拒绝／阻塞行为，不能换用 `SessionManager`、single-process 恢复器、普通 KV 或 JS 凭证作为回退。业务鉴权实现、受信 endpoint、QueryClient、DebugController 和原生资源生命周期组合仍由宿主拥有。
 
-`storage-cleanup` 只清理原始 previous identity 的已登记事务，取消的观察者不 ACK；图片适配器使用现有 `@foundation/image/identity` 合同，不伪造平台能力。Android／iOS 原生 Session 由独立 NativeSession 能力包提供；鸿蒙当前没有原生 Session 围栏服务，其 HTTP HAR 明确返回 `E_SESSION_UNAVAILABLE`。本版本不宣称三端原生等价、schema3 business readiness、实际设备升级或原生 ABI 验收。
+`storage-cleanup` 只清理原始 previous identity 的已登记事务，取消的观察者不 ACK；图片适配器使用现有 `@foundation/image/identity` 合同，不伪造平台能力。Android／iOS 原生 Session 由独立 NativeSession 能力包提供；鸿蒙已有原生 V2 围栏／HUKS 接入路径，必须注入真实 NativeSessionAccess，未配置时 HTTP 返回 `E_SESSION_UNAVAILABLE`。本次开发中的 schema3 协调器与 Host 内核适用于已实现对应原生域的 Android／iOS，不宣称鸿蒙 schema3 等价、正式设备升级或原生 ABI 整体验收。
 
 包化保留原有类与算法主体、formatVersion1 恢复记录、v2 六字段 fence 与请求／收据、超时 poison、代际取消、刷新合并及清理语义，仅改为公开依赖和 dist／声明交付。不导出 `src` 或 Node／测试实现。
 
@@ -49,12 +50,18 @@ V3 在单次既有 attach 后、任何 begin 之前调用 `ensureLifecycleV3`；
 
 首次 restore 可使用旧 begin 回复中仅存于内存的 restoreCandidate；历史收据不重发凭据。缺失恢复候选时不默默提交 anonymous，可显式 `switchAccount` 重新认证或 `logout`。V3 变更丢回复只查询原 operationId；查询 missing／not-recorded 代表 unknown，保持阻塞，不自动换 UUID 重发。SDK 只保留 256 个近期 ID 诊断记录，不承诺安装终生 UUID 去重。
 
-`createV3` 只有在原生 Session 与全部域提供完整能力时才能使用。当前四域生产接线、非空旧 Storage 数据迁移及完整设备集成仍在开发；本分支通过 JS 合同测试不代表整套 V3 已验收，也不改变已归档 RC3 SDK。
+`createV3` 只有在原生 Session 与全部域提供完整能力时才能使用。双端 Storage 原生负向接管及独立系统探针已完成，四域实际宿主接线和完整 Session 联调仍在收口；本分支专项通过不代表整套 V3 已验收，也不改变已归档 RC3 SDK。
+
+开发中的 `@foundation/session/host-v3` 提供 `createHostSessionV3`。它持有每代真实 Query、Network 和 Storage 实例：宿主传入创建全新空 QueryClient 的工厂、原生四域绑定、V3 Network provider／Storage binding、实际 Debug controller settlement，以及业务认证实现。SDK 不依赖 React 或 TanStack；返回的泛型 Query 类型可直接交给应用的 QueryClientProvider。
+
+`resources()` 提供 fresh `captureCurrent`／`captureFence`、网络及上传下载、`openStorage`，并可用 `ownNetwork` 将独立控制面客户端纳入同一身份生命周期。退役会关闭已创建实例及尚未返回的工厂，真实取消／清空 Query 后才能继续原生确认；超时不会被记为清理完成。恢复凭据缺失等已知失败保留 blocked Host，接入方可显式重新登录；unknown 仍禁止重试新变更。
+
+应用启动适配按已安装 NativeSession 的 `resourceProtocol` 常量选择 V2／V3，它来自冻结的原生编译配置。V3 失败不退回 V2。正式开启候选密钥 provider 仍需既定签名 policy 与 FINAL 验证，不能只修改 JS 配置或随意填 hash。
 
 仓库内回归使用 Node 24：
 
 ```sh
-node --test packages/foundation-session/session.test.ts packages/foundation-session/restoration.test.ts packages/foundation-session/fenced-v2.test.ts packages/foundation-session/lifecycle-v3.test.ts
+node --test packages/foundation-session/session.test.ts packages/foundation-session/restoration.test.ts packages/foundation-session/fenced-v2.test.ts packages/foundation-session/lifecycle-v3.test.ts packages/foundation-session/host-v3.test.ts
 ```
 
 这些 JS 合同测试包含受控原生端口；实际原生持久化、系统密钥、安装升级与三端构建须另行验收。

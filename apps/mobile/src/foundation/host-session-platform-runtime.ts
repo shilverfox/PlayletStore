@@ -1,4 +1,10 @@
-import type { NativeSessionV2 } from '@foundation/session/fenced-v2';
+import type {
+  NativeSessionV2,
+  NativeSessionLifecycleV3,
+  NativeDomainLifecycleV3,
+} from '@foundation/session/fenced-v2';
+import type { NativeNetworkBindingV3 } from '@foundation/native-network/v3';
+import type { NativeStorageBindingV3 } from '@foundation/scoped-storage/v3';
 import type { SessionAuthProvider } from '@foundation/session/restoration';
 import type { NativeStorageBinding } from '@foundation/scoped-storage';
 import type {
@@ -9,10 +15,14 @@ import type { NativeFencedNetworkBinding } from './host-session-network.ts';
 import type { HostSessionOptions } from './host-session.ts';
 
 import { z } from 'zod';
+import { QueryClient } from '@tanstack/react-query';
+import { createHostSessionV3 } from '@foundation/session/host-v3';
+import { createFencedNativeSessionNetworkProviderV3 } from '@foundation/native-network/v3';
 
 import { createDurableHostSessionDebugProvider } from './host-session-identity.ts';
 import { createFencedNativeSessionNetworkProvider } from './host-session-network.ts';
 import { createHostSession } from './host-session.ts';
+import { createHostControlNetwork } from './host-control-network.ts';
 
 const EMPTY_ANCHOR = z.object({}).strict();
 
@@ -63,6 +73,106 @@ export async function createNativeHostSession(
   };
   check();
   const digest = (value: string) => options.native.security.sha256(value);
+  // The installed binary selects its resource protocol before attach. Older
+  // SDKs have no constant and retain their documented V2 behavior.
+  // A V3 error never retries V2 against an already migrated native ledger.
+  const resourceProtocol = (
+    options.native.session as { resourceProtocol?: unknown }
+  ).resourceProtocol;
+  if (
+    resourceProtocol !== undefined &&
+    resourceProtocol !== 2 &&
+    resourceProtocol !== 3
+  )
+    throw new Error('host-session-resource-protocol');
+  if (resourceProtocol === 3) {
+    const debug = await createDurableHostSessionDebugProvider(
+      options.native.debug,
+      {
+        appId: options.appId,
+        environment: options.environment,
+        controllerFactory: options.controllerFactory,
+      },
+    );
+    check();
+    const network = await createFencedNativeSessionNetworkProviderV3(
+      options.native.network as unknown as NativeNetworkBindingV3,
+      {
+        appId: options.appId,
+        environment: options.environment,
+        baseUrl: options.baseUrl,
+        moduleId: 'host-session',
+        allowInsecureHttp: loopback,
+        digest,
+      },
+    );
+    check();
+    const required = (value: object): NativeDomainLifecycleV3 => {
+      for (const name of [
+        'getLifecycleCapabilitiesV3',
+        'admitIdentityV3',
+        'beginIdentityCleanupV3',
+        'completeIdentityCleanupV3',
+        'inspectRetiredIdentityV3',
+        'compactIdentityMetadataV3',
+      ]) {
+        if (typeof (value as Record<string, unknown>)[name] !== 'function')
+          throw new Error('host-session-domain-v3-required');
+      }
+      return value as NativeDomainLifecycleV3;
+    };
+    const files = options.native.files as unknown as NativeStorageBindingV3;
+    for (const name of [
+      'openStorageLeaseV3',
+      'readStorageV3',
+      'writeStorageAtomicV3',
+      'inspectStorageWriteV3',
+    ] as const) {
+      if (typeof files[name] !== 'function')
+        throw new Error('host-session-storage-v3-required');
+    }
+    const session = await createHostSessionV3({
+      appId: options.appId,
+      native: options.native.session as NativeSessionV2 &
+        NativeSessionLifecycleV3,
+      authProvider: options.authProvider,
+      bootId: options.bootId,
+      environment: options.environment,
+      operationId: () => options.operationId(),
+      signal: options.signal,
+      ...(options.beforeRestore
+        ? { beforeRestore: options.beforeRestore }
+        : {}),
+      digest,
+      storage: files,
+      network,
+      domains: {
+        debug: required(options.native.debug),
+        image: required(options.native.images),
+        storage: required(options.native.files),
+        network: required(options.native.network),
+      },
+      createQuery: () =>
+        new QueryClient({
+          defaultOptions: {
+            queries: { retry: false },
+            mutations: { retry: false },
+          },
+        }),
+      settleDebug: (identity, signal) =>
+        debug.settleControllers(identity, signal),
+    });
+    return {
+      ...session,
+      debugRuntime: debug,
+      controlNetwork: createHostControlNetwork({
+        binding: options.native.network as unknown as NativeNetworkBindingV3,
+        resources: () => session.resources(),
+        digest,
+        internalHost: options.internalHost,
+      }),
+    };
+  }
   const network = await createFencedNativeSessionNetworkProvider(
     options.native.network,
     {

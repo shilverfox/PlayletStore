@@ -2,6 +2,8 @@
 
 ## 开发中（未发布）
 
+- 新增公开 host-v3 内核，持有身份隔离的 Query／Network／Storage 与控制面子客户端；实际 Query 清理后才继续原生 ACK。
+- V3 ready 状态在本地凭据安装并退出 busy 后通知，订阅方可立即获取 Current；恢复已知失败保留显式登录入口。
 - 增加显式 createV3：单次 attach 后 ensure、四域原生清理确认、Query settlement、候选 prepare/admit 与原有 commit。
 - currentV3 返回完整的本地身份/fence 分派快照；unknown 仅查询原操作，不自动重放；缺恢复凭据要求显式重新认证。
 - V3 刷新仅对原生规定的写入前认证拒绝走正常撤销；其他异常继续查询原 UUID，结果不明时保持阻塞。
@@ -11,11 +13,9 @@
 
 Pin optional NativeSession .1 for the Harmony lock-resource fix; JavaScript behavior and public wire types are unchanged.
 
-
 ## 0.1.0-next.1
 
 Declare the optional native-session .0 implementation and Image .1 dependency. Session coordinators retain their public protocol and cleanup contract.
-
 
 ## 0.1.0-next.0
 

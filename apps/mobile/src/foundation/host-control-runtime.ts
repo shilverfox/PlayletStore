@@ -7,6 +7,7 @@ import type {
   NativeSecurityBinding,
 } from '@foundation/security';
 import type { HostProfile, HostSite } from './host-site';
+import type { HostControlNetwork } from './host-control-network';
 
 import {
   acceptanceControlConfiguration,
@@ -29,6 +30,7 @@ export async function createHostControlRuntime(options: {
   installationId: string;
   internalHost: boolean;
   network: NativeNetworkBinding;
+  controlNetwork?: HostControlNetwork;
   profile: HostProfile;
   security: NativeIntegrityBinding & NativeSecurityBinding;
   signal: AbortSignal;

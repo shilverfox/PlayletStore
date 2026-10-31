@@ -31,6 +31,11 @@
       "types": "./dist/image-cleanup.d.ts",
       "import": "./dist/image-cleanup.js",
       "default": "./dist/image-cleanup.js"
+    },
+    "./host-v3": {
+      "types": "./dist/host-v3.d.ts",
+      "import": "./dist/host-v3.js",
+      "default": "./dist/host-v3.js"
     }
   },
   "files": [
@@ -47,7 +52,9 @@
     "README.md",
     "CHANGELOG.md",
     "dist/lifecycle-v3.js",
-    "dist/lifecycle-v3.d.ts"
+    "dist/lifecycle-v3.d.ts",
+    "dist/host-v3.js",
+    "dist/host-v3.d.ts"
   ],
   "engines": {
     "node": ">=24"
@@ -59,7 +66,9 @@
   "dependencies": {
     "@foundation/core": "0.1.0-next.0",
     "@foundation/scoped-storage": "0.1.0-next.0",
-    "@foundation/image": "0.1.0-next.1"
+    "@foundation/image": "0.1.0-next.1",
+    "@foundation/network": "0.1.0-next.0",
+    "@foundation/native-network": "0.1.0-next.1"
   },
   "peerDependencies": {
     "@foundation/native-session": "0.1.0-next.1"

@@ -7,6 +7,7 @@ import type {
   NativeSecurityBinding,
 } from '@foundation/security';
 import type fixture from './upgradeFixture.json';
+import type { HostControlNetwork } from './host-control-network';
 
 import { z } from 'zod';
 
@@ -44,6 +45,7 @@ export async function createNativeHostUpgrade(options: {
   installationId: string;
   internalHost: boolean;
   network: NativeNetworkBinding;
+  controlNetwork?: HostControlNetwork;
   platform: 'android' | 'ios';
   security: NativeIntegrityBinding & NativeSecurityBinding;
   signal: AbortSignal;
@@ -81,10 +83,12 @@ export async function createNativeHostUpgrade(options: {
     moduleId: 'host-upgrade',
     sessionId: `upgrade-${Date.now()}`,
   };
-  const network = createNativeNetworkTransport(options.network, {
-    maxResponseBytes: RESPONSE_LIMIT,
-    owner: () => owner,
-  });
+  const network =
+    options.controlNetwork?.create('host-upgrade', RESPONSE_LIMIT) ??
+    createNativeNetworkTransport(options.network, {
+      maxResponseBytes: RESPONSE_LIMIT,
+      owner: () => owner,
+    });
   const get = async (
     url: string,
     signal: AbortSignal,

@@ -175,7 +175,8 @@
     "packages/foundation-session/lifecycle-v3.test.ts",
     "packages/foundation-native-storage/tests/*.test.mjs",
     "packages/foundation-native-image/tests/harmony-token.test.mjs",
-    "apps/harmony/tooling/production-release-graph.test.cjs"
+    "apps/harmony/tooling/production-release-graph.test.cjs",
+    "packages/foundation-session/host-v3.test.ts"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",

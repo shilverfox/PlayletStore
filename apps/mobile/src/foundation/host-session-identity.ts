@@ -2,7 +2,7 @@ import type {
   DebugControllerOptions,
   DebugSessionController,
 } from '@foundation/debug/controller';
-import type { RepairRegistration } from "@foundation/module-runtime/repair-transactions";
+import type { RepairRegistration } from '@foundation/module-runtime/repair-transactions';
 import type { SessionFence } from '@foundation/session/fenced-v2';
 import type {
   HostSessionDebugProvider,
@@ -307,6 +307,20 @@ export async function createDurableHostSessionDebugProvider(
   };
   return {
     ...provider,
+    /** V3 owns native retirement separately. Drain only this host's captured JS controllers. */
+    async settleControllers(target: HostSessionIdentity, signal: AbortSignal) {
+      check(signal);
+      const identity = parseIdentity(target);
+      const key = hostSessionIdentityKey(identity);
+      const captured = [...(controllers.get(key) ?? [])];
+      const results = await Promise.allSettled(
+        captured.map((controller) => bounded(controller.close(), timeoutMs)),
+      );
+      check(signal);
+      if (results.some((result) => result.status === 'rejected'))
+        throw new Error('host-session-debug-cleanup-incomplete');
+      controllers.delete(key);
+    },
     /** Persist the repair journal/quarantine mapping before either is created.
      * The stage has already been bound before download. Native validates all paths. */
     beforeCreateRepair(

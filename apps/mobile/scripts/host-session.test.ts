@@ -838,6 +838,41 @@ test('platform cancellation before attach or after capability observer cannot cr
   await assert.rejects(createNativeHostSession(g.options));
   assert.equal(g.trace.includes('native:commit'), false);
 });
+test('native resource protocol selects legacy explicitly even when the binary also exports V3 methods', async (t) => {
+  const f = await platformFixture(t);
+  const native = Object.assign(f.options.native.session, {
+    resourceProtocol: 2,
+    getLifecycleCapabilitiesV3: async () => {
+      throw new Error('must not negotiate an explicitly disabled V3 build');
+    },
+  });
+  const host = await createRuntimeHostSession({
+    ...f.options,
+    native: { ...f.options.native, session: native },
+  });
+  t.after(() => host.dispose());
+  assert.equal(host.resourceProtocol, 2);
+  assert.equal(host.snapshot().status, 'ready');
+});
+test('native V3 selection never falls back to a legacy attach when a V3 provider is absent', async (t) => {
+  const f = await platformFixture(t);
+  const native = Object.assign(f.options.native.session, {
+    resourceProtocol: 3,
+  });
+  await assert.rejects(
+    createRuntimeHostSession({
+      ...f.options,
+      native: { ...f.options.native, session: native },
+    }),
+    /network-v3-unavailable/,
+  );
+  assert.equal(
+    f.trace.some(
+      (value) => value === 'native:attach' || value === 'native:begin',
+    ),
+    false,
+  );
+});
 test('Debug same-realm restart-required reaches Host snapshot and never acknowledges cleanup', async (t) => {
   const f = await fixture(t),
     host = await createHostSession(f.options);

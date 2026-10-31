@@ -1,9 +1,9 @@
 import type { NativeAppInfoBinding } from '@foundation/app-info';
 import type { NativeAppStoreBinding } from '@foundation/app-upgrade/native';
-import type { NativeBootBinding } from "@foundation/boot";
+import type { NativeBootBinding } from '@foundation/boot';
 import type { NativeConfigFiles } from '@foundation/config/native-storage';
 import type { NativeLifecycleBinding } from '@foundation/lifecycle';
-import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NativeModuleFileBinding } from '@foundation/module-runtime/native-storage';
 import type { NativeNetworkBinding } from '@foundation/native-network';
 import type { NativePermissions } from '@foundation/permissions';
 import type {
@@ -25,12 +25,9 @@ import {
 } from 'react-native';
 
 import { createAppInfoProvider } from '@foundation/app-info';
-import { createNativeBoot } from "@foundation/boot";
+import { createNativeBoot } from '@foundation/boot';
 import { ConnectivityObserver } from '@foundation/connectivity';
-import {
-  initialize,
-  ModuleScope,
-} from '@foundation/core';
+import { initialize, ModuleScope } from '@foundation/core';
 import { LifecycleCoordinator } from '@foundation/lifecycle';
 import { PermissionProvider } from '@foundation/permissions';
 import {
@@ -63,6 +60,7 @@ const publicErrors = new Set([
   'host-diagnostic-business-site-conflict',
   'host-profile-not-internal',
   'host-session-auth-provider-required',
+  'host-session-native-auth-provider-required',
   'host-site-unconfigured',
 ]);
 /** Native Session + Debug registry admission precedes every opaque secure writer.
@@ -198,6 +196,10 @@ export default function BootHost({
               generation: snapshot?.session.fence.generation ?? 0,
               internalHost,
               network: NativeModules.FoundationNetwork as NativeNetworkBinding,
+              controlNetwork:
+                session?.resourceProtocol === 3
+                  ? session.controlNetwork
+                  : undefined,
               profile,
               security:
                 NativeModules.FoundationSecurity as NativeIntegrityBinding &

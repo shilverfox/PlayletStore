@@ -237,6 +237,12 @@ export type SessionV2Request =
     };
 /** Proposed native contract; no implementation is implied by this binding. Receipts NEVER persist candidate/token. */
 export type NativeSessionV2 = {
+  /** Read-only installed-binary configuration, never a JavaScript authorization grant. */
+  readonly resourceProtocol?: 2 | 3;
+  readonly authenticationMode?:
+    | "anonymous-only"
+    | "trusted-provider"
+    | "unconfigured";
   getCapabilities(input: { protocolVersion: 2 }): Promise<unknown>;
   attach(input: {
     protocolVersion: 2;
@@ -635,7 +641,18 @@ export class FencedSessionCoordinator {
     )
       error("invalid-protocol");
     this.state = next;
-    this.publish();
+    // A V3 ready-state observer may immediately capture Current for resource
+    // creation. Publish it after the transition has installed local credentials
+    // and released busy; intermediate negative states still publish at once.
+    if (
+      !(
+        this.lifecycle &&
+        this.busy &&
+        !next.cleanupPending &&
+        ["anonymous", "authenticated"].includes(next.phase)
+      )
+    )
+      this.publish();
   }
   private nextId() {
     const value = id(this.options.operationId());
@@ -782,6 +799,13 @@ export class FencedSessionCoordinator {
     return this.transition("restore");
   }
   async switchAccount(accountId: string, credentials: SessionSecrets) {
+    if (
+      this.lifecycle &&
+      this.options.native.authenticationMode === "anonymous-only"
+    ) {
+      this.check();
+      error("unsupported");
+    }
     if (!this.ready && !this.lifecycle) error("restore-required");
     return this.transition("switch", candidate({ accountId, credentials }));
   }
@@ -935,6 +959,8 @@ export class FencedSessionCoordinator {
         : new SessionV2Error("authentication-failed");
     } finally {
       this.busy = false;
+      if (this.lifecycle && this.ready && !this.blocked && !this.closed)
+        this.publish();
     }
   }
   private now() {
