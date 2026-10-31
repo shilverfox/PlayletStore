@@ -112,7 +112,8 @@ fun main(args:Array<String>){
       root,
       "packages/foundation-native-storage/android/src/main/java/org/foundation/storage",
     );
-    const cp = [jars[1], jars.at(-1), http, okio].join(":");
+    const json = firstJar(path.join(cache, "org.json/json/20180813"));
+    const cp = [jars[1], jars.at(-1), http, okio, json].join(":");
     const classes = path.join(work, "classes");
     run(java, [
       "-cp",
@@ -127,6 +128,8 @@ fun main(args:Array<String>){
       context,
       system,
       path.join(storage, "FoundationCommitAndroidFiles.kt"),
+      path.join(storage, "ResourceSessionAuthorityV3.kt"),
+      path.join(storage, "FoundationResourceJsonV3.kt"),
       ...[
         "InstallationProvider.kt",
         "ExistingSessionInstallationProvider.kt",
@@ -147,11 +150,11 @@ fun main(args:Array<String>){
     );
     assert.match(
       source,
-      /if \(isPrivate\) verifiedInstallation\(context, configuration.installationProvider\)/,
+      /if \(isPrivate && leaseV3 == null\)\s+verifiedInstallation\(context, configuration.installationProvider\)/,
     );
     assert.match(
       source,
-      /current.configuration.installationProvider === configuration.installationProvider && current.configuration.transportPolicy === configuration.transportPolicy/,
+      /current\.configuration\.installationProvider === configuration\.installationProvider\s*&&\s*current\.configuration\.transportPolicy === configuration\.transportPolicy\s*&&\s*current\.configuration\.sessionAuthorityV3 === configuration\.sessionAuthorityV3/,
     );
   } finally {
     fs.rmSync(work, { recursive: true, force: true });

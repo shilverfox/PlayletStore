@@ -1,5 +1,6 @@
 #import "FoundationImage.h"
 #import "FoundationImageHostConfiguration.h"
+#import "FoundationImageLifecycleOwnerV3.h"
 #import <FoundationNativeStorage/FoundationSessionCrypto.h>
 #import <FoundationNativeStorage/FoundationRecoverableMetadataCommit.h>
 #import <React/RCTViewManager.h>
@@ -521,6 +522,79 @@ static BOOL FIRemoveIdentity(NSDictionary *identity) {
       return NO;
   return [fm removeItemAtPath:dir error:nil] && FISyncRoot();
 }
+id FoundationImageWithLegacySnapshotV3(id (^work)(NSDictionary *)) {
+  FIIdentityGuard guard;
+  FMCRequire(guard.valid);
+  NSFileManager *fm = NSFileManager.defaultManager;
+  for (NSString *privacy in @[ @"private", @"public" ]) {
+    NSString *root =
+        [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject
+            stringByAppendingPathComponent:[NSString stringWithFormat:@"foundation-images-%@-v1",
+                                                                      privacy]];
+    FMCRequire(FINoLink(root));
+    for (NSString *path in [fm subpathsAtPath:root]) {
+      NSDictionary *a = [fm attributesOfItemAtPath:[root stringByAppendingPathComponent:path]
+                                             error:nil];
+      FMCRequire([a[NSFileType] isEqual:NSFileTypeDirectory]);
+    }
+  }
+  NSString *file = [FIRoot() stringByAppendingPathComponent:@"index.json"];
+  if (![fm fileExistsAtPath:file] && !FIOriginalFloor() && !FIReadCommitFloor() &&
+      ![fm fileExistsAtPath:[FIRoot() stringByAppendingPathComponent:@"metadata-prepare.enc"]]) {
+    FMCRequire(![fm fileExistsAtPath:[FIRoot().stringByDeletingLastPathComponent
+                                         stringByAppendingPathComponent:
+                                             @"foundation-image-identities-v2.anchor"]]);
+    FMCRequire([[NSSet setWithArray:[fm contentsOfDirectoryAtPath:FIRoot() error:nil]]
+        isEqual:[NSSet setWithObject:@"index.lock"]]);
+    return work(nil);
+  }
+  NSArray *records = FIReadIndex();
+  FMCRequire(records != nil);
+  NSString *sourceDigest = FMCHash(FMCRead(file, 524288));
+  NSMutableArray *legacy = [NSMutableArray new];
+  NSMutableSet *mapped = [NSMutableSet new];
+  for (NSDictionary *row in records) {
+    NSDictionary *identity = row[@"identity"];
+    NSString *directory = FIDirectory(identity),
+             *name = [@"image-v2/" stringByAppendingString:FIHash(FIIdentityKey(identity))];
+    FMCRequire(directory && FINoLink(directory));
+    [mapped addObject:directory.lastPathComponent];
+    NSArray *files = [fm contentsOfDirectoryAtPath:directory error:nil];
+    if ([fm fileExistsAtPath:directory])
+      FMCRequire(files != nil);
+    else
+      files = @[];
+    NSMutableArray *temporary = [NSMutableArray new];
+    for (NSString *filename in files) {
+      NSDictionary *a =
+          [fm attributesOfItemAtPath:[directory stringByAppendingPathComponent:filename] error:nil];
+      FMCRequire([a[NSFileType] isEqual:NSFileTypeRegular] &&
+                 ([filename rangeOfString:@"^[a-f0-9]{64}\\.img$" options:NSRegularExpressionSearch]
+                          .location != NSNotFound ||
+                  [filename rangeOfString:@"^\\.incoming-[A-Fa-f0-9-]{36}$"
+                                  options:NSRegularExpressionSearch]
+                          .location != NSNotFound));
+      if ([filename hasPrefix:@".incoming-"])
+        [temporary addObject:[name stringByAppendingPathComponent:filename]];
+    }
+    NSString *status =
+        [row[@"status"] isEqual:@"pending"]
+            ? @"retiring"
+            : ([row[@"status"] isEqual:@"completed"] ? (files.count ? @"retiring" : @"completed")
+                                                     : @"prepared");
+    [legacy addObject:[@{
+              @"identity" : identity,
+              @"status" : status,
+              @"payload" : [@{@"namespace" : name, @"temporaryFiles" : temporary} mutableCopy],
+              @"sourceVersion" : @2,
+              @"sourceDigest" : sourceDigest
+            } mutableCopy]];
+  }
+  for (NSString *name in [fm contentsOfDirectoryAtPath:FIRoot() error:nil])
+    if ([name hasPrefix:@"cache-"])
+      FMCRequire([mapped containsObject:name]);
+  return work(@{@"legacy" : legacy, @"references" : @{@"selection" : FISelection ?: NSNull.null}});
+}
 @interface FIEntry : NSObject
 @property(nonatomic, strong) UIImage *image;
 @property(nonatomic, copy) NSDictionary *identity;
@@ -600,7 +674,8 @@ static BOOL FIRemoveIdentity(NSDictionary *identity) {
     _views = [NSHashTable weakObjectsHashTable];
     _app = @"unconfigured";
     _environment = @"unconfigured";
-    [self recoverSpool];
+    if (![FoundationImageLifecycleOwnerV3 isManaged])
+      [self recoverSpool];
   }
   return self;
 }
@@ -1015,10 +1090,56 @@ RCT_EXPORT_MODULE(FoundationImage)
     }
   };
 }
+RCT_EXPORT_METHOD(getLifecycleCapabilitiesV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [FoundationImageLifecycleOwnerV3.shared operation:@"capabilities"
+                                              input:input
+                                            resolve:resolve
+                                             reject:reject];
+}
+RCT_EXPORT_METHOD(admitIdentityV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [FoundationImageLifecycleOwnerV3.shared operation:@"admit"
+                                              input:input
+                                            resolve:resolve
+                                             reject:reject];
+}
+RCT_EXPORT_METHOD(beginIdentityCleanupV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [FoundationImageLifecycleOwnerV3.shared operation:@"begin"
+                                              input:input
+                                            resolve:resolve
+                                             reject:reject];
+}
+RCT_EXPORT_METHOD(completeIdentityCleanupV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [FoundationImageLifecycleOwnerV3.shared operation:@"complete"
+                                              input:input
+                                            resolve:resolve
+                                             reject:reject];
+}
+RCT_EXPORT_METHOD(inspectRetiredIdentityV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [FoundationImageLifecycleOwnerV3.shared operation:@"inspect"
+                                              input:input
+                                            resolve:resolve
+                                             reject:reject];
+}
+RCT_EXPORT_METHOD(compactIdentityMetadataV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [FoundationImageLifecycleOwnerV3.shared operation:@"compact"
+                                              input:input
+                                            resolve:resolve
+                                             reject:reject];
+}
 - (void)identityOperation:(NSDictionary *)input
                 operation:(NSString *)operation
                   resolve:(RCTPromiseResolveBlock)resolve
                    reject:(RCTPromiseRejectBlock)reject {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    reject(@"E_IMAGE_V3_REQUIRED", @"Use native V3 lifecycle", nil);
+    return;
+  }
   NSDictionary *identity = input[@"identity"];
   if (![input isKindOfClass:NSDictionary.class] ||
       ![[NSSet setWithArray:input.allKeys]
@@ -1163,6 +1284,13 @@ RCT_EXPORT_METHOD(getAccount : (RCTPromiseResolveBlock)resolve rejecter : (RCTPr
 }
 RCT_EXPORT_METHOD(inspectToken : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    [FoundationImageLifecycleOwnerV3.shared operation:@"inspectToken"
+                                                input:input
+                                              resolve:resolve
+                                               reject:reject];
+    return;
+  }
   resolve(@{@"valid" : @([_store image:input] != nil)});
 }
 RCT_EXPORT_METHOD(inspectCaches : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)
@@ -1222,6 +1350,10 @@ RCT_EXPORT_METHOD(inspectCaches : (RCTPromiseResolveBlock)resolve rejecter : (RC
 }
 RCT_EXPORT_METHOD(setAccount : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    reject(@"E_IMAGE_V3_REQUIRED", @"Use native current identity", nil);
+    return;
+  }
   __block BOOL diskOK = YES;
   id acc = input[@"accountId"];
   if (acc == NSNull.null)
@@ -1442,6 +1574,13 @@ RCT_EXPORT_METHOD(setAccount : (NSDictionary *)input resolver : (RCTPromiseResol
 }
 RCT_EXPORT_METHOD(load : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    [FoundationImageLifecycleOwnerV3.shared operation:@"load"
+                                                input:input
+                                              resolve:resolve
+                                               reject:reject];
+    return;
+  }
   NSDictionary *s;
   @synchronized(_store) {
     s = [_store spec:input request:YES transportPolicy:_transportPolicy];
@@ -1635,6 +1774,13 @@ RCT_EXPORT_METHOD(load : (NSDictionary *)input resolver : (RCTPromiseResolveBloc
 }
 RCT_EXPORT_METHOD(cancel : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    [FoundationImageLifecycleOwnerV3.shared operation:@"cancel"
+                                                input:input
+                                              resolve:resolve
+                                               reject:reject];
+    return;
+  }
   if (!FIIdentity(input[@"requestId"]) || !FIIdentity(input[@"moduleId"]) ||
       !FIIdentity(input[@"sessionId"])) {
     reject(@"E_IMAGE_OWNER", @"Invalid task owner", nil);
@@ -1656,6 +1802,13 @@ RCT_EXPORT_METHOD(cancel : (NSDictionary *)input resolver : (RCTPromiseResolveBl
 }
 RCT_EXPORT_METHOD(query : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    [FoundationImageLifecycleOwnerV3.shared operation:@"query"
+                                                input:input
+                                              resolve:resolve
+                                               reject:reject];
+    return;
+  }
   @synchronized(_store) {
     FIIdentityGuard guard;
     if (!guard.valid) {
@@ -1685,6 +1838,13 @@ RCT_EXPORT_METHOD(query : (NSDictionary *)input resolver : (RCTPromiseResolveBlo
 }
 RCT_EXPORT_METHOD(clear : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    [FoundationImageLifecycleOwnerV3.shared operation:@"clear"
+                                                input:input
+                                              resolve:resolve
+                                               reject:reject];
+    return;
+  }
   __block BOOL diskOK = YES;
   NSString *scope = input[@"scope"];
   BOOL priv = [scope isEqual:@"account"];
@@ -1730,6 +1890,13 @@ RCT_EXPORT_METHOD(clear : (NSDictionary *)input resolver : (RCTPromiseResolveBlo
 }
 RCT_EXPORT_METHOD(release : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    [FoundationImageLifecycleOwnerV3.shared operation:@"release"
+                                                input:input
+                                              resolve:resolve
+                                               reject:reject];
+    return;
+  }
   if (!FIIdentity(input[@"token"]) || !FIIdentity(input[@"moduleId"]) ||
       !FIIdentity(input[@"sessionId"])) {
     reject(@"E_IMAGE_OWNER", @"Invalid token owner", nil);
@@ -1758,6 +1925,8 @@ RCT_EXPORT_METHOD(release : (NSDictionary *)input resolver : (RCTPromiseResolveB
   }
 }
 - (void)invalidate {
+  if ([FoundationImageLifecycleOwnerV3 isManaged])
+    [FoundationImageLifecycleOwnerV3.shared invalidateRuntime];
   [_session invalidateAndCancel];
   @synchronized(_store) {
     for (FITask *t in _store.tasks.allValues.copy)
@@ -1794,6 +1963,10 @@ RCT_EXPORT_METHOD(release : (NSDictionary *)input resolver : (RCTPromiseResolveB
   [self refresh];
 }
 - (void)refresh {
+  if ([FoundationImageLifecycleOwnerV3 isManaged]) {
+    [FoundationImageLifecycleOwnerV3.shared renderView:self binding:_binding];
+    return;
+  }
   @synchronized(FIStore.shared) {
     FIIdentityGuard guard;
     self.image = guard.valid ? [FIStore.shared image:_binding] : nil;

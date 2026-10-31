@@ -38,7 +38,14 @@
     "harmony/src/main/module.json5",
     "FoundationNativeImage.podspec",
     "react-native.config.cjs",
-    "harmony/src/main/ets/FoundationImageIdentity.ets"
+    "harmony/src/main/ets/FoundationImageIdentity.ets",
+    "harmony/src/main/ets/FoundationImageView.ets",
+    "harmony/src/main/ets/ImageTokenRegistry.ets",
+    "android/src/main/java/org/foundation/image/FoundationImageDomainHeadV3.kt",
+    "android/src/main/java/org/foundation/image/FoundationImageDomainV3.kt",
+    "android/src/main/java/org/foundation/image/FoundationImageLifecycleOwnerV3.kt",
+    "ios/FoundationImageLifecycleOwnerV3.h",
+    "ios/FoundationImageLifecycleOwnerV3.mm"
   ],
   "dependencies": {
     "@foundation/native-storage": "0.1.0-next.1",

@@ -12,23 +12,42 @@ test('iOS native configuration and legacy setAccount private admission fail clos
   const root = process.cwd();
   const work = mkdtempSync(path.join(tmpdir(), 'foundation-image-config-'));
   const source = readFileSync(path.join(root, 'packages/foundation-native-image/ios/FoundationImage.mm'), 'utf8');
-  const method = (start, end) => {
-    const begin = source.indexOf(start);
-    assert.ok(begin >= 0, start);
-    const finish = source.indexOf(end, begin + start.length);
-    assert.ok(finish > begin, end);
-    return source.slice(begin, finish);
+  const body = (pattern, offset = 0) => {
+    const match = pattern.exec(source.slice(offset));
+    assert.ok(match, String(pattern));
+    const start = offset + match.index, open = source.indexOf('{', start);
+    let depth = 0, quote = null, escaped = false;
+    for (let i = open; i < source.length; i++) {
+      const c = source[i];
+      if (quote) {
+        if (escaped) escaped = false;
+        else if (c === "\\") escaped = true;
+        else if (c === quote) quote = null;
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) return source.slice(start, i + 1);
+    }
+    throw Error('unterminated actual native body');
   };
-  const helpers = ['FIHash', 'FIIdentity', 'FIInteger'].map(name => source.split('\n').find(line => line.startsWith('static ') && line.includes(`${name}(`))).join('\n');
-  const current = method('- (BOOL)current:(NSDictionary*)s {', '- (NSString*)file:');
-  const spec = method('- (NSDictionary*)spec:(NSDictionary*)input request:(BOOL)request transportPolicy:(FoundationImageTransportPolicy)transportPolicy {', '- (void)retireIdentity:');
-  const account = method('RCT_EXPORT_METHOD(setAccount:', '- (NSData*)local:').replace('RCT_EXPORT_METHOD(setAccount:(NSDictionary*)input resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject)', '- (void)setAccount:(NSDictionary*)input resolver:(void(^)(id))resolve rejecter:(void(^)(NSString*,NSString*,NSError*))reject');
+  const helpers = ['FIHash', 'FIIdentity', 'FIInteger'].map(name =>
+    body(new RegExp('static [^{;]+\\b' + name + '\\('))).join('\n');
+  const store = source.indexOf('@implementation FIStore');
+  const current = body(/- \(BOOL\)current:/, store);
+  const spec = body(/- \(NSDictionary \*\)spec:/, store);
+  const rawAccount = body(/RCT_EXPORT_METHOD\(setAccount\s*:/);
+  const account = '- (void)setAccount:(NSDictionary*)input resolver:(void(^)(id))resolve rejecter:(void(^)(NSString*,NSString*,NSError*))reject ' + rawAccount.slice(rawAccount.indexOf('{'));
   const runner = `
 #import <Foundation/Foundation.h>
 #import <CommonCrypto/CommonDigest.h>
 #import "FoundationImageHostConfiguration.h"
 #include <math.h>
 ${helpers}
+@interface FoundationImageLifecycleOwnerV3:NSObject
++ (BOOL)isManaged;
+@end
+@implementation FoundationImageLifecycleOwnerV3
++ (BOOL)isManaged {return NO;}
+@end
 static BOOL FIPrepared(id value) { abort(); }
 static NSString *FIIdentityKey(id value) { abort(); }
 @interface FoundationImageTokenView:NSObject

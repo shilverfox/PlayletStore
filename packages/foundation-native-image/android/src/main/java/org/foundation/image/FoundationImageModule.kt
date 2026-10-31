@@ -2,8 +2,6 @@ package org.foundation.image
 
 import org.foundation.storage.*
 
-import org.foundation.storage.*
-
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -45,6 +43,11 @@ import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Isolated image producer. No RN Image/Fresco, cookies, credentials storage or HTTP cache. */
@@ -124,6 +127,30 @@ class FoundationImageModule(
   @ReactMethod
   fun release(input: ReadableMap, promise: Promise) = store.release(input.toHashMap(), promise)
 
+  @ReactMethod
+  fun getLifecycleCapabilitiesV3(input: ReadableMap, promise: Promise) =
+      store.lifecycleBridgeV3("capabilities", input.toHashMap(), promise)
+
+  @ReactMethod
+  fun admitIdentityV3(input: ReadableMap, promise: Promise) =
+      store.lifecycleBridgeV3("admit", input.toHashMap(), promise)
+
+  @ReactMethod
+  fun beginIdentityCleanupV3(input: ReadableMap, promise: Promise) =
+      store.lifecycleBridgeV3("begin", input.toHashMap(), promise)
+
+  @ReactMethod
+  fun completeIdentityCleanupV3(input: ReadableMap, promise: Promise) =
+      store.lifecycleBridgeV3("complete", input.toHashMap(), promise)
+
+  @ReactMethod
+  fun inspectRetiredIdentityV3(input: ReadableMap, promise: Promise) =
+      store.lifecycleBridgeV3("inspect", input.toHashMap(), promise)
+
+  @ReactMethod
+  fun compactIdentityMetadataV3(input: ReadableMap, promise: Promise) =
+      store.lifecycleBridgeV3("compact", input.toHashMap(), promise)
+
   override fun invalidate() {
     store.cancelOwner()
     super.invalidate()
@@ -147,7 +174,8 @@ internal class FoundationImageStore(
         if (configuration != null)
             require(
                 current.configuration.installationProvider === configuration.installationProvider &&
-                    current.configuration.transportPolicy === configuration.transportPolicy) {
+                    current.configuration.transportPolicy === configuration.transportPolicy &&
+                    current.configuration.sessionAuthorityV3 === configuration.sessionAuthorityV3) {
                   "E_IMAGE_HOST_CONFIGURATION"
                 }
         return current
@@ -178,7 +206,8 @@ internal class FoundationImageStore(
       val width: Int,
       val height: Int,
       val policy: String,
-      val identity: Map<String, Any?>?
+      val identity: Map<String, Any?>?,
+      val leaseV3: FoundationImageDomainV3.Lease? = null
   )
 
   private data class Entry(
@@ -189,7 +218,8 @@ internal class FoundationImageStore(
       val bytes: Int,
       val expires: Long,
       val cacheable: Boolean,
-      val identityKey: String?
+      val identityKey: String?,
+      val identityV3: ResourceIdentityV3? = null
   )
 
   private data class Grant(val entry: Entry, val spec: Spec)
@@ -231,20 +261,378 @@ internal class FoundationImageStore(
   private var account: String? = null
   private var generation = 0L
 
-  init {
-    for (name in listOf("foundation-images-private-v1", "foundation-images-public-v1")) {
-      val root = File(context.cacheDir, name)
-      if (root.exists() && !FoundationCommitAndroidFiles.isSymbolicLink(root))
-          root
-              .walkTopDown()
-              .onEnter { !FoundationCommitAndroidFiles.isSymbolicLink(it) }
-              .filter {
-                it.isFile &&
-                    !FoundationCommitAndroidFiles.isSymbolicLink(it) &&
-                    it.name.matches(Regex("\\.incoming-[a-fA-F0-9-]{36}"))
+  private val v3Workers = mutableSetOf<Task>()
+  private val networkCallbacks = mutableSetOf<Task>()
+  private val v3ViewBarriers = mutableSetOf<ResourceIdentityV3>()
+  private val v3ViewFailed = mutableSetOf<ResourceIdentityV3>()
+  private val v3ViewCompleted = mutableSetOf<ResourceIdentityV3>()
+  private val domainV3: FoundationImageDomainV3? by lazy {
+    configuration.sessionAuthorityV3?.let { authority ->
+      FoundationImageDomainV3(
+          context,
+          requireNotNull(configuration.installationProvider),
+          authority,
+          lock,
+          object : FoundationImageDomainV3.PhysicalResources {
+            override fun retire(identity: ResourceIdentityV3) {
+              for (task in
+                  (v3Workers + tasks.values)
+                      .filter { it.spec.leaseV3?.identity == identity }
+                      .toSet()) {
+                task.cancelled = true
+                task.job?.let { if (executor.remove(it)) v3Workers.remove(task) }
+                task.call?.cancel()
+                finish(task, "E_IMAGE_CANCELLED")
               }
-              .forEach { it.delete() }
+              cache.values.filter { it.identityV3 == identity }.toList().forEach { forget(it) }
+              grants.entries.removeAll { it.value.spec.leaseV3?.identity == identity }
+              if (identity !in v3ViewCompleted && v3ViewBarriers.add(identity))
+                  main.post {
+                    synchronized(lock) {
+                      try {
+                        views.removeAll { it.get() == null }
+                        views.forEach { it.get()?.refresh() }
+                        v3ViewBarriers.remove(identity)
+                        v3ViewCompleted.add(identity)
+                      } catch (_: Exception) {
+                        v3ViewFailed.add(identity)
+                      }
+                    }
+                  }
+            }
+
+            override fun restartRequired(identity: ResourceIdentityV3): Boolean =
+                identity in v3ViewFailed
+
+            override fun isSettled(identity: ResourceIdentityV3): Boolean =
+                identity !in v3ViewBarriers &&
+                    identity !in v3ViewFailed &&
+                    tasks.values.none { it.spec.leaseV3?.identity == identity } &&
+                    v3Workers.none { it.spec.leaseV3?.identity == identity } &&
+                    grants.values.none { it.spec.leaseV3?.identity == identity } &&
+                    cache.values.none { it.identityV3 == identity } &&
+                    networkCallbacks.none { it.spec.leaseV3?.identity == identity }
+
+            override fun remove(payload: JSONObject) {
+              val dir = v3Directory(payload.getString("namespace"), false)
+              if (!dir.exists()) return
+              require(dir.isDirectory && !FoundationCommitAndroidFiles.isSymbolicLink(dir)) {
+                "E_IMAGE_V3_PATH"
+              }
+              val files = requireNotNull(dir.listFiles())
+              require(
+                  files.all {
+                    it.isFile &&
+                        !FoundationCommitAndroidFiles.isSymbolicLink(it) &&
+                        (it.name.matches(Regex("(?:(?:public|private)-)?[a-f0-9]{64}\\.img")) ||
+                            it.name.matches(Regex("\\.incoming-[a-fA-F0-9-]{36}")))
+                  }) {
+                    "E_IMAGE_V3_INVENTORY"
+                  }
+              files.forEach { require(it.delete()) { "E_IMAGE_V3_DELETE" } }
+              syncV3Directory(dir)
+              require(dir.delete()) { "E_IMAGE_V3_DELETE" }
+              syncV3Directory(requireNotNull(dir.parentFile))
+            }
+
+            override fun metadataPruned(identity: ResourceIdentityV3) {
+              require(isSettled(identity)) { "E_IMAGE_V3_RESOURCE_PIN" }
+              v3ViewCompleted.remove(identity)
+              v3ViewFailed.remove(identity)
+            }
+
+            override fun <T> withLegacySnapshot(work: (JSONObject?) -> T): T =
+                identities.exclusive {
+                  for (name in
+                      listOf("foundation-images-private-v1", "foundation-images-public-v1")) {
+                    val old = File(context.cacheDir, name)
+                    require(
+                        !FoundationCommitAndroidFiles.isSymbolicLink(old) &&
+                            (!old.exists() ||
+                                old.walkTopDown().none {
+                                  it.isFile || FoundationCommitAndroidFiles.isSymbolicLink(it)
+                                })) {
+                          "E_IMAGE_V3_MIGRATION_REQUIRED"
+                        }
+                  }
+                  work(identities.snapshotForMigrationV3())
+                }
+          })
     }
+  }
+
+  private fun managedV3(): Boolean {
+    if (configuration.sessionAuthorityV3 != null) return true
+    return try {
+      val root = File(context.noBackupFilesDir, "foundation-image-head-v3")
+      val marker = File(context.noBackupFilesDir, "foundation-image-head-v3.anchor")
+      if (FoundationCommitAndroidFiles.isSymbolicLink(root) ||
+          FoundationCommitAndroidFiles.isSymbolicLink(marker) ||
+          marker.exists() ||
+          File(root, "head.json").exists() ||
+          File(root, "commit.prepare").exists())
+          true
+      else {
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        keys.aliases().asSequence().any {
+          it.startsWith("foundation.image.head.v3.${context.packageName}.") ||
+              it.startsWith("foundation.commit.image.domain-head-v3.${context.packageName}.") ||
+              it.startsWith("foundation.image.domain-head-v3.aes.${context.packageName}.")
+        }
+      }
+    } catch (_: Exception) {
+      true
+    } // Failure to prove absence cannot reopen the old producer.
+  }
+
+  private fun syncV3Directory(dir: File) {
+    val fd = Os.open(dir.path, OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW, 0)
+    try {
+      require(OsConstants.S_ISDIR(Os.fstat(fd).st_mode))
+      Os.fsync(fd)
+    } finally {
+      Os.close(fd)
+    }
+  }
+
+  private fun v3Directory(namespace: String, create: Boolean): File {
+    val parts = namespace.split('/')
+    if (parts.size == 2 && parts[0] == "image-v2" && parts[1].matches(Regex("[a-f0-9]{64}")))
+        return File(
+            File(context.noBackupFilesDir, "foundation-image-identities-v2"), "cache-" + parts[1])
+    require(
+        parts.size == 3 &&
+            parts[0] == "image-v3" &&
+            parts[1] in RESOURCE_ENVIRONMENTS_V3 &&
+            parts[2].matches(Regex("[a-f0-9]{64}"))) {
+          "E_IMAGE_V3_PATH"
+        }
+    var dir = File(context.noBackupFilesDir, "foundation-image-head-v3")
+    require(dir.isDirectory && !FoundationCommitAndroidFiles.isSymbolicLink(dir)) {
+      "E_IMAGE_V3_PATH"
+    }
+    for (part in listOf("resources") + parts) {
+      val parent = dir
+      dir = File(parent, part)
+      require(!FoundationCommitAndroidFiles.isSymbolicLink(dir)) { "E_IMAGE_V3_PATH" }
+      if (!dir.exists() && create) {
+        require(dir.mkdir()) { "E_IMAGE_V3_IO" }
+        syncV3Directory(parent)
+      }
+      require(!dir.exists() || dir.isDirectory) { "E_IMAGE_V3_PATH" }
+    }
+    return dir
+  }
+
+  private fun reserveV3Disk(directory: File) {
+    val files = requireNotNull(directory.listFiles())
+    require(
+        files.all {
+          it.isFile &&
+              !FoundationCommitAndroidFiles.isSymbolicLink(it) &&
+              (it.name.matches(Regex("(?:(?:public|private)-)?[a-f0-9]{64}\\.img")) ||
+                  it.name.matches(Regex("\\.incoming-[a-fA-F0-9-]{36}")))
+        }) {
+          "E_IMAGE_V3_INVENTORY"
+        }
+    var bytes = files.sumOf { it.length() }
+    for (file in
+        files
+            .filter { it.name.matches(Regex("(?:(?:public|private)-)?[a-f0-9]{64}\\.img")) }
+            .sortedBy { it.lastModified() }) {
+      if (bytes + ENCODED <= DISK) break
+      val size = file.length()
+      require(file.delete()) { "E_IMAGE_V3_DELETE" }
+      bytes -= size
+    }
+    require(bytes + ENCODED <= DISK) { "E_IMAGE_V3_CAPACITY" }
+    syncV3Directory(directory)
+  }
+
+  internal fun lifecycleOwnerV3(): FoundationImageDomainV3 =
+      requireNotNull(domainV3) { "E_IMAGE_V3_UNSUPPORTED" }
+
+  private fun toNativeJson(value: Any?): Any? =
+      when (value) {
+        null,
+        JSONObject.NULL -> null
+        is JSONObject -> value.keys().asSequence().associateWith { toNativeJson(value.get(it)) }
+        is JSONArray -> (0 until value.length()).map { toNativeJson(value.get(it)) }
+        is Number -> value.toDouble()
+        else -> value
+      }
+
+  fun lifecycleBridgeV3(operation: String, input: Map<String, Any?>, promise: Promise) {
+    try {
+      val owner = lifecycleOwnerV3()
+      val request = JSONObject(input)
+      require(FoundationResourceJsonV3.uint(request.get("protocolVersion")) == 3L) {
+        "E_IMAGE_V3_REQUEST"
+      }
+      val body: JSONObject =
+          when (operation) {
+            "capabilities" -> {
+              FoundationResourceJsonV3.exact(request, setOf("protocolVersion"))
+              JSONObject()
+                  .put("protocolVersion", 3)
+                  .put("domain", "image")
+                  .put("coverageRetirement", 1)
+                  .put("recoverableCommit", 1)
+                  .put("nativeProducerGate", true)
+            }
+            "admit" -> {
+              require(request.get("domain") == "image") { "E_IMAGE_V3_REQUEST" }
+              val result =
+                  if (request.get("target") == "current") {
+                    FoundationResourceJsonV3.exact(
+                        request, setOf("protocolVersion", "domain", "target", "current"))
+                    val (identity, fence) = owner.currentRequest(request.getJSONObject("current"))
+                    owner.admitCurrent(identity, fence)
+                  } else {
+                    require(request.get("target") == "candidate") { "E_IMAGE_V3_REQUEST" }
+                    FoundationResourceJsonV3.exact(
+                        request, setOf("protocolVersion", "domain", "target", "candidate"))
+                    val candidate = request.getJSONObject("candidate")
+                    FoundationResourceJsonV3.exact(
+                        candidate,
+                        setOf("protocolVersion", "identity", "currentFence", "transitionTicket"))
+                    require(FoundationResourceJsonV3.uint(candidate.get("protocolVersion")) == 3L) {
+                      "E_IMAGE_V3_REQUEST"
+                    }
+                    owner.admitCandidate(
+                        FoundationResourceJsonV3.identity(candidate.getJSONObject("identity")),
+                        FoundationResourceJsonV3.fence(candidate.getJSONObject("currentFence")),
+                        FoundationResourceJsonV3.string(candidate.get("transitionTicket")))
+                  }
+              result.put("status", "admitted")
+            }
+            "begin",
+            "complete" -> {
+              FoundationResourceJsonV3.exact(
+                  request,
+                  setOf(
+                      "protocolVersion",
+                      "domain",
+                      "previousIdentity",
+                      "currentFence",
+                      "cleanupTicket"))
+              require(request.get("domain") == "image") { "E_IMAGE_V3_REQUEST" }
+              val identity =
+                  FoundationResourceJsonV3.identity(request.getJSONObject("previousIdentity"))
+              val fence = FoundationResourceJsonV3.fence(request.getJSONObject("currentFence"))
+              val ticket = FoundationResourceJsonV3.string(request.get("cleanupTicket"))
+              val result =
+                  if (operation == "begin") owner.beginCleanup(identity, fence, ticket)
+                  else owner.completeCleanup(identity, fence, ticket)
+              if (result.getString("status") != "completed") result.put("basis", JSONObject.NULL)
+              result
+            }
+            "inspect" -> {
+              FoundationResourceJsonV3.exact(
+                  request, setOf("protocolVersion", "domain", "fence", "generation"))
+              require(request.get("domain") == "image") { "E_IMAGE_V3_REQUEST" }
+              owner.inspectRetired(
+                  FoundationResourceJsonV3.fence(request.getJSONObject("fence")),
+                  FoundationResourceJsonV3.uint(request.get("generation")))
+            }
+            "compact" -> {
+              FoundationResourceJsonV3.exact(request, setOf("protocolVersion", "domain", "fence"))
+              require(request.get("domain") == "image") { "E_IMAGE_V3_REQUEST" }
+              owner.compact(FoundationResourceJsonV3.fence(request.getJSONObject("fence")))
+            }
+            else -> error("E_IMAGE_V3_REQUEST")
+          }
+      for (key in request.keys()) if (!body.has(key)) body.put(key, request.get(key))
+      @Suppress("UNCHECKED_CAST")
+      promise.resolve(Arguments.makeNativeMap(toNativeJson(body) as Map<String, Any?>))
+    } catch (error: Exception) {
+      promise.reject(
+          error.message?.takeIf { it.matches(Regex("E_[A-Z0-9_]+")) } ?: "E_IMAGE_V3_UNAVAILABLE",
+          "Image V3 operation unavailable")
+    }
+  }
+
+  private fun parseSpec(input: Map<String, Any?>, task: Boolean): Spec =
+      synchronized(lock) {
+        if (configuration.sessionAuthorityV3 == null) return@synchronized spec(input, task)
+        require((input["protocolVersion"] as? Number)?.toDouble() == 3.0) { "E_IMAGE_V3_REQUIRED" }
+        val required =
+            setOf(
+                "protocolVersion",
+                "current",
+                "moduleId",
+                "sessionId",
+                "source",
+                "privacy",
+                "width",
+                "height") + if (task) setOf("requestId") else emptySet()
+        require(
+            input.keys.containsAll(required) &&
+                (input.keys - required).all { it == "cachePolicy" }) {
+              "E_IMAGE_V3_REQUEST"
+            }
+        val json = JSONObject(input)
+        val owner = requireNotNull(domainV3)
+        val (identity, fence) = owner.currentRequest(json.getJSONObject("current"))
+        require(FoundationResourceJsonV3.uint(json.get("protocolVersion")) == 3L) {
+          "E_IMAGE_V3_REQUEST"
+        }
+        val width = FoundationResourceJsonV3.uint(json.get("width"))
+        val height = FoundationResourceJsonV3.uint(json.get("height"))
+        require(width in 1..2048 && height in 1..2048 && width * height <= 4194304) {
+          "E_IMAGE_V3_REQUEST"
+        }
+        val source = json.getJSONObject("source")
+        val kind = source.getString("kind")
+        val sourceRequired =
+            when (kind) {
+              "remote" -> setOf("kind", "uri")
+              "file" -> setOf("kind", "handle")
+              "asset" -> setOf("kind", "name")
+              else -> error("E_IMAGE_V3_REQUEST")
+            }
+        require(
+            source.keys().asSequence().toSet().containsAll(sourceRequired) &&
+                (source.keys().asSequence().toSet() - sourceRequired).all {
+                  kind == "remote" && it in setOf("headers", "authorizationIdentity")
+                }) {
+              "E_IMAGE_V3_REQUEST"
+            }
+        if (source.has("headers")) {
+          val headers = source.getJSONObject("headers")
+          val keys = headers.keys().asSequence().toList()
+          require(
+              keys.size <= 32 &&
+                  keys.map { it.lowercase() }.distinct().size == keys.size &&
+                  keys.all { headers.get(it) is String }) {
+                "E_IMAGE_V3_REQUEST"
+              }
+        }
+        var validated: Spec? = null
+        owner.withCurrent(
+            identity,
+            fence,
+            text(input, "moduleId"),
+            validate = { lease -> validated = spec(input, task, lease) }) {
+              requireNotNull(validated)
+            }
+      }
+
+  init {
+    if (!managedV3())
+        for (name in listOf("foundation-images-private-v1", "foundation-images-public-v1")) {
+          val root = File(context.cacheDir, name)
+          if (root.exists() && !FoundationCommitAndroidFiles.isSymbolicLink(root))
+              root
+                  .walkTopDown()
+                  .onEnter { !FoundationCommitAndroidFiles.isSymbolicLink(it) }
+                  .filter {
+                    it.isFile &&
+                        !FoundationCommitAndroidFiles.isSymbolicLink(it) &&
+                        it.name.matches(Regex("\\.incoming-[a-fA-F0-9-]{36}"))
+                  }
+                  .forEach { it.delete() }
+        }
   }
 
   private fun text(input: Map<String, Any?>, key: String): String =
@@ -263,19 +651,30 @@ internal class FoundationImageStore(
         "%02x".format(it)
       }
 
-  private fun spec(input: Map<String, Any?>, task: Boolean = false): Spec {
-    require((input["protocolVersion"] as? Number)?.toDouble() == 1.0)
+  private fun spec(
+      input: Map<String, Any?>,
+      task: Boolean = false,
+      leaseV3: FoundationImageDomainV3.Lease? = null
+  ): Spec {
+    require((input["protocolVersion"] as? Number)?.toDouble() == if (leaseV3 == null) 1.0 else 3.0)
+    require(!managedV3() || leaseV3 != null) { "E_IMAGE_V3_REQUIRED" }
     val module = text(input, "moduleId")
     val session = text(input, "sessionId")
     val id = if (task) text(input, "requestId") else "query"
+    if (leaseV3 != null) {
+      resourceModuleV3(module)
+      resourceIdV3(session)
+      if (task) resourceIdV3(id)
+    }
     val privacy = text(input, "privacy")
     require(privacy in setOf("public", "private"))
     val isPrivate = privacy == "private"
-    if (isPrivate) verifiedInstallation(context, configuration.installationProvider)
-    val a = text(input, "appId")
-    val e = text(input, "environment")
-    val acc = input["accountId"] as? String
-    val gen = number(input, "accountGeneration")
+    if (isPrivate && leaseV3 == null)
+        verifiedInstallation(context, configuration.installationProvider)
+    val a = leaseV3?.identity?.appId ?: text(input, "appId")
+    val e = leaseV3?.identity?.environment ?: text(input, "environment")
+    val acc = if (leaseV3 != null) leaseV3.identity.accountId else input["accountId"] as? String
+    val gen = leaseV3?.identity?.generation ?: number(input, "accountGeneration")
     val width = number(input, "width").toInt()
     val height = number(input, "height").toInt()
     require(width in 1..2048 && height in 1..2048 && width.toLong() * height <= 4194304)
@@ -325,21 +724,25 @@ internal class FoundationImageStore(
       require(
           kind == "remote" && auth.isNotEmpty() && auth.length <= 256 && auth.none { it.code < 32 })
       synchronized(lock) {
-        require(acc != null && acc == account && a == app && e == environment && gen == generation)
+        require(
+            acc != null &&
+                (leaseV3 != null ||
+                    acc == account && a == app && e == environment && gen == generation))
       }
     } else
         require(
             auth.isEmpty() &&
                 headers.keys.none { it in setOf("authorization", "cookie", "proxy-authorization") })
     // Hash secrets in memory only; persisted filename contains neither URL nor headers.
-    val selected = synchronized(lock) { if (isPrivate) selectedIdentity?.toMap() else null }
-    if (isPrivate) {
+    val selected =
+        synchronized(lock) { if (isPrivate && leaseV3 == null) selectedIdentity?.toMap() else null }
+    if (isPrivate && leaseV3 == null) {
       require(if (selected != null) input["identity"] == selected else input["identity"] == null)
     }
     val key =
         hash(
             listOf(
-                    selected?.let { identities.key(it) } ?: "legacy",
+                    leaseV3?.namespace ?: selected?.let { identities.key(it) } ?: "legacy",
                     a,
                     e,
                     if (isPrivate) acc else "public",
@@ -369,15 +772,17 @@ internal class FoundationImageStore(
         width,
         height,
         policy,
-        selected)
+        selected,
+        leaseV3)
   }
 
   private fun <T> publish(s: Spec, work: () -> T): T =
       synchronized(lock) {
-        if (s.identity == null) work()
+        if (s.leaseV3 != null) requireNotNull(domainV3).withLease(s.leaseV3, work)
         else
             identities.exclusive {
-              require(identities.isPrepared(s.identity))
+              require(!managedV3()) { "E_IMAGE_V3_REQUIRED" }
+              if (s.identity != null) require(identities.isPrepared(s.identity))
               work()
             }
       }
@@ -389,7 +794,7 @@ internal class FoundationImageStore(
         .toList()
         .forEach {
           it.cancelled = true
-          it.job?.let { job -> executor.remove(job) }
+          it.job?.let { job -> if (executor.remove(job)) v3Workers.remove(it) }
           it.call?.cancel()
           finish(it, "E_IMAGE_CANCELLED")
         }
@@ -406,6 +811,7 @@ internal class FoundationImageStore(
 
   fun identityOperation(input: Map<String, Any?>, operation: String, promise: Promise) {
     try {
+      require(!managedV3()) { "E_IMAGE_V3_REQUIRED" }
       val identity = identities.validateInput(input)
       synchronized(lock) {
         identities.exclusive {
@@ -448,15 +854,22 @@ internal class FoundationImageStore(
     }
   }
 
-  private fun current(s: Spec) =
-      !s.isPrivate ||
-          s.app == app &&
-              s.environment == environment &&
-              s.account != null &&
-              s.account == account &&
-              s.generation == generation &&
-              (if (s.identity == null) selectedIdentity == null
-              else selectedIdentity == s.identity && identities.isPrepared(s.identity))
+  private fun current(s: Spec): Boolean =
+      if (s.leaseV3 != null)
+          try {
+            requireNotNull(domainV3).withLease(s.leaseV3) { true }
+          } catch (_: Exception) {
+            false
+          }
+      else
+          !s.isPrivate ||
+              s.app == app &&
+                  s.environment == environment &&
+                  s.account != null &&
+                  s.account == account &&
+                  s.generation == generation &&
+                  (if (s.identity == null) selectedIdentity == null
+                  else selectedIdentity == s.identity && identities.isPrepared(s.identity))
 
   private fun controlledFile(handle: String): File {
     require(
@@ -493,11 +906,15 @@ internal class FoundationImageStore(
       synchronized(lock) {
         require(current(s))
         val parent =
-            if (s.identity != null) identities.directory(s.identity)
+            if (s.leaseV3 != null) v3Directory(s.leaseV3.namespace, true)
+            else if (s.identity != null) identities.directory(s.identity)
             else if (s.isPrivate) accountDisk(s.app, s.environment, s.account!!) else diskRoot()
         parent.mkdirs()
         require(!FoundationCommitAndroidFiles.isSymbolicLink(parent))
-        return File(parent, "${s.key}.img").also {
+        val filename =
+            if (s.leaseV3 == null) "${s.key}.img"
+            else "${if (s.isPrivate) "private" else "public"}-${s.key}.img"
+        return File(parent, filename).also {
           require(!FoundationCommitAndroidFiles.isSymbolicLink(it))
         }
       }
@@ -609,6 +1026,10 @@ internal class FoundationImageStore(
   }
 
   fun setAccount(input: Map<String, Any?>, promise: Promise) {
+    if (managedV3()) {
+      promise.reject("E_IMAGE_V3_REQUIRED", "Use native current image scope")
+      return
+    }
     var diskOK = true
     try {
       require(selectedIdentity == null)
@@ -635,7 +1056,7 @@ internal class FoundationImageStore(
               .toList()
               .forEach {
                 it.cancelled = true
-                it.job?.let { job -> executor.remove(job) }
+                it.job?.let { job -> if (executor.remove(job)) v3Workers.remove(it) }
                 it.call?.cancel()
                 finish(it, "E_IMAGE_CANCELLED")
               }
@@ -656,9 +1077,12 @@ internal class FoundationImageStore(
   fun load(input: Map<String, Any?>, promise: Promise) {
     val s: Spec
     try {
-      s = synchronized(lock) { spec(input, true) }
-    } catch (_: Exception) {
-      promise.reject("E_IMAGE_REQUEST", "Invalid controlled image request")
+      s = parseSpec(input, true)
+    } catch (error: Exception) {
+      promise.reject(
+          error.message?.takeIf { it.startsWith("E_IMAGE_V3_") || it.startsWith("E_RESOURCE_") }
+              ?: "E_IMAGE_REQUEST",
+          "Invalid controlled image request")
       return
     }
     val task = Task(s, promise)
@@ -672,6 +1096,7 @@ internal class FoundationImageStore(
         return
       }
       tasks[s.id] = task
+      if (s.leaseV3 != null) v3Workers.add(task)
     }
     val job = Runnable {
       val start = SystemClock.elapsedRealtime()
@@ -724,7 +1149,8 @@ internal class FoundationImageStore(
                   bitmap.allocationByteCount,
                   SystemClock.elapsedRealtime() + 300000,
                   !task.noStore,
-                  s.identity?.let { identities.key(it) })
+                  s.leaseV3?.namespace ?: s.identity?.let { identities.key(it) },
+                  s.leaseV3?.identity)
           publish(s) {
             if (task.cancelled || !current(s)) throw ImageError("E_IMAGE_CANCELLED")
             cache[s.key]?.let { forget(it) }
@@ -739,7 +1165,9 @@ internal class FoundationImageStore(
               publish(s) {
                 if (task.cancelled || !current(s)) throw ImageError("E_IMAGE_CANCELLED")
                 val target = disk(s)
+                if (s.leaseV3 != null) reserveV3Disk(requireNotNull(target.parentFile))
                 val temp = File(target.parentFile, ".incoming-${UUID.randomUUID()}")
+                s.leaseV3?.let { requireNotNull(domainV3).pinTemporary(it, temp.name, true) }
                 try {
                   FileOutputStream(temp).use { out ->
                     val bounded =
@@ -761,9 +1189,15 @@ internal class FoundationImageStore(
                     out.fd.sync()
                   }
                   require(temp.renameTo(target))
-                  if (s.identity == null) trimDisk(s.isPrivate) else identities.trim(s.identity)
+                  if (s.leaseV3 != null) syncV3Directory(requireNotNull(target.parentFile))
+                  if (s.leaseV3 == null) {
+                    if (s.identity == null) trimDisk(s.isPrivate) else identities.trim(s.identity)
+                  }
                 } finally {
-                  temp.delete()
+                  if (temp.exists()) require(temp.delete()) { "E_IMAGE_DISK" }
+                  s.leaseV3?.let { lease ->
+                    requireNotNull(domainV3).pinTemporary(lease, temp.name, false)
+                  }
                 }
               }
         }
@@ -785,16 +1219,27 @@ internal class FoundationImageStore(
               }
           finish(task, result = result)
         }
+      } catch (_: OutOfMemoryError) {
+        finish(task, "E_IMAGE_TOO_LARGE")
       } catch (e: ImageError) {
         finish(task, e.code)
-      } catch (_: Exception) {
-        finish(task, if (task.cancelled) "E_IMAGE_CANCELLED" else "E_IMAGE_LOAD")
+      } catch (error: Exception) {
+        finish(
+            task,
+            if (task.cancelled) "E_IMAGE_CANCELLED"
+            else
+                error.message?.takeIf {
+                  it.startsWith("E_IMAGE_V3_") || it.startsWith("E_RESOURCE_")
+                } ?: "E_IMAGE_LOAD")
+      } finally {
+        synchronized(lock) { v3Workers.remove(task) }
       }
     }
     task.job = job
     try {
       executor.execute(job)
     } catch (_: RejectedExecutionException) {
+      synchronized(lock) { v3Workers.remove(task) }
       finish(task, "E_IMAGE_BUSY")
     }
   }
@@ -806,27 +1251,78 @@ internal class FoundationImageStore(
     if (s.kind == "asset") {
       val id = context.resources.getIdentifier(s.value, "drawable", context.packageName)
       if (id == 0) throw ImageError("E_IMAGE_ASSET")
-      return context.resources.openRawResource(id).use { bounded(it, task) }
+      return publish(s) { context.resources.openRawResource(id).use { bounded(it, task) } }
     }
-    if (s.kind == "file") return controlledFile(s.value).inputStream().use { bounded(it, task) }
+    if (s.kind == "file")
+        return publish(s) { controlledFile(s.value).inputStream().use { bounded(it, task) } }
     val builder = Request.Builder().url(s.value).header("Cache-Control", "no-store")
     s.headers.forEach { (key, value) -> builder.header(key, value) }
-    val call = transport.newCall(builder.build())
-    task.call = call
-    if (task.cancelled) call.cancel()
-    call.execute().use { response ->
-      task.noStore =
-          response.headers.values("Cache-Control").any { value ->
-            value.split(',').any { it.trim().substringBefore('=').equals("no-store", true) }
-          }
-      if (task.noStore && s.policy != "memory-only")
-          publish(s) {
-            disk(s).let { if (it.exists() && !it.delete()) throw ImageError("E_IMAGE_DISK") }
-          }
-      if (response.code != 200) throw ImageError("E_IMAGE_HTTP")
-      val body = response.body ?: throw ImageError("E_IMAGE_LOAD")
-      if (body.contentLength() > ENCODED) throw ImageError("E_IMAGE_TOO_LARGE")
-      return body.byteStream().use { bounded(it, task) }
+    val completion = CompletableFuture<ByteArray>()
+    var call: Call? = null
+    publish(s) {
+      if (task.cancelled || !current(s)) throw ImageError("E_IMAGE_CANCELLED")
+      val dispatch = transport.newCall(builder.build())
+      call = dispatch
+      task.call = dispatch
+      synchronized(lock) { networkCallbacks.add(task) }
+      try {
+        dispatch.enqueue(
+            object : Callback {
+              override fun onFailure(call: Call, error: IOException) {
+                try {
+                  completion.completeExceptionally(error)
+                } finally {
+                  synchronized(lock) { networkCallbacks.remove(task) }
+                }
+              }
+
+              override fun onResponse(call: Call, response: Response) {
+                try {
+                  response.use {
+                    task.noStore =
+                        response.headers.values("Cache-Control").any { value ->
+                          value.split(',').any {
+                            it.trim().substringBefore('=').equals("no-store", true)
+                          }
+                        }
+                    if (task.noStore && s.policy != "memory-only")
+                        publish(s) {
+                          disk(s).let {
+                            if (it.exists()) {
+                              if (!it.delete()) throw ImageError("E_IMAGE_DISK")
+                              if (s.leaseV3 != null) syncV3Directory(requireNotNull(it.parentFile))
+                            }
+                          }
+                        }
+                    if (response.code != 200) throw ImageError("E_IMAGE_HTTP")
+                    val body = response.body ?: throw ImageError("E_IMAGE_LOAD")
+                    if (body.contentLength() > ENCODED) throw ImageError("E_IMAGE_TOO_LARGE")
+                    completion.complete(body.byteStream().use { bounded(it, task) })
+                  }
+                } catch (error: Exception) {
+                  completion.completeExceptionally(error)
+                } finally {
+                  synchronized(lock) { networkCallbacks.remove(task) }
+                }
+              }
+            })
+      } catch (error: Exception) {
+        synchronized(lock) { networkCallbacks.remove(task) }
+        throw error
+      }
+    }
+    try {
+      return completion.get(31, TimeUnit.SECONDS)
+    } catch (failure: ExecutionException) {
+      val cause = failure.cause
+      if (cause is ImageError) throw cause
+      if (cause is Exception) throw cause
+      throw failure
+    } finally {
+      if (!completion.isDone) {
+        task.cancelled = true
+        call?.cancel()
+      }
     }
   }
 
@@ -927,7 +1423,7 @@ internal class FoundationImageStore(
         }
         require(task.spec.module == m && task.spec.session == s)
         task.cancelled = true
-        task.job?.let { executor.remove(it) }
+        task.job?.let { if (executor.remove(it)) v3Workers.remove(task) }
         task.call?.cancel()
         finish(task, "E_IMAGE_CANCELLED")
         promise.resolve(true)
@@ -939,7 +1435,7 @@ internal class FoundationImageStore(
 
   fun query(input: Map<String, Any?>, promise: Promise) {
     try {
-      val s = synchronized(lock) { spec(input) }
+      val s = parseSpec(input, false)
       val location =
           publish(s) {
             if (cache[s.key]?.let { it.cacheable && it.expires > SystemClock.elapsedRealtime() } ==
@@ -960,7 +1456,83 @@ internal class FoundationImageStore(
     }
   }
 
+  private fun clearV3(input: Map<String, Any?>, promise: Promise) {
+    try {
+      val json = JSONObject(input)
+      FoundationResourceJsonV3.exact(
+          json, setOf("protocolVersion", "current", "moduleId", "sessionId", "scope"))
+      require(FoundationResourceJsonV3.uint(json.get("protocolVersion")) == 3L) {
+        "E_IMAGE_V3_REQUEST"
+      }
+      val owner = lifecycleOwnerV3()
+      val (identity, fence) = owner.currentRequest(json.getJSONObject("current"))
+      val privacy = json.getString("scope")
+      require(privacy in setOf("account", "public")) { "E_IMAGE_V3_REQUEST" }
+      val privateImage = privacy == "account"
+      resourceIdV3(text(input, "sessionId"))
+      owner.withCurrent(identity, fence, text(input, "moduleId")) { lease ->
+        val affected =
+            (v3Workers + tasks.values)
+                .filter {
+                  it.spec.leaseV3?.identity == identity && it.spec.isPrivate == privateImage
+                }
+                .toSet()
+        for (task in affected) {
+          task.cancelled = true
+          task.job?.let { if (executor.remove(it)) v3Workers.remove(task) }
+          task.call?.cancel()
+          finish(task, "E_IMAGE_CANCELLED")
+        }
+        cache.values
+            .filter { it.identityV3 == identity && it.isPrivate == privateImage }
+            .toList()
+            .forEach { forget(it) }
+        grants.entries.removeAll {
+          it.value.spec.leaseV3?.identity == identity && it.value.spec.isPrivate == privateImage
+        }
+        val dir = v3Directory(lease.namespace, false)
+        if (dir.exists()) {
+          require(dir.isDirectory && !FoundationCommitAndroidFiles.isSymbolicLink(dir)) {
+            "E_IMAGE_V3_PATH"
+          }
+          val prefix = if (privateImage) "private-" else "public-"
+          for (file in requireNotNull(dir.listFiles())) {
+            require(!FoundationCommitAndroidFiles.isSymbolicLink(file) && file.isFile) {
+              "E_IMAGE_V3_PATH"
+            }
+            if (file.name.matches(Regex(prefix + "[a-f0-9]{64}\\.img")) ||
+                privateImage &&
+                    lease.namespace.startsWith("image-v2/") &&
+                    file.name.matches(Regex("[a-f0-9]{64}\\.img")))
+                require(file.delete()) { "E_IMAGE_V3_DELETE" }
+          }
+          syncV3Directory(dir)
+        }
+      }
+      main.post {
+        try {
+          synchronized(lock) { views.forEach { it.get()?.refresh() } }
+          promise.resolve(null)
+        } catch (_: Exception) {
+          promise.reject("E_IMAGE_VIEW_CLEAR", "Image clearing unavailable")
+        }
+      }
+    } catch (error: Exception) {
+      promise.reject(
+          error.message?.takeIf { it.matches(Regex("E_[A-Z0-9_]+")) } ?: "E_IMAGE_V3_UNAVAILABLE",
+          "Image clearing unavailable")
+    }
+  }
+
   fun clear(input: Map<String, Any?>, promise: Promise) {
+    if ((input["protocolVersion"] as? Number)?.toDouble() == 3.0) {
+      clearV3(input, promise)
+      return
+    }
+    if (managedV3()) {
+      promise.reject("E_IMAGE_V3_REQUIRED", "Use native V3 cleanup")
+      return
+    }
     var diskOK = true
     try {
       val scope = text(input, "scope")
@@ -978,7 +1550,7 @@ internal class FoundationImageStore(
             .toList()
             .forEach {
               it.cancelled = true
-              it.job?.let { job -> executor.remove(job) }
+              it.job?.let { job -> if (executor.remove(job)) v3Workers.remove(it) }
               it.call?.cancel()
               finish(it, "E_IMAGE_CANCELLED")
             }
@@ -1026,10 +1598,32 @@ internal class FoundationImageStore(
     }
   }
 
+  private fun boundV3(input: Map<String, Any?>): Grant? {
+    val grant = grants[text(input, "token")]?.takeIf { it.spec.leaseV3 != null } ?: return null
+    val spec = grant.spec
+    require(
+        spec.module == text(input, "moduleId") &&
+            spec.session == text(input, "sessionId") &&
+            spec.app == input["appId"] &&
+            spec.environment == input["environment"] &&
+            spec.account == input["accountId"] &&
+            spec.generation == number(input, "accountGeneration")) {
+          "E_IMAGE_V3_BINDING"
+        }
+    return grant
+  }
+
   fun render(view: FoundationImageTokenView, binding: ReadableMap?) {
     synchronized(lock) {
       try {
-        identities.exclusive { view.setImageBitmap(bitmap(binding)) }
+        val grant = binding?.toHashMap()?.let(::boundV3)
+        if (grant != null) {
+          // Actual native view mutation is inside the producer authority, not
+          // after a bitmap has escaped the authenticated current transaction.
+          requireNotNull(domainV3).withLease(requireNotNull(grant.spec.leaseV3)) {
+            view.setImageBitmap(grant.entry.bitmap)
+          }
+        } else view.setImageBitmap(bitmap(binding))
       } catch (_: Exception) {
         view.setImageBitmap(null)
       }
@@ -1045,6 +1639,14 @@ internal class FoundationImageStore(
     return try {
       val input = binding.toHashMap()
       synchronized(lock) {
+        val v3Grant = boundV3(input)
+        if (v3Grant != null) {
+          return@synchronized requireNotNull(domainV3).withLease(
+              requireNotNull(v3Grant.spec.leaseV3)) {
+                v3Grant.entry.bitmap
+              }
+        }
+        if (managedV3()) return@synchronized null
         identities.exclusive {
           val grant = grants[text(input, "token")]
           if (grant == null) null
@@ -1072,7 +1674,7 @@ internal class FoundationImageStore(
     synchronized(lock) {
       tasks.values.toList().forEach {
         it.cancelled = true
-        it.job?.let { job -> executor.remove(job) }
+        it.job?.let { job -> if (executor.remove(job)) v3Workers.remove(it) }
         it.call?.cancel()
         finish(it, "E_IMAGE_CANCELLED")
       }
@@ -1145,11 +1747,25 @@ class FoundationImageViewManager(
 }
 
 /** Private installation-bound index. All callers take store monitor BEFORE OS lock. */
-private class FoundationImageIdentityLedger(
+internal class FoundationImageIdentityLedger(
     private val context: Context,
-    private val installationProvider: InstallationProvider?
+    private val installationProvider: InstallationProvider?,
+    private val headV3: Boolean = false
 ) {
-  private val root = File(context.noBackupFilesDir, "foundation-image-identities-v2")
+  private val root =
+      File(
+          context.noBackupFilesDir,
+          if (headV3) "foundation-image-head-v3" else "foundation-image-identities-v2")
+  private val anchorName
+    get() =
+        if (headV3) "foundation-image-head-v3.anchor" else "foundation-image-identities-v2.anchor"
+
+  private val activeName
+    get() = if (headV3) "head.json" else "index.json"
+
+  private val indexPurpose
+    get() = if (headV3) "domain-head-v3" else "index-v3"
+
   private val depth = ThreadLocal.withInitial { 0 }
   private var selection: Map<String, Any?>? = null
   private val allowed = setOf("installation", "appId", "environment", "accountId", "generation")
@@ -1257,10 +1873,12 @@ private class FoundationImageIdentityLedger(
 
   private var expectedCipherHash: String? = null
 
-  private fun hostInstallation(): String = verifiedInstallation(context, installationProvider)
+  private fun hostInstallation(): String =
+      if (headV3) verifiedInstallationV3(context, installationProvider)
+      else verifiedInstallation(context, installationProvider)
 
   private fun aesAlias() =
-      "foundation.image.identity.commit.aes.${context.packageName}.${hostInstallation()}"
+      "foundation.image.${if (headV3) "domain-head-v3" else "identity.commit"}.aes.${context.packageName}.${hostInstallation()}"
 
   private fun aesKey(create: Boolean): SecretKey {
     val store = keys()
@@ -1298,10 +1916,11 @@ private class FoundationImageIdentityLedger(
   }
 
   private fun imageFloor(version: Long) =
-      FoundationCommitFloor(version, digest("image-v2:" + version))
+      FoundationCommitFloor(
+          version, digest((if (headV3) "image-domain-head-v3:" else "image-v2:") + version))
 
   private fun commitPrefix() =
-      "foundation.commit.image.${context.packageName}.${hostInstallation()}."
+      "foundation.commit.image.${if (headV3) "domain-head-v3." else ""}${context.packageName}.${hostInstallation()}."
 
   private fun commitAnchor(): FoundationCommitFloor? {
     val prefix = commitPrefix()
@@ -1325,7 +1944,7 @@ private class FoundationImageIdentityLedger(
   }
 
   private fun marker() {
-    val marker = File(root.parentFile, "foundation-image-identities-v2.anchor")
+    val marker = File(root.parentFile, anchorName)
     require(!FoundationCommitAndroidFiles.isSymbolicLink(marker))
     if (!marker.exists()) {
       FileOutputStream(marker).use {
@@ -1348,11 +1967,11 @@ private class FoundationImageIdentityLedger(
   private fun wal() =
       FoundationRecoverableCommit(
           root,
-          "index.json",
+          activeName,
           "image",
           context.packageName,
           hostInstallation(),
-          262144,
+          if (headV3) 1048576 else 262144,
           listOf("image", "commit"),
           object : FoundationCommitAnchors {
             override fun current(name: String) =
@@ -1410,21 +2029,158 @@ private class FoundationImageIdentityLedger(
           { candidate, floors ->
             val after = floors["image"] ?: error("E_IMAGE_LEDGER_AUTH")
             require(after == imageFloor(after.version))
-            validatedDoc(
-                JSONObject(aes(candidate, false, "index-v3").toString(Charsets.UTF_8)),
-                after.version)
+            validatedDoc(decodeHeadDocument(candidate), after.version)
           },
           FoundationCommitAndroidFiles::isSymbolicLink,
           FoundationCommitAndroidFiles::replace,
           { marker() })
 
   private fun validatedDoc(doc: JSONObject, floor: Long): JSONArray =
-      FoundationImageMetadataPolicy.image(doc, floor) { record -> key(identity(record)) }
+      if (headV3) {
+        FoundationImageDomainHeadV3.validate(doc, hostInstallation(), context.packageName)
+        require(FoundationImageDomainHeadV3.uint(doc.get("revision")) == floor) {
+          "E_IMAGE_V3_HEAD"
+        }
+        doc.getJSONArray("live")
+      } else FoundationImageMetadataPolicy.image(doc, floor) { record -> key(identity(record)) }
+
+  private fun decodeHeadDocument(raw: ByteArray): JSONObject {
+    val plain = aes(raw, false, indexPurpose)
+    return if (headV3) FoundationResourceJsonV3.parse(plain) as JSONObject
+    else JSONObject(plain.toString(Charsets.UTF_8))
+  }
+
+  fun snapshotForMigrationV3(): JSONObject? = exclusive {
+    require(!headV3)
+    val file = File(root, "index.json")
+    if (!file.exists()) {
+      require(
+          secureFloor() == 0L &&
+              commitAnchor() == null &&
+              !keys().containsAlias(aesAlias()) &&
+              !File(root.parentFile, anchorName).exists() &&
+              root.listFiles()!!.all { it.name == "index.lock" }) {
+            "E_IMAGE_V3_MIGRATION_REQUIRED"
+          }
+      return@exclusive null
+    }
+    val records = records()
+    val sourceDigest = requireNotNull(expectedCipherHash)
+    val legacy = JSONArray()
+    val mappedDirectories = mutableSetOf<String>()
+    for (i in 0 until records.length()) {
+      val row = records.getJSONObject(i)
+      val identity = identity(row)
+      val identityKey = key(identity)
+      val directory = directory(identity)
+      mappedDirectories.add(directory.name)
+      require(
+          !FoundationCommitAndroidFiles.isSymbolicLink(directory) &&
+              (!directory.exists() || directory.isDirectory)) {
+            "E_IMAGE_V3_MIGRATION_REQUIRED"
+          }
+      val files =
+          if (directory.exists()) requireNotNull(directory.listFiles()).toList() else emptyList()
+      require(
+          files.all {
+            it.isFile &&
+                !FoundationCommitAndroidFiles.isSymbolicLink(it) &&
+                (it.name.matches(Regex("[a-f0-9]{64}\\.img")) ||
+                    it.name.matches(Regex("\\.incoming-[a-fA-F0-9-]{36}")))
+          }) {
+            "E_IMAGE_V3_MIGRATION_REQUIRED"
+          }
+      val namespace = "image-v2/" + digest(identityKey)
+      val temp = files.filter { it.name.startsWith(".incoming-") }.map { namespace + "/" + it.name }
+      require(temp.size <= 256) { "E_IMAGE_V3_CAPACITY" }
+      val status =
+          when (row.getString("status")) {
+            "pending" -> "retiring"
+            "completed" -> if (files.isEmpty()) "completed" else "retiring"
+            else -> "prepared"
+          }
+      legacy.put(
+          JSONObject()
+              .put("identity", JSONObject(identity))
+              .put("status", status)
+              .put(
+                  "payload",
+                  JSONObject().put("namespace", namespace).put("temporaryFiles", JSONArray(temp)))
+              .put("sourceVersion", 2)
+              .put("sourceDigest", sourceDigest))
+    }
+    require(
+        requireNotNull(root.listFiles())
+            .filter { it.name.startsWith("cache-") }
+            .all { it.name in mappedDirectories }) {
+          "E_IMAGE_V3_MIGRATION_REQUIRED"
+        }
+    JSONObject()
+        .put("legacy", legacy)
+        .put(
+            "references",
+            JSONObject().put("selection", selection?.let { JSONObject(it) } ?: JSONObject.NULL))
+  }
+
+  fun readHeadV3(): JSONObject? {
+    require(headV3 && depth.get() > 0) { "E_IMAGE_V3_LOCK" }
+    val transaction = wal()
+    transaction.recover()
+    val file = File(root, activeName)
+    val marker = File(root.parentFile, anchorName)
+    if (!file.exists()) {
+      require(
+          secureFloor() == 0L &&
+              commitAnchor() == null &&
+              !keys().containsAlias(aesAlias()) &&
+              !marker.exists() &&
+              root.listFiles()!!.all { it.name == "index.lock" }) {
+            "E_IMAGE_V3_HEAD_MISSING"
+          }
+      expectedCipherHash = null
+      return null
+    }
+    require(
+        !FoundationCommitAndroidFiles.isSymbolicLink(file) &&
+            file.isFile &&
+            file.length() in 1..1048576 &&
+            marker.isFile &&
+            !FoundationCommitAndroidFiles.isSymbolicLink(marker) &&
+            marker.readBytes().contentEquals(byteArrayOf(1)) &&
+            commitAnchor() != null &&
+            secureFloor() > 0) {
+          "E_IMAGE_V3_HEAD_MISSING"
+        }
+    val raw = file.readBytes()
+    val doc = decodeHeadDocument(raw)
+    validatedDoc(doc, secureFloor())
+    expectedCipherHash = FoundationRecoverableCommit.hash(raw)
+    return doc
+  }
+
+  fun writeHeadV3(head: JSONObject) {
+    require(headV3 && depth.get() > 0) { "E_IMAGE_V3_LOCK" }
+    val previous = readHeadV3()
+    val expected =
+        (previous?.let { FoundationImageDomainHeadV3.uint(it.get("revision")) } ?: 0L) + 1
+    require(
+        expected <= 9007199254740991L &&
+            FoundationImageDomainHeadV3.uint(head.get("revision")) == expected) {
+          "E_IMAGE_V3_REVISION"
+        }
+    validatedDoc(head, expected)
+    val plain = FoundationResourceJsonV3.bytes(head, 1048576 - 29)
+    require(plain.size <= 1048576 - 29) { "E_IMAGE_V3_CAPACITY" }
+    val candidate = aes(plain, true, indexPurpose)
+    require(candidate.size <= 1048576) { "E_IMAGE_V3_CAPACITY" }
+    wal().commit(candidate, expectedCipherHash, mapOf("image" to imageFloor(expected)))
+    expectedCipherHash = FoundationRecoverableCommit.hash(candidate)
+  }
 
   private fun records(): JSONArray {
     require(depth.get() > 0)
     wal().recover()
-    val marker = File(root.parentFile, "foundation-image-identities-v2.anchor")
+    val marker = File(root.parentFile, anchorName)
     val file = File(root, "index.json")
     require(
         !FoundationCommitAndroidFiles.isSymbolicLink(marker) &&
@@ -1527,7 +2283,8 @@ private class FoundationImageIdentityLedger(
 
   private fun keys() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-  private fun aliasPrefix() = "foundation.image.identity.v2.${context.packageName}."
+  private fun aliasPrefix() =
+      "foundation.image.${if (headV3) "head.v3" else "identity.v2"}.${context.packageName}."
 
   private fun secureFloor(): Long {
     val store = keys()

@@ -187,11 +187,32 @@ export class ScopedImageLoader {
   private listeners = new Set<(scope: "account" | "public") => void>();
   private bridge: NativeImageBridge;
   readonly owner: ImageOwner;
-  constructor(bridge: NativeImageBridge, owner: ImageOwner) {
+  constructor(
+    bridge: NativeImageBridge,
+    owner: ImageOwner,
+    initialAccountV3?: ImageAccount,
+  ) {
     this.bridge = bridge;
     this.owner = { ...owner };
     if (!identity(owner.moduleId) || !identity(owner.sessionId))
       throw Error("E_IMAGE_OWNER");
+    if (initialAccountV3) {
+      if (
+        bridge.capabilities.protocolVersion !== 3 ||
+        bridge.capabilities.nativeProducerGate !== true ||
+        !identity(initialAccountV3.appId) ||
+        !identity(initialAccountV3.environment) ||
+        (initialAccountV3.accountId !== null &&
+          !identity(initialAccountV3.accountId)) ||
+        !Number.isSafeInteger(initialAccountV3.generation) ||
+        initialAccountV3.generation < 0
+      )
+        throw Error("E_IMAGE_V3_CURRENT");
+      // Controller metadata only. The v3 adapter still attaches a fresh public
+      // context; native Scope is the authority on every IO/publication.
+      this.account = { ...initialAccountV3 };
+      this.configured = true;
+    }
   }
   get capabilities() {
     return this.bridge.capabilities;
