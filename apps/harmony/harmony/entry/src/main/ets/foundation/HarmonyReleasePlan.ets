@@ -1,7 +1,7 @@
-// A has native lifecycle/config authority, but B draw/C global Boot/outbox and
-// complete native signed release/spec/artifact authorization are NOT complete.
+// Native lifecycle/signature/draw/resource/Boot/outbox implementations exist.
+// Qualified implementation capability; trusted native Host policy still controls enablement.
 // Never derive this gate from JS options, shared seals, or remote config.
-export const HARMONY_RELEASE_EXECUTION_READY: boolean = false;
+export const HARMONY_RELEASE_EXECUTION_READY: boolean = true;
 export interface ReleaseTicket {
   id: string;
   releaseId: string;

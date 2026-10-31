@@ -15,20 +15,12 @@ import { ResourceSample } from "../modules/ResourceSample";
 import { createHarmonyReleaseExecution } from "../harmony/entry/src/main/js/HarmonyReleaseExecution.ts";
 import policy from "./release-host-config.json";
 import layout from "./metro-layout.json";
-import { ReleaseModuleResourceSample as LocalModuleResourceSample } from "./ReleaseModuleResourceSample";
-// Included once by the release base, never by a downloaded delta.
-export { LocalModuleResourceSample };
-const registry = Object.create(null);
-export function registerReleaseModule(id, version, Component) {
-  if (!layout.modules.some((m) => m.moduleId === id) || registry[id])
-    throw Error("release-module-registration");
-  registry[id] = Object.freeze({ id, version, Component });
-}
-export function releaseModule(id) {
-  const module = registry[id];
-  if (!module) throw Error("release-module-missing");
-  return module;
-}
+import { ReleaseModuleSlots } from "./ReleaseModuleSlots";
+export {
+  registerReleaseModule,
+  releaseModule,
+  LocalModuleResourceSample,
+} from "./ReleaseModuleRegistry";
 function ReleaseRoot() {
   const [status, setStatus] = useState(
     policy.enabled
@@ -37,9 +29,25 @@ function ReleaseRoot() {
   );
   const [host, setHost] = useState(null),
     [selected, setSelected] = useState(null);
-  const moduleResources=useMemo(()=>Object.fromEntries(layout.modules.map(module=>[module.moduleId,{
-    imagePath:module.imagePath,fontPath:module.fontPath,service:{resolveImage:path=>host.resource(module.moduleId,path,"image"),registerFont:path=>host.resource(module.moduleId,path,"font")}
-  }])),[host]);
+  const moduleResources = useMemo(
+    () =>
+      Object.fromEntries(
+        layout.modules.map((module) => [
+          module.moduleId,
+          {
+            imagePath: module.imagePath,
+            fontPath: module.fontPath,
+            service: {
+              resolveImage: (path) =>
+                host.resource(module.moduleId, path, "image"),
+              registerFont: (path) =>
+                host.resource(module.moduleId, path, "font"),
+            },
+          },
+        ]),
+      ),
+    [host],
+  );
   useEffect(() => {
     let alive = true,
       service;
@@ -83,7 +91,11 @@ function ReleaseRoot() {
             ? "Remote scripts executed; health pending"
             : "No verified offline release",
         );
-        if(loaded){await service.commitNativeHealth();if(alive)setStatus("Native module/resource health committed");await service.flushHealthReports().catch(()=>{});}
+        if (loaded) {
+          await service.commitNativeHealth();
+          if (alive) setStatus("Native module/resource health committed");
+          await service.flushHealthReports().catch(() => {});
+        }
       }
     })().catch(
       () =>
@@ -100,34 +112,35 @@ function ReleaseRoot() {
   }, []);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#ffffff" }}>
-    <View testID="foundation-harmony-root" style={{ flex: 1, minHeight: 0, padding: 20, gap: 8 }}>
-      <Text style={{ fontSize: 24, color: "#102030" }}>Foundation Harmony</Text>
-      <Text>RNOH 0.84.4 · RN 0.84.1</Text>
-      <Text>{status}</Text>
-      <ScrollView testID="foundation-main-content" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ gap: 12 }}>
-      <ResourceSample label="single-bundle" />
-      {layout.modules.map((module) => {
-        const loaded = selected ? releaseModule(module.moduleId) : null;
-        const resources=moduleResources[module.moduleId];
-        // Fixed trusted native slots exist before launch. A fragment-returning
-        // module receives one real root; JS onReady is never health authority.
-        return <View key={module.moduleId} nativeID={`foundation-release-slot-${module.moduleId}`} collapsable={false}>
-          {loaded ? <View nativeID={`foundation-release-root-${module.moduleId}`} collapsable={false}>
-            <loaded.Component resources={resources} />
-          </View> : null}
-        </View>;
-      })}
-      {selected ? (
-        <Button
-          title="Exit release and replace realm"
-          onPress={() =>
-            host.retire("exit").catch(() => setStatus("Exit recovery required"))
-          }
-        />
-      ) : null}
-      </ScrollView>
-      <NativeDiagnostics />
-    </View>
+      <View
+        testID="foundation-harmony-root"
+        style={{ flex: 1, minHeight: 0, padding: 20, gap: 8 }}
+      >
+        <Text style={{ fontSize: 24, color: "#102030" }}>
+          Foundation Harmony
+        </Text>
+        <Text>RNOH 0.84.4 · RN 0.84.1</Text>
+        <Text>{status}</Text>
+        <ScrollView
+          testID="foundation-main-content"
+          style={{ flex: 1, minHeight: 0 }}
+          contentContainerStyle={{ gap: 12 }}
+        >
+          <ResourceSample label="single-bundle" />
+          <ReleaseModuleSlots selected={selected} resources={moduleResources} />
+          {selected ? (
+            <Button
+              title="Exit release and replace realm"
+              onPress={() =>
+                host
+                  .retire("exit")
+                  .catch(() => setStatus("Exit recovery required"))
+              }
+            />
+          ) : null}
+        </ScrollView>
+        <NativeDiagnostics />
+      </View>
     </SafeAreaView>
   );
 }

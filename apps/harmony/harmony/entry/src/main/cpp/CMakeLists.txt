@@ -31,7 +31,9 @@ string(REPLACE "FoundationReleaseImageName[] = \"Image\"" "FoundationReleaseImag
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/FoundationReleaseImageShadowNode.h" "${FOUNDATION_IMAGE_HEADER}")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/FoundationReleaseImageShadowNode.cpp" "${FOUNDATION_IMAGE_SOURCE}")
 add_library(foundation_release_health SHARED FoundationReleaseHealth.cpp)
-target_link_libraries(foundation_release_health PUBLIC rnoh libace_napi.z.so libohcrypto.so)
+# Keep this independently imported NAPI library free of RNOH dependencies.
+# Importing it must not relocate the renderer before librnoh_app is loaded.
+target_link_libraries(foundation_release_health PRIVATE folly libace_napi.z.so libohcrypto.so)
 target_include_directories(foundation_release_health PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
 file(GLOB GENERATED_CPP_FILES "${CMAKE_CURRENT_SOURCE_DIR}/generated/*.cpp") # this line is needed by codegen v1

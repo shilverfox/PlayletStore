@@ -9,7 +9,8 @@ public:
   FoundationModule(const ArkTSTurboModule::Context ctx, const std::string name)
       : ArkTSTurboModule(ctx, name) {
     if (name == "FoundationReleaseRuntime")
-      methodMap_ = {ARK_ASYNC_METHOD_METADATA(prepareFailure, 1),
+      methodMap_ = {ARK_ASYNC_METHOD_METADATA(acceptPolicy, 1),
+                    ARK_ASYNC_METHOD_METADATA(prepareFailure, 1),
                     ARK_ASYNC_METHOD_METADATA(readFailure, 1),
                     ARK_ASYNC_METHOD_METADATA(ackFailure, 1),
                     ARK_ASYNC_METHOD_METADATA(prepareHealth, 1),

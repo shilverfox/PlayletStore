@@ -20,6 +20,7 @@ for (const name of order.slice(0, order.indexOf(owner))) {
     prior.set(key, id);
   }
 }
+const external = new Map();
 const graph = new Map(),
   ids = new Map();
 const relative = (value) =>
@@ -42,12 +43,17 @@ process.on("exit", () => {
     if (error.code !== "ENOENT") throw error;
   }
   fs.writeFileSync(target, JSON.stringify(Object.fromEntries(graph), null, 2));
+  fs.writeFileSync(
+    path.join(output, owner + ".external.json"),
+    JSON.stringify(Object.fromEntries(external), null, 2),
+  );
 });
 module.exports = mergeConfig(base, {
   serializer: {
     createModuleIdFactory: () => idFor,
     processModuleFilter: (module) => {
       const key = relative(module.path);
+      if (owner !== "base" && prior.has(key)) external.set(key, prior.get(key));
       if (
         owner !== "base" &&
         (prior.has(key) ||

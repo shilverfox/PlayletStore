@@ -37,7 +37,10 @@ export function verifyProductionGraph(map, platform) {
     platform === "harmony"
       ? [
           "apps/harmony/index.production.js",
-          "HarmonyReleasePreparation.ts",
+          "HarmonyReleaseExecution.ts",
+          "HarmonyReleaseContext.ts",
+          "ReleaseModuleRegistry.js",
+          "ReleaseModuleSlots.js",
           "boot/dist/index.js",
           "release-contracts/dist/index.js",
           "release-contracts/dist/validation.js",

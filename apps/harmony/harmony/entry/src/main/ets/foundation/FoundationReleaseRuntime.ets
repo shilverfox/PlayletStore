@@ -298,6 +298,7 @@ export class FoundationReleaseRuntime extends UITurboModule {
   private executionPlan: NativeExecutionPlan | undefined = undefined;
   private planPolicy: HarmonyReleaseAdmission | undefined = undefined;
   private outcome: string = '';
+  private nativePolicyCheckpoint: (() => void) | undefined = undefined;
   private healthCommitFlight: Promise<void> | undefined = undefined;
   private executionFlights: Set<Promise<void>> = new Set();
   private resourceFlights: Set<Promise<void>> = new Set();
@@ -558,7 +559,13 @@ export class FoundationReleaseRuntime extends UITurboModule {
         await policy.admit(input.ticket.moduleIds, false);
         this.assertExecutionPlan(input, combo);
       },
-      (): void => this.assertExecutionPlan(input, combo)
+      (): void => this.assertExecutionPlan(input, combo),
+      (): void => {
+        const assert = this.nativePolicyCheckpoint;
+        if (!assert) throw new Error('E_POLICY_CHECKPOINT_REQUIRED');
+        assert();
+        this.assertExecutionPlan(input, combo);
+      }
     );
   }
   private async refreshExecutionPlan(input: ExecuteInput, combo: ReleaseCombo): Promise<void> {
@@ -947,12 +954,24 @@ export class FoundationReleaseRuntime extends UITurboModule {
     // producers themselves consult Boot. Only final proof consumption is locked.
     await HarmonyNativeReleaseHealth.waitAndStage(nativeInput);
     this.assertExecutionPlan(captured, combo);
-    await this.boot().prepareReleaseHealth(
-      boot.bootId,
-      captured.ticket.releaseId,
-      captured.ticket.id,
-      captured.ticket.generation,
-      captured.scopeKey
+    const policy = await this.nativePolicy();
+    this.assertExecutionPlan(captured, combo);
+    await policy.withNativeCheckpoint(
+      captured.ticket.moduleIds,
+      async (assert: () => void): Promise<void> => {
+        this.nativePolicyCheckpoint = assert;
+        try {
+          await this.boot().prepareReleaseHealth(
+            boot.bootId,
+            captured.ticket.releaseId,
+            captured.ticket.id,
+            captured.ticket.generation,
+            captured.scopeKey
+          );
+        } finally {
+          this.nativePolicyCheckpoint = undefined;
+        }
+      }
     );
     this.outcome = 'healthy';
   }
@@ -1353,6 +1372,31 @@ export class FoundationReleaseRuntime extends UITurboModule {
       mode: 'formal'
     };
     return this.executionPlan ? this.executionPlan.lease(captured) : captured;
+  }
+  /** Signed candidate ingress only. Native pinned keys/scope/floor and expiry
+   * remain authoritative; this never accepts a ready/healthy caller flag. */
+  async acceptPolicy(input: Object): Promise<RetireReceipt> {
+    this.guard();
+    if (this.claim || this.executionFlights.size) throw new Error('E_RELEASE_BUSY');
+    const raw = releaseCanonical(input);
+    if (new util.TextEncoder().encodeInto(raw).length > 131072) throw new Error('E_POLICY_SCHEMA');
+    const captured = JSON.parse(raw) as Object;
+    const work = this.acceptPolicyPhysical(captured),
+      drain = work.then(
+        () => {},
+        () => {}
+      );
+    this.executionFlights.add(drain);
+    void drain.finally(() => this.executionFlights.delete(drain));
+    return work;
+  }
+  private async acceptPolicyPhysical(input: Object): Promise<RetireReceipt> {
+    const policy = await this.nativePolicy();
+    this.guard();
+    if (this.claim) throw new Error('E_RELEASE_BUSY');
+    const snapshot = await policy.accept(input);
+    this.guard();
+    return { phase: snapshot.status };
   }
   async status(): Promise<RetireReceipt> {
     if (this.disposed) return { phase: 'destroyed' };

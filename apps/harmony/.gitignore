@@ -16,3 +16,5 @@ harmony/entry/src/main/resources/rawfile/modules/
 .debug-fixture-*/
 .boot-fault/
 .upload-host-test/
+
+.health-qualification-*/

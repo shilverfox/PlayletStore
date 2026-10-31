@@ -58,6 +58,9 @@ JS
 foundation_output_dir="$foundation_repo_dir/artifacts/harmony-production/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 mkdir -p "$foundation_output_dir" harmony/entry/src/production/resources/rawfile/release
 printf 'Production evidence directory: %s\n' "$foundation_output_dir"
+"$foundation_node" tooling/build-production-release-inputs.cjs > "$foundation_output_dir/native-release-inputs.json"
+# Deltas stay in rebuildable staging; only the production base is packaged.
+"$foundation_node" tooling/build-release-modules.cjs > "$foundation_output_dir/release-modules.log" 2>&1 || { cat "$foundation_output_dir/release-modules.log" >&2; exit 1; }
 # Metro uses the caller's Node 24; hvigor uses its own bundled Node/JBR below.
 export PATH="$(dirname "$foundation_node"):$PATH"
 "$foundation_node" node_modules/react-native/cli.js bundle-harmony \
@@ -71,6 +74,7 @@ export PATH="$(dirname "$foundation_node"):$PATH"
   "$foundation_output_dir/production.bundle.map" \
   harmony/entry/src/production/resources/rawfile/release/base.bundle.js \
   > "$foundation_output_dir/js-graph.json"
+"$foundation_node" tooling/verify-production-release-graph.cjs > "$foundation_output_dir/release-graph.json"
 export PATH="$JAVA_HOME/bin:$NODE_HOME/bin:$DEVECO_CONTENTS/tools/ohpm/bin:$PATH"
 export RNOH_C_API_ARCH=1
 cd harmony
@@ -80,6 +84,9 @@ cd harmony
   --mode module -p product=production -p module=entry@production \
   -p buildMode=release assembleHap --no-daemon \
   > "$foundation_output_dir/hvigor.log" 2>&1 || { cat "$foundation_output_dir/hvigor.log" >&2; exit 1; }
+"$foundation_node" "$foundation_app_dir/tooling/verify-health-native-linkage.cjs" \
+  entry/build/production/intermediates/cmake/production/obj/arm64-v8a/libfoundation_release_health.so \
+  > "$foundation_output_dir/native-health-linkage.json"
 cp entry/build/production/outputs/production/entry-production-unsigned.hap "$foundation_output_dir/entry-production-unsigned.hap"
 "$foundation_node" --input-type=module - "$foundation_output_dir" "$foundation_app_dir" <<'JS'
 import fs from 'node:fs';

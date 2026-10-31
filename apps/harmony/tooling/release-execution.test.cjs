@@ -2045,3 +2045,99 @@ test("actual Harmony failed journal settles shared CAS and durable failed event 
     await f.close();
   }
 });
+
+test("trusted execution preparation can resolve/install before claim and policy ingress serializes against launch", async (t) => {
+  const f = await fixture(t),
+    n = nativeDouble(),
+    { createHarmonyReleaseExecution } = await execution();
+  let resolve;
+  n.native.acceptPolicy = async () => {
+    await new Promise((r) => {
+      resolve = r;
+    });
+    return { phase: "valid" };
+  };
+  const service = await createHarmonyReleaseExecution({
+    ...f.options,
+    native: n.native,
+  });
+  const accepting = service.acceptPolicy({ signed: "candidate-port" });
+  await assert.rejects(
+    service.launch(new AbortController().signal),
+    /fresh-realm/,
+  );
+  assert.equal(n.calls.claim, 0);
+  resolve();
+  await accepting;
+  const prepared = await service.synchronize(new AbortController().signal);
+  assert.equal(prepared.status, "prepared");
+  assert.equal(n.calls.claim, 0);
+  const selected = await service.launch(new AbortController().signal);
+  assert(selected);
+  assert.equal(n.calls.claim, 1);
+  await assert.rejects(
+    Promise.resolve().then(() => service.acceptPolicy({ signed: "late" })),
+    /policy-owner/,
+  );
+  await service.dispose();
+});
+
+test("binary upgrade reconciles a native-proven failure under its signed historical host without executing old incompatible artifacts", async (t) => {
+  const f = await fixture(t),
+    prep = await f.create();
+  await prep.synchronize(new AbortController().signal);
+  await prep.dispose();
+  const { createHarmonyReleaseExecution } = await execution(),
+    n = nativeDouble();
+  const old = await createHarmonyReleaseExecution({
+    ...f.options,
+    native: n.native,
+  });
+  const loaded = await old.launch(new AbortController().signal);
+  await old.dispose().catch(() => {});
+  // Preserve a real interrupted shared ticket rather than cancelling it.
+  const p = await f.comboPath(),
+    saved = JSON.parse(await fsp.readFile(p, "utf8"));
+  saved.state.launching = loaded.ticket;
+  saved.state.revision=loaded.ticket.revision;
+  saved.state.candidate = loaded.ticket.releaseId;
+  const domain = await f.security.sha256(
+    f.m.canonicalJson({
+      domain: "harmony-release-combo-v1",
+      scope: f.policy.scope,
+    }),
+  );
+  saved.seal = await f.security.seal(domain, f.m.canonicalJson(saved.state));
+  await fsp.writeFile(p, JSON.stringify(saved));
+  const native = nativeDouble(),
+    proof = {
+      kind: "failed",
+      scopeKey: await f.security.sha256(f.m.canonicalJson(f.policy.scope)),
+      releaseId: loaded.ticket.releaseId,
+      id: loaded.ticket.id,
+      generation: loaded.ticket.generation,
+      bootId: "old-native-boot",
+      status: "pending",
+    };
+  native.native.readFailure = async () => ({ ...proof });
+  native.native.ackFailure = async () => {
+    proof.status = "acknowledged";
+  };
+  const changed = structuredClone(f.policy);
+  changed.host.runtimeId = "harmony:sha256:" + "e".repeat(64);
+  changed.host.basePackageFingerprint = "f".repeat(64);
+  const cold = await createHarmonyReleaseExecution({
+    ...f.options,
+    policy: changed,
+    native: native.native,
+  });
+  await cold.reconcileNativeHealth();
+  const settled = JSON.parse(await fsp.readFile(p, "utf8"));
+  assert.equal(settled.state.launching, null);
+  assert.equal(settled.state.failureCommit, null);
+  assert.equal(settled.state.healthOutbox.events[0].outcome, "failed");
+  assert.equal(proof.status, "acknowledged");
+  assert.equal(await cold.launch(new AbortController().signal), null);
+  assert.equal(native.calls.execute, 0);
+  await cold.dispose();
+});

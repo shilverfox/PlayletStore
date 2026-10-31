@@ -1,4 +1,5 @@
 #include "FoundationReleaseHealth.h"
+#include <glog/logging.h>
 #include "FoundationReleaseRender.h"
 #include <napi/native_api.h>
 #include <folly/json.h>
@@ -15,7 +16,9 @@
 #include <unistd.h>
 namespace foundation::release::health {
 namespace {
-[[noreturn]] void fail(const char *message) { throw std::runtime_error(message); }
+[[noreturn]] void fail(const char *message) {
+  throw std::runtime_error(message);
+}
 struct Plan {
   folly::dynamic identity;
   std::thread::id main;
@@ -158,6 +161,13 @@ bool sample(const std::string &id) {
     return false;
   }
   auto value = p->predicate();
+#if defined(FOUNDATION_NATIVE_HEALTH_QUALIFICATION_DIAGNOSTICS)
+  static unsigned observations = 0;
+  if (observations++ < 80)
+    LOG(INFO) << "Native health sample ready=" << (!value.fingerprint.empty())
+              << " draw=" << value.drawnAt << " now=" << now << " readySince=" << p->readySince
+              << " stableSince=" << p->stableSince;
+#endif
   now = startupMillis();
   if (!p->active || p->owner.expired() || !p->checkpoint() || now >= p->until) {
     p->stableSince = 0;

@@ -500,7 +500,7 @@ namespace foundation::release {
 namespace {
 // These are native build inputs, never a message/TM/remote configuration flag.
 constexpr bool kFormalRenderAuthorityReady =
-    false; // formal Boot/health/device gates remain incomplete
+    true; // qualified implementation; trusted native Host policy still gates every formal attempt
 constexpr bool kNativeObservationFixture =
     false; // only a separately approved owned probe changes this
 constexpr const char *kNativeMessage = "FOUNDATION_RELEASE_RENDER_NATIVE_V1";

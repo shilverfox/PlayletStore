@@ -39,6 +39,7 @@ interface NativeHealthRecord {
   plan: NativeHealthPlan;
   refresh: () => Promise<void>;
   assert: () => void;
+  publicationAssert: () => void;
 }
 interface NativeAckRecord {
   proof: HealthCommit;
@@ -91,12 +92,17 @@ export class HarmonyNativeReleaseHealth implements NativeReleaseHealthAuthority 
     BootCoordinator.configureNativeReleaseHealth(new HarmonyNativeReleaseHealth());
     HarmonyNativeReleaseHealth.configured = true;
   }
-  static register(plan: NativeHealthPlan, refresh: () => Promise<void>, assert: () => void): void {
+  static register(
+    plan: NativeHealthPlan,
+    refresh: () => Promise<void>,
+    assert: () => void,
+    publicationAssert: () => void
+  ): void {
     assert();
     if (HarmonyNativeReleaseHealth.plans.has(plan.planId))
       throw new Error('E_NATIVE_HEALTH_PLAN_REUSE');
     nativeHealth.install(releaseCanonical(plan));
-    const record: NativeHealthRecord = { plan, refresh, assert };
+    const record: NativeHealthRecord = { plan, refresh, assert, publicationAssert };
     HarmonyNativeReleaseHealth.plans.set(plan.planId, record);
   }
   static resource(input: NativeHealthResource): string {
@@ -198,7 +204,7 @@ export class HarmonyNativeReleaseHealth implements NativeReleaseHealthAuthority 
       captured.assert();
       const nonce = nativeHealth.prepare(captured.plan.planId);
       if (nonce) {
-        return new NativeHealthPublication(nonce, (): void => captured.assert());
+        return new NativeHealthPublication(nonce, (): void => captured.publicationAssert());
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 25));
     }

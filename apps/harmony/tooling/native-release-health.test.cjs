@@ -97,6 +97,7 @@ function fixture() {
           assertOwner();
         },
         assertOwner,
+        assertOwner,
       ),
     setTime: (n) => {
       now = n;

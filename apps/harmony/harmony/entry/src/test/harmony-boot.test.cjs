@@ -1,9 +1,16 @@
 // API23 OH util ignoreBOM:true removes the marker; Node uses the opposite option.
 // Actual ArkTS ledger/policy with real host files; HUKS and OHOS flock ports mocked.
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {stripTypeScriptTypes}=require('node:module');const dir=path.resolve(__dirname,'../../../../../../packages/foundation-native-boot/harmony/src/main/ets');
-function load(file,names,ports={}){return new Function(...Object.keys(ports),stripTypeScriptTypes(fs.readFileSync(path.join(dir,file),'utf8').replace(/^import .*;\n/gm,'')).replace(/^export /gm,'')+'\nreturn {'+names+'};')(...Object.values(ports));}
-const policy=load('BootPolicy.ets','validateLedger,rotate,publicState,assertBoot,startRelease,finishRelease,startScopedRelease,cancelRelease,prepareHealth,ackCancellation,ackHealth');
+const {transpileEts}=require('../../../../tooling/ets-test-loader.cjs');
+const dir=path.resolve(__dirname,'../../../../../../packages/foundation-native-boot/harmony/src/main/ets');
+// Explicit test-only native authority port. Product code still rejects a caller
+// without a compiled native producer; the device qualification covers that owner.
+function load(file,names,ports={}){
+ const result=new Function(...Object.keys(ports),transpileEts(fs.readFileSync(path.join(dir,file),'utf8'),{fileName:file})+'\nreturn {'+names+'};')(...Object.values(ports));
+ if(result.BootCoordinator)result.BootCoordinator.configureNativeReleaseHealth({prepare:async()=>({consumeAndCommit:publish=>publish()}),acknowledge:async()=>({consumeAndCommit:publish=>publish()})});
+ return result;
+}
+const policy=load('BootPolicy.ets','validateLedger,rotate,publicState,assertBoot,startRelease,finishRelease,startScopedRelease,cancelRelease,prepareHealth,ackCancellation,ackHealth,ackFailure');
 const util={generateRandomUUID:()=>crypto.randomUUID(),TextEncoder:class{encodeInto(s){return new TextEncoder().encode(s)}},TextDecoder:class{constructor(_,opts){this.d=new TextDecoder('utf-8',{...opts,ignoreBOM:!opts?.ignoreBOM})}decodeWithStream(b){return this.d.decode(b)}decodeToString(b){return this.d.decode(b)}}};
 const keys=new Map();class HuksStateSeal{constructor(app,boot){assert.equal(boot,true);this.app=app}async hasKey(){return keys.has(this.app)}async seal(_,p){if(!keys.has(this.app))keys.set(this.app,crypto.randomBytes(32));return crypto.createHmac('sha256',keys.get(this.app)).update('foundation-native-boot-v1\0'+this.app+'\0'+p).digest('base64')}async verifySeal(_,p,t){return keys.has(this.app)&&await this.seal(_,p)===t}}
 const nativeFs={OpenMode:{CREATE:fs.constants.O_CREAT,READ_WRITE:fs.constants.O_RDWR,READ_ONLY:fs.constants.O_RDONLY,WRITE_ONLY:fs.constants.O_WRONLY,NOFOLLOW:fs.constants.O_NOFOLLOW,DIR:fs.constants.O_DIRECTORY},accessSync:p=>fs.existsSync(p),mkdirSync:fs.mkdirSync,lstatSync:fs.lstatSync,openSync:(p,f)=>({fd:fs.openSync(p,f,0o600),tryLock(){},unlock(){}}),closeSync:f=>fs.closeSync(f.fd),readSync:(fd,b)=>fs.readSync(fd,new Uint8Array(b)),writeSync:(fd,b)=>fs.writeSync(fd,new Uint8Array(b)),fsyncSync:fs.fsyncSync,unlinkSync:fs.unlinkSync,renameSync:fs.renameSync};
@@ -20,7 +27,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'harmony-boot-'));const context=
   first=new N();state=await first.getState();assert.equal(read().releaseFailures[releaseId].count,count);await first.markHostReady(state.bootId);
  }
  assert(state.blockedReleaseIds.includes(releaseId));await assert.rejects(first.beginRelease(state.bootId,releaseId,'blocked',4));
- const other='r-'+'b'.repeat(64);await first.beginRelease(state.bootId,other,'good',1);await first.markRelease(state.bootId,other,'good',1,true);assert.equal(read().releasePending,null);
+ const other='r-'+'b'.repeat(64);await first.beginRelease(state.bootId,other,'good',1);await assert.rejects(first.markRelease(state.bootId,other,'good',1,true),/E_NATIVE_HEALTH_ATTEMPT/);assert.equal(read().releasePending.launchId,'good');await first.markRelease(state.bootId,other,'good',1,false);assert.equal(read().releasePending,null);
  // Actual new native coordinator journal. Only OHOS clock/HUKS/flock ports are mocked.
  const healthy='r-'+'c'.repeat(64),scopeKey='d'.repeat(64);
  const origin=state.bootId;

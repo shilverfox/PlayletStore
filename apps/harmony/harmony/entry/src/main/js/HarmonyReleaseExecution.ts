@@ -11,6 +11,7 @@ import type {
 } from "@foundation/release-runtime";
 export interface ReleaseNative {
   status(): Promise<{ phase: string }>;
+  acceptPolicy?(signedCandidate: unknown): Promise<{ phase: string }>;
   prepareHealth(input: {
     ticket: LaunchTicket;
     scopeKey: string;
@@ -102,6 +103,10 @@ export async function createHarmonyReleaseExecution(
   );
   const native = Object.freeze({
     status: source.status.bind(source),
+    acceptPolicy:
+      typeof source.acceptPolicy === "function"
+        ? source.acceptPolicy.bind(source)
+        : undefined,
     prepareHealth: source.prepareHealth.bind(source),
     readHealth: source.readHealth.bind(source),
     ackHealth: source.ackHealth.bind(source),
@@ -241,6 +246,41 @@ export async function createHarmonyReleaseExecution(
   }
   return Object.freeze({
     snapshot: () => Object.freeze({ phase }),
+    acceptPolicy: (signedCandidate: unknown) => {
+      live();
+      need(
+        !running && !consumed && !ticket && native.acceptPolicy,
+        "release-policy-owner",
+      );
+      running = true;
+      const work = (async () => {
+        try {
+          const snapshot = await native.acceptPolicy!(signedCandidate);
+          live();
+          need(snapshot.phase === "valid", "release-native-admission-blocked");
+        } finally {
+          running = false;
+        }
+      })();
+      flight = work;
+      void work.catch(() => {});
+      return work;
+    },
+    synchronize: (signal: AbortSignal) => {
+      live();
+      need(!running && !consumed && !ticket, "release-busy");
+      running = true;
+      const work = (async () => {
+        try {
+          return await context.synchronize(signal);
+        } finally {
+          running = false;
+        }
+      })();
+      flight = work;
+      void work.catch(() => {});
+      return work;
+    },
     commitNativeHealth: async () => {
       live();
       need(

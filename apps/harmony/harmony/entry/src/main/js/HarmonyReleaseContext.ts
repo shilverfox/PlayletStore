@@ -360,6 +360,33 @@ export async function createHarmonyReleaseContext(
     ...(cancellationAuthority
       ? { policyCancellation: cancellationAuthority(scopeHash) }
       : {}),
+    // Outcome accounting may concern a prior native runtime after a binary
+    // upgrade. Verify its signed host/artifact set without granting installation
+    // or execution under today's host compatibility projection.
+    verifyHistoricalHealth: async (record) => {
+      const historicalHost =
+        record.spec?.variants?.[policy.host.platform]?.host;
+      need(
+        historicalHost &&
+          historicalHost.platform === policy.host.platform &&
+          historicalHost.runtimeId === record.runtimeId,
+        "release-history-host",
+      );
+      const history = createReleaseValidator({
+        scope: policy.scope,
+        host: historicalHost,
+        releaseVerifier: createNativeSignatureVerifier(
+          security,
+          policy.releasePublicKeys,
+        ),
+        artifactVerifier,
+        validateManifest: validate,
+        digest,
+        trustedOrigins: [...policy.trustedArtifactOrigins],
+        allowHttp: testOnlyLoopback,
+      });
+      await history.verifyCached(record);
+    },
     storage: combo as ComboStorage,
     integrity,
     validator,

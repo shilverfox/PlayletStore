@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "scope": {
+    "appId": "com.playlet.foundation.harmony",
+    "environment": "production",
+    "channel": "stable"
+  },
+  "host": {
+    "platform": "harmony",
+    "engineId": "",
+    "bundleFormat": "metro-js",
+    "runtimeId": "",
+    "runtimeScope": "build-inputs",
+    "basePackageFingerprint": "",
+    "sdkVersion": "1.0.0",
+    "sdkCapabilities": [],
+    "osApi": 24
+  },
+  "audienceId": "foundation-harmony-release",
+  "releaseOrigin": "",
+  "trustedArtifactOrigins": [],
+  "releasePublicKeys": {},
+  "artifactPublicKeys": {}
+}

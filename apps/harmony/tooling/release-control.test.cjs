@@ -333,3 +333,14 @@ test('B2c close while native precommit floor-read is physically pending invalida
 test('B2c malformed/unknown Plan fields are denied before reserve, mode alone carries no authority',async()=>{
  for(const mutate of [l=>delete l.planBinding,l=>l.planBinding.unknown=1,l=>l.planBinding.planEpoch=0,l=>l.planBinding.contentDigest='no',l=>l.planBinding.moduleB=l.planBinding.moduleA]){const f=await renderOwner(),l=formalLease();mutate(l);await assert.rejects(f.R.HarmonyReleaseRealm.reserveNativeRender(f.channel.node,async()=>l),/RENDER/);assert.equal(f.channel.state.reserves,0);await f.owner.close();}
 });
+
+test('native policy final checkpoint holds the real policy OS lock through Boot publication and expires its callback',async t=>{
+ const p=platform(t);await p.store.publish(value());let release,enter;const entered=new Promise(r=>enter=r),wait=new Promise(r=>release=r);let finalAssert,writerDone=false;
+ const critical=p.store.withReadCheckpoint(value().revision,value().payloadDigest,async check=>{finalAssert=check;check();enter();await wait;check();return 'published';});await entered;
+ const writer=p.store.publish(value(2)).then(()=>{writerDone=true;});await new Promise(r=>setImmediate(r));assert.equal(writerDone,false);release();assert.equal(await critical,'published');await writer;
+ assert.equal(writerDone,true);assert.throws(()=>finalAssert(),/CHECKPOINT_REVOKED/);
+});
+test('native final policy checkpoint rejects changed authenticated snapshot bytes during the final seal interval',async t=>{
+ const p=platform(t);await p.store.publish(value());const floor=p.records().find(f=>f.endsWith('floor.json'));
+ await assert.rejects(p.store.withReadCheckpoint(value().revision,value().payloadDigest,async check=>{fs.writeFileSync(floor,fs.readFileSync(floor,'utf8')+' ');check();}),/CHECKPOINT_REVOKED/);
+});

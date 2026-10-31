@@ -1,2 +1,7 @@
 rawfile/assets
 rawfile/release/*.bundle.js
+
+# Generated from the checked-in production admission/build inputs.
+rawfile/harmony-release-config.json
+rawfile/harmony-release-control-config.json
+rawfile/harmony-release-layout.json

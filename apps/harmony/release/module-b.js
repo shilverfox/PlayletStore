@@ -1,6 +1,9 @@
 import React from "react";
 import { Text } from "react-native";
-import { registerReleaseModule, LocalModuleResourceSample } from "./base";
+import {
+  registerReleaseModule,
+  LocalModuleResourceSample,
+} from "./ReleaseModuleRegistry";
 import { moduleAIdentity } from "./module-a";
 function ModuleB({ resources }) {
   return (

@@ -84,7 +84,7 @@ function armed(f) {
   f.plan.completeModule("b");
   f.plan.arm();
 }
-test("TU-private actual plan is not exported or registered; both production gates remain false", () => {
+test("TU-private actual plan is not exported or registered; qualified implementation gates are enabled and observation fixture stays disabled", () => {
   const code = fs.readFileSync(
     path.join(native, "FoundationReleaseRuntime.ets"),
     "utf8",
@@ -93,13 +93,13 @@ test("TU-private actual plan is not exported or registered; both production gate
   assert.doesNotMatch(code, /export class NativeExecutionPlan/);
   assert.match(
     fs.readFileSync(path.join(native, "HarmonyReleasePlan.ets"), "utf8"),
-    /HARMONY_RELEASE_EXECUTION_READY: boolean = false/,
+    /HARMONY_RELEASE_EXECUTION_READY: boolean = true/,
   );
   const cpp = fs.readFileSync(
     path.join(native, "../../cpp/FoundationReleaseRender.cpp"),
     "utf8",
   );
-  assert.match(cpp, /kFormalRenderAuthorityReady\s*=\s*false/);
+  assert.match(cpp, /kFormalRenderAuthorityReady\s*=\s*true/);
   assert.match(cpp, /kNativeObservationFixture\s*=\s*false/);
 });
 test("actual plan exact A+B order arms only after physical completion, never grants health", () => {

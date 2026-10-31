@@ -81,7 +81,10 @@ test("public Session dist cannot hide a second private Session or Storage implem
 test("public Boot and contract output cannot hide private copies on any platform", () => {
   const harmony = [
     "apps/harmony/index.production.js",
-    "apps/harmony/harmony/entry/src/main/js/HarmonyReleasePreparation.ts",
+    "apps/harmony/harmony/entry/src/main/js/HarmonyReleaseExecution.ts",
+    "apps/harmony/harmony/entry/src/main/js/HarmonyReleaseContext.ts",
+    "apps/harmony/release/ReleaseModuleRegistry.js",
+    "apps/harmony/release/ReleaseModuleSlots.js",
     ...paths.slice(-3),
   ];
   for (const platform of ["android", "ios", "harmony"]) {
