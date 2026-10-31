@@ -13,7 +13,7 @@
     "protocolVersion": 1,
     "platform": "ios-simulator",
     "appId": "com.playlet.foundation.debugqualification.r1",
-    "appIdentifierPrefix": "LOCALTEST.",
+    "appIdentifierPrefix": "LOCALTEST",
     "accessGroup": "LOCALTEST.com.playlet.foundation.debugqualification.r1",
     "teamIdentifier": null
   }
