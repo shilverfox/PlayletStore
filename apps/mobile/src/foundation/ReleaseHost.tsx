@@ -6,7 +6,7 @@ import type { CancellationProbeMode } from './release-cancellation-probe';
 import type { HealthProbeMode } from './release-health-probe';
 
 import { useMemo } from 'react';
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import {
   acceptanceReleaseConfiguration,
   assertCompiledHostAcceptance,
@@ -86,9 +86,16 @@ export default function ReleaseHost({
               });
             }
           },
-          observers({ internalHost, platform, signal, files, boot, scopeKey }) {
-            const write = (path: string, text: string) =>
-              files.writeTextAtomic(path, text);
+          observers({ internalHost, platform, signal, boot, scopeKey }) {
+            // Fixed internal reports live outside signed release storage.
+            // The release portal continues to reject these unrelated paths.
+            const write = (path: string, text: string) => {
+              if (signal.aborted)
+                return Promise.reject(new Error('release-probe-cancelled'));
+              return (NativeModules.FoundationFiles as {
+                writeTextAtomic(path: string, text: string): Promise<void>;
+              }).writeTextAtomic(path, text);
+            };
             const cancellation = cancellationProbe
               ? createReleaseCancellationProbe({
                   authority: boot.policyAuthority(scopeKey),
