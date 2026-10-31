@@ -866,9 +866,26 @@ public:
 
   NSDictionary *commitNegative(NSDictionary *request) {
     FSAV3Require([@[ @"begin", @"fail" ] containsObject:request[@"kind"]]);
-    return commitBusiness(^NSDictionary *(NSDictionary *) {
+    recover();
+    NSDictionary *cached = retainedReply(request, NO);
+    if (cached)
+      return cached;
+    __block NSDictionary *restoreCandidate = nil;
+    NSDictionary *reply = commitBusiness(^NSDictionary *(NSDictionary *source) {
+      // Only the original successful begin reply may contain this old V2
+      // candidate. It is excluded from the typed plan, receipt and recovery.
+      if ([request[@"kind"] isEqual:@"begin"] && [request[@"intent"] isEqual:@"restore"] &&
+          [source[@"phase"] isEqual:@"authenticated"] && source[@"credentials"] != NSNull.null)
+        restoreCandidate = @{
+          @"accountId" : source[@"accountId"],
+          @"credentials" : FSLV3Copy(source[@"credentials"])
+        };
       return request;
     });
+    NSMutableDictionary *result = FSLV3Copy(reply);
+    if (restoreCandidate)
+      result[@"restoreCandidate"] = restoreCandidate;
+    return result;
   }
   NSDictionary *commitLifecycle(NSString *kind, NSDictionary *request) {
     FSAV3Require(

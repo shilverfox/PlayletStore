@@ -858,7 +858,28 @@ private constructor(
    */
   fun commitNegative(request: JSONObject): JSONObject {
     check(request.optString("kind") in setOf("begin", "fail"))
-    return commitBusiness { clone(request) }
+    recoverPendingExact()
+    retainedReply(request, false)?.let {
+      return it
+    }
+    var restoreCandidate: JSONObject? = null
+    val reply = commitBusiness { source ->
+      // Preserve the existing first-response V2 contract only. This value is
+      // never part of a reducer result, prepared witness or durable receipt.
+      val state = source.getJSONObject("state")
+      if (request.optString("kind") == "begin" &&
+          request.optString("intent") == "restore" &&
+          state.getString("phase") == "authenticated" &&
+          !source.isNull("credentials")) {
+        restoreCandidate =
+            JSONObject()
+                .put("accountId", state.getString("accountId"))
+                .put("credentials", clone(source.getJSONObject("credentials")))
+      }
+      clone(request)
+    }
+    restoreCandidate?.let { reply.put("restoreCandidate", it) }
+    return reply
   }
 
   fun commitEmbeddedDomain(
