@@ -15,6 +15,11 @@
       "types": "./dist/fenced.d.ts",
       "import": "./dist/fenced.js",
       "default": "./dist/fenced.js"
+    },
+    "./v3": {
+      "types": "./dist/v3.d.ts",
+      "import": "./dist/v3.js",
+      "default": "./dist/v3.js"
     }
   },
   "files": [
@@ -29,7 +34,10 @@
     "dist/fenced.js",
     "dist/fenced.d.ts",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "dist/v3.js",
+    "dist/v3.d.ts",
+    "V3.md"
   ],
   "engines": {
     "node": ">=24"

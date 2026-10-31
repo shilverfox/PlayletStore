@@ -37,3 +37,5 @@ Internal HTTP options do not relax a production native host's HTTPS policy.
 Observer timeout/abort does not reverse durable retirement or prove that the
 physical network task drained. Native provider locking, TLS, runtime registration
 and device lifecycle require platform acceptance beyond JS contract tests.
+
+Session V3 宿主请使用公开 [`./v3` 接入指南](./V3.md)，包含实际 NetworkClient、受控下载、系统文件选择与上传；旧 fenced 入口保留给 V2。
