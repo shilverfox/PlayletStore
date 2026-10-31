@@ -38,6 +38,7 @@
     "packages/foundation-native-network/upload.test.ts",
     "apps/mobile/scripts/host-session-network.test.ts",
     "apps/mobile/scripts/control-runtime-identity.test.ts",
+    "apps/mobile/scripts/bootstrap-diagnostics.test.ts",
     "apps/mobile/scripts/host-session.test.ts",
     "apps/mobile/scripts/host-session-debug.test.ts",
     "packages/foundation-environment/environment.test.ts",

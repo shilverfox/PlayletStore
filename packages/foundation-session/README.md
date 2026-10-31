@@ -19,7 +19,7 @@ npm install --save-exact @foundation/session@0.1.0-next.2
 | `@foundation/session/fenced-v2`       | 完整 `FencedSessionCoordinator`、`NativeSessionV2`、状态／围栏／收据、`SessionV2Error`、验证器和原有 resume-only 存储清理适配器 |
 | `@foundation/session/storage-cleanup` | 固定原始身份、事务 ID 与 epoch 的持久化 ScopedStorage 清理适配器                                                                |
 | `@foundation/session/image-cleanup`   | 固定原始身份和受信 appId 的原生图片清理适配器                                                                                   |
-| `@foundation/session/host-v3`         | 持有真实 Query／Network／Storage 实例的共享宿主内核；必须配合完整原生 V3 四域接线                                                 |
+| `@foundation/session/host-v3`         | 持有真实 Query／Network／Storage 实例的共享宿主内核；必须配合完整原生 V3 四域接线                                               |
 
 所有入口引用同一公开 Core 和包内实现，不复制错误类。`SessionRestoreError`、`SessionV2Error` 保留原有代码；不要分别打包源码与已安装 dist 导致错误类或 WeakMap 所有权分叉。
 

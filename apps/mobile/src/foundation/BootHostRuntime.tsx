@@ -43,6 +43,10 @@ import { HostContext, type HostServices } from './HostContext';
 import HostQueryProvider from './HostQueryProvider';
 import { useHostSite } from './HostSiteContext';
 import { initializationLifetime } from './initialization-lifetime';
+import {
+  bootstrapFailureDiagnostic,
+  type BootstrapFailureDiagnostic,
+} from './bootstrap-diagnostics';
 
 const BASE_CAPABILITIES = Object.freeze([
   'files.v1',
@@ -77,6 +81,7 @@ export default function BootHost({
   runtimeCapabilities = BASE_CAPABILITIES,
   createControls = createHostControlRuntime,
   bootstrapSession = bootstrapHostSession,
+  onBootstrapFailure,
 }: {
   readonly acceptance?: CompiledHostAcceptance;
   readonly children: ReactNode;
@@ -86,6 +91,9 @@ export default function BootHost({
   readonly runtimeCapabilities?: readonly string[];
   readonly createControls?: typeof createHostControlRuntime;
   readonly bootstrapSession?: typeof bootstrapHostSession;
+  readonly onBootstrapFailure?: (
+    diagnostic: BootstrapFailureDiagnostic,
+  ) => void;
 }) {
   const siteContext = useHostSite();
   const profile = selectedProfile ?? siteContext.profile,
@@ -468,6 +476,11 @@ export default function BootHost({
         scope,
       );
       if (result.status === 'blocked') {
+        try {
+          onBootstrapFailure?.(bootstrapFailureDiagnostic(result));
+        } catch {
+          // Observation cannot change the required initialization outcome.
+        }
         const failure =
           (acceptance ? result.tasks['application-info'].error : undefined) ??
           result.tasks['host-session'].error;
@@ -515,6 +528,7 @@ export default function BootHost({
     profile,
     site,
     runtimeId,
+    onBootstrapFailure,
     runtimeCapabilities,
     createControls,
     bootstrapSession,
