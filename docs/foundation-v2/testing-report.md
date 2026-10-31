@@ -1,10 +1,14 @@
 # 当前候选测试报告
 
-更新：2026-10-25。实现交付后的测试已恢复。本报告只描述本次实际执行结果；多次执行、端口测试、编译和系统运行分别记账，不累计成平台覆盖率。
+更新：2026-11-01。用户已清理旧 artifacts；下方 RC3 和维护回归属于历史范围，原日志链接可能不可用，不能算作当前候选复验。
 
-后续：2026-10-26 已补齐移动双端 authenticated 跨进程冷启动与原生凭据匹配，见[发布前续验](release-acceptance-20261026.md)。本页保留上一批匿名态冷启的原始范围，不将新结果追写成旧版本已执行。
+## 当前新批次验证
 
-## 当前源码候选与冻结测试归档
+[本地候选 SDK](../../releases/foundation-sdk-20261101-candidate-r1/release.json) 对应源码 `67f0df1`：42 包交付门禁、28 包严格编译、79 项交付回归通过；885 个发布成员逐字节匹配源码。两个仓库外消费者各通过 271 项行为、严格类型及完整性／唯一依赖身份检查。真实 RC3→新 42 包升级通过，业务源码不变；npm 11 的两次增量 `install` peer 冲突记录保留，标准 `npm update` 成功。归档内保留安装／升级的实际验证副本；原生桥与文件系统测试端口不冒充设备运行。
+
+新批次 Android 同安装保留数据冷恢复为 160.480 秒、Host ready 为 160.524 秒，程序取消／排空通过，性能仍未达标。鸿蒙最新正式 Production 双 ABI 无签名 HAP 构建及生产依赖／health ELF 检查通过；未操作设备。完整扫码下载、多 bundle 执行、健康／回退、iOS Source3 组合、真实认证迁入及原生保留数据升级仍待验。范围和证据见[当前状态](remediation-status.md)。
+
+## RC3 历史源码与冻结测试归档
 
 2026-10-27：当前源码登记的生成器为 `@foundation/native-consumer@0.1.0-next.10`，仅修订验证文档路径，模板及运行行为不变。下方 RC3 归档与原生验收仍对应 `.9`，未重新打包或追写历史结论。
 
@@ -18,21 +22,21 @@ CLI `.9` 修复 Android 系统实际发现的目录别名误拒，并通过 14 �
 
 ## 已执行结果
 
-| 范围 | 结果 | 证据与实际边界 |
-| --- | --- | --- |
-| 统一本地／CI 回归 | 1209 项通过，0 失败，0 跳过 | [JUnit](../../artifacts/foundation-v2/testing-20261025-root/central-native-final-r3.junit.xml)；140 个测试文件，启用 AppStore、Session、Boot、fresh-policy 和 ModuleStorage 原生端口，提供真实 HTTP HAR。测试包含编译端口和模型，不等于全部系统调用均在设备运行。 |
-| Android／iOS 原生故障回归 | 38 个文件、579 项通过，0 失败、0 跳过 | [报告](../../artifacts/foundation-v2/testing-20261025-mobile/native-ports-verification-final-r1.json)；真实 Kotlin／Objective-C++ 算法及文件、锁、WAL、旧记录、恢复行为。RN、KeyStore／Keychain 等系统依赖使用明确测试端口。 |
-| Session／Boot 原生专项 | 33 项通过，0 失败、0 跳过 | 同一原生报告；包含实际完整 Android owner、桥、Store、Boot、HTTP 和清理组合。与上组及统一回归有重叠，不能相加。 |
-| Harmony 故障与能力回归 | 去重后 38 个文件、520 项通过，0 失败、0 跳过；独立 inventory 守卫 15 项通过 | [报告](../../artifacts/foundation-v2/testing-20261025-harmony/node-verification-r4.json)；排除 14 个薄 wrapper 的重复执行，Node 文件／加密和 HUKS／Boot／RN 端口。此前带 wrapper 的 781 次执行不作为独立用例数。 |
-| 最终 RC3 仓库外 SDK | 191 项 Node 行为、22 项 UI，通过且无跳过；68 项严格声明、25 个运行时入口通过 | [完整报告](../../artifacts/foundation-v2/testing-20261025-consumers/installed-final-r3/verification.json)；普通 npm 安装 41 个物理归档、无源码链接、同锁 `npm ci`、安装后的 CLI `.9` 双身份生成。UI 的 RN 控件为测试端口。 |
-| 最终 RC3 基础消费者 | 两个独立身份通过 | [报告](../../artifacts/foundation-v2/testing-20261025-root/installed-sdk-consumers-rc3-r1.json)；严格类型、Boot／Session 协调、唯一依赖身份、版本升级／降级检查。版本升级例为 Network 独立消费者，不推断任意混合版本兼容。 |
-| Image／升级 UI | Image 12 项、升级引导 4 项，通过且无跳过 | [Image](../../artifacts/foundation-v2/testing-20261025-root/image-consumer-rc2-r1.json)、[升级引导](../../artifacts/foundation-v2/testing-20261025-root/upgrade-guide-rc2-r1.json)；这些 SDK 在 RC2／RC3 归档字节相同，保留 RC2 实际执行。物理 npm 包、真实 React renderer、严格声明；RN 控件和原生桥为测试端口。 |
-| 发布白名单与公开契约 | 41 包通过，644 成员无漂移 | [成员核验](../../artifacts/foundation-v2/testing-20261025-root/rc3-archive-source-postcheck-r1.json)；生成的 `harmony/BuildProfile.ets` 不发布，守卫拒绝显式错误登记。 |
-| iOS 主工程 Production | arm64 Simulator 实际编译通过 | [构建日志](../../artifacts/foundation-v2/testing-20261025-root/ios-production-final-r1.log)；正常 Pod 安装匹配 NativeSession `.1`，未做正式设备签名。 |
-| Android 独立薄壳 | CLI `.9` 正常安装／实际生成、APK 构建、首次完整运行／冷启动通过 | [CLI 升级构建](../../artifacts/foundation-v2/testing-20261025-mobile/cli9-installed-r1/verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-mobile/android-runtime-r10/runtime-report.json)；API34 专用模拟器、真实 RN／Hermes／AndroidKeyStore。保留生成器 canonical Gradle 接线，测试宿主另加 Image provider、受限 Debug 桥和 JS 探针；未复制 Session 实现。 |
-| iOS 独立薄壳 | 原生 Release 构建、首次完整运行／冷启动通过 | [原生构建](../../artifacts/foundation-v2/testing-20261025-mobile/ios-installed-r1/verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-mobile/ios-runtime-r1/runtime-report.json)；iOS 26.5 专用模拟器、真实 RN／Hermes／Keychain。测试宿主增加 Image／Debug 接线和探针，使用本地测试签名；运行包只更新 JS，原生 `__text`、Info 和 Keychain 组保持。 |
-| Harmony 独立薄壳 | CLI `.8` 原样生成 HAP 编译通过；专用探针首次／冷启动通过 | [原样生成准备](../../artifacts/foundation-v2/testing-20261025-harmony/external-cli8-r2/prepare-verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-harmony/runtime-r2/verification.json)；API23 模拟器、真实 RN 调用及 HUKS。OS 探针另增加 Image／Debug 原生注册、测试 host 组合和认证 fixture，不代表原样生成器包含这些额外接线。原样 HAP 单独留编译证据。 |
-| Harmony 主工程 | default／Production HAP 实际编译通过 | [报告](../../artifacts/foundation-v2/testing-20261025-harmony/main-build-r1/verification.json)；single／base／a／b／release3 已重建，正式 JS 图解析公开 Session，内部宿主开关始终为 false。属于主工程构建，不混作独立 npm 薄壳运行证据。 |
+| 范围                      | 结果                                                                         | 证据与实际边界                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 统一本地／CI 回归         | 1209 项通过，0 失败，0 跳过                                                  | [JUnit](../../artifacts/foundation-v2/testing-20261025-root/central-native-final-r3.junit.xml)；140 个测试文件，启用 AppStore、Session、Boot、fresh-policy 和 ModuleStorage 原生端口，提供真实 HTTP HAR。测试包含编译端口和模型，不等于全部系统调用均在设备运行。                                                                                                                       |
+| Android／iOS 原生故障回归 | 38 个文件、579 项通过，0 失败、0 跳过                                        | [报告](../../artifacts/foundation-v2/testing-20261025-mobile/native-ports-verification-final-r1.json)；真实 Kotlin／Objective-C++ 算法及文件、锁、WAL、旧记录、恢复行为。RN、KeyStore／Keychain 等系统依赖使用明确测试端口。                                                                                                                                                            |
+| Session／Boot 原生专项    | 33 项通过，0 失败、0 跳过                                                    | 同一原生报告；包含实际完整 Android owner、桥、Store、Boot、HTTP 和清理组合。与上组及统一回归有重叠，不能相加。                                                                                                                                                                                                                                                                          |
+| Harmony 故障与能力回归    | 去重后 38 个文件、520 项通过，0 失败、0 跳过；独立 inventory 守卫 15 项通过  | [报告](../../artifacts/foundation-v2/testing-20261025-harmony/node-verification-r4.json)；排除 14 个薄 wrapper 的重复执行，Node 文件／加密和 HUKS／Boot／RN 端口。此前带 wrapper 的 781 次执行不作为独立用例数。                                                                                                                                                                        |
+| 最终 RC3 仓库外 SDK       | 191 项 Node 行为、22 项 UI，通过且无跳过；68 项严格声明、25 个运行时入口通过 | [完整报告](../../artifacts/foundation-v2/testing-20261025-consumers/installed-final-r3/verification.json)；普通 npm 安装 41 个物理归档、无源码链接、同锁 `npm ci`、安装后的 CLI `.9` 双身份生成。UI 的 RN 控件为测试端口。                                                                                                                                                              |
+| 最终 RC3 基础消费者       | 两个独立身份通过                                                             | [报告](../../artifacts/foundation-v2/testing-20261025-root/installed-sdk-consumers-rc3-r1.json)；严格类型、Boot／Session 协调、唯一依赖身份、版本升级／降级检查。版本升级例为 Network 独立消费者，不推断任意混合版本兼容。                                                                                                                                                              |
+| Image／升级 UI            | Image 12 项、升级引导 4 项，通过且无跳过                                     | [Image](../../artifacts/foundation-v2/testing-20261025-root/image-consumer-rc2-r1.json)、[升级引导](../../artifacts/foundation-v2/testing-20261025-root/upgrade-guide-rc2-r1.json)；这些 SDK 在 RC2／RC3 归档字节相同，保留 RC2 实际执行。物理 npm 包、真实 React renderer、严格声明；RN 控件和原生桥为测试端口。                                                                       |
+| 发布白名单与公开契约      | 41 包通过，644 成员无漂移                                                    | [成员核验](../../artifacts/foundation-v2/testing-20261025-root/rc3-archive-source-postcheck-r1.json)；生成的 `harmony/BuildProfile.ets` 不发布，守卫拒绝显式错误登记。                                                                                                                                                                                                                  |
+| iOS 主工程 Production     | arm64 Simulator 实际编译通过                                                 | [构建日志](../../artifacts/foundation-v2/testing-20261025-root/ios-production-final-r1.log)；正常 Pod 安装匹配 NativeSession `.1`，未做正式设备签名。                                                                                                                                                                                                                                   |
+| Android 独立薄壳          | CLI `.9` 正常安装／实际生成、APK 构建、首次完整运行／冷启动通过              | [CLI 升级构建](../../artifacts/foundation-v2/testing-20261025-mobile/cli9-installed-r1/verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-mobile/android-runtime-r10/runtime-report.json)；API34 专用模拟器、真实 RN／Hermes／AndroidKeyStore。保留生成器 canonical Gradle 接线，测试宿主另加 Image provider、受限 Debug 桥和 JS 探针；未复制 Session 实现。 |
+| iOS 独立薄壳              | 原生 Release 构建、首次完整运行／冷启动通过                                  | [原生构建](../../artifacts/foundation-v2/testing-20261025-mobile/ios-installed-r1/verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-mobile/ios-runtime-r1/runtime-report.json)；iOS 26.5 专用模拟器、真实 RN／Hermes／Keychain。测试宿主增加 Image／Debug 接线和探针，使用本地测试签名；运行包只更新 JS，原生 `__text`、Info 和 Keychain 组保持。           |
+| Harmony 独立薄壳          | CLI `.8` 原样生成 HAP 编译通过；专用探针首次／冷启动通过                     | [原样生成准备](../../artifacts/foundation-v2/testing-20261025-harmony/external-cli8-r2/prepare-verification.json)、[系统运行](../../artifacts/foundation-v2/testing-20261025-harmony/runtime-r2/verification.json)；API23 模拟器、真实 RN 调用及 HUKS。OS 探针另增加 Image／Debug 原生注册、测试 host 组合和认证 fixture，不代表原样生成器包含这些额外接线。原样 HAP 单独留编译证据。   |
+| Harmony 主工程            | default／Production HAP 实际编译通过                                         | [报告](../../artifacts/foundation-v2/testing-20261025-harmony/main-build-r1/verification.json)；single／base／a／b／release3 已重建，正式 JS 图解析公开 Session，内部宿主开关始终为 false。属于主工程构建，不混作独立 npm 薄壳运行证据。                                                                                                                                                |
 
 Harmony 系统运行覆盖 Session 四个桥方法、持久回执重放、冷启凭据恢复、错误围栏和 JS Authorization 拒绝、network／query／images／debug／storage 五域清理、Debug 身份接口及 Production 调试入口拒绝。同一个 HAP、同一 installation，进程从 3000 变为 3263，bootId／realmId 轮换。A／B 测试 App 数据保留，模拟器正常关闭。认证凭据是测试 fixture；未将该结果扩展为生产认证、外部网络传输或私有图片解码验收。
 
@@ -70,11 +74,11 @@ tools/with-node24.sh npm run -s delivery:native -- --platform android --report a
 
 第二批默认清单：**Node 2083项，包含83项原生/依赖opt-in；Python 3文件、13项用例**。连续三轮 Node 均为 **2000 pass / 83 skipped / 0 fail**，Python 均为 **13 pass / 0 skipped / 0 fail**；三个fixture修复文件54项全部通过。以下1226项记录仅为首批维护基线，不代表第二批结果。
 
-| 第二批直接命令轮次 | Node tests/pass/skipped/fail | Python tests/pass/skipped/fail | 总时长 |
-| --- | --- | --- | ---: |
-| 1 | 2083 / 2000 / 83 / 0 | 13 / 13 / 0 / 0 | 81.380s |
-| 2 | 2083 / 2000 / 83 / 0 | 13 / 13 / 0 / 0 | 64.087s |
-| 3 | 2083 / 2000 / 83 / 0 | 13 / 13 / 0 / 0 | 64.295s |
+| 第二批直接命令轮次 | Node tests/pass/skipped/fail | Python tests/pass/skipped/fail |  总时长 |
+| ------------------ | ---------------------------- | ------------------------------ | ------: |
+| 1                  | 2083 / 2000 / 83 / 0         | 13 / 13 / 0 / 0                | 81.380s |
+| 2                  | 2083 / 2000 / 83 / 0         | 13 / 13 / 0 / 0                | 64.087s |
+| 3                  | 2083 / 2000 / 83 / 0         | 13 / 13 / 0 / 0                | 64.295s |
 
 结果见 [汇总](../../artifacts/codex-batch2/final-default-summary.json)；Node增加857项＝57文件796项＋修复54项＋runner单测7项。新增文件自带37项条件跳过，故83＝46＋37。原15–70秒为增量估算，本批成功全程64.087–81.380秒；没有同条件改动前成功计时，不把绝对时长当增量或声称精确性能改善。
 
@@ -84,11 +88,10 @@ Python默认使用 `python3`，可通过 `FOUNDATION_TEST_PYTHON` 指定解释�
 
 以下区分维护基线的执行环境，不能将原生 opt-in 记录写成默认命令结果：
 
-| 执行环境                                                             | tests | pass | skipped | fail | 来源与限制                                                                                                                                    |
-| -------------------------------------------------------------------- | ----: | ---: | ------: | ---: | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 默认命令，允许本机回环网络，原生开关关闭                             |  1226 | 1180 |      46 |    0 | 2026-10-26 正常环境复核结果；46 项为 AppStore、Session、Boot、fresh-policy、ModuleStorage、HTTP HAR 等原生 opt-in。                      |
-| 原生开关开启，JDK17／Kotlin、Android SDK、Xcode 与真实 HTTP HAR 齐备 |  1226 | 1226 |       0 |    0 | 2026-10-26 维护记录；与默认命令结果分开记录。                                                                           |
-
+| 执行环境                                                             | tests | pass | skipped | fail | 来源与限制                                                                                                          |
+| -------------------------------------------------------------------- | ----: | ---: | ------: | ---: | ------------------------------------------------------------------------------------------------------------------- |
+| 默认命令，允许本机回环网络，原生开关关闭                             |  1226 | 1180 |      46 |    0 | 2026-10-26 正常环境复核结果；46 项为 AppStore、Session、Boot、fresh-policy、ModuleStorage、HTTP HAR 等原生 opt-in。 |
+| 原生开关开启，JDK17／Kotlin、Android SDK、Xcode 与真实 HTTP HAR 齐备 |  1226 | 1226 |       0 |    0 | 2026-10-26 维护记录；与默认命令结果分开记录。                                                                       |
 
 默认命令：`tools/with-node24.sh npm run -s delivery:test`。
 

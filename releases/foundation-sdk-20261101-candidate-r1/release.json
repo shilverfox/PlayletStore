@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "status": "verified-local-development-candidate",
+  "sourceCommit": "67f0df1e8454bc45a61bf848c4834f12d3947f67",
+  "archive": "foundation-sdk-20261101-candidate-r1.tgz",
+  "sha256": "923e61a6a27f6a8c2f1f5d0d00a73d636459e7e8d16d9517ed8ce3b62e3eacdd",
+  "bytes": 9936383,
+  "packageCount": 42,
+  "reusedRC3Archives": 10,
+  "node": "24.19.0",
+  "npm": "11.12.1",
+  "remotePublished": false,
+  "scope": "42-package publication gate; 79 delivery regressions; two external consumers each271 behavior cases and strict types; actual same-consumer RC3 dependency upgrade. Not full native runtime/data migration/OTA/production qualification.",
+  "verificationFileInArchive": "20261101-candidate-r1/verification.json"
+}
