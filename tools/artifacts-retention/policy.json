@@ -23,7 +23,8 @@
     "harmony-native-health-20261031/",
     "harmony-health-qualification-20261031/",
     "storage-v3-20261031-ios-r1/",
-    "storage-v3-20261031-ios-legacy-r1/"
+    "storage-v3-20261031-ios-legacy-r1/",
+    "revalidation-20261031T2345/"
   ],
   "maxAllocatedArchiveBytes": 10737418240,
   "maxReplaceableDuplicateBytes": 16777216,
