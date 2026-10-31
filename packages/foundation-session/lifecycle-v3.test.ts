@@ -6,6 +6,83 @@ import {
 } from "./src/fenced-v2.ts";
 import { fixture } from "./tests/native-v3-fixture.ts";
 
+test("V3 startup has a separate bounded budget for native recovery and enrollment", async (t) => {
+  const f = fixture();
+  f.options.timeoutMs = 10;
+  f.options.bootstrapTimeoutMs = 200;
+  const delayed =
+    <T>(work: () => Promise<T>) =>
+    async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      return work();
+    };
+  f.native.getCapabilities = delayed(f.native.getCapabilities);
+  f.native.getLifecycleCapabilitiesV3 = delayed(
+    f.native.getLifecycleCapabilitiesV3,
+  );
+  f.native.attach = delayed(f.native.attach);
+  const ensure = f.native.ensureLifecycleV3;
+  f.native.ensureLifecycleV3 = async (request) => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    return ensure(request);
+  };
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  assert.equal(f.attaches(), 1);
+  assert.deepEqual(f.trace, ["attach", "ensure"]);
+  // A daily operation still times out under timeoutMs; startup did not enlarge it.
+  f.native.execute = async () => new Promise(() => {});
+  await assert.rejects(manager.restore(), /outcome-unknown|timeout/);
+  assert.equal(f.trace.includes("commit"), false);
+});
+
+test("V3 timed-out enrollment inspects only the original operation with its startup budget", async () => {
+  const f = fixture();
+  f.options.timeoutMs = 5;
+  f.options.bootstrapTimeoutMs = 35;
+  let operationId: string | undefined;
+  let calls = 0;
+  f.native.ensureLifecycleV3 = async (request) => {
+    calls++;
+    operationId = request.operationId;
+    return new Promise(() => {});
+  };
+  f.native.inspectLifecycleOperationV3 = async (request) => {
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.equal(request.operationId, operationId);
+    return { ...request, status: "missing", result: null };
+  };
+  await assert.rejects(
+    FencedSessionCoordinator.createV3(f.options),
+    /outcome-unknown/,
+  );
+  assert.equal(calls, 1);
+  assert.equal(f.attaches(), 1);
+  await assert.rejects(
+    FencedSessionCoordinator.createV3(f.options),
+    /restore-required/,
+  );
+  assert.equal(f.attaches(), 1);
+});
+
+test("V3 rejects invalid startup budgets before native initialization", async () => {
+  for (const bootstrapTimeoutMs of [0, -1, 180001, Infinity, NaN, 1.5]) {
+    const f = fixture();
+    f.options.bootstrapTimeoutMs = bootstrapTimeoutMs;
+    let calls = 0;
+    f.native.getCapabilities = async () => {
+      calls++;
+      throw Error("must not initialize");
+    };
+    await assert.rejects(
+      FencedSessionCoordinator.createV3(f.options),
+      /invalid-protocol/,
+    );
+    assert.equal(calls, 0);
+    assert.equal(f.attaches(), 0);
+  }
+});
+
 test("V3 single attach ensures before begin, waits real domain phases and native ACK then admits without producers", async (t) => {
   const f = fixture();
   f.modes.delayedImage = true;

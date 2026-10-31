@@ -107,6 +107,7 @@ export class SessionLifecycleDriverV3 {
   private readonly options: LifecycleV3Options;
   private readonly native: NativeSessionLifecycleV3;
   private readonly timeout: number;
+  private readonly bootstrapTimeout: number;
   private readonly nextId: () => string;
   private readonly fail: Fail;
   private readonly publicState: (raw: unknown) => PublicSessionV2;
@@ -117,9 +118,11 @@ export class SessionLifecycleDriverV3 {
     nextId: () => string,
     fail: Fail,
     publicState: (raw: unknown) => PublicSessionV2,
+    bootstrapTimeout = 60000,
   ) {
     this.native = native;
     this.timeout = timeout;
+    this.bootstrapTimeout = bootstrapTimeout;
     this.nextId = nextId;
     this.fail = fail;
     this.publicState = publicState;
@@ -131,8 +134,8 @@ export class SessionLifecycleDriverV3 {
       domains: Object.freeze({ ...options.domains }),
     });
   }
-  private async call<T>(work: Promise<T>): Promise<T> {
-    return bounded(work, this.timeout, this.fail);
+  private async call<T>(work: Promise<T>, timeout = this.timeout): Promise<T> {
+    return bounded(work, timeout, this.fail);
   }
   private guard(signal?: AbortSignal) {
     if (signal?.aborted) this.fail("cancelled");
@@ -160,6 +163,7 @@ export class SessionLifecycleDriverV3 {
     const session = object(
       await this.call(
         this.native.getLifecycleCapabilitiesV3({ protocolVersion: 3 }),
+        this.bootstrapTimeout,
       ),
       [
         "protocolVersion",
@@ -191,6 +195,7 @@ export class SessionLifecycleDriverV3 {
             this.options.domains[domain].getLifecycleCapabilitiesV3({
               protocolVersion: 3,
             }),
+            this.bootstrapTimeout,
           ),
           [
             "protocolVersion",
@@ -244,9 +249,10 @@ export class SessionLifecycleDriverV3 {
   private async mutation(
     request: RecordValue & { operationId: string },
     invoke: () => Promise<unknown>,
+    timeout = this.timeout,
   ): Promise<RecordValue> {
     try {
-      const raw = await this.call(invoke());
+      const raw = await this.call(invoke(), timeout);
       if (!raw || typeof raw !== "object" || Array.isArray(raw))
         this.fail("invalid-protocol");
       return raw as RecordValue;
@@ -273,6 +279,7 @@ export class SessionLifecycleDriverV3 {
             environment: fence.environment,
             operationId: request.operationId,
           }),
+          timeout,
         );
       } catch {
         return this.fail("outcome-unknown");
@@ -316,8 +323,10 @@ export class SessionLifecycleDriverV3 {
       operationId: this.nextId(),
       fence: state.fence,
     };
-    const raw = await this.mutation(request, () =>
-      this.native.ensureLifecycleV3(request),
+    const raw = await this.mutation(
+      request,
+      () => this.native.ensureLifecycleV3(request),
+      this.bootstrapTimeout,
     );
     if (raw.status === "blocked") {
       object(

@@ -438,10 +438,15 @@ export type FencedSessionV3Options = Omit<
 > & {
   native: NativeSessionV2 & NativeSessionLifecycleV3;
   lifecycleV3: LifecycleV3Options;
+  /** Bounded per-call budget for capability negotiation, initial attach and
+   * lifecycle enrollment. Native key recovery can exceed ordinary RPC latency.
+   * Defaults to 60000 ms; ordinary mutations retain timeoutMs. */
+  bootstrapTimeoutMs?: number;
 };
 type ResolvedSessionOptions = Omit<FencedSessionOptions, "cleanup"> & {
   cleanup?: FencedSessionOptions["cleanup"];
   lifecycleV3?: LifecycleV3Options;
+  bootstrapTimeoutMs?: number;
 };
 /** Host-only coordinator. Native capabilities MUST already supply cross-process CAS and durable tombstones. */
 export class FencedSessionCoordinator {
@@ -479,6 +484,7 @@ export class FencedSessionCoordinator {
             return error(code);
           },
           validatePublicSessionV2,
+          privateOptions.bootstrapTimeoutMs,
         )
       : undefined;
   }
@@ -486,6 +492,7 @@ export class FencedSessionCoordinator {
   static async create(options: FencedSessionOptions) {
     const legacy: ResolvedSessionOptions = { ...options };
     delete legacy.lifecycleV3;
+    delete legacy.bootstrapTimeoutMs;
     return this.createResolved(legacy);
   }
   static async createV3(options: FencedSessionV3Options) {
@@ -518,6 +525,15 @@ export class FencedSessionCoordinator {
     const timeout = options.timeoutMs ?? 5000;
     if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 60000)
       error("invalid-protocol");
+    const bootstrapTimeout = options.lifecycleV3
+      ? (options.bootstrapTimeoutMs ?? 60000)
+      : timeout;
+    if (
+      !Number.isSafeInteger(bootstrapTimeout) ||
+      bootstrapTimeout < 1 ||
+      bootstrapTimeout > 180000
+    )
+      error("invalid-protocol");
     for (const name of [
       "getCapabilities",
       "attach",
@@ -536,7 +552,7 @@ export class FencedSessionCoordinator {
     const caps = object(
       await bounded(
         options.native.getCapabilities({ protocolVersion: 2 }),
-        timeout,
+        bootstrapTimeout,
       ),
       [
         "protocolVersion",
@@ -560,6 +576,7 @@ export class FencedSessionCoordinator {
         () => error("restore-required"),
         error,
         validatePublicSessionV2,
+        bootstrapTimeout,
       );
       await preflight.negotiate();
       claimLifecycleAttachV3(options.native, error);
@@ -571,7 +588,7 @@ export class FencedSessionCoordinator {
           bootId: options.bootId,
           environment: options.environment,
         }),
-        timeout,
+        bootstrapTimeout,
       ),
     );
     if (
@@ -580,7 +597,7 @@ export class FencedSessionCoordinator {
     )
       error("invalid-protocol");
     const coordinator = new FencedSessionCoordinator(
-      { ...options, timeoutMs: timeout },
+      { ...options, timeoutMs: timeout, bootstrapTimeoutMs: bootstrapTimeout },
       state,
     );
     try {

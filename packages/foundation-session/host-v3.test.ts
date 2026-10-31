@@ -236,3 +236,44 @@ test("guest-only native mode preserves an existing authenticated source before r
   assert.equal(f.f.trace.includes("begin"), false);
   assert.equal(f.f.snapshot().accountId, "old-account");
 });
+
+test("Host retirement waits for the actual owned controller drain before native ACK", async (t) => {
+  const f = hostFixture();
+  const host = await createHostSessionV3(f.options);
+  t.after(() => host.dispose());
+  const pending = deferred<void>();
+  let drains = 0;
+  const owned = host.resources().ownDisposable({
+    dispose() {
+      drains++;
+      return pending.promise;
+    },
+  });
+  const acknowledgements = f.acknowledgements();
+  const logout = host.logout();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(drains, 1);
+  assert.equal(f.acknowledgements(), acknowledgements);
+  pending.resolve();
+  await logout;
+  assert(f.acknowledgements() > acknowledgements);
+  await owned.dispose();
+  await owned.dispose();
+  assert.equal(drains, 1);
+});
+
+test("an owned controller that cannot drain never produces cleanup confirmation", async () => {
+  const f = hostFixture();
+  const host = await createHostSessionV3(f.options);
+  const owned = host.resources().ownDisposable({
+    async dispose() {
+      throw Error("still-running");
+    },
+  });
+  const acknowledgements = f.acknowledgements();
+  await assert.rejects(host.logout());
+  assert.equal(host.snapshot().status, "blocked");
+  assert.equal(f.acknowledgements(), acknowledgements);
+  await assert.rejects(owned.dispose(), /still-running/);
+  await assert.rejects(host.dispose(), /dispose-incomplete/);
+});

@@ -245,6 +245,10 @@ export type FencedSessionOptions = {
 export type FencedSessionV3Options = Omit<FencedSessionOptions, "native" | "cleanup" | "cleanupMode" | "requireDurableIdentity" | "preCommitIdentity" | "preCommitAnonymousIdentity"> & {
     native: NativeSessionV2 & NativeSessionLifecycleV3;
     lifecycleV3: LifecycleV3Options;
+    /** Bounded per-call budget for capability negotiation, initial attach and
+     * lifecycle enrollment. Native key recovery can exceed ordinary RPC latency.
+     * Defaults to 60000 ms; ordinary mutations retain timeoutMs. */
+    bootstrapTimeoutMs?: number;
 };
 /** Host-only coordinator. Native capabilities MUST already supply cross-process CAS and durable tombstones. */
 export declare class FencedSessionCoordinator {
@@ -332,6 +336,9 @@ export type HostStorageOptionsV3<T extends Record<string, Json>> = Readonly<{
     maxBytes?: number;
     maxEntries?: number;
 }>;
+export type HostOwnedDisposableV3 = Readonly<{
+    dispose(): Promise<void>;
+}>;
 export type HostResourcesV3<Q extends HostQueryClientV3> = Readonly<{
     resourceProtocol: 3;
     identity: LifecycleIdentityV3;
@@ -343,6 +350,11 @@ export type HostResourcesV3<Q extends HostQueryClientV3> = Readonly<{
     captureFence(): LifecycleCurrentV3["fence"];
     captureCurrent(): LifecycleCurrentV3;
     ownNetwork(provider: FencedNativeSessionNetworkProviderV3): Promise<NetworkRuntimeV3>;
+    /** Register a real controller/job; retirement waits for its actual drain.
+     * The returned idempotent handle unregisters only after disposal succeeds. */
+    ownDisposable(resource: {
+        dispose(): void | Promise<void>;
+    }): HostOwnedDisposableV3;
     openStorage<T extends Record<string, Json>>(options: HostStorageOptionsV3<T>): Promise<ScopedStorageV3<T>>;
 }>;
 export type HostSessionV3<Q extends HostQueryClientV3> = Readonly<{
@@ -440,10 +452,11 @@ export declare class SessionLifecycleDriverV3 {
     private readonly options;
     private readonly native;
     private readonly timeout;
+    private readonly bootstrapTimeout;
     private readonly nextId;
     private readonly fail;
     private readonly publicState;
-    constructor(native: NativeSessionLifecycleV3, options: LifecycleV3Options, timeout: number, nextId: () => string, fail: Fail, publicState: (raw: unknown) => PublicSessionV2);
+    constructor(native: NativeSessionLifecycleV3, options: LifecycleV3Options, timeout: number, nextId: () => string, fail: Fail, publicState: (raw: unknown) => PublicSessionV2, bootstrapTimeout?: number);
     private call;
     private guard;
     negotiate(): Promise<void>;

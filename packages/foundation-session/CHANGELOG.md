@@ -2,7 +2,9 @@
 
 ## 开发中（未发布）
 
+- V3 增加独立有界 bootstrapTimeoutMs，覆盖能力协商、初始 attach、ensure 及原 UUID 查询；普通操作超时和 V2 行为不变。
 - 新增公开 host-v3 内核，持有身份隔离的 Query／Network／Storage 与控制面子客户端；实际 Query 清理后才继续原生 ACK。
+- ownDisposable 将发布 controller 等实际任务纳入 Host 退役，等待真实 drain；失败不会注销任务或产生清理确认。
 - V3 ready 状态在本地凭据安装并退出 busy 后通知，订阅方可立即获取 Current；恢复已知失败保留显式登录入口。
 - 增加显式 createV3：单次 attach 后 ensure、四域原生清理确认、Query settlement、候选 prepare/admit 与原有 commit。
 - currentV3 返回完整的本地身份/fence 分派快照；unknown 仅查询原操作，不自动重放；缺恢复凭据要求显式重新认证。

@@ -38,6 +38,7 @@ export type HostStorageOptionsV3<T extends Record<string, Json>> = Readonly<{
   maxBytes?: number;
   maxEntries?: number;
 }>;
+export type HostOwnedDisposableV3 = Readonly<{ dispose(): Promise<void> }>;
 export type HostResourcesV3<Q extends HostQueryClientV3> = Readonly<{
   resourceProtocol: 3;
   identity: LifecycleIdentityV3;
@@ -54,6 +55,11 @@ export type HostResourcesV3<Q extends HostQueryClientV3> = Readonly<{
   ownNetwork(
     provider: FencedNativeSessionNetworkProviderV3,
   ): Promise<NetworkRuntimeV3>;
+  /** Register a real controller/job; retirement waits for its actual drain.
+   * The returned idempotent handle unregisters only after disposal succeeds. */
+  ownDisposable(resource: {
+    dispose(): void | Promise<void>;
+  }): HostOwnedDisposableV3;
   openStorage<T extends Record<string, Json>>(
     options: HostStorageOptionsV3<T>,
   ): Promise<ScopedStorageV3<T>>;
@@ -114,6 +120,7 @@ type Group<Q extends HostQueryClientV3> = {
   network?: NetworkRuntimeV3;
   networks: Set<Promise<NetworkRuntimeV3>>;
   stores: Set<{ dispose(): void }>;
+  disposables: Set<HostOwnedDisposableV3>;
 };
 
 /** Shared runtime kernel. Native V3 admission is mandatory; no V2 cleanup adapter or fallback. */
@@ -204,6 +211,9 @@ export async function createHostSessionV3<Q extends HostQueryClientV3>(
     group.controller.abort();
     for (const store of group.stores) store.dispose();
     group.stores.clear();
+    await Promise.all(
+      [...group.disposables].map((resource) => resource.dispose()),
+    );
     // A rejected/late network factory is still observed and disposed; timeout
     // never turns an unsettled resource into a cleanup certificate.
     await Promise.all(
@@ -321,6 +331,7 @@ export async function createHostSessionV3<Q extends HostQueryClientV3>(
       query,
       networks: new Set([pendingNetwork]),
       stores: new Set(),
+      disposables: new Set(),
     };
     groups.set(identityKey, group);
     void pendingNetwork.then(
@@ -375,6 +386,25 @@ export async function createHostSessionV3<Q extends HostQueryClientV3>(
       transfers: group.network,
       captureCurrent: () => capture(group),
       captureFence: () => capture(group).fence,
+      ownDisposable(resource: { dispose(): void | Promise<void> }) {
+        capture(group);
+        if (typeof resource?.dispose !== "function")
+          throw Error("host-session-disposable-required");
+        const drain = resource.dispose.bind(resource);
+        let flight: Promise<void> | undefined;
+        const owned: HostOwnedDisposableV3 = Object.freeze({
+          dispose() {
+            flight ??= Promise.resolve()
+              .then(drain)
+              .then(() => {
+                group.disposables.delete(owned);
+              });
+            return flight;
+          },
+        });
+        group.disposables.add(owned);
+        return owned;
+      },
       async ownNetwork(provider: FencedNativeSessionNetworkProviderV3) {
         const current = capture(group);
         const pending = provider.create({
@@ -459,6 +489,9 @@ export async function createHostSessionV3<Q extends HostQueryClientV3>(
       ...(options.timeoutMs === undefined
         ? {}
         : { timeoutMs: options.timeoutMs }),
+      ...(options.bootstrapTimeoutMs === undefined
+        ? {}
+        : { bootstrapTimeoutMs: options.bootstrapTimeoutMs }),
       ...(options.now === undefined ? {} : { now: options.now }),
       lifecycleV3: {
         appId: options.appId,

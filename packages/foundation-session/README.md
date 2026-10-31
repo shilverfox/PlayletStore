@@ -48,13 +48,15 @@ V3 使用 `FencedSessionCoordinator.createV3(options)`，不传旧的 `cleanup`�
 
 V3 在单次既有 attach 后、任何 begin 之前调用 `ensureLifecycleV3`；四域先进入退役，物理清理完成后由原生 `acknowledgeCleanupV3` 读取耐久确认。最终经在线 authProvider 验证的凭据交给原生 `prepareCandidateV3`，四域仅准入 candidate，随后原有 commit 事务完成切换；候选阶段不创建图片、Storage scope 或 Debug 下载。`currentV3()` 提供每次原生分派所需的本地完整身份／fence 快照，原生仍需独立验证其时效。
 
+V3 的 `bootstrapTimeoutMs` 为能力协商、初始 attach 和首次 ensure 提供独立的逐次调用预算，默认 60000 毫秒，允许 1～180000 的整数；系统密钥和持久状态恢复可能超过普通 RPC 延迟。ensure 超时仍只查询原 UUID，查询也受此预算限制，不重发迁入操作。日常操作、清理和恢复事务继续使用 `timeoutMs`（默认 5000 毫秒，最高 60000），V2 行为不变。预算耗尽或缺少原生回执不能作为已完成证明。
+
 首次 restore 可使用旧 begin 回复中仅存于内存的 restoreCandidate；历史收据不重发凭据。缺失恢复候选时不默默提交 anonymous，可显式 `switchAccount` 重新认证或 `logout`。V3 变更丢回复只查询原 operationId；查询 missing／not-recorded 代表 unknown，保持阻塞，不自动换 UUID 重发。SDK 只保留 256 个近期 ID 诊断记录，不承诺安装终生 UUID 去重。
 
 `createV3` 只有在原生 Session 与全部域提供完整能力时才能使用。双端 Storage 原生负向接管及独立系统探针已完成，四域实际宿主接线和完整 Session 联调仍在收口；本分支专项通过不代表整套 V3 已验收，也不改变已归档 RC3 SDK。
 
 开发中的 `@foundation/session/host-v3` 提供 `createHostSessionV3`。它持有每代真实 Query、Network 和 Storage 实例：宿主传入创建全新空 QueryClient 的工厂、原生四域绑定、V3 Network provider／Storage binding、实际 Debug controller settlement，以及业务认证实现。SDK 不依赖 React 或 TanStack；返回的泛型 Query 类型可直接交给应用的 QueryClientProvider。
 
-`resources()` 提供 fresh `captureCurrent`／`captureFence`、网络及上传下载、`openStorage`，并可用 `ownNetwork` 将独立控制面客户端纳入同一身份生命周期。退役会关闭已创建实例及尚未返回的工厂，真实取消／清空 Query 后才能继续原生确认；超时不会被记为清理完成。恢复凭据缺失等已知失败保留 blocked Host，接入方可显式重新登录；unknown 仍禁止重试新变更。
+`resources()` 提供 fresh `captureCurrent`／`captureFence`、网络及上传下载、`openStorage`，并可用 `ownNetwork` 将独立控制面客户端纳入同一身份生命周期。发布 controller 等实际任务用 `ownDisposable(resource)` 登记；返回的 dispose 句柄仅在真实 drain 成功后移除登记，失败保持阻塞。退役会关闭已创建实例及尚未返回的工厂，等待任务结束并真实取消／清空 Query 后才能继续原生确认；超时不会被记为清理完成。恢复凭据缺失等已知失败保留 blocked Host，接入方可显式重新登录；unknown 仍禁止重试新变更。
 
 应用启动适配按已安装 NativeSession 的 `resourceProtocol` 常量选择 V2／V3，它来自冻结的原生编译配置。V3 失败不退回 V2。正式开启候选密钥 provider 仍需既定签名 policy 与 FINAL 验证，不能只修改 JS 配置或随意填 hash。
 
