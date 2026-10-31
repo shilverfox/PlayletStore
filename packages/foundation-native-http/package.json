@@ -56,7 +56,11 @@
     "vendor/licenses/curl-COPYING",
     "vendor/licenses/mbedtls-LICENSE",
     "vendor/sources.json",
-    "harmony/src/main/ets/NativeSessionAccess.ets"
+    "harmony/src/main/ets/NativeSessionAccess.ets",
+    "ios/FoundationNetworkSessionProviderV3.h",
+    "ios/FoundationNetworkLifecycleOwnerV3.h",
+    "ios/FoundationNetworkLifecycleOwnerV3.mm",
+    "ios/FoundationNetworkLifecycleOwnerV3Internal.h"
   ],
   "dependencies": {
     "@foundation/native-storage": "0.1.0-next.1"

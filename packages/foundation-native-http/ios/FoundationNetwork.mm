@@ -2,6 +2,9 @@
 #import "FoundationNetwork.h"
 #import "FoundationNetworkHostConfiguration.h"
 #import "FoundationNetworkFenceGuard.h"
+#import "FoundationNetworkLifecycleOwnerV3Internal.h"
+#import <UIKit/UIKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <math.h>
 #import <CommonCrypto/CommonDigest.h>
 #include <fcntl.h>
@@ -40,10 +43,45 @@ static const NSUInteger FoundationNetworkHistorySize = 10000;
 @property(nonatomic, copy) NSString *uploadHash;
 @property(nonatomic) uint64_t uploadSize;
 @property(nonatomic) NSTimeInterval lastProgress;
+@property FoundationResourceIdentityV3 *managedIdentity;
+@property FoundationResourceFenceV3 *managedFence;
+@property FNN3Flight *flightV3;
+@property FNN3Job *transferV3;
+@property BOOL callbackPending;
+@property BOOL workerPending;
+@property BOOL settled;
 @end
 @implementation FoundationNetworkTask
 @end
 
+@interface FoundationNetwork () <FoundationNetworkRuntimeV3, UIDocumentPickerDelegate>
+- (NSArray *)capturedNativeTasks:(NSArray *)owners;
+@end
+static NSHashTable<FoundationNetwork *> *FNN3Modules;
+static NSLock *FNN3ModulesLock;
+static void FNN3InitializeModules(void) {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    FNN3Modules = [NSHashTable weakObjectsHashTable];
+    FNN3ModulesLock = [NSLock new];
+  });
+}
+dispatch_block_t FoundationNetworkCaptureDebugOwnersNative(NSArray<NSDictionary *> *owners) {
+  FNN3InitializeModules();
+  [FNN3ModulesLock lock];
+  NSArray *modules = FNN3Modules.allObjects;
+  [FNN3ModulesLock unlock];
+  NSMutableArray *captured = [NSMutableArray new];
+  for (FoundationNetwork *module in modules) {
+    NSArray *tasks = [module capturedNativeTasks:owners];
+    if (tasks.count)
+      [captured addObject:@{@"module" : module, @"tasks" : tasks}];
+  }
+  return ^{
+    for (NSDictionary *entry in captured)
+      [entry[@"module"] cancelCapturedDebugOwnerTasks:entry[@"tasks"]];
+  };
+}
 @implementation FoundationNetwork {
   NSURLSession *_session;
   FoundationNetworkHostConfiguration *_hostConfiguration;
@@ -53,6 +91,12 @@ static const NSUInteger FoundationNetworkHistorySize = 10000;
   dispatch_queue_t _methodQueue;
   BOOL _closed;
   BOOL _observing;
+  FoundationNetworkLifecycleOwnerV3 *_ownerV3;
+  NSMutableDictionary<NSNumber *, FoundationNetworkTask *> *_callbacks;
+  NSLock *_captureLock;
+  NSArray<FoundationNetworkTask *> *_captureSnapshot;
+  UIDocumentPickerViewController *_pickerV3;
+  FoundationNetworkTask *_pickerTaskV3;
   dispatch_queue_t _uploadQueue;
   NSMutableSet<NSString *> *_destinations;
 }
@@ -63,6 +107,10 @@ RCT_EXPORT_MODULE(FoundationNetwork)
 - (instancetype)init {
   if ((self = [super init])) {
     _hostConfiguration = FoundationNetworkAcquireHostConfiguration();
+    _ownerV3 = [FoundationNetworkLifecycleOwnerV3 ownerWithConfiguration:_hostConfiguration];
+    _callbacks = [NSMutableDictionary new];
+    _captureLock = [NSLock new];
+    _captureSnapshot = @[];
     _uploadQueue = dispatch_queue_create("foundation.network.uploads", DISPATCH_QUEUE_SERIAL);
     _destinations = [NSMutableSet new];
     _tasks = [NSMutableDictionary new];
@@ -84,6 +132,11 @@ RCT_EXPORT_MODULE(FoundationNetwork)
     _session = [NSURLSession sessionWithConfiguration:configuration
                                              delegate:self
                                         delegateQueue:delegateQueue];
+    [_ownerV3 registerRuntime:self];
+    FNN3InitializeModules();
+    [FNN3ModulesLock lock];
+    [FNN3Modules addObject:self];
+    [FNN3ModulesLock unlock];
   }
   return self;
 }
@@ -95,7 +148,7 @@ RCT_EXPORT_MODULE(FoundationNetwork)
          [value rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
 }
 - (BOOL)finishRaw:(FoundationNetworkTask *)item code:(NSString *)code value:(id)value {
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     if (item.terminal)
       return NO;
     item.terminal = YES;
@@ -113,6 +166,7 @@ RCT_EXPORT_MODULE(FoundationNetwork)
         [_destinations removeObject:item.destination];
       }
       FDRemoveExactObject(_tasks, item.requestId, item);
+      [self updateCaptureSnapshot];
       [_retired addObject:item.requestId];
       [_history addObject:item.requestId];
       if (_history.count > FoundationNetworkHistorySize) {
@@ -121,6 +175,9 @@ RCT_EXPORT_MODULE(FoundationNetwork)
       }
     }
   }
+  if (code && item == _pickerTaskV3)
+    [self cancelPickerTaskV3:item];
+  [self settleNativeTask:item];
   if (code)
     item.reject(code, @"Native network request failed", nil);
   else
@@ -128,9 +185,22 @@ RCT_EXPORT_MODULE(FoundationNetwork)
   return YES;
 }
 - (BOOL)finish:(FoundationNetworkTask *)item code:(NSString *)code value:(id)value {
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     if (item.terminal)
       return NO;
+  }
+  if (item.managedIdentity) {
+    @try {
+      return [[_ownerV3 withNetworkIdentity:item.managedIdentity
+                                      fence:item.managedFence
+                                   moduleId:item.moduleId
+                             authentication:item.authentication
+                                       work:^id(NSString *a) {
+                                         return @([self finishRaw:item code:code value:value]);
+                                       }] boolValue];
+    } @catch (NSException *e) {
+      return [self finishRaw:item code:FNN3Error(e) value:nil];
+    }
   }
   if (!item.fencedIdentity)
     return [self finishRaw:item code:code value:value];
@@ -148,9 +218,485 @@ RCT_EXPORT_MODULE(FoundationNetwork)
     return [self finishRaw:item code:error value:nil];
   }
 }
+- (void)updateCaptureSnapshot {
+  NSMutableSet *items = [NSMutableSet setWithArray:_tasks.allValues];
+  [items addObjectsFromArray:_callbacks.allValues];
+  if (_pickerTaskV3)
+    [items addObject:_pickerTaskV3];
+  [_captureLock lock];
+  _captureSnapshot = items.allObjects;
+  [_captureLock unlock];
+}
+- (NSArray *)capturedNativeTasks:(NSArray *)owners {
+  [_captureLock lock];
+  NSArray *snapshot = _captureSnapshot;
+  [_captureLock unlock];
+  return FDCaptureOwnerObjects(snapshot, owners, ^NSDictionary *(FoundationNetworkTask *item) {
+    return @{@"moduleId" : item.moduleId, @"sessionId" : item.sessionId};
+  });
+}
+- (void)settleNativeTask:(FoundationNetworkTask *)item {
+  @synchronized(_ownerV3) {
+    if (!item.terminal || item.workerPending || item.callbackPending || item.settled)
+      return;
+    item.settled = YES;
+    @try {
+      if (item.transferV3)
+        [_ownerV3 discardTransfer:item.transferV3];
+    } @catch (NSException *e) { /* Real retiring cleanup retries the owned namespace. */
+    }
+    [item.flightV3 close];
+    item.flightV3 = nil;
+  }
+}
+- (void)enterManagedNetworkV3 {
+  NSArray *items;
+  @synchronized(_ownerV3) {
+    items = _tasks.allValues.copy;
+  }
+  for (FoundationNetworkTask *item in items)
+    if (!item.managedIdentity) {
+      [self finishRaw:item code:@"E_NETWORK_V3_REQUIRED" value:nil];
+      [item.task cancel];
+    }
+}
+- (void)retireNetworkIdentityV3:(FoundationResourceIdentityV3 *)identity {
+  NSArray *items;
+  @synchronized(_ownerV3) {
+    items = _tasks.allValues.copy;
+  }
+  for (FoundationNetworkTask *item in items)
+    if ([item.managedIdentity isEqual:identity]) {
+      [self finishRaw:item code:@"E_IDENTITY_RETIRED" value:nil];
+      [item.task cancel];
+    }
+}
+- (NSDictionary *)captureV3:(NSDictionary *)raw keys:(NSArray *)keys optional:(NSArray *)optional {
+  NSMutableArray *allowed = [keys mutableCopy];
+  for (NSString *key in optional)
+    if (raw[key])
+      [allowed addObject:key];
+  FoundationResourceExactV3(raw, allowed);
+  NSMutableDictionary *metadata = [raw mutableCopy];
+  NSString *textBody = nil;
+  if (raw[@"body"] && !raw[@"sourceHandle"]) {
+    FNN3Require([raw[@"body"] isKindOfClass:NSString.class], @"E_INVALID_REQUEST");
+    textBody = [raw[@"body"] copy];
+    NSData *bytes = [textBody dataUsingEncoding:NSUTF8StringEncoding allowLossyConversion:NO];
+    FNN3Require(bytes && bytes.length <= FoundationNetworkMaxBytes, @"E_INVALID_REQUEST");
+    [metadata removeObjectForKey:@"body"];
+  }
+  NSMutableDictionary *value =
+      FoundationResourceParseJsonV3(FoundationResourceJsonBytesV3(metadata, 1048576), 1048576);
+  if (textBody)
+    value[@"body"] = textBody;
+  FNN3Require(FoundationResourceUIntV3(value[@"protocolVersion"], 0) == 3, @"E_INVALID_REQUEST");
+  NSDictionary *current = value[@"current"];
+  FoundationResourceExactV3(current, @[ @"protocolVersion", @"identity", @"fence" ]);
+  FNN3Require(FoundationResourceUIntV3(current[@"protocolVersion"], 0) == 3, @"E_INVALID_REQUEST");
+  FoundationResourceIdentityFromJsonV3(current[@"identity"]);
+  FoundationResourceFenceFromJsonV3(current[@"fence"]);
+  FNN3Require(FNN3Matches(value[@"moduleId"], @"^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$"),
+              @"E_INVALID_REQUEST");
+  for (NSString *key in @[ @"requestId", @"taskId", @"sessionId" ])
+    if (value[key])
+      FNN3Require([self identity:value[key]], @"E_INVALID_REQUEST");
+  if (value[@"authentication"])
+    FNN3Require(
+        [@[ @"native-session", @"none", @"host-control" ] containsObject:value[@"authentication"]],
+        @"E_INVALID_REQUEST");
+  for (NSString *key in @[ @"maxResponseBytes", @"expectedSize", @"maxBytes" ])
+    if (value[key])
+      FoundationResourceUIntV3(value[key], 0);
+  if (value[@"expectedSha256"])
+    FNN3Require(FNN3Matches(value[@"expectedSha256"], @"^[a-f0-9]{64}$"), @"E_INVALID_REQUEST");
+  if (value[@"headers"]) {
+    FNN3Require([value[@"headers"] isKindOfClass:NSDictionary.class], @"E_INVALID_REQUEST");
+    BOOL external = [value[@"authentication"] isEqual:@"host-control"];
+    NSUInteger authorizationCount = 0;
+    NSMutableSet *headerNames = [NSMutableSet new];
+    for (NSString *name in value[@"headers"]) {
+      FNN3Require([name isKindOfClass:NSString.class] &&
+                      [value[@"headers"][name] isKindOfClass:NSString.class],
+                  @"E_INVALID_REQUEST");
+      NSString *lower = name.lowercaseString;
+      FNN3Require(![headerNames containsObject:lower], @"E_INVALID_REQUEST");
+      [headerNames addObject:lower];
+      FNN3Require(![@[ @"cookie", @"proxy-authorization" ] containsObject:lower],
+                  @"E_INVALID_REQUEST");
+      if ([lower isEqual:@"authorization"])
+        authorizationCount++;
+    }
+    FNN3Require(external ? authorizationCount == 1 : authorizationCount == 0, @"E_INVALID_REQUEST");
+  }
+  return value;
+}
+- (void)lifecycleV3:(NSString *)operation
+              input:(NSDictionary *)input
+            resolve:(RCTPromiseResolveBlock)resolve
+             reject:(RCTPromiseRejectBlock)reject {
+  @try {
+    NSDictionary *snapshot =
+        FoundationResourceParseJsonV3(FoundationResourceJsonBytesV3(input, 1048576), 1048576);
+    resolve([_ownerV3 lifecycle:operation input:snapshot]);
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Network V3 lifecycle unavailable", nil);
+  }
+}
+RCT_EXPORT_METHOD(getLifecycleCapabilitiesV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self lifecycleV3:@"capabilities" input:input resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(admitIdentityV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self lifecycleV3:@"admit" input:input resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(beginIdentityCleanupV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self lifecycleV3:@"begin" input:input resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(completeIdentityCleanupV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self lifecycleV3:@"complete" input:input resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(inspectRetiredIdentityV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self lifecycleV3:@"inspect" input:input resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(compactIdentityMetadataV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self lifecycleV3:@"compact" input:input resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(requestV3 : (NSDictionary *)raw resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  @try {
+    NSDictionary *input =
+        [self captureV3:raw
+                   keys:@[
+                     @"protocolVersion", @"current", @"authentication", @"requestId", @"taskId",
+                     @"moduleId", @"sessionId", @"url", @"method", @"headers", @"maxResponseBytes"
+                   ]
+               optional:@[ @"body" ]];
+    [self performRequest:input
+                identity:input[@"current"][@"identity"]
+                   fence:input[@"current"][@"fence"]
+          authentication:input[@"authentication"]
+                 managed:YES
+                resolver:resolve
+                rejecter:reject];
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Network V3 request rejected", nil);
+  }
+}
+RCT_EXPORT_METHOD(downloadV3 : (NSDictionary *)raw resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  @try {
+    NSDictionary *input =
+        [self captureV3:raw
+                   keys:@[
+                     @"protocolVersion", @"current", @"authentication", @"requestId", @"taskId",
+                     @"moduleId", @"sessionId", @"url", @"headers", @"expectedSize", @"maxBytes"
+                   ]
+               optional:@[]];
+    FNN3Require([@[ @"native-session", @"none" ] containsObject:input[@"authentication"]],
+                @"E_INVALID_REQUEST");
+    [self performDownload:input
+                 identity:FoundationResourceIdentityFromJsonV3(input[@"current"][@"identity"])
+                    fence:FoundationResourceFenceFromJsonV3(input[@"current"][@"fence"])
+           authentication:input[@"authentication"]
+                 resolver:resolve
+                 rejecter:reject];
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Network V3 download rejected", nil);
+  }
+}
+RCT_EXPORT_METHOD(releaseTransferV3 : (NSDictionary *)raw resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  @try {
+    NSDictionary *input =
+        [self captureV3:raw
+                   keys:@[ @"protocolVersion", @"current", @"moduleId", @"sessionId", @"handle" ]
+               optional:@[]];
+    FNN3Require(FNN3Matches(input[@"handle"], @"^net3:[a-f0-9-]{36}$"), @"E_INVALID_REQUEST");
+    [_ownerV3
+        releaseTransferForIdentity:FoundationResourceIdentityFromJsonV3(
+                                       input[@"current"][@"identity"])
+                             fence:FoundationResourceFenceFromJsonV3(input[@"current"][@"fence"])
+                            module:input[@"moduleId"]
+                            handle:input[@"handle"]];
+    resolve(nil);
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Network transfer release rejected", nil);
+  }
+}
+- (void)cancelPickerTaskV3:(FoundationNetworkTask *)item {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    UIDocumentPickerViewController *picker;
+    @synchronized(self->_ownerV3) {
+      if (self->_pickerTaskV3 != item)
+        return;
+      picker = self->_pickerV3;
+      self->_pickerV3 = nil;
+      self->_pickerTaskV3 = nil;
+    }
+    void (^done)(void) = ^{
+      dispatch_async(self->_uploadQueue, ^{
+        @synchronized(self->_ownerV3) {
+          item.workerPending = NO;
+          [self updateCaptureSnapshot];
+        }
+        [self settleNativeTask:item];
+      });
+    };
+    if (picker.presentingViewController)
+      [picker dismissViewControllerAnimated:YES completion:done];
+    else
+      done();
+  });
+}
+RCT_EXPORT_METHOD(pickUploadV3 : (NSDictionary *)raw resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  @try {
+    NSDictionary *input = [self captureV3:raw
+                                     keys:@[
+                                       @"protocolVersion", @"current", @"moduleId", @"sessionId",
+                                       @"requestId", @"taskId", @"maxBytes", @"mimeTypes"
+                                     ]
+                                 optional:@[]];
+    uint64_t maximum = FoundationResourceUIntV3(input[@"maxBytes"], 0);
+    FNN3Require(maximum > 0 && maximum <= 536870912ULL, @"E_INVALID_REQUEST");
+    NSArray *mimes = input[@"mimeTypes"];
+    FNN3Require([mimes isKindOfClass:NSArray.class] && mimes.count > 0 && mimes.count <= 16,
+                @"E_INVALID_REQUEST");
+    NSMutableArray<UTType *> *types = [NSMutableArray new];
+    for (NSString *mime in mimes) {
+      FNN3Require(FNN3Matches(mime, @"^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$"),
+                  @"E_INVALID_REQUEST");
+      UTType *type = [UTType typeWithMIMEType:mime];
+      FNN3Require(type != nil && !type.dynamic, @"E_INVALID_REQUEST");
+      [types addObject:type];
+    }
+    FoundationResourceIdentityV3 *identity =
+        FoundationResourceIdentityFromJsonV3(input[@"current"][@"identity"]);
+    FoundationResourceFenceV3 *fence =
+        FoundationResourceFenceFromJsonV3(input[@"current"][@"fence"]);
+    FNN3Job *job = [_ownerV3 newTransferForIdentity:identity
+                                              fence:fence
+                                             module:input[@"moduleId"]
+                                            session:input[@"sessionId"]
+                                       expectedSize:maximum
+                                             upload:NO];
+    FoundationNetworkTask *item = [FoundationNetworkTask new];
+    item.requestId = input[@"requestId"];
+    item.moduleId = input[@"moduleId"];
+    item.sessionId = input[@"sessionId"];
+    item.managedIdentity = identity;
+    item.managedFence = fence;
+    item.authentication = @"none";
+    item.resolve = resolve;
+    item.reject = reject;
+    item.maxBytes = (NSUInteger)maximum;
+    item.transferV3 = job;
+    item.flightV3 = job.flight;
+    item.fileDescriptor = -1;
+    @synchronized(_ownerV3) {
+      if (_closed || _tasks[item.requestId] || [_retired containsObject:item.requestId] ||
+          _pickerTaskV3 || _tasks.count >= FoundationNetworkMaxActive) {
+        [self finishRaw:item code:@"E_BUSY" value:nil];
+        return;
+      }
+      _tasks[item.requestId] = item;
+      item.workerPending = YES;
+      _pickerTaskV3 = item;
+      [self updateCaptureSnapshot];
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+      @try {
+        @synchronized(self->_ownerV3) {
+          if (item.terminal) {
+            item.workerPending = NO;
+            if (self->_pickerTaskV3 == item)
+              self->_pickerTaskV3 = nil;
+            [self updateCaptureSnapshot];
+            [self settleNativeTask:item];
+            return;
+          }
+        }
+        UIWindow *window = nil;
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
+          if ([scene isKindOfClass:UIWindowScene.class] &&
+              scene.activationState == UISceneActivationStateForegroundActive)
+            for (UIWindow *w in [(UIWindowScene *)scene windows])
+              if (w.isKeyWindow)
+                window = w;
+        if (!window &&
+            [UIApplication.sharedApplication.delegate respondsToSelector:@selector(window)])
+          window = [(id)UIApplication.sharedApplication.delegate window];
+        UIViewController *presenter = window.rootViewController;
+        while (presenter.presentedViewController)
+          presenter = presenter.presentedViewController;
+        FNN3Require(presenter != nil, @"E_PICKER_UNAVAILABLE");
+        UIDocumentPickerViewController *picker =
+            [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
+        picker.allowsMultipleSelection = NO;
+        picker.delegate = self;
+        @synchronized(self->_ownerV3) {
+          self->_pickerV3 = picker;
+        }
+        [presenter presentViewController:picker animated:YES completion:nil];
+      } @catch (NSException *e) {
+        [self finishRaw:item code:FNN3Error(e) value:nil];
+        [self cancelPickerTaskV3:item];
+      }
+    });
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Native file selection rejected", nil);
+  }
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+  FoundationNetworkTask *item;
+  @synchronized(_ownerV3) {
+    if (controller != _pickerV3)
+      return;
+    item = _pickerTaskV3;
+  }
+  [self finishRaw:item code:@"E_CANCELLED" value:nil];
+  [self cancelPickerTaskV3:item];
+}
+- (void)documentPicker:(UIDocumentPickerViewController *)controller
+    didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+  FoundationNetworkTask *item;
+  @synchronized(_ownerV3) {
+    if (controller != _pickerV3)
+      return;
+    item = _pickerTaskV3;
+    _pickerV3 = nil;
+    _pickerTaskV3 = nil;
+    [self updateCaptureSnapshot];
+  }
+  if (urls.count != 1 || !urls.firstObject.isFileURL) {
+    [self finishRaw:item code:@"E_PICKER_UNAVAILABLE" value:nil];
+    @synchronized(_ownerV3) {
+      item.workerPending = NO;
+    }
+    [self settleNativeTask:item];
+    return;
+  }
+  NSURL *url = urls.firstObject;
+  dispatch_async(_uploadQueue, ^{
+    BOOL access = [url startAccessingSecurityScopedResource];
+    int source = -1, output = -1;
+    @try {
+      [self->_ownerV3 withNetworkIdentity:item.managedIdentity
+                                    fence:item.managedFence
+                                 moduleId:item.moduleId
+                           authentication:@"none"
+                                     work:^id(NSString *a) {
+                                       FNN3Require(!item.terminal, @"E_CANCELLED");
+                                       return nil;
+                                     }];
+      source = open(url.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+      struct stat before, after, named;
+      FNN3Require(source >= 0 && fstat(source, &before) == 0 &&
+                      lstat(url.fileSystemRepresentation, &named) == 0 && S_ISREG(before.st_mode) &&
+                      before.st_nlink == 1 && before.st_uid == geteuid() &&
+                      before.st_dev == named.st_dev && before.st_ino == named.st_ino &&
+                      before.st_size >= 0 && (uint64_t)before.st_size <= item.maxBytes,
+                  @"E_PICKER_SOURCE");
+      output = open(item.transferV3.partial.fileSystemRepresentation,
+                    O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600);
+      FNN3Require(output >= 0, @"E_NETWORK_V3_IO");
+      uint8_t bytes[65536];
+      uint64_t size = 0;
+      CC_SHA256_CTX digest;
+      CC_SHA256_Init(&digest);
+      while (YES) {
+        @synchronized(self->_ownerV3) {
+          FNN3Require(!item.terminal, @"E_CANCELLED");
+        }
+        ssize_t n = read(source, bytes, sizeof(bytes));
+        if (n < 0 && errno == EINTR)
+          continue;
+        FNN3Require(n >= 0, @"E_PICKER_SOURCE");
+        if (n == 0)
+          break;
+        size += (uint64_t)n;
+        FNN3Require(size <= item.maxBytes && size <= (uint64_t)before.st_size, @"E_SIZE");
+        FNN3Require([self uploadWrite:output
+                                 data:[NSData dataWithBytesNoCopy:bytes
+                                                           length:(NSUInteger)n
+                                                     freeWhenDone:NO]],
+                    @"E_NETWORK_V3_IO");
+        CC_SHA256_Update(&digest, bytes, (CC_LONG)n);
+      }
+      FNN3Require(size == (uint64_t)before.st_size && fstat(source, &after) == 0 &&
+                      before.st_size == after.st_size &&
+                      before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec &&
+                      before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec &&
+                      before.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec &&
+                      before.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec &&
+                      lstat(url.fileSystemRepresentation, &named) == 0 &&
+                      named.st_dev == before.st_dev && named.st_ino == before.st_ino &&
+                      fsync(output) == 0,
+                  @"E_PICKER_SOURCE_CHANGED");
+      close(output);
+      output = -1;
+      close(source);
+      source = -1;
+      uint8_t out[32];
+      CC_SHA256_Final(out, &digest);
+      NSMutableString *hash = [NSMutableString new];
+      for (int i = 0; i < 32; i++)
+        [hash appendFormat:@"%02x", out[i]];
+      [self->_ownerV3
+          withNetworkIdentity:item.managedIdentity
+                        fence:item.managedFence
+                     moduleId:item.moduleId
+               authentication:@"none"
+                         work:^id(NSString *a) {
+                           FNN3Require(!item.terminal, @"E_CANCELLED");
+                           FNN3Require(
+                               link(item.transferV3.partial.fileSystemRepresentation,
+                                    item.transferV3.destination.fileSystemRepresentation) == 0 &&
+                                   unlink(item.transferV3.partial.fileSystemRepresentation) == 0,
+                               @"E_NETWORK_V3_IO");
+                           FoundationNetworkTransferV3 *transfer =
+                               [self->_ownerV3 publishTransfer:item.transferV3
+                                                          size:size
+                                                        sha256:hash];
+                           [self finishRaw:item
+                                      code:nil
+                                     value:@{
+                                       @"requestId" : item.requestId,
+                                       @"handle" : transfer.handle,
+                                       @"size" : @(transfer.size),
+                                       @"sha256" : transfer.sha256
+                                     }];
+                           return nil;
+                         }];
+    } @catch (NSException *e) {
+      [self finishRaw:item code:FNN3Error(e) value:nil];
+    } @finally {
+      if (output >= 0)
+        close(output);
+      if (source >= 0)
+        close(source);
+      if (access)
+        [url stopAccessingSecurityScopedResource];
+      @synchronized(self->_ownerV3) {
+        item.workerPending = NO;
+        [self updateCaptureSnapshot];
+      }
+      [self settleNativeTask:item];
+    }
+  });
+}
 RCT_EXPORT_METHOD(getCapabilities : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
   @try {
+    [_ownerV3 legacyTransaction:^id {
+      return nil;
+    }];
     FNExact(input, @[ @"protocolVersion" ]);
     FNCheck(FNInteger(input[@"protocolVersion"]) && [input[@"protocolVersion"] isEqual:@2],
             @"E_INVALID_REQUEST");
@@ -190,6 +736,7 @@ RCT_EXPORT_METHOD(requestFenced : (NSDictionary *)input resolver : (RCTPromiseRe
                 identity:identity
                    fence:fence
           authentication:input[@"authentication"]
+                 managed:NO
                 resolver:resolve
                 rejecter:reject];
   } @catch (NSException *exception) {
@@ -201,6 +748,9 @@ RCT_EXPORT_METHOD(requestFenced : (NSDictionary *)input resolver : (RCTPromiseRe
 RCT_EXPORT_METHOD(retireIdentity : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
   @try {
+    [_ownerV3 legacyTransaction:^id {
+      return nil;
+    }];
     FNExact(input, @[ @"protocolVersion", @"identity" ]);
     FNCheck(FNInteger(input[@"protocolVersion"]) && [input[@"protocolVersion"] isEqual:@2],
             @"E_INVALID_REQUEST");
@@ -208,7 +758,7 @@ RCT_EXPORT_METHOD(retireIdentity : (NSDictionary *)input resolver : (RCTPromiseR
     NSString *key = FNIdentityKey(identity);
     id receipt = FoundationNetworkRetireSessionIdentity(_hostConfiguration, identity, ^id {
       NSArray *owned;
-      @synchronized(self) {
+      @synchronized(_ownerV3) {
         NSPredicate *same = [NSPredicate
             predicateWithBlock:^BOOL(FoundationNetworkTask *item, NSDictionary *bindings) {
               return item.fencedIdentity && [FNIdentityKey(item.fencedIdentity) isEqual:key];
@@ -240,6 +790,7 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
               identity:nil
                  fence:nil
         authentication:nil
+               managed:NO
               resolver:resolve
               rejecter:reject];
 }
@@ -247,8 +798,19 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
               identity:(NSDictionary *)identity
                  fence:(NSDictionary *)fence
         authentication:(NSString *)authentication
+               managed:(BOOL)managed
               resolver:(RCTPromiseResolveBlock)resolve
               rejecter:(RCTPromiseRejectBlock)reject {
+  if (!managed) {
+    @try {
+      [_ownerV3 legacyTransaction:^id {
+        return nil;
+      }];
+    } @catch (NSException *e) {
+      reject(FNN3Error(e), @"Managed network requires V3", nil);
+      return;
+    }
+  }
   if (!identity) {
     @try {
       FoundationNetworkValidateLegacyInput(input);
@@ -266,8 +828,10 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
   id limitValue = input[@"maxResponseBytes"] ?: @(1024 * 1024);
   if (![protocol isKindOfClass:NSNumber.class] ||
       CFGetTypeID((__bridge CFTypeRef)protocol) == CFBooleanGetTypeID() ||
-      [protocol doubleValue] != (identity ? 2 : 1) || ![self identity:requestId] ||
-      ![self identity:moduleId] || ![self identity:sessionId] ||
+      [protocol doubleValue] != (managed    ? 3
+                                 : identity ? 2
+                                            : 1) ||
+      ![self identity:requestId] || ![self identity:moduleId] || ![self identity:sessionId] ||
       ![self identity:input[@"taskId"]] || ![urlValue isKindOfClass:NSString.class] ||
       [urlValue length] > 4096 || ![methodValue isKindOfClass:NSString.class] ||
       ![headersValue isKindOfClass:NSDictionary.class] ||
@@ -337,11 +901,33 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
   item.maxBytes = (NSUInteger)limit;
   item.fencedIdentity = identity;
   item.fencedSession = fence;
-  item.authentication = authentication;
+  item.authentication = [authentication isEqual:@"host-control"] ? @"none" : authentication;
+  if (managed) {
+    item.managedIdentity = FoundationResourceIdentityFromJsonV3(identity);
+    item.managedFence = FoundationResourceFenceFromJsonV3(fence);
+    item.fencedIdentity = nil;
+    item.fencedSession = nil;
+  }
+  @try {
+    item.flightV3 = managed ? [_ownerV3 beginWorkForIdentity:item.managedIdentity
+                                                       fence:item.managedFence
+                                                      module:moduleId]
+                            : [_ownerV3 legacyFlight];
+  } @catch (NSException *e) {
+    [self finishRaw:item code:FNN3Error(e) value:nil];
+    return;
+  }
   id (^dispatch)(NSString *) = ^id(NSString *authorization) {
+    if ([authentication isEqual:@"host-control"])
+      FNN3Require(self->_hostConfiguration.controlAuthorizationPolicy &&
+                      [self->_hostConfiguration.controlAuthorizationPolicy
+                          allowsModuleId:moduleId
+                                     url:components.URL],
+                  @"E_CONTROL_AUTHORIZATION_NOT_ALLOWED");
+
     if (authorization)
       [request setValue:authorization forHTTPHeaderField:@"Authorization"];
-    @synchronized(self) {
+    @synchronized(_ownerV3) {
       if (_closed) {
         [self finishRaw:item code:@"E_DISPOSED" value:nil];
         return NSNull.null;
@@ -357,16 +943,29 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
       item.task = [_session dataTaskWithRequest:request];
       item.task.taskDescription = requestId;
       _tasks[requestId] = item;
+      item.callbackPending = YES;
+      _callbacks[@(item.task.taskIdentifier)] = item;
+      [self updateCaptureSnapshot];
     }
     [item.task resume];
     return NSNull.null;
   };
   @try {
-    if (identity)
-      FoundationNetworkWithSessionFence(_hostConfiguration, identity, fence, authentication,
-                                        dispatch);
+    if (managed)
+      [_ownerV3 withNetworkIdentity:item.managedIdentity
+                              fence:item.managedFence
+                           moduleId:moduleId
+                     authentication:item.authentication
+                               work:dispatch];
+    else if (identity)
+      [_ownerV3 legacyTransaction:^id {
+        return FoundationNetworkWithSessionFence(_hostConfiguration, identity, fence,
+                                                 authentication, dispatch);
+      }];
     else
-      dispatch(nil);
+      [_ownerV3 legacyTransaction:^id {
+        return dispatch(nil);
+      }];
   } @catch (NSException *exception) {
     NSString *code = [exception.name isEqual:@"FoundationNetworkFence"] ? exception.reason
                                                                         : @"E_SESSION_UNAVAILABLE";
@@ -407,18 +1006,34 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
 RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
   @try {
+    [_ownerV3 legacyTransaction:^id {
+      return nil;
+    }];
     FoundationNetworkValidateLegacyInput(input);
-  } @catch (NSException *exception) {
-    reject(@"E_INVALID_REQUEST", @"Reserved native session fields on legacy transfer", nil);
-    return;
+    [self performDownload:input
+                 identity:nil
+                    fence:nil
+           authentication:nil
+                 resolver:resolve
+                 rejecter:reject];
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Download rejected", nil);
   }
+}
+- (void)performDownload:(NSDictionary *)input
+               identity:(FoundationResourceIdentityV3 *)identity
+                  fence:(FoundationResourceFenceV3 *)fence
+         authentication:(NSString *)authentication
+               resolver:(RCTPromiseResolveBlock)resolve
+               rejecter:(RCTPromiseRejectBlock)reject {
+  BOOL managed = identity != nil;
   NSString *requestId = input[@"requestId"], *moduleId = input[@"moduleId"],
            *sessionId = input[@"sessionId"], *handle = input[@"destinationHandle"];
   id protocol = input[@"protocolVersion"], expectedValue = input[@"expectedSize"],
      maximumValue = input[@"maxBytes"], urlValue = input[@"url"];
   if (![protocol isKindOfClass:NSNumber.class] ||
       CFGetTypeID((__bridge CFTypeRef)protocol) == CFBooleanGetTypeID() ||
-      [protocol doubleValue] != 1 || ![self identity:requestId] ||
+      [protocol doubleValue] != (managed ? 3 : 1) || ![self identity:requestId] ||
       ![self identity:input[@"taskId"]] || ![self identity:moduleId] ||
       ![self identity:sessionId] || ![expectedValue isKindOfClass:NSNumber.class] ||
       ![maximumValue isKindOfClass:NSNumber.class] || ![urlValue isKindOfClass:NSString.class] ||
@@ -427,7 +1042,7 @@ RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolve
     return;
   }
   double expected = [expectedValue doubleValue], maximum = [maximumValue doubleValue];
-  NSString *destination = [self stagingTarget:handle];
+  NSString *destination = managed ? @"managed" : [self stagingTarget:handle];
   NSURLComponents *components = [NSURLComponents componentsWithString:urlValue];
   NSString *scheme = components.scheme.lowercaseString, *host = components.host.lowercaseString;
   BOOL allowed =
@@ -464,13 +1079,23 @@ RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolve
     }
     [request setValue:value forHTTPHeaderField:key];
   }
+  FNN3Job *job = managed ? [_ownerV3 newTransferForIdentity:identity
+                                                      fence:fence
+                                                     module:moduleId
+                                                    session:sessionId
+                                               expectedSize:(uint64_t)expected
+                                                     upload:NO]
+                         : nil;
+  if (job)
+    destination = job.destination;
   unsigned char idDigest[CC_SHA256_DIGEST_LENGTH];
   NSData *idData = [requestId dataUsingEncoding:NSUTF8StringEncoding];
   CC_SHA256(idData.bytes, (CC_LONG)idData.length, idDigest);
   NSMutableString *suffix = [NSMutableString new];
   for (NSUInteger i = 0; i < 16; i++)
     [suffix appendFormat:@"%02x", idDigest[i]];
-  NSString *partial = [destination stringByAppendingFormat:@".%@.partial", suffix];
+  NSString *partial =
+      job ? job.partial : [destination stringByAppendingFormat:@".%@.partial", suffix];
   FoundationNetworkTask *item = [FoundationNetworkTask new];
   item.fileDescriptor = -1;
   item.requestId = requestId;
@@ -481,56 +1106,84 @@ RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolve
   item.destination = destination;
   item.partial = partial;
   item.handle = handle;
+  item.managedIdentity = identity;
+  item.managedFence = fence;
+  item.authentication = authentication;
+  item.transferV3 = job;
+  item.flightV3 = job ? job.flight : [_ownerV3 legacyFlight];
   item.expectedSize = (uint64_t)expected;
   item.maxBytes = (NSUInteger)maximum;
   CC_SHA256_Init(&item->digest);
-  @synchronized(self) {
-    if (_closed) {
-      reject(@"E_DISPOSED", @"Native module disposed", nil);
-      return;
+  id (^dispatch)(NSString *) = ^id(NSString *authorization) {
+    if (authorization)
+      [request setValue:authorization forHTTPHeaderField:@"Authorization"];
+    @synchronized(self->_ownerV3) {
+      if (self->_closed) {
+        [self finishRaw:item code:@"E_DISPOSED" value:nil];
+        return nil;
+      }
+      if (_tasks[requestId] || [_retired containsObject:requestId]) {
+        [self finishRaw:item code:@"E_DUPLICATE" value:nil];
+        return nil;
+      }
+      if (_tasks.count >= FoundationNetworkMaxActive) {
+        [self finishRaw:item code:@"E_BUSY" value:nil];
+        return nil;
+      }
+      NSFileManager *fm = NSFileManager.defaultManager;
+      if ([_destinations containsObject:destination] || [fm fileExistsAtPath:destination] ||
+          ![fm createDirectoryAtPath:destination.stringByDeletingLastPathComponent
+              withIntermediateDirectories:YES
+                               attributes:nil
+                                    error:nil] ||
+          (!managed && ![self stagingTarget:handle])) {
+        [self finishRaw:item code:@"E_FILE" value:nil];
+        return nil;
+      }
+      item.fileDescriptor =
+          open(partial.fileSystemRepresentation, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
+      if (item.fileDescriptor < 0) {
+        [self finishRaw:item code:@"E_FILE" value:nil];
+        return nil;
+      }
+      item.task = [_session dataTaskWithRequest:request];
+      item.task.taskDescription = requestId;
+      _tasks[requestId] = item;
+      [_destinations addObject:destination];
+      item.callbackPending = YES;
+      _callbacks[@(item.task.taskIdentifier)] = item;
+      [self updateCaptureSnapshot];
     }
-    if (_tasks[requestId] || [_retired containsObject:requestId]) {
-      reject(@"E_DUPLICATE", @"Duplicate request identifier", nil);
-      return;
-    }
-    if (_tasks.count >= FoundationNetworkMaxActive) {
-      reject(@"E_BUSY", @"Too many active requests", nil);
-      return;
-    }
-    NSFileManager *fm = NSFileManager.defaultManager;
-    if ([_destinations containsObject:destination] || [fm fileExistsAtPath:destination] ||
-        ![fm createDirectoryAtPath:destination.stringByDeletingLastPathComponent
-            withIntermediateDirectories:YES
-                             attributes:nil
-                                  error:nil] ||
-        ![self stagingTarget:handle]) {
-      reject(@"E_FILE", @"Destination must be fresh", nil);
-      return;
-    }
-    item.fileDescriptor =
-        open(partial.fileSystemRepresentation, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
-    if (item.fileDescriptor < 0) {
-      reject(@"E_FILE", @"Cannot create partial", nil);
-      return;
-    }
-    item.task = [_session dataTaskWithRequest:request];
-    item.task.taskDescription = requestId;
-    _tasks[requestId] = item;
-    [_destinations addObject:destination];
+    [item.task resume];
+    return nil;
+  };
+  @try {
+    if (managed)
+      [_ownerV3 withNetworkIdentity:identity
+                              fence:fence
+                           moduleId:moduleId
+                     authentication:authentication
+                               work:dispatch];
+    else
+      [_ownerV3 legacyTransaction:^id {
+        return dispatch(nil);
+      }];
+  } @catch (NSException *e) {
+    [self finishRaw:item code:FNN3Error(e) value:nil];
+    [item.task cancel];
   }
-  [item.task resume];
 }
 
 - (NSArray<NSString *> *)supportedEvents {
   return @[ @"FoundationNetworkProgress" ];
 }
 - (void)startObserving {
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     _observing = YES;
   }
 }
 - (void)stopObserving {
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     _observing = NO;
   }
 }
@@ -538,22 +1191,40 @@ RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolve
        direction:(NSString *)direction
      transferred:(uint64_t)transferred
            total:(uint64_t)total {
-  @synchronized(self) {
-    if (item.terminal || !_observing)
-      return;
-    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
-    if (transferred != total && now - item.lastProgress < 0.1)
-      return;
-    item.lastProgress = now;
-    [self sendEventWithName:@"FoundationNetworkProgress"
-                       body:@{
-                         @"requestId" : item.requestId,
-                         @"moduleId" : item.moduleId,
-                         @"sessionId" : item.sessionId,
-                         @"direction" : direction,
-                         @"transferredBytes" : @(transferred),
-                         @"totalBytes" : @(total)
-                       }];
+  id (^emit)(void) = ^id {
+    @synchronized(self->_ownerV3) {
+      if (item.terminal || !_observing)
+        return nil;
+      NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+      if (transferred != total && now - item.lastProgress < 0.1)
+        return nil;
+      item.lastProgress = now;
+      [self sendEventWithName:@"FoundationNetworkProgress"
+                         body:@{
+                           @"requestId" : item.requestId,
+                           @"moduleId" : item.moduleId,
+                           @"sessionId" : item.sessionId,
+                           @"direction" : direction,
+                           @"transferredBytes" : @(transferred),
+                           @"totalBytes" : @(total)
+                         }];
+    }
+    return nil;
+  };
+  @try {
+    if (item.managedIdentity)
+      [_ownerV3 withNetworkIdentity:item.managedIdentity
+                              fence:item.managedFence
+                           moduleId:item.moduleId
+                     authentication:item.authentication
+                               work:^id(NSString *a) {
+                                 return emit();
+                               }];
+    else
+      [_ownerV3 legacyTransaction:emit];
+  } @catch (NSException *e) {
+    [self finishRaw:item code:FNN3Error(e) value:nil];
+    [item.task cancel];
   }
 }
 - (void)URLSession:(NSURLSession *)session
@@ -584,11 +1255,50 @@ RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolve
 RCT_EXPORT_METHOD(upload : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
   @try {
+    [_ownerV3 legacyTransaction:^id {
+      return nil;
+    }];
     FoundationNetworkValidateLegacyInput(input);
-  } @catch (NSException *exception) {
-    reject(@"E_INVALID_REQUEST", @"Reserved native session fields on legacy transfer", nil);
-    return;
+    [self performUpload:input
+               identity:nil
+                  fence:nil
+         authentication:nil
+               resolver:resolve
+               rejecter:reject];
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Upload rejected", nil);
   }
+}
+RCT_EXPORT_METHOD(uploadV3 : (NSDictionary *)raw resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  @try {
+    NSDictionary *input =
+        [self captureV3:raw
+                   keys:@[
+                     @"protocolVersion", @"current", @"authentication", @"requestId", @"taskId",
+                     @"moduleId", @"sessionId", @"url", @"method", @"headers", @"sourceHandle",
+                     @"expectedSize", @"expectedSha256", @"body", @"maxBytes", @"maxResponseBytes"
+                   ]
+               optional:@[]];
+    FNN3Require([@[ @"native-session", @"none" ] containsObject:input[@"authentication"]],
+                @"E_INVALID_REQUEST");
+    [self performUpload:input
+               identity:FoundationResourceIdentityFromJsonV3(input[@"current"][@"identity"])
+                  fence:FoundationResourceFenceFromJsonV3(input[@"current"][@"fence"])
+         authentication:input[@"authentication"]
+               resolver:resolve
+               rejecter:reject];
+  } @catch (NSException *e) {
+    reject(FNN3Error(e), @"Network V3 upload rejected", nil);
+  }
+}
+- (void)performUpload:(NSDictionary *)input
+             identity:(FoundationResourceIdentityV3 *)identity
+                fence:(FoundationResourceFenceV3 *)fence
+       authentication:(NSString *)authentication
+             resolver:(RCTPromiseResolveBlock)resolve
+             rejecter:(RCTPromiseRejectBlock)reject {
+  BOOL managed = identity != nil;
   NSString *requestId = input[@"requestId"], *moduleId = input[@"moduleId"],
            *sessionId = input[@"sessionId"], *urlText = input[@"url"],
            *handle = input[@"sourceHandle"], *hash = input[@"expectedSha256"];
@@ -596,7 +1306,7 @@ RCT_EXPORT_METHOD(upload : (NSDictionary *)input resolver : (RCTPromiseResolveBl
      limitValue = input[@"maxResponseBytes"];
   if (![input[@"protocolVersion"] isKindOfClass:NSNumber.class] ||
       CFGetTypeID((__bridge CFTypeRef)input[@"protocolVersion"]) == CFBooleanGetTypeID() ||
-      [input[@"protocolVersion"] doubleValue] != 1 || ![self identity:requestId] ||
+      [input[@"protocolVersion"] doubleValue] != (managed ? 3 : 1) || ![self identity:requestId] ||
       ![self identity:moduleId] || ![self identity:sessionId] ||
       ![self identity:input[@"taskId"]] || ![urlText isKindOfClass:NSString.class] ||
       urlText.length > 4096 || ![expectedValue isKindOfClass:NSNumber.class] ||
@@ -607,7 +1317,8 @@ RCT_EXPORT_METHOD(upload : (NSDictionary *)input resolver : (RCTPromiseResolveBl
   }
   double expected = [expectedValue doubleValue], maximum = [maximumValue doubleValue],
          limit = [limitValue doubleValue];
-  NSString *source = [self stagingTarget:handle];
+  NSString *source = managed ? (FNN3Matches(handle, @"^net3:[a-f0-9-]{36}$") ? @"opaque" : nil)
+                             : [self stagingTarget:handle];
   NSRegularExpression *hashRule =
       [NSRegularExpression regularExpressionWithPattern:@"^[a-f0-9]{64}$" options:0 error:nil];
   NSURLComponents *url = [NSURLComponents componentsWithString:urlText];
@@ -631,6 +1342,21 @@ RCT_EXPORT_METHOD(upload : (NSDictionary *)input resolver : (RCTPromiseResolveBl
     return;
   }
   NSString *kind = description[@"kind"], *contentType = description[@"contentType"];
+  if (managed)
+    FoundationResourceExactV3(description, [kind isEqual:@"raw"] ? @[ @"kind", @"contentType" ] : @[
+      @"kind", @"contentType", @"fieldName", @"fileName", @"fields"
+    ]);
+  if (managed) {
+    FNN3Require(FNN3Matches(contentType, @"^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$"),
+                @"E_INVALID_REQUEST");
+    if ([kind isEqual:@"multipart"]) {
+      FNN3Require(FNN3Matches(description[@"fieldName"], @"^[A-Za-z0-9_.-]{1,128}$") &&
+                      FNN3Matches(description[@"fileName"], @"^[A-Za-z0-9_.-]{1,128}$"),
+                  @"E_INVALID_REQUEST");
+      for (NSString *key in description[@"fields"])
+        FNN3Require(FNN3Matches(key, @"^[A-Za-z0-9_.-]{1,128}$"), @"E_INVALID_REQUEST");
+    }
+  }
   NSRegularExpression *mime = [NSRegularExpression
       regularExpressionWithPattern:@"^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$"
                            options:0
@@ -712,6 +1438,13 @@ RCT_EXPORT_METHOD(upload : (NSDictionary *)input resolver : (RCTPromiseResolveBl
                         ? [NSString stringWithFormat:@"multipart/form-data; boundary=%@", boundary]
                         : contentType
       forHTTPHeaderField:@"Content-Type"];
+  FNN3Job *job = managed ? [_ownerV3 newTransferForIdentity:identity
+                                                      fence:fence
+                                                     module:moduleId
+                                                    session:sessionId
+                                               expectedSize:(uint64_t)expected
+                                                     upload:YES]
+                         : nil;
   FoundationNetworkTask *item = [FoundationNetworkTask new];
   item.requestId = requestId;
   item.moduleId = moduleId;
@@ -720,116 +1453,171 @@ RCT_EXPORT_METHOD(upload : (NSDictionary *)input resolver : (RCTPromiseResolveBl
   item.reject = reject;
   item.data = [NSMutableData new];
   item.maxBytes = (NSUInteger)limit;
-  @synchronized(self) {
+  item.managedIdentity = identity;
+  item.managedFence = fence;
+  item.authentication = authentication;
+  item.transferV3 = job;
+  item.flightV3 = job ? job.flight : [_ownerV3 legacyFlight];
+  @synchronized(_ownerV3) {
     if (_closed) {
-      reject(@"E_DISPOSED", @"Native module disposed", nil);
+      [self finishRaw:item code:@"E_DISPOSED" value:nil];
       return;
     }
     if (_tasks[requestId] || [_retired containsObject:requestId]) {
-      reject(@"E_DUPLICATE", @"Duplicate request identifier", nil);
+      [self finishRaw:item code:@"E_DUPLICATE" value:nil];
       return;
     }
     if (_tasks.count >= FoundationNetworkMaxActive) {
-      reject(@"E_BUSY", @"Too many active requests", nil);
+      [self finishRaw:item code:@"E_BUSY" value:nil];
       return;
     }
     _tasks[requestId] = item;
+    item.workerPending = YES;
+    [self updateCaptureSnapshot];
   }
   dispatch_async(_uploadQueue, ^{
     @autoreleasepool {
-      NSString *snapshot = [NSTemporaryDirectory()
-          stringByAppendingPathComponent:[NSString stringWithFormat:@"foundation-upload-%@.body",
-                                                                    NSUUID.UUID.UUIDString]];
-      int sourceFD = -1, output = -1;
-      NSString *failure = nil;
+      NSString *snapshot =
+          job ? [job.directory
+                    stringByAppendingPathComponent:[NSString stringWithFormat:@"upload-%@.body",
+                                                                              job.identifier]]
+              : [NSTemporaryDirectory() stringByAppendingPathComponent:
+                                            [NSString stringWithFormat:@"foundation-upload-%@.body",
+                                                                       NSUUID.UUID.UUIDString]];
+      __block int sourceFD = -1, output = -1;
+      __block NSString *failure = nil;
       @try {
-        @synchronized(self) {
+        @synchronized(_ownerV3) {
           if (item.terminal)
             return;
           item.uploadFile = snapshot;
         }
-        sourceFD = open(source.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW);
-        struct stat info;
-        output =
-            open(snapshot.fileSystemRepresentation, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
-        if (sourceFD < 0 || output < 0 || fstat(sourceFD, &info) != 0 || !S_ISREG(info.st_mode))
-          failure = @"E_FILE";
-        CC_SHA256_CTX digest;
-        CC_SHA256_Init(&digest);
-        uint64_t size = 0;
-        if (!failure && ![self uploadWrite:output data:prefix])
-          failure = @"E_FILE";
-        uint8_t buffer[65536];
-        while (!failure) {
-          @synchronized(self) {
-            if (item.terminal) {
-              failure = @"E_CANCELLED";
+        id (^copyInput)(NSInputStream *) = ^id(NSInputStream *nativeSource) {
+          if (!nativeSource)
+            sourceFD = open(source.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW);
+          struct stat info;
+          output = open(snapshot.fileSystemRepresentation, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW,
+                        0600);
+          if ((!nativeSource &&
+               (sourceFD < 0 || fstat(sourceFD, &info) != 0 || !S_ISREG(info.st_mode))) ||
+              output < 0)
+            failure = @"E_FILE";
+          CC_SHA256_CTX digest;
+          CC_SHA256_Init(&digest);
+          uint64_t size = 0;
+          if (!failure && ![self uploadWrite:output data:prefix])
+            failure = @"E_FILE";
+          uint8_t buffer[65536];
+          while (!failure) {
+            @synchronized(_ownerV3) {
+              if (item.terminal) {
+                failure = @"E_CANCELLED";
+                break;
+              }
+            }
+            ssize_t n = nativeSource ? [nativeSource read:buffer maxLength:sizeof(buffer)]
+                                     : read(sourceFD, buffer, sizeof(buffer));
+            if (n < 0 && errno == EINTR)
+              continue;
+            if (n < 0) {
+              failure = @"E_FILE";
               break;
             }
+            if (n == 0)
+              break;
+            size += (uint64_t)n;
+            if (size > (uint64_t)expected) {
+              failure = @"E_SIZE";
+              break;
+            }
+            CC_SHA256_Update(&digest, buffer, (CC_LONG)n);
+            if (![self uploadWrite:output
+                              data:[NSData dataWithBytesNoCopy:buffer
+                                                        length:(NSUInteger)n
+                                                  freeWhenDone:NO]])
+              failure = @"E_FILE";
           }
-          ssize_t n = read(sourceFD, buffer, sizeof(buffer));
-          if (n < 0 && errno == EINTR)
-            continue;
-          if (n < 0) {
-            failure = @"E_FILE";
-            break;
-          }
-          if (n == 0)
-            break;
-          size += (uint64_t)n;
-          if (size > (uint64_t)expected) {
+          unsigned char hashBytes[CC_SHA256_DIGEST_LENGTH];
+          CC_SHA256_Final(hashBytes, &digest);
+          NSMutableString *actual = [NSMutableString new];
+          for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
+            [actual appendFormat:@"%02x", hashBytes[i]];
+          if (!failure && (size != (uint64_t)expected || ![actual isEqual:hash]))
             failure = @"E_SIZE";
-            break;
-          }
-          CC_SHA256_Update(&digest, buffer, (CC_LONG)n);
-          if (![self uploadWrite:output
-                            data:[NSData dataWithBytesNoCopy:buffer
-                                                      length:(NSUInteger)n
-                                                freeWhenDone:NO]])
+          if (!failure && (![self uploadWrite:output data:suffix] || fsync(output) != 0))
             failure = @"E_FILE";
-        }
-        unsigned char hashBytes[CC_SHA256_DIGEST_LENGTH];
-        CC_SHA256_Final(hashBytes, &digest);
-        NSMutableString *actual = [NSMutableString new];
-        for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
-          [actual appendFormat:@"%02x", hashBytes[i]];
-        if (!failure && (size != (uint64_t)expected || ![actual isEqual:hash]))
-          failure = @"E_SIZE";
-        if (!failure && (![self uploadWrite:output data:suffix] || fsync(output) != 0))
-          failure = @"E_FILE";
-        if (sourceFD >= 0) {
-          close(sourceFD);
-          sourceFD = -1;
-        }
-        if (output >= 0) {
-          close(output);
-          output = -1;
-        }
+          if (sourceFD >= 0) {
+            close(sourceFD);
+            sourceFD = -1;
+          }
+          if (output >= 0) {
+            close(output);
+            output = -1;
+          }
+          if (!failure) {
+            item.uploadSize = size;
+            item.uploadHash = actual;
+          }
+          return nil;
+        };
+        if (managed)
+          [self->_ownerV3 withTransferReadForIdentity:identity
+                                                fence:fence
+                                             moduleId:moduleId
+                                               handle:handle
+                                                 work:^id(NSInputStream *input,
+                                                          FoundationNetworkTransferInfoV3 *info) {
+                                                   FNN3Require(info.size == (uint64_t)expected &&
+                                                                   [info.sha256 isEqual:hash],
+                                                               @"E_SIZE");
+                                                   return copyInput(input);
+                                                 }];
+        else
+          copyInput(nil);
         if (failure) {
           [self finish:item code:failure value:nil];
           return;
         }
-        @synchronized(self) {
-          if (item.terminal)
-            return;
-          item.uploadSize = size;
-          item.uploadHash = actual;
-          item.task = [self->_session uploadTaskWithRequest:request
-                                                   fromFile:[NSURL fileURLWithPath:snapshot]];
-          item.task.taskDescription = requestId;
-          [item.task resume];
-        }
+        id (^enqueue)(NSString *) = ^id(NSString *authorization) {
+          if (authorization)
+            [request setValue:authorization forHTTPHeaderField:@"Authorization"];
+          @synchronized(self->_ownerV3) {
+            if (item.terminal)
+              return nil;
+            item.task = [self->_session uploadTaskWithRequest:request
+                                                     fromFile:[NSURL fileURLWithPath:snapshot]];
+            item.task.taskDescription = requestId;
+            item.callbackPending = YES;
+            self->_callbacks[@(item.task.taskIdentifier)] = item;
+            [self updateCaptureSnapshot];
+            [item.task resume];
+          }
+          return nil;
+        };
+        if (managed)
+          [self->_ownerV3 withNetworkIdentity:identity
+                                        fence:fence
+                                     moduleId:moduleId
+                               authentication:authentication
+                                         work:enqueue];
+        else
+          [self->_ownerV3 legacyTransaction:^id {
+            return enqueue(nil);
+          }];
       } @catch (NSException *exception) {
-        [self finish:item code:@"E_FILE" value:nil];
+        [self finish:item code:FNN3Error(exception) value:nil];
       } @finally {
         if (sourceFD >= 0)
           close(sourceFD);
         if (output >= 0)
           close(output);
-        @synchronized(self) {
+        @synchronized(self->_ownerV3) {
+          item.workerPending = NO;
           if (item.terminal)
             unlink(snapshot.fileSystemRepresentation);
+          [self updateCaptureSnapshot];
         }
+        [self settleNativeTask:item];
       }
     }
   });
@@ -838,12 +1626,7 @@ RCT_EXPORT_METHOD(upload : (NSDictionary *)input resolver : (RCTPromiseResolveBl
 // Snapshot only task references under the caller's Session retirement transaction.
 // No Network finish/Session gate re-entry and no file/module-lock waits here.
 - (NSArray *)captureDebugOwnerCancellation:(NSArray<NSDictionary *> *)owners {
-  @synchronized(self) {
-    return FDCaptureOwnerObjects(
-        _tasks.allValues.copy, owners, ^NSDictionary *(FoundationNetworkTask *item) {
-          return @{@"moduleId" : item.moduleId, @"sessionId" : item.sessionId};
-        });
-  }
+  return [self capturedNativeTasks:owners];
 }
 - (void)cancelCapturedDebugOwnerTasks:(NSArray *)captured {
   for (FoundationNetworkTask *item in captured) {
@@ -862,7 +1645,7 @@ RCT_EXPORT_METHOD(cancel : (NSDictionary *)input resolver : (RCTPromiseResolveBl
     return;
   }
   FoundationNetworkTask *item;
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     item = _tasks[input[@"requestId"]];
   }
   if (item && (![item.moduleId isEqualToString:input[@"moduleId"]] ||
@@ -879,7 +1662,7 @@ RCT_EXPORT_METHOD(cancelScope : (NSDictionary *)input resolver : (RCTPromiseReso
     return;
   }
   NSArray *items;
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     items = _tasks.allValues.copy;
   }
   NSUInteger count = 0;
@@ -892,7 +1675,7 @@ RCT_EXPORT_METHOD(cancelScope : (NSDictionary *)input resolver : (RCTPromiseReso
 - (FoundationNetworkTask *)activeTask:(NSURLSessionTask *)task {
   if (!task.taskDescription)
     return nil;
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     FoundationNetworkTask *item = _tasks[task.taskDescription];
     return item.task == task ? item : nil;
   }
@@ -944,7 +1727,7 @@ RCT_EXPORT_METHOD(cancelScope : (NSDictionary *)input resolver : (RCTPromiseReso
     return;
   }
   if (item.destination) {
-    @synchronized(self) {
+    @synchronized(_ownerV3) {
       if (item.terminal)
         return;
       if (data.length > item.maxBytes || item.downloaded > item.maxBytes - data.length ||
@@ -979,88 +1762,130 @@ RCT_EXPORT_METHOD(cancelScope : (NSDictionary *)input resolver : (RCTPromiseReso
 - (void)URLSession:(NSURLSession *)session
                     task:(NSURLSessionTask *)task
     didCompleteWithError:(NSError *)error {
-  FoundationNetworkTask *item = [self activeTask:task];
+  FoundationNetworkTask *item;
+  @synchronized(_ownerV3) {
+    item = _callbacks[@(task.taskIdentifier)];
+    if (item.task != task)
+      item = nil;
+  }
   if (!item)
     return;
-  if (error) {
-    BOOL tls = [error.domain isEqual:NSURLErrorDomain] &&
-               error.code >= NSURLErrorClientCertificateRequired &&
-               error.code <= NSURLErrorSecureConnectionFailed;
-    NSString *code = tls                                 ? @"E_TLS"
-                     : error.code == NSURLErrorCancelled ? @"E_CANCELLED"
-                     : error.code == NSURLErrorTimedOut  ? @"E_TIMEOUT"
-                                                         : @"E_CONNECTION";
-    [self finish:item code:code value:nil];
-    return;
-  }
-  if (item.destination) {
-    @synchronized(self) {
-      if (item.terminal)
-        return;
-      if (item.downloaded != item.expectedSize) {
-        [self finish:item code:@"E_SIZE" value:nil];
-        return;
-      }
-      if (fsync(item.fileDescriptor) != 0) {
-        [self finish:item code:@"E_FILE" value:nil];
-        return;
-      }
-      close(item.fileDescriptor);
-      item.fileDescriptor = -1;
-      unsigned char digestBytes[CC_SHA256_DIGEST_LENGTH];
-      CC_SHA256_Final(digestBytes, &item->digest);
-      NSMutableString *hash = [NSMutableString new];
-      for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
-        [hash appendFormat:@"%02x", digestBytes[i]];
-      if (![self stagingTarget:item.handle] ||
-          link(item.partial.fileSystemRepresentation, item.destination.fileSystemRepresentation) !=
-              0) {
-        [self finish:item code:@"E_FILE" value:nil];
-        return;
-      }
-      unlink(item.partial.fileSystemRepresentation);
-      [self progress:item
-            direction:@"download"
-          transferred:item.downloaded
-                total:item.expectedSize];
-      [self finish:item
-              code:nil
-             value:@{
-               @"requestId" : item.requestId,
-               @"handle" : item.handle,
-               @"size" : @(item.downloaded),
-               @"sha256" : hash
-             }];
+  @try {
+    if (item.terminal)
+      return;
+    if (error) {
+      BOOL tls = [error.domain isEqual:NSURLErrorDomain] &&
+                 error.code >= NSURLErrorClientCertificateRequired &&
+                 error.code <= NSURLErrorSecureConnectionFailed;
+      NSString *code = tls                                 ? @"E_TLS"
+                       : error.code == NSURLErrorCancelled ? @"E_CANCELLED"
+                       : error.code == NSURLErrorTimedOut  ? @"E_TIMEOUT"
+                                                           : @"E_CONNECTION";
+      [self finish:item code:code value:nil];
+      return;
     }
-    return;
+    if (item.destination) {
+      @synchronized(_ownerV3) {
+        if (item.terminal)
+          return;
+        if (item.downloaded != item.expectedSize) {
+          [self finish:item code:@"E_SIZE" value:nil];
+          return;
+        }
+        if (fsync(item.fileDescriptor) != 0) {
+          [self finish:item code:@"E_FILE" value:nil];
+          return;
+        }
+        close(item.fileDescriptor);
+        item.fileDescriptor = -1;
+        unsigned char digestBytes[CC_SHA256_DIGEST_LENGTH];
+        CC_SHA256_Final(digestBytes, &item->digest);
+        NSMutableString *hash = [NSMutableString new];
+        for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
+          [hash appendFormat:@"%02x", digestBytes[i]];
+        if ((!item.transferV3 && ![self stagingTarget:item.handle]) ||
+            link(item.partial.fileSystemRepresentation,
+                 item.destination.fileSystemRepresentation) != 0) {
+          [self finish:item code:@"E_FILE" value:nil];
+          return;
+        }
+        unlink(item.partial.fileSystemRepresentation);
+        [self progress:item
+              direction:@"download"
+            transferred:item.downloaded
+                  total:item.expectedSize];
+        if (item.transferV3) {
+          @try {
+            [_ownerV3 withNetworkIdentity:item.managedIdentity
+                                    fence:item.managedFence
+                                 moduleId:item.moduleId
+                           authentication:item.authentication
+                                     work:^id(NSString *a) {
+                                       FoundationNetworkTransferV3 *transfer =
+                                           [self->_ownerV3 publishTransfer:item.transferV3
+                                                                      size:item.downloaded
+                                                                    sha256:hash];
+                                       [self finishRaw:item
+                                                  code:nil
+                                                 value:@{
+                                                   @"requestId" : item.requestId,
+                                                   @"handle" : transfer.handle,
+                                                   @"size" : @(transfer.size),
+                                                   @"sha256" : transfer.sha256
+                                                 }];
+                                       return nil;
+                                     }];
+          } @catch (NSException *e) {
+            [self finishRaw:item code:FNN3Error(e) value:nil];
+          }
+        } else
+          [self finish:item
+                  code:nil
+                 value:@{
+                   @"requestId" : item.requestId,
+                   @"handle" : item.handle,
+                   @"size" : @(item.downloaded),
+                   @"sha256" : hash
+                 }];
+      }
+      return;
+    }
+    NSString *text = [[NSString alloc] initWithData:item.data encoding:NSUTF8StringEncoding];
+    if (!text) {
+      [self finish:item code:@"E_DECODE" value:nil];
+      return;
+    }
+    if (!item.response) {
+      [self finish:item code:@"E_CONNECTION" value:nil];
+      return;
+    }
+    NSMutableDictionary *headers = [NSMutableDictionary new];
+    for (id key in item.response.allHeaderFields)
+      headers[[[key description] lowercaseString]] =
+          [item.response.allHeaderFields[key] description];
+    NSMutableDictionary *result = [@{
+      @"requestId" : item.requestId,
+      @"status" : @(item.response.statusCode),
+      @"headers" : headers,
+      @"bodyText" : text
+    } mutableCopy];
+    if (item.uploadHash) {
+      result[@"size"] = @(item.uploadSize);
+      result[@"sha256"] = item.uploadHash;
+    }
+    [self finish:item code:nil value:result];
+  } @finally {
+    @synchronized(_ownerV3) {
+      item.callbackPending = NO;
+      [_callbacks removeObjectForKey:@(task.taskIdentifier)];
+      [self updateCaptureSnapshot];
+    }
+    [self settleNativeTask:item];
   }
-  NSString *text = [[NSString alloc] initWithData:item.data encoding:NSUTF8StringEncoding];
-  if (!text) {
-    [self finish:item code:@"E_DECODE" value:nil];
-    return;
-  }
-  if (!item.response) {
-    [self finish:item code:@"E_CONNECTION" value:nil];
-    return;
-  }
-  NSMutableDictionary *headers = [NSMutableDictionary new];
-  for (id key in item.response.allHeaderFields)
-    headers[[[key description] lowercaseString]] = [item.response.allHeaderFields[key] description];
-  NSMutableDictionary *result = [@{
-    @"requestId" : item.requestId,
-    @"status" : @(item.response.statusCode),
-    @"headers" : headers,
-    @"bodyText" : text
-  } mutableCopy];
-  if (item.uploadHash) {
-    result[@"size"] = @(item.uploadSize);
-    result[@"sha256"] = item.uploadHash;
-  }
-  [self finish:item code:nil value:result];
 }
 - (void)invalidate {
   NSArray *items;
-  @synchronized(self) {
+  @synchronized(_ownerV3) {
     _closed = YES;
     items = _tasks.allValues.copy;
   }

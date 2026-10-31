@@ -10,8 +10,10 @@ Pod::Spec.new do |s|
   s.source = { :git => s.homepage, :tag => s.version.to_s }
   s.platforms = { :ios => '15.1' }
   s.source_files = 'ios/**/*.{h,mm}'
-  s.public_header_files = 'ios/*.h'
-  s.frameworks = 'Foundation'
+  s.public_header_files = 'ios/FoundationNetwork.h', 'ios/FoundationNetworkHostConfiguration.h', 'ios/FoundationNetworkSessionProviderV3.h', 'ios/FoundationNetworkLifecycleOwnerV3.h', 'ios/FoundationNetworkFenceGuard.h', 'ios/FoundationNetworkOwnerSnapshot.h'
+  s.private_header_files = 'ios/FoundationNetworkLifecycleOwnerV3Internal.h'
+  s.frameworks = 'Foundation', 'Security', 'UIKit', 'UniformTypeIdentifiers'
   s.dependency 'React-Core'
+  s.dependency 'FoundationNativeStorage', '0.1.0-next.1'
   s.pod_target_xcconfig = { 'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20' }
 end

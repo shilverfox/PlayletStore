@@ -221,7 +221,11 @@
         "harmony/src/main/cpp/Upload.cpp",
         "harmony/src/main/cpp/types/libfoundation_upload/index.d.ts",
         "harmony/src/main/cpp/types/libfoundation_upload/oh-package.json5",
-        "harmony/src/main/ets/NativeSessionAccess.ets"
+        "harmony/src/main/ets/NativeSessionAccess.ets",
+        "ios/FoundationNetworkSessionProviderV3.h",
+        "ios/FoundationNetworkLifecycleOwnerV3.h",
+        "ios/FoundationNetworkLifecycleOwnerV3.mm",
+        "ios/FoundationNetworkLifecycleOwnerV3Internal.h"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/http/HttpHostConfiguration.kt",
@@ -244,7 +248,9 @@
         "harmony/src/main/ets/TransferPolicy.ets",
         "harmony/src/main/ets/UploadSnapshot.ets",
         "harmony/src/main/ets/TransportUrlPolicy.ets",
-        "harmony/src/main/ets/NativeSessionAccess.ets"
+        "harmony/src/main/ets/NativeSessionAccess.ets",
+        "ios/FoundationNetworkSessionProviderV3.h",
+        "ios/FoundationNetworkLifecycleOwnerV3.h"
       ],
       "vendorFiles": [
         "vendor/archives/curl-8.22.0.tar.xz",
