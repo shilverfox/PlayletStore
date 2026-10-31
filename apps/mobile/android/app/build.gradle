@@ -85,6 +85,24 @@ def productionRequested = gradle.startParameter.taskNames.any { it.toLowerCase()
 def internalHostInput = project.findProperty("foundationInternalHost")?.toString() ?: "false"
 if (!(internalHostInput in ["true", "false"])) throw new GradleException("Invalid internal host build input")
 if (productionRequested && internalHostInput != "false") throw new GradleException("Production cannot enable the internal host")
+// Qualification is an explicit internal-only build input. It never changes the
+// default app identity or trust resources and is rejected for distribution builds.
+def qualificationAppId = project.findProperty("foundationQualificationAppId")?.toString()
+def qualificationPolicyInput = project.findProperty("foundationQualificationPolicyDirectory")?.toString()
+def qualificationEnabled = qualificationAppId != null || qualificationPolicyInput != null
+if (qualificationEnabled) {
+    if (internalHostInput != "true" || productionRequested || !qualificationAppId || !qualificationPolicyInput || !(qualificationAppId ==~ /org\.foundation\.debug\.v3qualification\.r[1-9][0-9]*/)) throw new GradleException("Qualification requires an explicit isolated internal app and policy directory")
+    if (gradle.startParameter.taskNames.isEmpty() || gradle.startParameter.taskNames.any { task -> !task.toLowerCase().contains("debug") || task.toLowerCase().contains("release") || task.toLowerCase().contains("production") }) throw new GradleException("Qualification requires explicit Debug-only tasks")
+}
+def qualificationPolicy = qualificationEnabled ? file(qualificationPolicyInput).canonicalFile : null
+if (qualificationPolicy != null) {
+    def repository = rootProject.projectDir.parentFile.parentFile.parentFile.canonicalFile
+    def allowed = new File(repository, "artifacts/foundation-v2/debug-v3-qualification").canonicalFile
+    if (!qualificationPolicy.isDirectory() || !qualificationPolicy.toPath().startsWith(allowed.toPath())) throw new GradleException("Qualification policy must be under the owned fixture directory")
+    ["native-host-manifest.json", "host-modules.json", "module-host-acceptance.json", "installationFixture.json", "configFixture.json", "upgradeFixture.json"].each { name ->
+        if (!new File(qualificationPolicy, name).isFile()) throw new GradleException("Missing qualification policy resource: " + name)
+    }
+}
 def productionEntry = file("../../index.production.js")
 def productionBundleConfig = file("../../rspack.production.mjs")
 if (productionRequested && System.getenv("ENTRY_FILE") && file(System.getenv("ENTRY_FILE")).canonicalFile != productionEntry.canonicalFile) {
@@ -101,6 +119,26 @@ if (hasProductionSigning) {
     }
 }
 
+// These immutable resources are signed as part of the installed binary. Native
+// module/control authorization never reads a JS-configured catalog or key.
+def nativePolicyAssets = layout.buildDirectory.dir("generated/foundationNativePolicy/assets")
+def prepareNativePolicyAssets = tasks.register("prepareFoundationNativePolicyAssets", Sync) {
+    if (qualificationEnabled) {
+        from(qualificationPolicy) { include "native-host-manifest.json", "host-modules.json", "module-host-acceptance.json", "installationFixture.json", "configFixture.json", "upgradeFixture.json" }
+    } else {
+        from(file("../../native-host-manifest.json"))
+        from(file("../../host-modules.json"))
+        from(file("../../module-host-acceptance.json"))
+        if (internalHostInput == "true" && !productionRequested) {
+            from(file("../../src/foundation/installationFixture.json"))
+            from(file("../../src/foundation/configFixture.json"))
+            from(file("../../src/foundation/upgradeFixture.json"))
+        }
+    }
+    into(nativePolicyAssets)
+}
+tasks.named("preBuild").configure { dependsOn(prepareNativePolicyAssets) }
+
 android {
     externalNativeBuild {
         cmake { path "src/main/jni/CMakeLists.txt" }
@@ -114,7 +152,7 @@ android {
         buildConfigField "boolean", "FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED", candidateEnabledText
         buildConfigField "String", "FOUNDATION_CANDIDATE_KEY_SIGNING_POLICY_HASH", "\"${candidatePolicyHash}\""
         buildConfigField "boolean", "FOUNDATION_INTERNAL_HOST", (project.findProperty("foundationInternalHost") == "true" ? "true" : "false")
-        applicationId "com.boilerplate"
+        applicationId (qualificationEnabled ? qualificationAppId : "com.boilerplate")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -158,6 +196,7 @@ android {
         }
     }
     sourceSets {
+        main { assets.srcDir(nativePolicyAssets) }
         debug {
             java.srcDir "src/internal/java"
             res.srcDir "src/internal/res"
@@ -238,3 +277,6 @@ tasks.matching { it.name == "preProductionBuild" }.configureEach {
         if (!productionEntry.isFile()) throw new GradleException("Production JS entry must exist")
     }
 }
+
+// Package the actual selected build-input fingerprint; not device/ABI certification.
+apply from: "foundation-runtime.gradle"

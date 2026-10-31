@@ -99,7 +99,10 @@
     "ios/FoundationSessionDebugTaskV3Internal.h",
     "ios/FoundationSessionDebugTransitionV3.h",
     "android/src/main/java/org/foundation/session/FoundationSessionAnonymousPolicyV3.kt",
-    "ios/FoundationSessionAnonymousPolicyV3.h"
+    "ios/FoundationSessionAnonymousPolicyV3.h",
+    "android/src/main/java/org/foundation/session/FoundationInstalledModulePolicyV3.kt",
+    "ios/FoundationInstalledModulePolicyV3.h",
+    "ios/FoundationInstalledModulePolicyV3.mm"
   ],
   "dependencies": {
     "@foundation/native-boot": "0.1.0-next.1",

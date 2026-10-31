@@ -12,6 +12,7 @@ android {
 }
 dependencies {
     implementation "com.facebook.react:react-android"
+    implementation "com.squareup.okhttp3:okhttp:4.9.2"
     implementation project(":foundation-native-storage")
     implementation project(":foundation-native-http")
     implementation project(":foundation-native-boot")

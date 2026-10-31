@@ -1,24 +1,111 @@
-import test,{after} from 'node:test';
-import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,readdirSync,rmSync,lstatSync,existsSync,realpathSync} from 'node:fs';
-import {spawnSync} from '../../../../packages/foundation-native-session/tests/native-port-process.mjs';
-import {createHash} from 'node:crypto';
-import {tmpdir} from 'node:os';
-import path from 'node:path';
-const ROOT=process.cwd(),NATIVE=path.join(ROOT,'packages/foundation-native-session/ios');
-const enabled=process.platform==='darwin'&&process.env.FOUNDATION_IOS_SESSION_V3_PERSISTENCE_TESTS==='1';
-const native=(name,fn)=>test(name,{skip:!enabled},fn);
-let work,binary,serial=0;
-function command(program,args){const r=spawnSync(program,args,{cwd:ROOT,encoding:'utf8'});assert.equal(r.status,0,r.stderr||r.stdout);return r.stdout.trim();}
-function prepare(){if(work)return;work=realpathSync(mkdtempSync(path.join(tmpdir(),'b15-ios-session3-')));const app=path.join(work,'Session3.app/Contents');mkdirSync(path.join(app,'MacOS'),{recursive:true});writeFileSync(path.join(app,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.Session3PersistenceTest</string><key>CFBundleExecutable</key><string>session3</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');binary=path.join(app,'MacOS/session3');const lib=path.join(work,'libSession3Crypto.dylib');command('xcrun',['swiftc','-emit-library',path.join(process.cwd(),'packages/foundation-native-storage/ios/FoundationSessionCrypto.swift'),'-o',lib]);
-const old=readFileSync(path.join(ROOT,'tests/native/mobile-host/metadata/ios-commit.test.mjs'),'utf8');const prefix=old.slice(old.indexOf('String.raw`')+11,old.indexOf('` +\n    s +'));const functions=old.slice(old.indexOf('static id TestSession'),old.indexOf('int main(int argc'));
-const session=readFileSync(path.join(ROOT, 'packages/foundation-native-session/ios/FoundationSession.mm'),'utf8'),image=readFileSync(path.join(process.cwd(),'packages/foundation-native-image/ios/FoundationImage.mm'),'utf8');
-const source=prefix+String.raw`
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  readdirSync,
+  rmSync,
+  lstatSync,
+  existsSync,
+  realpathSync,
+} from "node:fs";
+import { spawnSync } from "../../../../packages/foundation-native-session/tests/native-port-process.mjs";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import path from "node:path";
+const ROOT = process.cwd(),
+  NATIVE = path.join(ROOT, "packages/foundation-native-session/ios");
+const enabled =
+  process.platform === "darwin" &&
+  process.env.FOUNDATION_IOS_SESSION_V3_PERSISTENCE_TESTS === "1";
+const native = (name, fn) => test(name, { skip: !enabled }, fn);
+let work,
+  binary,
+  serial = 0;
+function command(program, args) {
+  const r = spawnSync(program, args, { cwd: ROOT, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  return r.stdout.trim();
+}
+function prepare() {
+  if (work) return;
+  work = realpathSync(mkdtempSync(path.join(tmpdir(), "b15-ios-session3-")));
+  const app = path.join(work, "Session3.app/Contents");
+  mkdirSync(path.join(app, "MacOS"), { recursive: true });
+  writeFileSync(
+    path.join(app, "Info.plist"),
+    '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.foundation.Session3PersistenceTest</string><key>CFBundleExecutable</key><string>session3</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>',
+  );
+  binary = path.join(app, "MacOS/session3");
+  const lib = path.join(work, "libSession3Crypto.dylib");
+  command("xcrun", [
+    "swiftc",
+    "-emit-library",
+    path.join(
+      process.cwd(),
+      "packages/foundation-native-storage/ios/FoundationSessionCrypto.swift",
+    ),
+    "-o",
+    lib,
+  ]);
+  const old = readFileSync(
+    path.join(ROOT, "tests/native/mobile-host/metadata/ios-commit.test.mjs"),
+    "utf8",
+  );
+  const prefix = old.slice(
+    old.indexOf("String.raw`") + 11,
+    old.indexOf("` +\n    s +"),
+  );
+  const functions = old.slice(
+    old.indexOf("static id TestSession"),
+    old.indexOf("int main(int argc"),
+  );
+  const session = readFileSync(
+      path.join(
+        ROOT,
+        "packages/foundation-native-session/ios/FoundationSession.mm",
+      ),
+      "utf8",
+    ),
+    image = readFileSync(
+      path.join(
+        process.cwd(),
+        "packages/foundation-native-image/ios/FoundationImage.mm",
+      ),
+      "utf8",
+    );
+  const source =
+    prefix +
+    String.raw`
+#import <FoundationNativeHttp/FoundationNetworkFenceGuard.h>
+// Persistence-only Boot port model. No producer/attach acceptance is claimed;
+// methods merely provide the same gate shape for otherwise unused SDK classes.
+@interface FoundationBootLedger:NSObject
++ (NSDictionary *)snapshot;
++ (id)withSessionGate:(NSString *)boot work:(id(^)(void))work;
+@end
+@implementation FoundationBootLedger
++ (NSDictionary *)snapshot{return @{@"bootId":@"boot"};}
++ (id)withSessionGate:(NSString *)boot work:(id(^)(void))work{FMCRequire([boot isEqual:@"boot"]);return work();}
+@end
 static void S3Cut(NSString *phase){if([NSProcessInfo.processInfo.environment[@"PERSISTENCE_CUT"]isEqual:phase])kill(getpid(),SIGKILL);}
 #define FOUNDATION_SESSION_PERSISTENCE_V3_TEST_CUT S3Cut
-`+session.slice(session.indexOf('static const NSUInteger FSLimit'),session.indexOf('static void FSBump('))+image.slice(image.indexOf('static const NSUInteger FIEncoded'),image.indexOf('@interface FIEntry'))+String.raw`
+` +
+    session.slice(
+      session.indexOf("static const NSUInteger FSLimit"),
+      session.indexOf("static void FSBump("),
+    ) +
+    image.slice(
+      image.indexOf("static const NSUInteger FIEncoded"),
+      image.indexOf("@interface FIEntry"),
+    ) +
+    String.raw`
 #import "FoundationSessionPersistenceV3.h"
-`+functions+String.raw`
+` +
+    functions +
+    String.raw`
 static NSString *S3SavedSource(void){return [NSProcessInfo.processInfo.environment[@"METADATA_ROOT"]stringByAppendingPathComponent:@"synthetic-source.enc"];}
 static NSDictionary *S3Source(NSData *key){NSData *cipher=FMCRead(S3SavedSource(),FSLimit);NSError *e=nil;NSData *plain=[FSSessionCrypto open:cipher key:key aad:FSAAD(FSHash(key))error:&e];FMCRequire(plain);return FSParse(plain);}
 static NSDictionary *S3View(NSString *root,NSData *key,NSDictionary *payload){NSDictionary *floor=FSCommitFloor(FSHash(key)),*m=payload[@"lifecycle"][@"migration"],*ref=payload[@"networkHead"][@"references"][@"legacyNegative"];NSDictionary *source=S3Source(key);return @{@"version":payload[@"formatVersion"],@"generation":payload[@"fence"][@"generation"],@"revision":payload[@"fence"][@"revision"],@"protectedVersion":floor[@"version"],@"protectedTx":floor[@"transactionId"],@"cipherHash":FSHash(FSKeychainRead(FSHash(key))),@"assetHash":ref[@"cipherHash"]?:NSNull.null,@"legacyCount":@([payload[@"debugHead"][@"legacy"]count]),@"escrowPreserved":@([source[@"debugRegistry"][@"handoffEscrow"]isEqual:payload[@"debugHead"][@"references"][@"handoffEscrow"]]),@"sourceDebugDigest":m[@"sourceDigests"][@"debug"]?:NSNull.null,@"expectedSourceDebugDigest":FSP3RegistryDigest(source[@"debugRegistry"]),@"sourceCanonicalNoSlashDigest":FSP3HeadDigest(source[@"debugRegistry"]),@"networkCount":ref[@"sourceCount"]?:NSNull.null,@"enrollmentCount":@([payload[@"lifecycle"][@"enrollment"]count]),@"closed":payload[@"lifecycle"][@"producerClosedThrough"]?:NSNull.null,@"publicPreserved":@([FSPublic(source)isEqual:FSPublic(payload)]),@"credentialsPreserved":@([source[@"credentials"]isEqual:payload[@"credentials"]]),@"receiptsPreserved":@([source[@"receipts"]isEqual:payload[@"receipts"]]&&[source[@"order"]isEqual:payload[@"order"]])};}
@@ -51,25 +138,388 @@ static id S3Operation(NSString *action){return FSLocked(^id(NSString *root){NSDa
  });}
 int main(int argc,char **argv){@autoreleasepool{@try{NSString *action=@(argv[1]);id result=[action isEqual:@"init"]?TestSession(action):S3Operation(action);NSData *out=FMCJSON(result,8192);fwrite(out.bytes,1,out.length,stdout);return 0;}@catch(NSException *e){if(getenv("PERSISTENCE_TEST_STACK"))fprintf(stderr,"%s",[[e.callStackSymbols componentsJoinedByString:@"\n"]UTF8String]);fputs("session3-persistence-blocked",stderr);return 2;}}}
 `;
-const file=path.join(work,'session3.mm');writeFileSync(file,source);command('xcrun',['clang++','-std=c++20','-fobjc-arc','-framework','Foundation','-framework','Security','-I',NATIVE,file,lib,'-o',binary]);const sdk=command('xcrun',['--sdk','iphonesimulator','--show-sdk-path']);command('xcrun',['clang++','-std=c++20','-fobjc-arc','-fmodules','-target','arm64-apple-ios15.1-simulator','-isysroot',sdk,'-I',NATIVE,'-c',file,'-o',path.join(work,'session3-sdk.o')]);}
-function run(dir,action,env={}){prepare();return spawnSync(binary,[action],{encoding:'utf8',env:{...process.env,METADATA_ROOT:dir,...env},timeout:15000});}
-function ok(dir,action,env){const r=run(dir,action,env);assert.equal(r.status,0,r.stderr||r.stdout);return JSON.parse(r.stdout);}
-function fixture(seed='seed-authenticated'){prepare();const dir=path.join(work,`case-${++serial}`);mkdirSync(path.join(dir,'support'),{recursive:true,mode:0o700});mkdirSync(path.join(dir,'keychain'),{mode:0o700});ok(dir,'init');ok(dir,seed);return{dir,root:path.join(dir,'support/foundation-session-v2'),asset:path.join(dir,'support/foundation-session-v2/network-legacy-v3/negative.enc')};}
-function inventory(dir){const rows={};function walk(at){for(const n of readdirSync(at)){const f=path.join(at,n),s=lstatSync(f);if(s.isDirectory())walk(f);else rows[path.relative(dir,f)]={bytes:s.size,mode:s.mode&0o777,mtime:s.mtimeMs,sha256:createHash('sha256').update(readFileSync(f)).digest('hex')};}}walk(dir);return rows;}
-function blocked(dir,action){const before=inventory(dir),r=run(dir,action);assert.equal(r.status,2,r.stderr||r.stdout);assert.deepEqual(inventory(dir),before);}
-after(()=>{if(work)rmSync(work,{recursive:true,force:true});});
-native('actual private adapter migrates trusted v2 through full v3 codec preserving public/credentials/receipts and original provenance',()=>{for(const seed of ['seed-authenticated','seed-anonymous','seed-empty']){const f=fixture(seed);const view=ok(f.dir,'migrate');assert.equal(view.version,3);assert.equal(view.result,'COMMITTED');assert.equal(view.publicPreserved,true);assert.equal(view.credentialsPreserved,true);assert.equal(view.receiptsPreserved,true);assert.equal(view.sourceDebugDigest,view.expectedSourceDebugDigest);assert.notEqual(view.sourceDebugDigest,view.sourceCanonicalNoSlashDigest);assert.equal(view.legacyCount,1);assert.equal(view.enrollmentCount,0);assert.equal(view.closed,-1);assert.equal(view.networkCount,seed==='seed-empty'?0:2);}});
-native('ordinary metadata-only schema3 writes advance protected floor without public revision and retain historical immutable asset',()=>{const f=fixture();let view=ok(f.dir,'migrate');const initial=view,asset=readFileSync(f.asset);for(let n=0;n<8;n++){view=ok(f.dir,'write');assert.equal(view.revision,initial.revision);assert.equal(view.publicPreserved,true);assert.equal(view.protectedVersion,initial.protectedVersion+n+1);assert.equal(view.assetHash,initial.assetHash);assert.deepEqual(readFileSync(f.asset),asset);}assert.equal(ok(f.dir,'load-private').version,3);});
-native('legacy actual FSLoad/FSSave consumers and explicit writeV3 downgrade remain rejected without mutation',()=>{const f=fixture();ok(f.dir,'migrate');for(const action of ['legacy-load','legacy-write','downgrade','wrong-ref-write'])blocked(f.dir,action);assert.equal(ok(f.dir,'load-private').version,3);});
-native('native migration preservation rejects changed public/credentials/receipts/Debug facts and invented completion',()=>{for(const action of ['bad-target-public','bad-target-credentials','bad-target-receipt','bad-target-debug-row','bad-target-repair','bad-target-enrollment','bad-target-completion','bad-target-source-digest']){const f=fixture();blocked(f.dir,action);assert.equal(existsSync(path.dirname(f.asset)),false);}});
-native('unstable or unmapped v2 sources are preserved and refused',()=>{for(const action of ['bad-source-registry','bad-source-pending','bad-source-refresh']){const f=fixture();ok(f.dir,action);blocked(f.dir,'migrate');assert.equal(existsSync(path.dirname(f.asset)),false);}});
-native('stale native CAS remains stale across retries until an explicit fresh load',()=>{const f=fixture();ok(f.dir,'migrate');assert.deepEqual(ok(f.dir,'stale-cas'),{rejected:2});});
-native('real outer/asset cuts reload through outer-first production adapter with exact original target and inner transaction',()=>{for(const phase of ['outer-prepared','negative.enc:temp-fsync','asset-published','asset-verified','session-committed','target-verified']){const f=fixture();assert.equal(run(f.dir,'migrate',{PERSISTENCE_CUT:phase}).signal,'SIGKILL');const expected=ok(f.dir,'pending-evidence');const view=ok(f.dir,'load-private');assert.equal(view.version,3);assert.equal(view.cipherHash,expected.targetHash);assert.equal(view.protectedTx,expected.targetTx);assert.equal(view.assetHash,expected.assetHash);assert.equal(view.publicPreserved,true);assert.equal(view.credentialsPreserved,true);assert.equal(view.receiptsPreserved,true);}});
-native('real inner WAL/floor/publish cuts resume exact full schema3 candidate using native source/target providers',()=>{for(const phase of ['prepared','floor:session-protected','floor:session-file-anchor','published','finalized','verified']){const f=fixture();assert.equal(run(f.dir,'migrate',{METADATA_CUT:phase}).signal,'SIGKILL');const expected=ok(f.dir,'pending-evidence');const view=ok(f.dir,'load-private');assert.equal(view.version,3);assert.equal(view.cipherHash,expected.targetHash);assert.equal(view.protectedTx,expected.targetTx);assert.equal(view.assetHash,expected.assetHash);assert.equal(view.publicPreserved,true);assert.equal(view.legacyCount,1);}for(const phase of ['floor:session-protected','floor:session-file-anchor']){const f=fixture();assert.equal(run(f.dir,'migrate',{METADATA_CUT:phase}).signal,'SIGKILL');const expected=ok(f.dir,'pending-evidence');rmSync(path.join(f.root,'metadata-prepare.enc'));const view=ok(f.dir,'load-private');assert.equal(view.cipherHash,expected.targetHash);assert.equal(view.protectedTx,expected.targetTx);assert.equal(view.assetHash,expected.assetHash);}});
-native('metadata writer retains exact public/credentials/result and unresolved rows while head revision cannot roll back',()=>{const f=fixture();ok(f.dir,'migrate');ok(f.dir,'write');for(const action of ['write-bad-generation','write-bad-credentials','write-bad-rows','write-bad-head-revision','write-bad-enrollment','write-bad-receipts','write-bad-budget','write-bad-new-row','write-bad-new-coverage','write-bad-closed-advance'])blocked(f.dir,action);});
-native('over-budget new metadata request rejects before routing an existing valid WAL; explicit loader later recovers that transaction',()=>{const f=fixture();const start=ok(f.dir,'migrate');const result=ok(f.dir,'preflight-with-existing-wal');assert.equal(result.code,'E_IDENTITY_METADATA_CAPACITY');assert.equal(result.floorUnchanged,true);assert.equal(result.activeUnchanged,true);assert.equal(result.walUnchanged,true);const final=ok(f.dir,'load-private');assert.equal(final.cipherHash,result.targetHash);assert.equal(final.protectedTx,result.targetTx);assert.equal(final.protectedVersion,start.protectedVersion+1);});
-native('real schema3 ordinary write cuts resume without reusing historical source floors or changing asset bytes',()=>{for(const phase of ['prepared','floor:session-protected','floor:session-file-anchor','published','finalized']){const f=fixture();const before=ok(f.dir,'migrate'),asset=readFileSync(f.asset);assert.equal(run(f.dir,'write',{METADATA_CUT:phase}).signal,'SIGKILL');const after=ok(f.dir,'load-private');assert.equal(after.protectedVersion,before.protectedVersion+1);assert.equal(after.revision,before.revision);assert.deepEqual(readFileSync(f.asset),asset);}});
-native('outer-first native recovery refuses foreign inner before asset publication and missing referenced asset after completion',()=>{const f=fixture();assert.equal(run(f.dir,'migrate',{PERSISTENCE_CUT:'outer-prepared'}).signal,'SIGKILL');ok(f.dir,'foreign-inner');blocked(f.dir,'load-private');assert.equal(existsSync(f.asset),false);const stable=fixture();ok(stable.dir,'migrate');rmSync(stable.asset);blocked(stable.dir,'load-private');});
-native('full provider migrates 12000 old hashes plus maximally escaped credentials without changing exact tokens or public state',()=>{const f=fixture('seed-max');const view=ok(f.dir,'migrate');assert.equal(view.version,3);assert.equal(view.networkCount,12000);assert.equal(view.credentialsPreserved,true);assert.equal(view.publicPreserved,true);assert.equal(view.receiptsPreserved,true);});
-native('exact mapped old escrow survives migration; metadata and malformed targets cannot delete or retarget it',()=>{const f=fixture('seed-escrow');blocked(f.dir,'bad-target-escrow');const view=ok(f.dir,'migrate');assert.equal(view.legacyCount,2);assert.equal(view.escrowPreserved,true);for(const action of ['write-bad-escrow-delete','write-bad-escrow-change'])blocked(f.dir,action);assert.equal(ok(f.dir,'write').escrowPreserved,true);});
-native('trusted legacy source without protected commit floor is supported without broadening key-only recovery',()=>{const f=fixture();ok(f.dir,'legacy-no-protected');const view=ok(f.dir,'migrate');assert.equal(view.version,3);assert.equal(view.protectedVersion,1);assert.equal(view.publicPreserved,true);const missing=fixture();rmSync(path.join(missing.root,'installation.secret'));blocked(missing.dir,'load-private');});
+  const file = path.join(work, "session3.mm");
+  writeFileSync(file, source);
+  command("xcrun", [
+    "clang++",
+    "-std=c++20",
+    "-fobjc-arc",
+    "-framework",
+    "Foundation",
+    "-framework",
+    "Security",
+    "-I",
+    NATIVE,
+    file,
+    lib,
+    "-x",
+    "objective-c++",
+    path.join(
+      ROOT,
+      "packages/foundation-native-storage/ios/ResourceSessionAuthorityV3.m",
+    ),
+    path.join(
+      ROOT,
+      "packages/foundation-native-storage/ios/FoundationResourceJsonV3.mm",
+    ),
+    "-o",
+    binary,
+  ]);
+  const sdk = command("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-path"]);
+  command("xcrun", [
+    "clang++",
+    "-std=c++20",
+    "-fobjc-arc",
+    "-fmodules",
+    "-target",
+    "arm64-apple-ios15.1-simulator",
+    "-isysroot",
+    sdk,
+    "-I",
+    NATIVE,
+    "-c",
+    file,
+    "-o",
+    path.join(work, "session3-sdk.o"),
+  ]);
+}
+function run(dir, action, env = {}) {
+  prepare();
+  return spawnSync(binary, [action], {
+    encoding: "utf8",
+    env: { ...process.env, METADATA_ROOT: dir, ...env },
+    timeout: 15000,
+  });
+}
+function ok(dir, action, env) {
+  const r = run(dir, action, env);
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  return JSON.parse(r.stdout);
+}
+function fixture(seed = "seed-authenticated") {
+  prepare();
+  const dir = path.join(work, `case-${++serial}`);
+  mkdirSync(path.join(dir, "support"), { recursive: true, mode: 0o700 });
+  mkdirSync(path.join(dir, "keychain"), { mode: 0o700 });
+  ok(dir, "init");
+  ok(dir, seed);
+  return {
+    dir,
+    root: path.join(dir, "support/foundation-session-v2"),
+    asset: path.join(
+      dir,
+      "support/foundation-session-v2/network-legacy-v3/negative.enc",
+    ),
+  };
+}
+function inventory(dir) {
+  const rows = {};
+  function walk(at) {
+    for (const n of readdirSync(at)) {
+      const f = path.join(at, n),
+        s = lstatSync(f);
+      if (s.isDirectory()) walk(f);
+      else
+        rows[path.relative(dir, f)] = {
+          bytes: s.size,
+          mode: s.mode & 0o777,
+          mtime: s.mtimeMs,
+          sha256: createHash("sha256").update(readFileSync(f)).digest("hex"),
+        };
+    }
+  }
+  walk(dir);
+  return rows;
+}
+function blocked(dir, action) {
+  const before = inventory(dir),
+    r = run(dir, action);
+  assert.equal(r.status, 2, r.stderr || r.stdout);
+  assert.deepEqual(inventory(dir), before);
+}
+after(() => {
+  if (work) rmSync(work, { recursive: true, force: true });
+});
+native(
+  "actual private adapter migrates trusted v2 through full v3 codec preserving public/credentials/receipts and original provenance",
+  () => {
+    for (const seed of ["seed-authenticated", "seed-anonymous", "seed-empty"]) {
+      const f = fixture(seed);
+      const view = ok(f.dir, "migrate");
+      assert.equal(view.version, 3);
+      assert.equal(view.result, "COMMITTED");
+      assert.equal(view.publicPreserved, true);
+      assert.equal(view.credentialsPreserved, true);
+      assert.equal(view.receiptsPreserved, true);
+      assert.equal(view.sourceDebugDigest, view.expectedSourceDebugDigest);
+      assert.notEqual(
+        view.sourceDebugDigest,
+        view.sourceCanonicalNoSlashDigest,
+      );
+      assert.equal(view.legacyCount, 1);
+      assert.equal(view.enrollmentCount, 0);
+      assert.equal(view.closed, -1);
+      assert.equal(view.networkCount, seed === "seed-empty" ? 0 : 2);
+    }
+  },
+);
+native(
+  "ordinary metadata-only schema3 writes advance protected floor without public revision and retain historical immutable asset",
+  () => {
+    const f = fixture();
+    let view = ok(f.dir, "migrate");
+    const initial = view,
+      asset = readFileSync(f.asset);
+    for (let n = 0; n < 8; n++) {
+      view = ok(f.dir, "write");
+      assert.equal(view.revision, initial.revision);
+      assert.equal(view.publicPreserved, true);
+      assert.equal(view.protectedVersion, initial.protectedVersion + n + 1);
+      assert.equal(view.assetHash, initial.assetHash);
+      assert.deepEqual(readFileSync(f.asset), asset);
+    }
+    assert.equal(ok(f.dir, "load-private").version, 3);
+  },
+);
+native(
+  "legacy actual FSLoad/FSSave consumers and explicit writeV3 downgrade remain rejected without mutation",
+  () => {
+    const f = fixture();
+    ok(f.dir, "migrate");
+    for (const action of [
+      "legacy-load",
+      "legacy-write",
+      "downgrade",
+      "wrong-ref-write",
+    ])
+      blocked(f.dir, action);
+    assert.equal(ok(f.dir, "load-private").version, 3);
+  },
+);
+native(
+  "native migration preservation rejects changed public/credentials/receipts/Debug facts and invented completion",
+  () => {
+    for (const action of [
+      "bad-target-public",
+      "bad-target-credentials",
+      "bad-target-receipt",
+      "bad-target-debug-row",
+      "bad-target-repair",
+      "bad-target-enrollment",
+      "bad-target-completion",
+      "bad-target-source-digest",
+    ]) {
+      const f = fixture();
+      blocked(f.dir, action);
+      assert.equal(existsSync(path.dirname(f.asset)), false);
+    }
+  },
+);
+native("unstable or unmapped v2 sources are preserved and refused", () => {
+  for (const action of [
+    "bad-source-registry",
+    "bad-source-pending",
+    "bad-source-refresh",
+  ]) {
+    const f = fixture();
+    ok(f.dir, action);
+    blocked(f.dir, "migrate");
+    assert.equal(existsSync(path.dirname(f.asset)), false);
+  }
+});
+native(
+  "stale native CAS remains stale across retries until an explicit fresh load",
+  () => {
+    const f = fixture();
+    ok(f.dir, "migrate");
+    assert.deepEqual(ok(f.dir, "stale-cas"), { rejected: 2 });
+  },
+);
+native(
+  "real outer/asset cuts reload through outer-first production adapter with exact original target and inner transaction",
+  () => {
+    for (const phase of [
+      "outer-prepared",
+      "negative.enc:temp-fsync",
+      "asset-published",
+      "asset-verified",
+      "session-committed",
+      "target-verified",
+    ]) {
+      const f = fixture();
+      assert.equal(
+        run(f.dir, "migrate", { PERSISTENCE_CUT: phase }).signal,
+        "SIGKILL",
+      );
+      const expected = ok(f.dir, "pending-evidence");
+      const view = ok(f.dir, "load-private");
+      assert.equal(view.version, 3);
+      assert.equal(view.cipherHash, expected.targetHash);
+      assert.equal(view.protectedTx, expected.targetTx);
+      assert.equal(view.assetHash, expected.assetHash);
+      assert.equal(view.publicPreserved, true);
+      assert.equal(view.credentialsPreserved, true);
+      assert.equal(view.receiptsPreserved, true);
+    }
+  },
+);
+native(
+  "real inner WAL/floor/publish cuts resume exact full schema3 candidate using native source/target providers",
+  () => {
+    for (const phase of [
+      "prepared",
+      "floor:session-protected",
+      "floor:session-file-anchor",
+      "published",
+      "finalized",
+      "verified",
+    ]) {
+      const f = fixture();
+      assert.equal(
+        run(f.dir, "migrate", { METADATA_CUT: phase }).signal,
+        "SIGKILL",
+      );
+      const expected = ok(f.dir, "pending-evidence");
+      const view = ok(f.dir, "load-private");
+      assert.equal(view.version, 3);
+      assert.equal(view.cipherHash, expected.targetHash);
+      assert.equal(view.protectedTx, expected.targetTx);
+      assert.equal(view.assetHash, expected.assetHash);
+      assert.equal(view.publicPreserved, true);
+      assert.equal(view.legacyCount, 1);
+    }
+    for (const phase of [
+      "floor:session-protected",
+      "floor:session-file-anchor",
+    ]) {
+      const f = fixture();
+      assert.equal(
+        run(f.dir, "migrate", { METADATA_CUT: phase }).signal,
+        "SIGKILL",
+      );
+      const expected = ok(f.dir, "pending-evidence");
+      rmSync(path.join(f.root, "metadata-prepare.enc"));
+      const view = ok(f.dir, "load-private");
+      assert.equal(view.cipherHash, expected.targetHash);
+      assert.equal(view.protectedTx, expected.targetTx);
+      assert.equal(view.assetHash, expected.assetHash);
+    }
+  },
+);
+native(
+  "metadata writer retains exact public/credentials/result and unresolved rows while head revision cannot roll back",
+  () => {
+    const f = fixture();
+    ok(f.dir, "migrate");
+    ok(f.dir, "write");
+    for (const action of [
+      "write-bad-generation",
+      "write-bad-credentials",
+      "write-bad-rows",
+      "write-bad-head-revision",
+      "write-bad-enrollment",
+      "write-bad-receipts",
+      "write-bad-budget",
+      "write-bad-new-row",
+      "write-bad-new-coverage",
+      "write-bad-closed-advance",
+    ])
+      blocked(f.dir, action);
+  },
+);
+native(
+  "over-budget new metadata request rejects before routing an existing valid WAL; explicit loader later recovers that transaction",
+  () => {
+    const f = fixture();
+    const start = ok(f.dir, "migrate");
+    const result = ok(f.dir, "preflight-with-existing-wal");
+    assert.equal(result.code, "E_IDENTITY_METADATA_CAPACITY");
+    assert.equal(result.floorUnchanged, true);
+    assert.equal(result.activeUnchanged, true);
+    assert.equal(result.walUnchanged, true);
+    const final = ok(f.dir, "load-private");
+    assert.equal(final.cipherHash, result.targetHash);
+    assert.equal(final.protectedTx, result.targetTx);
+    assert.equal(final.protectedVersion, start.protectedVersion + 1);
+  },
+);
+native(
+  "real schema3 ordinary write cuts resume without reusing historical source floors or changing asset bytes",
+  () => {
+    for (const phase of [
+      "prepared",
+      "floor:session-protected",
+      "floor:session-file-anchor",
+      "published",
+      "finalized",
+    ]) {
+      const f = fixture();
+      const before = ok(f.dir, "migrate"),
+        asset = readFileSync(f.asset);
+      assert.equal(
+        run(f.dir, "write", { METADATA_CUT: phase }).signal,
+        "SIGKILL",
+      );
+      const after = ok(f.dir, "load-private");
+      assert.equal(after.protectedVersion, before.protectedVersion + 1);
+      assert.equal(after.revision, before.revision);
+      assert.deepEqual(readFileSync(f.asset), asset);
+    }
+  },
+);
+native(
+  "outer-first native recovery refuses foreign inner before asset publication and missing referenced asset after completion",
+  () => {
+    const f = fixture();
+    assert.equal(
+      run(f.dir, "migrate", { PERSISTENCE_CUT: "outer-prepared" }).signal,
+      "SIGKILL",
+    );
+    ok(f.dir, "foreign-inner");
+    blocked(f.dir, "load-private");
+    assert.equal(existsSync(f.asset), false);
+    const stable = fixture();
+    ok(stable.dir, "migrate");
+    rmSync(stable.asset);
+    blocked(stable.dir, "load-private");
+  },
+);
+native(
+  "full provider migrates 12000 old hashes plus maximally escaped credentials without changing exact tokens or public state",
+  () => {
+    const f = fixture("seed-max");
+    const view = ok(f.dir, "migrate");
+    assert.equal(view.version, 3);
+    assert.equal(view.networkCount, 12000);
+    assert.equal(view.credentialsPreserved, true);
+    assert.equal(view.publicPreserved, true);
+    assert.equal(view.receiptsPreserved, true);
+  },
+);
+native(
+  "exact mapped old escrow survives migration; metadata and malformed targets cannot delete or retarget it",
+  () => {
+    const f = fixture("seed-escrow");
+    blocked(f.dir, "bad-target-escrow");
+    const view = ok(f.dir, "migrate");
+    assert.equal(view.legacyCount, 2);
+    assert.equal(view.escrowPreserved, true);
+    for (const action of ["write-bad-escrow-delete", "write-bad-escrow-change"])
+      blocked(f.dir, action);
+    assert.equal(ok(f.dir, "write").escrowPreserved, true);
+  },
+);
+native(
+  "trusted legacy source without protected commit floor is supported without broadening key-only recovery",
+  () => {
+    const f = fixture();
+    ok(f.dir, "legacy-no-protected");
+    const view = ok(f.dir, "migrate");
+    assert.equal(view.version, 3);
+    assert.equal(view.protectedVersion, 1);
+    assert.equal(view.publicPreserved, true);
+    const missing = fixture();
+    rmSync(path.join(missing.root, "installation.secret"));
+    blocked(missing.dir, "load-private");
+  },
+);

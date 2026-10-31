@@ -106,11 +106,12 @@ public class ModelAndroidKeyStore extends Provider {
     "Context.kt",
     String.raw`package android.content
 import java.io.File
-open class Context(val noBackupFilesDir:File,val packageName:String="com.boilerplate"){val applicationContext:Context get()=this}`,
+open class Context(val noBackupFilesDir:File,val packageName:String="com.boilerplate"){val applicationContext:Context get()=this;val filesDir:File get()=File(noBackupFilesDir.parentFile,"files").apply{mkdirs()}}`,
   );
   file(
     "Clock.kt",
     String.raw`package android.os
+object Looper {fun myLooper():Any?=null;fun getMainLooper():Any=Unit}
 object SystemClock {fun elapsedRealtime()=System.nanoTime()/1000000}
 class StatFs(path:String){val availableBytes=java.io.File(path).usableSpace}`,
   );
@@ -130,9 +131,10 @@ import java.nio.file.*
 import java.util.IdentityHashMap
 import org.foundation.session.ModelAndroidKeyStore
 class ErrnoException(val call:String,val errno:Int):Exception(call)
-class StructStat(val st_mode:Int,val st_size:Long=0,val st_dev:Long=1,val st_ino:Long=1,val st_uid:Int=0,val st_gid:Int=0)
-object OsConstants {const val ENOENT=2;const val O_RDONLY=1;const val O_RDWR=2;const val O_CREAT=4;const val O_NOFOLLOW=8;const val O_NONBLOCK=16;const val O_WRONLY=32;const val O_EXCL=64;fun S_ISLNK(mode:Int)=mode==10;fun S_ISREG(mode:Int)=mode==1;fun S_ISDIR(mode:Int)=mode==2}
+class StructStat(val st_mode:Int,val st_size:Long=0,val st_dev:Long=1,val st_ino:Long=1,val st_uid:Int=0,val st_gid:Int=0,val st_nlink:Long=1)
+object OsConstants {const val EEXIST=17;const val ENOENT=2;const val O_RDONLY=1;const val O_RDWR=2;const val O_CREAT=4;const val O_NOFOLLOW=8;const val O_NONBLOCK=16;const val O_WRONLY=32;const val O_EXCL=64;fun S_ISLNK(mode:Int)=mode==10;fun S_ISREG(mode:Int)=mode==1;fun S_ISDIR(mode:Int)=mode==2}
 object Os {
+ fun mkdir(path:String,mode:Int){if(!File(path).mkdir())throw ErrnoException("mkdir",if(File(path).exists())17 else 2)}
  fun getuid()=0
  fun getgid()=0
  private data class Held(val file:File,val channel:FileChannel?,val raf:RandomAccessFile?)
@@ -147,6 +149,29 @@ object Os {
  fun close(fd:FileDescriptor){val h=held.remove(fd)?:return;h.channel?.close();h.raf?.close()}
  fun rename(from:String,to:String){Files.move(File(from).toPath(),File(to).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);val f=File(to);if(f.name in setOf("state.enc","index.json")&&File(f.parentFile,"commit.prepare").exists())ModelAndroidKeyStore.fault("candidate")}
 }`,
+  );
+  // Exercise the unchanged production Barrier + ManagedLock. Android OS/KeyStore
+  // surfaces remain explicit host models; Session AES/GCM/full codec are real.
+  const storage = path.join(
+    ROOT,
+    "packages/foundation-native-storage/android/src/main/java/org/foundation/storage",
+  );
+  const slot = readFileSync(
+    path.join(storage, "FoundationStorageProtectedSlotV3.kt"),
+    "utf8",
+  );
+  file(
+    "StoragePathGuards.kt",
+    `package org.foundation.storage
+import java.io.File
+import android.system.*
+internal object FoundationStorageProtectedSlotV3 {
+${slot.slice(slot.indexOf("    fun checkDirectory(file:"), slot.indexOf("    fun sync(directory:"))}
+}`,
+  );
+  sources.push(
+    path.join(storage, "FoundationStorageManagedLockV3.kt"),
+    path.join(storage, "FoundationStorageLegacyBarrierV3.kt"),
   );
   const source = readFileSync(
     androidNativeSource(native, "FoundationSessionPackage.kt"),
@@ -176,12 +201,15 @@ import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 import org.json.JSONArray
 object BuildConfig {const val FOUNDATION_INTERNAL_HOST=true;const val FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED=false}
+// The primitive harness never composes V3 owners/auth providers; this is only
+// the immutable internalHost flag consumed by Store diagnostics.
+object FoundationSessionHost {data class Configuration(val internalHost:Boolean=true);fun configuration()=Configuration()}
 ` +
       disabledCandidateGateKotlin +
       store +
       String.raw`
 fun main(args:Array<String>){
- FoundationSessionHost.configure(SessionHostConfiguration("com.boilerplate",BuildConfig.FOUNDATION_INTERNAL_HOST,BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED,"",object:SessionModuleStoragePort {override fun <T> withExclusiveLock(context:Context,work:()->T):T=error("ModuleStorage port not exercised by this primitive harness");override fun validateEmptyLegacyInventory(context:Context){error("ModuleStorage inventory not exercised by this primitive harness")}}))
+
 
  val x=JSONObject(File(args[0]).readText());val base=File(x.getString("root"));val secure=File(base,"model-keys");System.setProperty("model.secure",secure.path);System.setProperty("model.cut",x.optString("cut"));System.setProperty("model.kill",x.optBoolean("kill").toString());System.setProperty("model.dropOnSeal",x.optBoolean("dropOnSeal").toString());Security.addProvider(ModelAndroidKeyStore());val context=Context(File(base,"no-backup").apply{mkdirs()});val store=FoundationSessionStore(context);val root=File(context.noBackupFilesDir,"foundation-session-v2");val out=JSONObject();val saved=File(base,"test-retained-payload.json");val old=File(base,"test-source.json");val oldCipher=File(base,"test-old-cipher");val policy={v:JSONObject->FoundationSessionPersistenceV3(context.packageName,v.getJSONObject("state").getJSONObject("fence").getString("installation"))}
  fun hash(b:ByteArray)=FoundationRecoverableCommit.hash(b)
@@ -213,9 +241,32 @@ fun main(args:Array<String>){
   else->if(kind.isNotEmpty())error("unknown mutation")
  }}
  fun describe(v:JSONObject){out.put("schema",v.getInt("schema")).put("state",v.get("state"));if(v.getInt("schema")==3){val p=policy(v);val src=sourceState();out.put("publicPreserved",p.same(v.get("state"),src.get("state"))).put("secretPreserved",p.same(v.get("credentials"),src.get("credentials"))).put("receiptsPreserved",p.same(v.get("receipts"),src.get("receipts"))).put("heads",JSONObject().put("debug",v.getJSONObject("debugHead").get("revision")).put("network",v.getJSONObject("networkHead").get("revision")));saved.writeText(v.toString())}}
- try{store.locked{when(x.getString("action")){
+ fun action(work:()->Unit){if(x.getString("action")=="storage-source-guard")work()else store.locked{work()}}
+ try{action{when(x.getString("action")){
  "init"->{val v=store.read("boot-a","realm-a","development");v.getJSONObject("state").getJSONObject("fence").put("generation",3).put("revision",9);if(x.optBoolean("auth",true)){v.getJSONObject("state").put("phase","authenticated").put("accountId","account-a").put("expiresAt",9007199254740000L);v.put("credentials",JSONObject().put("accessToken","synthetic-not-secret").put("refreshToken","synthetic-refresh").put("expiresAt",9007199254740000L))};val r=FoundationDebugIdentityRegistry.newRegistry();val prior=JSONObject(v.getJSONObject("state").toString());prior.getJSONObject("fence").put("generation",2);val id=JSONObject().put("installation",prior.getJSONObject("fence").get("installation")).put("appId",context.packageName).put("environment","development").put("accountId",prior.get("accountId")).put("generation",2);FoundationDebugIdentityRegistry.prepare(r,id,prior.getJSONObject("fence"),prior,null,context.packageName,0);val request=JSONObject().put("identity",id).put("fence",prior.get("fence")).put("debugSessionId","session-a").put("moduleId","module-a").put("namespace","debug/session-a/module-a").put("owner",JSONObject().put("moduleId","debug-controller").put("sessionId",if(x.optBoolean("emojiOwner"))"owner-a\uD83D\uDE00" else "owner-a"));FoundationDebugIdentityRegistry.register(r,request,prior,context.packageName,0);val stage=JSONObject(request.toString()).put("stage","staging/modules-debug-v2-stage-a");FoundationDebugIdentityRegistry.registerStage(r,stage,prior,context.packageName,0);val repair=JSONObject(request.toString()).put("stage",stage.get("stage")).put("journal","journals/debug-v2-repair-a.json").put("target","installed/debug/session-a/module-a/"+"a".repeat(64)).put("quarantine","quarantine/debug-v2-repair-a");FoundationDebugIdentityRegistry.registerRepair(r,repair,prior,context.packageName,0);val link="foundation-debug://session?url=https://example.invalid/a\\/b";val handoff=JSONObject(request.toString()).put("link",link).put("digest",hash(link.toByteArray())).put("expiresAt",9007199254740000L);FoundationDebugIdentityRegistry.registerHandoff(r,handoff,prior,context.packageName,0);r.put("handoffEscrow",JSONObject().put("sourceIdentity",id).put("targetGeneration",3).put("restoreTicket","restore-a").put("eligibleIdentity",JSONObject.NULL).put("debugSessionId",request.get("debugSessionId")).put("moduleId",request.get("moduleId")).put("namespace",request.get("namespace")).put("link",link).put("digest",handoff.get("digest")).put("expiresAt",handoff.get("expiresAt")));v.put("debugRegistry",if(x.optBoolean("missingMapping"))JSONObject.NULL else r);v.put("networkRetirements",if(x.optBoolean("emptyNetwork"))JSONArray()else JSONArray().put("b".repeat(64)).put("a".repeat(64)));v.getJSONArray("receipts").put(JSONObject().put("requestHash","a".repeat(64)).put("receipt",JSONObject().put("operationId","source-op").put("status","committed").put("code","OK").put("state",JSONObject(v.getJSONObject("state").toString())).put("ticket",JSONObject.NULL)));if(x.optBoolean("refreshPending"))v.put("pending",JSONObject().put("kind","refresh").put("ticket","refresh-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("deadline",9007199254740000L));if(x.optBoolean("transitionPending")){val previous=JSONObject(v.getJSONObject("state").toString());previous.getJSONObject("fence").put("generation",2).put("revision",8);v.getJSONObject("state").put("accountId",JSONObject.NULL).put("expiresAt",JSONObject.NULL).put("phase","transitioning").put("cleanupPending",true);v.put("credentials",JSONObject.NULL).put("pending",JSONObject().put("kind","transition").put("ticket","transition-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("cleanupPrevious",previous).put("acknowledged",false).put("intent","restore"))};store.write(v);val src=store.read("boot-a","realm-a","development");old.writeText(src.toString());oldCipher.writeBytes(File(root,"state.enc").readBytes());describe(src)}
  "migrate"->{store.persistedPayload();val v=target(sourceState());modify(v,x.optString("change"));out.put("status",store.controlledMigrationV3(v).name);describe(store.persistedPayload())}
+ "storage-source-guard"->{
+   val throwClassifier=x.optBoolean("throwClassifier");var classified=false;var calls=0
+   FoundationStorageLegacyBarrierV3.configureSourceGuard { nativeContext ->
+     calls++;if(throwClassifier)error("synthetic-classifier-failure")
+     FoundationSessionStore(nativeContext).let{ source->source.locked { classified=source.usesSchema3ReadOnly();classified }}
+   }
+   check(!File(context.filesDir,"foundation-storage-v3").exists())
+   val refused=JSONArray();val permitted=JSONArray()
+   for(p in listOf("pointers/storage/scope.json","Pointers/Storage/scope.json","POINTERS/STORAGE-ACCOUNTS/account.json")){
+     try{FoundationStorageLegacyBarrierV3.withTransaction(context){FoundationStorageLegacyBarrierV3.checkAccess(p)};error("reserved path escaped")}
+     catch(e:IllegalStateException){check(e.message=="E_STORAGE_V3_REQUIRED");refused.put(p)}
+   }
+   val before=calls
+   for(p in listOf("installed/demo/manifest.json","pointers/module-current.json","staging/modules-release-demo")){
+     FoundationStorageLegacyBarrierV3.withTransaction(context){FoundationStorageLegacyBarrierV3.checkAccess(p)};permitted.put(p)
+   }
+   check(calls==before)
+   val managed=File(context.filesDir,"foundation-storage-v3")
+   check(managed.list()!!.toSet()==setOf("locks"))
+   check(!KeyStore.getInstance("AndroidKeyStore").apply{load(null)}.aliases().asSequence().any{it.startsWith("foundation.storage.v3.")})
+   out.put("classifiedSource3",classified).put("classifierThrows",throwClassifier).put("refused",refused).put("permitted",permitted).put("storageHeadMinted",false)
+ }
  "load"->describe(store.persistedPayload())
  "old-read"->store.read("boot-a","realm-a","development")
  "old-write"->store.write(sourceState())
@@ -253,8 +304,9 @@ fun main(args:Array<String>){
       "FoundationSessionPersistenceV3.kt",
       "FoundationSessionPayloadCodecV3.kt",
       "FoundationSessionLifecyclePolicyV3.kt",
-    ].flatMap((n) => androidNativeCompileSources(native, n)),
-    path.join(ROOT,"packages/foundation-native-session/android/src/main/java/org/foundation/session/SessionHostConfiguration.kt"),
+    ]
+      .flatMap((n) => androidNativeCompileSources(native, n))
+      .filter((p) => !p.endsWith("/SessionHostConfiguration.kt")),
     ...sources,
   ]);
 }
@@ -610,3 +662,31 @@ for (const options of [{ refreshPending: true }, { transitionPending: true }])
     `actual nonquiescent source ${JSON.stringify(options)} remains unchanged and migration refused`,
     () => blocked(fixture(options), "migrate"),
   );
+
+t(
+  "actual authenticated Source3 closes generic Storage before first head, including aliases; classifier failure is fail-closed",
+  () => {
+    for (const throwClassifier of [false, true]) {
+      const { f } = migrated();
+      const sourceBefore = readFileSync(
+        path.join(f.root, "no-backup/foundation-session-v2/state.enc"),
+      );
+      const r = run({
+        root: f.root,
+        action: "storage-source-guard",
+        throwClassifier,
+      });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.classifiedSource3, !throwClassifier);
+      assert.equal(r.refused.length, 3);
+      assert.equal(r.permitted.length, 3);
+      assert.equal(r.storageHeadMinted, false);
+      assert.deepEqual(
+        readFileSync(
+          path.join(f.root, "no-backup/foundation-session-v2/state.enc"),
+        ),
+        sourceBefore,
+      );
+    }
+  },
+);

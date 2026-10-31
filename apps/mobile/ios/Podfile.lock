@@ -27,6 +27,7 @@ PODS:
   - FoundationConnectivity (0.1.0-next.1):
     - React-Core
   - FoundationNativeAppInfo (0.1.0-next.0):
+    - FoundationNativeStorage (= 0.1.0-next.1)
     - React-Core
   - FoundationNativeAppStore (0.1.0-next.0):
     - React-Core
@@ -35,8 +36,10 @@ PODS:
   - FoundationNativeDeepLink (0.1.0-next.0):
     - FoundationNativeStorage (= 0.1.0-next.1)
   - FoundationNativeFiles (0.1.0-next.0):
+    - FoundationNativeStorage (= 0.1.0-next.1)
     - React-Core
   - FoundationNativeHttp (0.1.0-next.1):
+    - FoundationNativeStorage (= 0.1.0-next.1)
     - React-Core
   - FoundationNativeImage (0.1.0-next.2):
     - FoundationNativeStorage (= 0.1.0-next.1)
@@ -2547,18 +2550,18 @@ SPEC CHECKSUMS:
   callstack-repack: 19483d17be92985ff04326242f19b4648caa57c0
   FBLazyVector: c12d2108050e27952983d565a232f6f7b1ad5e69
   FoundationConnectivity: 88886aaf0d9b47d8f0549564c5b4009e3548ff9c
-  FoundationNativeAppInfo: 69480ecc6d104c45c0312fd1671d7788d5b31371
+  FoundationNativeAppInfo: 3c19b9c7554a3b1e05e5affee54d511833fc3dc2
   FoundationNativeAppStore: 9427f999ae65979dda1950a78ff4d7bbbf36510c
   FoundationNativeBoot: 80fa5de8a7e9c415f28df620189d0ce9229fd4af
   FoundationNativeDeepLink: 8b87d2b3e3c6e7e148d0373221d35b1d4fbe7820
-  FoundationNativeFiles: 23363d4e4f33b93b408456c5d2bfe35697cd2120
-  FoundationNativeHttp: c5501789a9133c49d6924192d6dfb237dc4f0989
+  FoundationNativeFiles: eae430455ac3a1f5afe2e003fc21a25d9af484b9
+  FoundationNativeHttp: 38365481c41952ad341ed8e989f6abb40d4f3d1f
   FoundationNativeImage: f3f93a35d3bc32b0e5b49d8880167c775d081b21
   FoundationNativeLifecycle: d9c303562f9cebd12e346d3cb86bba11289bdcd1
   FoundationNativePermissions: f8b9913217d3be7ca71c4a4d575c2f83724c0f8d
   FoundationNativeSecurity: 76a14dd54b3a04dcf0064acb4085ddf5e07139bc
-  FoundationNativeSession: bf343d89aa8122a0a3c0cf6c02d28d516e113c82
-  FoundationNativeStorage: 87a720a9200bbbd98ac868587b023b9f4bea0c56
+  FoundationNativeSession: c5b0fd4d80601892d5239f280cd41d0e9f18d8fb
+  FoundationNativeStorage: da0049ec91c3332f056a2e0348aa5159a3860241
   hermes-engine: c514925d2c17a59561073d2f662fd75daecd0275
   JWTDecode: 2eed97c2fa46ccaf3049a787004eedf0be474a87
   MMKVCore: f2dd4c9befea04277a55e84e7812f930537993df

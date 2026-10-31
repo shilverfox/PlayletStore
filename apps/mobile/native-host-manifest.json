@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "hostModules": [
+    "foundation-host",
+    "host-bootstrap",
+    "host-identity",
+    "host-session",
+    "host-session-anchor",
+    "host-configuration",
+    "host-upgrade",
+    "host-recovery"
+  ],
+  "internalModules": [
+    "debug-host",
+    "native-debug-lab",
+    "host-diagnostics",
+    "host-native-diagnostics",
+    "host-transfer-diagnostics",
+    "host-installation-diagnostics",
+    "host-scoped-image-diagnostics",
+    "image-identity-diagnostic",
+    "session-network-probe",
+    "session-network-stats",
+    "permissions-diagnostic",
+    "observability-lab",
+    "host-scope-a",
+    "host-scope-b",
+    "host-hidden-a",
+    "host-hidden-b",
+    "host-os-lifecycle",
+    "counter"
+  ],
+  "artifactPublicKeys": {},
+  "controlServices": {}
+}

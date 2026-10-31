@@ -959,7 +959,10 @@
         "ios/FoundationSessionDebugTaskV3Internal.h",
         "ios/FoundationSessionDebugTransitionV3.h",
         "android/src/main/java/org/foundation/session/FoundationSessionAnonymousPolicyV3.kt",
-        "ios/FoundationSessionAnonymousPolicyV3.h"
+        "ios/FoundationSessionAnonymousPolicyV3.h",
+        "android/src/main/java/org/foundation/session/FoundationInstalledModulePolicyV3.kt",
+        "ios/FoundationInstalledModulePolicyV3.h",
+        "ios/FoundationInstalledModulePolicyV3.mm"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
@@ -985,7 +988,9 @@
         "android/src/main/java/org/foundation/session/FoundationSessionDebugNativeV3.kt",
         "android/src/main/java/org/foundation/session/FoundationSessionDebugTaskV3.kt",
         "ios/FoundationSessionDebugDomainV3.h",
-        "ios/FoundationSessionDebugTaskV3.h"
+        "ios/FoundationSessionDebugTaskV3.h",
+        "android/src/main/java/org/foundation/session/FoundationInstalledModulePolicyV3.kt",
+        "ios/FoundationInstalledModulePolicyV3.h"
       ],
       "version": "0.1.0-next.1"
     },

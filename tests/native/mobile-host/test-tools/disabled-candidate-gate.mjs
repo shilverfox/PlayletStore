@@ -7,5 +7,6 @@ internal object FoundationCandidateEnrollmentGateV1 {
  fun beforeSessionLock(context:android.content.Context){disabled()}
  fun beforeLegacyAccess(context:android.content.Context){disabled()}
  fun beforeFreshMaterial(context:android.content.Context){disabled()}
+ fun hasSchema3(context:android.content.Context,store:FoundationSessionStore):Boolean{disabled();return false}
 }
 `;

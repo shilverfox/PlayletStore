@@ -1,11 +1,8 @@
 import type { DebugControllerOptions } from '@foundation/debug/controller';
 import type { DebugSession } from '@foundation/debug';
-import type {
-  EntryPermit,
-  MountLease,
-} from '@foundation/module-policy';
-import type { HostCompatibility } from "@foundation/module-runtime";
-import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { EntryPermit, MountLease } from '@foundation/module-policy';
+import type { HostCompatibility } from '@foundation/module-runtime';
+import type { NativeModuleFileBinding } from '@foundation/module-runtime/native-storage';
 import type { NativeDebugBinding } from '@foundation/native-debug';
 import type { NativeDownloadBinding } from '@foundation/native-network';
 import type { NativeNetworkBinding } from '@foundation/native-network';
@@ -42,17 +39,19 @@ import {
   DebugControllerError,
   DebugSessionController,
 } from '@foundation/debug/controller';
-import {
-  parseDebugLink,
-  validateDebugSession,
-} from '@foundation/debug';
-import { ModuleInstaller } from "@foundation/module-runtime";
-import { NativeModuleStorage } from "@foundation/module-runtime/native-storage";
-import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
-import { RepackLocalRuntime } from "@foundation/module-runtime/repack-local";
+import { parseDebugLink, validateDebugSession } from '@foundation/debug';
+import { ModuleInstaller } from '@foundation/module-runtime';
+import { NativeModuleStorage } from '@foundation/module-runtime/native-storage';
+import { createPortableManifestValidator } from '@foundation/module-runtime/portable-validator';
+import { RepackLocalRuntime } from '@foundation/module-runtime/repack-local';
 import { createNativeDebug } from '@foundation/native-debug';
 import { NativeDebugError } from '@foundation/native-debug';
 import { createNativeDownloader } from '@foundation/native-network';
+import {
+  createFencedNativeSessionNetworkProviderV3,
+  type NativeNetworkBindingV3,
+  type NetworkRuntimeV3,
+} from '@foundation/native-network/v3';
 import { createNativeNetworkTransport } from '@foundation/native-network';
 import {
   createNativeDigest,
@@ -109,6 +108,39 @@ function debugFailureStatus(error: unknown) {
     error.code === 'reload-required'
     ? 'blocked · restart-required · fresh-realm-required'
     : 'session-rejected';
+}
+// One public Re.Pack load hook per JS realm. Entries are removed with their
+// actual host lifetime; unmanaged scripts retain Re.Pack's normal loader.
+const nativeDebugScriptLoads = new Map<
+  string,
+  { owner: object; run: () => boolean }
+>();
+let nativeDebugLoadHookInstalled = false;
+function installNativeDebugLoadHook() {
+  if (nativeDebugLoadHookInstalled) return;
+  ScriptManager.shared.hooks.load(async ({ script, loadScript }) => {
+    const owned = nativeDebugScriptLoads.get(script.locator.url);
+    if (owned) {
+      if (owned.run() !== true) throw new Error('debug-native-script-rejected');
+      return true;
+    }
+    let path: string;
+    try {
+      path = decodeURIComponent(
+        new URL(script.locator.url).pathname,
+      ).toLowerCase();
+    } catch {
+      path = '';
+    }
+    if (
+      script.locator.url.startsWith('file:') &&
+      path.includes('/foundation/installed/debug/')
+    )
+      throw new Error('debug-native-script-unregistered');
+    await loadScript();
+    return true;
+  });
+  nativeDebugLoadHookInstalled = true;
 }
 let debugHostSequence = 0;
 const noSessionUnsubscribe = () => {};
@@ -217,7 +249,7 @@ export default function DebugHost({
       owner,
     );
     const security = NativeModules.FoundationSecurity as NativeSecurityBinding;
-    const files = NativeModules.FoundationFiles as {
+    const nativeFiles = NativeModules.FoundationFiles as {
       clearDebugNamespace: (namespace: string) => Promise<void>;
       fileUrl: (path: string) => Promise<string>;
     } & NativeModuleFileBinding;
@@ -227,13 +259,270 @@ export default function DebugHost({
     const pendingKey = `${gate?.scopeKey ?? 'unavailable'}-pending-link`;
     const digestKey = `${gate?.scopeKey ?? 'unavailable'}-last-link-digest`;
     const digest = createNativeDigest(security);
-    const downloads = createNativeDownloader(
-      NativeModules.FoundationNetwork as NativeDownloadBinding,
-      { owner: () => owner.identity },
-    );
-    const transport = createNativeNetworkTransport(
-      NativeModules.FoundationNetwork as NativeNetworkBinding,
-      { maxResponseBytes: MAX_JSON_BYTES, owner: () => owner.identity },
+    let activeModuleLock: string | undefined;
+    const networkRuntimes = new Map<string, Promise<NetworkRuntimeV3>>();
+    const networkV3 = async (url: string) => {
+      if (resources?.resourceProtocol !== 3)
+        throw new Error('debug-v3-required');
+      const currentResources = resources;
+      const origin = new URL(url).origin;
+      if (![...SESSION_ORIGINS, ...ARTIFACT_ORIGINS].includes(origin))
+        throw new Error('untrusted-origin');
+      let pending = networkRuntimes.get(origin);
+      if (!pending) {
+        pending = createFencedNativeSessionNetworkProviderV3(
+          NativeModules.FoundationNetwork as NativeNetworkBindingV3,
+          {
+            appId: currentResources.identity.appId,
+            environment: currentResources.identity.environment,
+            baseUrl: origin,
+            moduleId: owner.identity.moduleId,
+            sessionId: owner.identity.sessionId,
+            digest,
+            allowInsecureHttp: true,
+            maxResponseBytes: MAX_JSON_BYTES,
+          },
+        ).then((provider) => currentResources.ownNetwork(provider));
+        networkRuntimes.set(origin, pending);
+      }
+      const value = await pending;
+      if (!isAlive() || ownerEnded()) {
+        await value.dispose();
+        throw new Error('debug-owner-ended');
+      }
+      return value;
+    };
+    const scriptLoadOwner = {};
+    const nativeDebug3 = NativeModules.FoundationDebug as {
+      evaluateScriptV3(input: Record<string, unknown>): boolean;
+      moduleFileV3(input: Record<string, unknown>): Promise<unknown>;
+      receiveTransferV3(input: Record<string, unknown>): Promise<unknown>;
+    };
+    const moduleFile = <T,>(
+      operation: string,
+      input: Record<string, unknown>,
+    ): Promise<T> => {
+      if (resources?.resourceProtocol !== 3)
+        return Promise.reject(new Error('debug-v3-required'));
+      const current = resources.captureCurrent();
+      return nativeDebug3.moduleFileV3({
+        protocolVersion: 3,
+        identity: current.identity,
+        fence: current.fence,
+        moduleLockToken: activeModuleLock ?? null,
+        operation,
+        ...input,
+      }) as Promise<T>;
+    };
+    const files = {
+      acquireModuleLock: async (name: string, timeout: number) => {
+        if (activeModuleLock) throw new Error('debug-module-lock-reentry');
+        const token = await nativeFiles.acquireModuleLock(name, timeout);
+        activeModuleLock = token;
+        return token;
+      },
+      releaseModuleLock: async (token: string) => {
+        if (activeModuleLock !== token)
+          throw new Error('debug-module-lock-owner');
+        try {
+          await nativeFiles.releaseModuleLock(token);
+        } finally {
+          activeModuleLock = undefined;
+        }
+      },
+      clearDebugNamespace: (namespace: string) =>
+        nativeFiles.clearDebugNamespace(namespace),
+      inspectFile: (path: string) =>
+        resources?.resourceProtocol === 3
+          ? moduleFile<{ size: number; sha256: string }>('inspectFile', {
+              path,
+            })
+          : createNativeFileInspector(security).inspectFile(path),
+      listChildren: (path: string) =>
+        resources?.resourceProtocol === 3
+          ? moduleFile<{ name: string; isDirectory: boolean }[]>(
+              'listChildren',
+              { path },
+            )
+          : nativeFiles.listChildren(path),
+      mkdir: (path: string) =>
+        resources?.resourceProtocol === 3
+          ? moduleFile<void>('mkdir', { path })
+          : nativeFiles.mkdir(path),
+      moveDirectory: (source: string, target: string) =>
+        resources?.resourceProtocol === 3
+          ? moduleFile<void>('moveDirectory', { source, target })
+          : nativeFiles.moveDirectory(source, target),
+      readText: (path: string) =>
+        resources?.resourceProtocol === 3
+          ? moduleFile<string | null>('readText', { path })
+          : nativeFiles.readText(path),
+      writeTextAtomic: (path: string, text: string) =>
+        resources?.resourceProtocol === 3
+          ? moduleFile<void>('writeTextAtomic', { path, text })
+          : nativeFiles.writeTextAtomic(path, text),
+      removeTree: (path: string) =>
+        resources?.resourceProtocol === 3
+          ? moduleFile<void>('removeTree', { path })
+          : nativeFiles.removeTree(path),
+      fileUrl: async (path: string) => {
+        if (resources?.resourceProtocol !== 3) return nativeFiles.fileUrl(path);
+        const url = await moduleFile<string>('fileUrl', { path });
+        const match =
+          /^installed\/(debug\/([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9][A-Za-z0-9._-]*))\/([a-f0-9]{64})\/(.+)$/.exec(
+            path,
+          );
+        if (!match) throw new Error('debug-script-namespace');
+        const entry = executing;
+        if (
+          !entry ||
+          entry.session?.sessionId !== match[2] ||
+          entry.session.moduleId !== match[3]
+        )
+          throw new Error('debug-script-owner');
+        const currentResources = resources;
+        installNativeDebugLoadHook();
+        nativeDebugScriptLoads.set(url, {
+          owner: scriptLoadOwner,
+          run: () => {
+            check(entry);
+            const current = currentResources.captureCurrent();
+            const accepted = nativeDebug3.evaluateScriptV3({
+              protocolVersion: 3,
+              identity: current.identity,
+              fence: current.fence,
+              namespace: match[1],
+              debugSessionId: match[2],
+              moduleId: match[3],
+              artifactId: `sha256:${match[4]}`,
+              relativePath: match[5],
+            });
+            check(entry);
+            return accepted;
+          },
+        });
+        return url;
+      },
+    };
+    const oldDownloads =
+      resources?.resourceProtocol === 3
+        ? undefined
+        : createNativeDownloader(
+            NativeModules.FoundationNetwork as NativeDownloadBinding,
+            { owner: () => owner.identity },
+          );
+    const downloads = {
+      async download(input: {
+        url: string;
+        destinationHandle: string;
+        expectedSize: number;
+        signal: AbortSignal;
+      }) {
+        if (!oldDownloads) {
+          const session = executing?.session;
+          const match =
+            /^(staging\/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*)\/(.+)$/.exec(
+              input.destinationHandle,
+            );
+          if (
+            resources?.resourceProtocol !== 3 ||
+            !session ||
+            !match ||
+            !activeModuleLock
+          )
+            throw new Error('debug-transfer-owner');
+          const value = await networkV3(input.url);
+          const transfer = await value.downloader.downloadWithResult({
+            url: input.url,
+            expectedSize: input.expectedSize,
+            signal: input.signal,
+            authentication: 'none',
+          });
+          try {
+            if (input.signal.aborted) throw new Error('debug-entry-cancelled');
+            const current = resources.captureCurrent();
+            const received = (await nativeDebug3.receiveTransferV3({
+              protocolVersion: 3,
+              identity: current.identity,
+              fence: current.fence,
+              debugSessionId: session.sessionId,
+              moduleId: session.moduleId,
+              namespace: `debug/${session.sessionId}/${session.moduleId}`,
+              stage: match[1],
+              relativePath: match[2],
+              transferHandle: transfer.handle,
+              moduleLockToken: activeModuleLock,
+            })) as {
+              protocolVersion?: number;
+              path?: string;
+              size?: number;
+              sha256?: string;
+            };
+            if (
+              received.protocolVersion !== 3 ||
+              received.path !== input.destinationHandle ||
+              received.size !== transfer.size ||
+              received.sha256 !== transfer.sha256
+            )
+              throw new Error('debug-transfer-reply');
+          } finally {
+            await value.releaseTransfer(transfer.handle);
+          }
+        } else await oldDownloads.download(input);
+      },
+      async dispose() {
+        await oldDownloads?.dispose();
+        await Promise.all(
+          [...networkRuntimes.values()].map(async (pending) => {
+            try {
+              await (await pending).dispose();
+            } catch {
+              /* The failed admission has no live runtime. */
+            }
+          }),
+        );
+      },
+    };
+    const oldTransport =
+      resources?.resourceProtocol === 3
+        ? undefined
+        : createNativeNetworkTransport(
+            NativeModules.FoundationNetwork as NativeNetworkBinding,
+            { maxResponseBytes: MAX_JSON_BYTES, owner: () => owner.identity },
+          );
+    const transport = Object.assign(
+      async (
+        request: {
+          url: string;
+          method: string;
+          headers: Record<string, string>;
+          requestId: string;
+        },
+        signal: AbortSignal,
+      ) => {
+        if (oldTransport) return oldTransport(request, signal);
+        const value = await networkV3(request.url);
+        const response = await value.client.request<string>(
+          {
+            path: request.url,
+            method: request.method,
+            headers: request.headers,
+            responseType: 'text',
+            auth: false,
+          },
+          { signal },
+        ).promise;
+        return {
+          status: response.status,
+          headers: response.headers,
+          bodyText: response.data,
+        };
+      },
+      {
+        dispose: async () => {
+          await oldTransport?.dispose();
+        },
+      },
     );
     const configuration =
       Platform.OS === 'android' ? fixture.android : fixture.ios;
@@ -248,7 +537,7 @@ export default function DebugHost({
       {
         acquireModuleLock: (name, timeout) =>
           files.acquireModuleLock(name, timeout),
-        inspectFile: createNativeFileInspector(security).inspectFile,
+        inspectFile: (path) => files.inspectFile(path),
         listChildren: (path) => files.listChildren(path),
         mkdir: (path) => files.mkdir(path),
         moveDirectory: (source, target) => files.moveDirectory(source, target),
@@ -950,6 +1239,8 @@ export default function DebugHost({
     resources?.signal.addEventListener('abort', endIdentity, { once: true });
     if (resources?.signal.aborted) endIdentity();
     return () => {
+      for (const [url, entry] of nativeDebugScriptLoads)
+        if (entry.owner === scriptLoadOwner) nativeDebugScriptLoads.delete(url);
       resources?.signal.removeEventListener('abort', endIdentity);
       removeAdmission?.();
       alive = false;
