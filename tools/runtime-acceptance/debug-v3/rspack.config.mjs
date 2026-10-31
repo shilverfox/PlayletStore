@@ -1,4 +1,5 @@
 import { isOwnedScopeDirectory } from "./scope.mjs";
+import { readEntryFixture } from "./run.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -18,8 +19,9 @@ if (!raw) throw Error("Explicit qualification directory required");
 const directory = fs.realpathSync(raw);
 if (!isOwnedScopeDirectory(repository, directory))
   throw Error("Qualification directory outside owned root");
-const fixture = JSON.parse(
-  fs.readFileSync(path.join(directory, "qualification.json"), "utf8"),
+const fixture = readEntryFixture(
+  directory,
+  process.env.FOUNDATION_DEBUG_QUALIFICATION_FIXTURE,
 );
 if (
   fixture.appId !== "org.foundation.debug.v3qualification.r1" &&
@@ -39,6 +41,8 @@ export default Repack.defineRspackConfig(({ mode, platform }) => {
     remotes: {
       demo_a:
         "demo_a@http://127.0.0.1:9100/" + platform + "/demo_a/mf-manifest.json",
+      demo_b:
+        "demo_b@http://127.0.0.1:9100/" + platform + "/demo_b/mf-manifest.json",
     },
     beforePlugins: [
       new DefinePlugin({

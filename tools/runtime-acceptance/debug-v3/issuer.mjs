@@ -176,16 +176,45 @@ function common({ root, directory, privateDirectory, platform }, create) {
     configPublicKey: publicOf(configKey),
   };
 }
+function snapshotBinding(options, id) {
+  const scope = path
+    .relative(options.root, options.directory)
+    .split(path.sep)
+    .join("/");
+  if (
+    id !== path.basename(options.directory) ||
+    !new RegExp("^" + options.platform + "-r[1-9][0-9]*$").test(id) ||
+    !scope ||
+    scope.startsWith("../") ||
+    path.isAbsolute(scope)
+  )
+    fail();
+  return { id, platform: options.platform, scope };
+}
 export function prepareQualificationIssuer(options) {
-  if (fs.existsSync(path.join(options.directory, "prepared-issuer.json")))
-    return loadQualificationIssuer(options).binding;
+  if (fs.existsSync(path.join(options.directory, "prepared-issuer.json"))) {
+    const binding = loadQualificationIssuer(options).binding;
+    if (
+      options.snapshotNamespace !== undefined &&
+      canonicalJson(binding.snapshotNamespace) !==
+        canonicalJson(snapshotBinding(options, options.snapshotNamespace))
+    )
+      fail();
+    return binding;
+  }
   if (
     fs
       .readdirSync(options.directory)
       .some((name) => /^signed-artifact(?:-[a-z][a-z0-9_]*)?\.json$/.test(name))
   )
     throw Error("Already signed; use a fresh scope for a different issuer");
-  const issuer = common(options, true),
+  // A new namespaced qualification reuses existing authority. Missing keys
+  // cannot silently generate a different issuer for this later binary.
+  const namespace =
+    options.snapshotNamespace === undefined
+      ? undefined
+      : snapshotBinding(options, options.snapshotNamespace);
+  const issuer = common(options, namespace === undefined),
     policy = path.join(issuer.directory, "policy");
   const installationPath = path.join(policy, "installationFixture.json"),
     installation = readJSON(installationPath);
@@ -238,6 +267,7 @@ export function prepareQualificationIssuer(options) {
     artifactPublicSpkiSHA256: hash(Buffer.from(issuer.publicKey, "base64")),
     configPublicSpkiSHA256: hash(Buffer.from(issuer.configPublicKey, "base64")),
     policy: policySnapshot(issuer.directory),
+    ...(namespace ? { snapshotNamespace: namespace } : {}),
   };
   const file = path.join(issuer.directory, "prepared-issuer.json");
   if (fs.existsSync(file)) {
@@ -250,12 +280,22 @@ export function loadQualificationIssuer(options) {
     binding = readJSON(path.join(issuer.directory, "prepared-issuer.json"));
   if (
     binding.platform !== issuer.platform ||
+    binding.appId !==
+      readJSON(path.join(issuer.directory, "pinned-policy.json"))[
+        issuer.platform
+      ]?.appId ||
     binding.artifactPublicSpkiSHA256 !==
       hash(Buffer.from(issuer.publicKey, "base64")) ||
     binding.configPublicSpkiSHA256 !==
       hash(Buffer.from(issuer.configPublicKey, "base64")) ||
     canonicalJson(binding.policy) !==
       canonicalJson(policySnapshot(issuer.directory))
+  )
+    fail();
+  if (
+    binding.snapshotNamespace !== undefined &&
+    canonicalJson(binding.snapshotNamespace) !==
+      canonicalJson(snapshotBinding(options, binding.snapshotNamespace?.id))
   )
     fail();
   const host = readJSON(
@@ -328,6 +368,14 @@ function modulePaths(issuer, moduleId) {
     path.join(issuer.directory, "policy/host-modules.json"),
   );
   if (!Object.hasOwn(declarations.modules ?? {}, moduleId)) fail();
+  const namespace = issuer.binding.snapshotNamespace;
+  const base = namespace
+    ? path.join(
+        issuer.privateDirectory,
+        "snapshots",
+        namespace.id + "-" + hash(namespace.scope),
+      )
+    : issuer.privateDirectory;
   return {
     envelopePath: path.join(
       issuer.directory,
@@ -336,10 +384,16 @@ function modulePaths(issuer, moduleId) {
         : `signed-artifact-${moduleId}.json`,
     ),
     moduleRoot: path.join(
-      issuer.privateDirectory,
+      base,
       moduleId === "demo_a" ? "compiled-module" : `compiled-module-${moduleId}`,
     ),
   };
+}
+function snapshotParents(issuer, moduleRoot, create) {
+  if (issuer.binding.snapshotNamespace) {
+    privateRoot(path.join(issuer.privateDirectory, "snapshots"), create);
+    privateRoot(path.dirname(moduleRoot), create);
+  }
 }
 export function qualificationModuleSelection(value = "demo_a") {
   const ids = value.split(",");
@@ -473,6 +527,7 @@ export function signQualificationArtifact(
   const manifest = readJSON(path.join(source, "foundation-manifest.json"));
   if (manifest.moduleId !== moduleId) fail();
   verifyFiles(source, manifest, descriptor);
+  snapshotParents(issuer, moduleRoot, true);
   fs.mkdirSync(moduleRoot, { mode: 0o700 });
   for (const file of manifest.files) {
     const bytes = fs.readFileSync(path.join(source, file.path));
@@ -511,6 +566,7 @@ export function readQualificationArtifact(options, moduleId = "demo_a") {
     );
   const { moduleRoot, envelopePath } = modulePaths(issuer, moduleId),
     envelope = readJSON(envelopePath);
+  snapshotParents(issuer, moduleRoot, false);
   validateDescriptor(descriptor, issuer.platform);
   if (
     Object.keys(envelope).sort().join() !== "manifest,signature" ||

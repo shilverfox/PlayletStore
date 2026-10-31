@@ -17,6 +17,7 @@ import {
   qualificationModuleSelection,
   readQualificationNativeResources,
 } from "./issuer.mjs";
+import { prepareRuntimeRun, loadRuntimeRun, readEntryFixture } from "./run.mjs";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 function fixture(t) {
   // Synthetic host files/keypair only. No App, native authority, real APK,
@@ -62,10 +63,20 @@ function policyHashes(f) {
 }
 function signedSnapshot(f, moduleId = "demo_a") {
   const binding = prepareQualificationIssuer(f.options),
+    moduleBase = binding.snapshotNamespace
+      ? path.join(
+          f.privateDirectory,
+          "snapshots",
+          binding.snapshotNamespace.id +
+            "-" +
+            hash(binding.snapshotNamespace.scope),
+        )
+      : f.privateDirectory,
     moduleRoot = path.join(
-      f.privateDirectory,
+      moduleBase,
       moduleId === "demo_a" ? "compiled-module" : `compiled-module-${moduleId}`,
     );
+  fs.mkdirSync(moduleBase, { recursive: true, mode: 0o700 });
   fs.mkdirSync(moduleRoot, { mode: 0o700 });
   fs.writeFileSync(
     path.join(moduleRoot, `${moduleId}.container.bundle`),
@@ -480,4 +491,168 @@ test("iOS sign checks compiled policy before any module receipt or snapshot is c
     fs.existsSync(path.join(f.privateDirectory, "compiled-module")),
     false,
   );
+});
+
+function nextScope(f, name) {
+  const directory = path.join(f.options.root, name),
+    policy = path.join(directory, "policy");
+  fs.mkdirSync(policy, { recursive: true, mode: 0o700 });
+  for (const name of fs.readdirSync(f.policy))
+    fs.copyFileSync(path.join(f.policy, name), path.join(policy, name));
+  fs.copyFileSync(
+    path.join(f.directory, "pinned-policy.json"),
+    path.join(directory, "pinned-policy.json"),
+  );
+  return {
+    ...f,
+    directory,
+    policy,
+    options: { ...f.options, directory, snapshotNamespace: name },
+  };
+}
+test("later binary namespace reuses existing issuer while preserving legacy snapshots and binds platform/scope/appId", (t) => {
+  const f = fixture(t);
+  const old = signedSnapshot(f);
+  const oldBytes = fs.readFileSync(
+    path.join(f.privateDirectory, "compiled-module/demo_a.container.bundle"),
+  );
+  const next = nextScope(f, "android-r9"),
+    binding = prepareQualificationIssuer(next.options);
+  assert.equal(
+    binding.artifactPublicSpkiSHA256,
+    old.binding.artifactPublicSpkiSHA256,
+  );
+  assert.deepEqual(binding.snapshotNamespace, {
+    id: "android-r9",
+    platform: "android",
+    scope: "android-r9",
+  });
+  signedSnapshot(next);
+  const read = readQualificationArtifact(next.options);
+  assert.notEqual(
+    read.moduleRoot,
+    path.join(f.privateDirectory, "compiled-module"),
+  );
+  assert.deepEqual(
+    fs.readFileSync(
+      path.join(f.privateDirectory, "compiled-module/demo_a.container.bundle"),
+    ),
+    oldBytes,
+  );
+  assert.equal(
+    readQualificationArtifact(f.options).manifest.artifactId,
+    old.manifest.artifactId,
+  );
+  const pin = path.join(next.directory, "pinned-policy.json"),
+    original = fs.readFileSync(pin);
+  fs.writeFileSync(
+    pin,
+    JSON.stringify({ android: { appId: "different.synthetic" } }),
+  );
+  assert.throws(() => loadQualificationIssuer(next.options), /mismatch/);
+  fs.writeFileSync(pin, original);
+  assert.throws(
+    () =>
+      prepareQualificationIssuer({
+        ...next.options,
+        snapshotNamespace: "android-r10",
+      }),
+    /mismatch/,
+  );
+  const parent = path.dirname(read.moduleRoot);
+  fs.chmodSync(parent, 0o755);
+  assert.throws(() => readQualificationArtifact(next.options), /mismatch/);
+  fs.chmodSync(parent, 0o700);
+  const real = parent + "-owned";
+  fs.renameSync(parent, real);
+  fs.symlinkSync(real, parent);
+  assert.throws(() => readQualificationArtifact(next.options), /mismatch/);
+});
+test("namespaced reuse refuses missing existing key and never rotates it", (t) => {
+  const f = fixture(t);
+  prepareQualificationIssuer(f.options);
+  const next = nextScope(f, "android-r9");
+  const key = path.join(f.privateDirectory, "artifact-signing-key.pem");
+  fs.unlinkSync(key);
+  assert.throws(() => prepareQualificationIssuer(next.options));
+  assert.equal(fs.existsSync(key), false);
+  assert.equal(
+    fs.existsSync(path.join(next.directory, "prepared-issuer.json")),
+    false,
+  );
+});
+test("named service run preserves timing fixture and rejects disabled compiled control gate", (t) => {
+  const f = fixture(t);
+  signedSnapshot(f);
+  signedSnapshot(f, "demo_b");
+  const snapshots = new Map(
+    ["demo_a", "demo_b"].map((id) => [
+      id,
+      readQualificationArtifact(f.options, id),
+    ]),
+  );
+  const timing = path.join(f.directory, "qualification.json");
+  fs.writeFileSync(
+    timing,
+    JSON.stringify({ timingOnly: true, runId: "old-timing" }),
+  );
+  const original = fs.readFileSync(timing);
+  const config = path.join(f.policy, "configFixture.json"),
+    enabled = fs.readFileSync(config);
+  fs.writeFileSync(config, JSON.stringify({ enabled: false }));
+  assert.throws(
+    () =>
+      prepareRuntimeRun(
+        f.directory,
+        "android",
+        "qr-ab-r1",
+        ["demo_a", "demo_b"],
+        snapshots,
+      ),
+    /Compiled configuration gate disabled/,
+  );
+  assert.equal(fs.existsSync(path.join(f.directory, "runs")), false);
+  fs.writeFileSync(config, enabled);
+  const run = prepareRuntimeRun(
+    f.directory,
+    "android",
+    "qr-ab-r1",
+    ["demo_a", "demo_b"],
+    snapshots,
+  );
+  assert.equal(run.fixture, "runs/qr-ab-r1/entry.json");
+  assert.deepEqual(
+    prepareRuntimeRun(
+      f.directory,
+      "android",
+      "qr-ab-r1",
+      ["demo_a", "demo_b"],
+      snapshots,
+    ),
+    run,
+  );
+  assert.deepEqual(
+    loadRuntimeRun(
+      f.directory,
+      "android",
+      "qr-ab-r1",
+      ["demo_a", "demo_b"],
+      snapshots,
+    ).value.moduleIds,
+    ["demo_a", "demo_b"],
+  );
+  assert.equal(
+    readEntryFixture(f.directory, run.fixture).controlPlane,
+    "signed-config",
+  );
+  assert.throws(
+    () =>
+      loadRuntimeRun(f.directory, "android", "qr-ab-r1", ["demo_a"], snapshots),
+    /differs/,
+  );
+  assert.throws(
+    () => readEntryFixture(f.directory, "../qualification.json"),
+    /Explicit/,
+  );
+  assert.deepEqual(fs.readFileSync(timing), original);
 });

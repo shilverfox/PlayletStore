@@ -15,22 +15,49 @@ import {
   readQualificationArtifact,
   qualificationModuleSelection,
 } from "./issuer.mjs";
+import { prepareRuntimeRun, loadRuntimeRun } from "./run.mjs";
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
 );
 const [phase, rawDirectory, platform, privateDirectory, ...args] =
   process.argv.slice(2);
+let runId, snapshotNamespace;
+for (const [flag, assign] of [
+  [
+    "--run",
+    (value) => {
+      runId = value;
+    },
+  ],
+  [
+    "--snapshot-namespace",
+    (value) => {
+      snapshotNamespace = value;
+    },
+  ],
+]) {
+  const at = args.indexOf(flag);
+  if (at >= 0) {
+    if (at !== args.length - 2 || !args[at + 1])
+      throw Error("Qualification option must be one explicit trailing pair");
+    assign(args[at + 1]);
+    args.splice(at, 2);
+  }
+}
 if (
-  !["prepare", "sign", "serve"].includes(phase) ||
+  !["prepare", "prepare-run", "sign", "serve"].includes(phase) ||
   !rawDirectory ||
   !privateDirectory ||
   (phase === "prepare" && args.length !== 0) ||
   (phase === "sign" && (args.length < 1 || args.length > 2)) ||
-  (phase === "serve" && args.length > 1)
+  (["prepare-run", "serve"].includes(phase) && args.length > 1) ||
+  (runId !== undefined && !["prepare-run", "serve"].includes(phase)) ||
+  (phase === "prepare-run" && runId === undefined) ||
+  (snapshotNamespace !== undefined && phase !== "prepare")
 )
   throw Error(
-    "Use prepare scope platform private-dir | sign scope platform private-dir actual.apk-or-final.app [moduleIds] | serve scope platform private-dir [moduleIds]; moduleIds defaults demo_a or may be demo_a,demo_b",
+    "Use prepare scope platform private-dir [--snapshot-namespace same-scope-id] | sign scope platform private-dir actual.apk-or-final.app [moduleIds] | prepare-run scope platform private-dir [moduleIds] --run id | serve scope platform private-dir [moduleIds] [--run id]; moduleIds defaults demo_a or may be demo_a,demo_b",
   );
 const directory = fs.realpathSync(rawDirectory);
 if (!isOwnedScopeDirectory(root, directory))
@@ -42,7 +69,13 @@ const pinned = JSON.parse(
   fs.readFileSync(path.join(directory, "pinned-policy.json"), "utf8"),
 );
 const appId = pinned[platform].appId;
-const issuerOptions = { root, directory, privateDirectory, platform };
+const issuerOptions = {
+  root,
+  directory,
+  privateDirectory,
+  platform,
+  ...(snapshotNamespace ? { snapshotNamespace } : {}),
+};
 if (phase === "prepare") {
   console.log(
     JSON.stringify(prepareQualificationIssuer(issuerOptions), null, 2),
@@ -71,6 +104,44 @@ const moduleIds = qualificationModuleSelection(args[0]);
 const snapshots = new Map(
   moduleIds.map((id) => [id, readQualificationArtifact(issuerOptions, id)]),
 );
+if (phase === "prepare-run") {
+  const run = prepareRuntimeRun(
+    directory,
+    platform,
+    runId,
+    moduleIds,
+    snapshots,
+  );
+  console.log(
+    JSON.stringify(
+      {
+        directory: run.directory,
+        fixture: run.fixture,
+        runId,
+        runtimeId: run.value.runtimeId,
+        moduleIds,
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(0);
+}
+const selectedRun =
+  runId === undefined
+    ? undefined
+    : loadRuntimeRun(directory, platform, runId, moduleIds, snapshots);
+const outputDirectory = selectedRun?.directory ?? directory;
+if (
+  !selectedRun &&
+  fs.existsSync(path.join(directory, "qualification.json")) &&
+  JSON.parse(
+    fs.readFileSync(path.join(directory, "qualification.json"), "utf8"),
+  ).timingOnly === true
+)
+  throw Error(
+    "Timing fixture is immutable; prepare and explicitly select a named service run",
+  );
 const primary = snapshots.get("demo_a") ?? snapshots.get(moduleIds[0]);
 const { manifest, descriptor, publicKey } = primary;
 for (const snapshot of snapshots.values())
@@ -114,9 +185,34 @@ installation[platform] = {
 
 const requests = [];
 const note = (value) => {
+  if (selectedRun) {
+    const file = path.join(outputDirectory, "requests.ndjson");
+    const fd = fs.openSync(
+      file,
+      fs.constants.O_WRONLY |
+        fs.constants.O_APPEND |
+        fs.constants.O_CREAT |
+        fs.constants.O_NOFOLLOW,
+      0o600,
+    );
+    try {
+      const stat = fs.fstatSync(fd);
+      if (
+        !stat.isFile() ||
+        stat.uid !== process.getuid() ||
+        stat.nlink !== 1 ||
+        (stat.mode & 0o777) !== 0o600
+      )
+        throw Error("Owned append-only run observation file required");
+      fs.writeSync(fd, JSON.stringify({ ...value, at: Date.now() }) + "\n");
+    } finally {
+      fs.closeSync(fd);
+    }
+    return;
+  }
   requests.push({ ...value, at: Date.now() });
   fs.writeFileSync(
-    path.join(directory, "requests.json"),
+    path.join(outputDirectory, "requests.json"),
     JSON.stringify(requests, null, 2) + "\n",
   );
 };
@@ -228,7 +324,7 @@ try {
   for (const moduleId of moduleIds) {
     const snapshot = snapshots.get(moduleId),
       manifest = snapshot.manifest;
-    const sessionFile = path.join(directory, `session-${moduleId}.json`);
+    const sessionFile = path.join(outputDirectory, `session-${moduleId}.json`);
     let session;
     if (fs.existsSync(sessionFile)) {
       session = JSON.parse(fs.readFileSync(sessionFile, "utf8"));
@@ -284,10 +380,10 @@ try {
       session = await response.json();
       immutableOutput(sessionFile, JSON.stringify(session, null, 2) + "\n");
     }
-    const qrFile = path.join(directory, `qr-${moduleId}.png`);
+    const qrFile = path.join(outputDirectory, `qr-${moduleId}.png`);
     immutableOutput(qrFile, Buffer.from(session.qrPngBase64, "base64"));
     const qualificationFile = path.join(
-      directory,
+      outputDirectory,
       `qualification-${moduleId}.json`,
     );
     const previous = fs.existsSync(qualificationFile)
@@ -297,7 +393,8 @@ try {
       formatVersion: 1,
       appId,
       platform,
-      runId: previous?.runId ?? Date.now().toString(36),
+      runId:
+        selectedRun?.value.runId ?? previous?.runId ?? Date.now().toString(36),
       sessionId: session.session.sessionId,
       moduleId,
       artifactId: manifest.artifactId,
@@ -309,15 +406,15 @@ try {
     if (moduleId === primary.manifest.moduleId) {
       // Retain the existing default-A UI/probe files without erasing prior runs.
       immutableOutput(
-        path.join(directory, "session.json"),
+        path.join(outputDirectory, "session.json"),
         JSON.stringify(session, null, 2) + "\n",
       );
       immutableOutput(
-        path.join(directory, "qr.png"),
+        path.join(outputDirectory, "qr.png"),
         Buffer.from(session.qrPngBase64, "base64"),
       );
       immutableOutput(
-        path.join(directory, "qualification.json"),
+        path.join(outputDirectory, "qualification.json"),
         JSON.stringify(fixture, null, 2) + "\n",
       );
     }
@@ -330,10 +427,13 @@ try {
     });
   }
   immutableOutput(
-    path.join(directory, "services-ready.json"),
+    path.join(outputDirectory, "services-ready.json"),
     JSON.stringify(
       {
         ready: true,
+        entryFixture: selectedRun
+          ? `runs/${runId}/entry.json`
+          : "qualification.json",
         ...ready.find((item) => item.moduleId === primary.manifest.moduleId),
         modules: ready,
         publicKeySHA256: createHash("sha256").update(publicKey).digest("hex"),
