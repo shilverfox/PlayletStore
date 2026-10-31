@@ -5,5 +5,14 @@ module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/release-native-io.renderer.cjs'],
   moduleDirectories: [runtime, 'node_modules'],
-  transform: {'^.+\\.[jt]sx?$': [path.join(runtime, 'babel-jest'), {babelrc: false, configFile: false, presets: [path.join(runtime, '@react-native/babel-preset')]}]},
+  transform: {
+    '^.+\\.[jt]sx?$': [
+      path.join(runtime, 'babel-jest'),
+      {
+        babelrc: false,
+        configFile: false,
+        presets: [path.join(runtime, '@react-native/babel-preset')],
+      },
+    ],
+  },
 };
