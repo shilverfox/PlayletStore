@@ -857,6 +857,7 @@
         "src/portable-validator.ts",
         "src/repair-transactions.ts",
         "src/repack-local.ts",
+        "src/native-script-router.ts",
         "src/host-declarations.ts",
         "src/host-acceptance.ts",
         "src/node.ts"

@@ -1,3 +1,4 @@
+import { getNativeScriptRegistry } from '@foundation/module-runtime/native-script-router';
 import type { DebugControllerOptions } from '@foundation/debug/controller';
 import type { DebugSession } from '@foundation/debug';
 import type { EntryPermit, MountLease } from '@foundation/module-policy';
@@ -111,39 +112,6 @@ function debugFailureStatus(error: unknown) {
     error.code === 'reload-required'
     ? 'blocked · restart-required · fresh-realm-required'
     : 'session-rejected';
-}
-// One public Re.Pack load hook per JS realm. Entries are removed with their
-// actual host lifetime; unmanaged scripts retain Re.Pack's normal loader.
-const nativeDebugScriptLoads = new Map<
-  string,
-  { owner: object; run: () => boolean }
->();
-let nativeDebugLoadHookInstalled = false;
-function installNativeDebugLoadHook() {
-  if (nativeDebugLoadHookInstalled) return;
-  ScriptManager.shared.hooks.load(async ({ script, loadScript }) => {
-    const owned = nativeDebugScriptLoads.get(script.locator.url);
-    if (owned) {
-      if (owned.run() !== true) throw new Error('debug-native-script-rejected');
-      return true;
-    }
-    let path: string;
-    try {
-      path = decodeURIComponent(
-        new URL(script.locator.url).pathname,
-      ).toLowerCase();
-    } catch {
-      path = '';
-    }
-    if (
-      script.locator.url.startsWith('file:') &&
-      path.includes('/foundation/installed/debug/')
-    )
-      throw new Error('debug-native-script-unregistered');
-    await loadScript();
-    return true;
-  });
-  nativeDebugLoadHookInstalled = true;
 }
 let debugHostSequence = 0;
 const noSessionUnsubscribe = () => {};
@@ -387,8 +355,7 @@ export default function DebugHost({
         if (!entry) throw new Error('debug-script-owner');
         check(entry);
         const currentResources = resources;
-        installNativeDebugLoadHook();
-        nativeDebugScriptLoads.set(url, {
+        getNativeScriptRegistry(ScriptManager.shared).set(url, {
           owner: scriptLoadOwner,
           run: () => {
             check(entry);
@@ -1288,8 +1255,9 @@ export default function DebugHost({
     resources?.signal.addEventListener('abort', endIdentity, { once: true });
     if (resources?.signal.aborted) endIdentity();
     return () => {
-      for (const [url, entry] of nativeDebugScriptLoads)
-        if (entry.owner === scriptLoadOwner) nativeDebugScriptLoads.delete(url);
+      getNativeScriptRegistry(ScriptManager.shared).releaseOwner(
+        scriptLoadOwner,
+      );
       resources?.signal.removeEventListener('abort', endIdentity);
       removeAdmission?.();
       alive = false;

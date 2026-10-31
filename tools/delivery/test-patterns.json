@@ -99,6 +99,7 @@
     "packages/foundation-module-runtime/repack-local.test.ts",
     "packages/foundation-module-runtime/repair.test.ts",
     "packages/foundation-module-runtime/native-inventory.test.ts",
+    "packages/foundation-module-runtime/native-script-router.test.ts",
     "packages/foundation-debug/*.test.ts",
     "packages/foundation-native-debug/debug.test.ts",
     "packages/foundation-module-policy/*.test.ts",

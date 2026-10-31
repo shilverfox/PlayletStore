@@ -1,3 +1,4 @@
+import { getNativeScriptRegistry } from "@foundation/module-runtime/native-script-router";
 import type {
   NativeReleaseSessionBindingV3,
   NativeReleaseNetworkBindingV3,
@@ -52,11 +53,6 @@ export type ReleaseNativeScriptManager = {
     ): void;
   };
 };
-type ScriptLoad = { owner: object; run(): boolean };
-const managers = new WeakMap<
-  ReleaseNativeScriptManager,
-  Map<string, ScriptLoad>
->();
 let instance = 0;
 function releaseCurrent(value: NetworkCurrentV3): ReleaseCurrentV3 {
   const environment = value.identity.environment;
@@ -67,34 +63,6 @@ function releaseCurrent(value: NetworkCurrentV3): ReleaseCurrentV3 {
   )
     throw new Error("release-native-current");
   return { ...value, fence: { ...value.fence, environment } };
-}
-function hookScripts(manager: ReleaseNativeScriptManager) {
-  const existing = managers.get(manager);
-  if (existing) return existing;
-  const scriptLoads = new Map<string, ScriptLoad>();
-  manager.hooks.load(async ({ script, loadScript }) => {
-    const owned = scriptLoads.get(script.locator.url);
-    if (owned) {
-      if (owned.run() !== true)
-        throw new Error("release-native-script-rejected");
-      return true;
-    }
-    let path = "";
-    try {
-      path = decodeURIComponent(
-        new URL(script.locator.url).pathname,
-      ).toLowerCase();
-    } catch {}
-    if (
-      script.locator.url.startsWith("file:") &&
-      path.includes("/foundation/installed/release/")
-    )
-      throw new Error("release-native-script-unregistered");
-    await loadScript();
-    return true;
-  });
-  managers.set(manager, scriptLoads);
-  return scriptLoads;
 }
 function exact(
   value: unknown,
@@ -127,7 +95,7 @@ export async function createReleaseNativeIOV3(options: {
   signal: AbortSignal;
 }): Promise<ReleaseNativeIO> {
   const { native, network, locks } = options;
-  const scriptLoads = hookScripts(options.scriptManager);
+  const scriptLoads = getNativeScriptRegistry(options.scriptManager);
   for (const key of [
     "openReleaseRuntimeV3",
     "closeReleaseRuntimeV3",
@@ -241,8 +209,7 @@ export async function createReleaseNativeIOV3(options: {
   const close = () => {
     disposal ??= (async () => {
       closed = true;
-      for (const [url, load] of scriptLoads)
-        if (load.owner === scriptOwner) scriptLoads.delete(url);
+      scriptLoads.releaseOwner(scriptOwner);
       const results = await Promise.allSettled([
         native
           .closeReleaseRuntimeV3({

@@ -376,7 +376,7 @@ test('Repack local execution dispatches the actual native launch tuple and refus
       },
       loadScript: fallback,
     }),
-  ).rejects.toThrow(/unregistered/);
+  ).rejects.toThrow(/E_NATIVE_SCRIPT_UNREGISTERED/);
   abort.abort();
   await expect(
     mockHook({ script: { locator: { url } }, loadScript: fallback }),

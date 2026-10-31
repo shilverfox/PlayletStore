@@ -1,3 +1,4 @@
+import { getNativeScriptRegistry } from "@foundation/module-runtime/native-script-router";
 import { ModuleScope } from "@foundation/core";
 import {
   DebugSessionController,
@@ -99,40 +100,6 @@ export type DevtoolsOptions<C> = {
     expose: string,
   ): Promise<{ default: C; foundationModuleIdentity: string } | null>;
 };
-// Realm-wide URL registration. An unregistered managed Debug file must never use default evaluate.
-const loads = new WeakMap<
-  object,
-  Map<string, { owner: object; run(): boolean }>
->();
-function scripts(manager: DevtoolsScriptManager) {
-  let entries = loads.get(manager);
-  if (!entries) {
-    entries = new Map();
-    loads.set(manager, entries);
-    const captured = entries;
-    manager.hooks.load(async ({ script, loadScript }) => {
-      const entry = captured.get(script.locator.url);
-      if (entry) {
-        if (entry.run() !== true) throw Error("E_DEBUG_SCRIPT_REJECTED");
-        return true;
-      }
-      let path = "";
-      try {
-        path = decodeURIComponent(
-          new URL(script.locator.url).pathname,
-        ).toLowerCase();
-      } catch {}
-      if (
-        script.locator.url.startsWith("file:") &&
-        path.includes("/foundation/installed/debug/")
-      )
-        throw Error("E_DEBUG_SCRIPT_UNREGISTERED");
-      await loadScript();
-      return true;
-    });
-  }
-  return entries;
-}
 let sequence = 0;
 function configuration(
   input: NativeDevtoolsConfiguration,
@@ -208,7 +175,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
   });
   const debug = createNativeDebug(options.native, owner);
   const digest = createNativeDigest(options.security);
-  const registry = scripts(options.scriptManager),
+  const registry = getNativeScriptRegistry(options.scriptManager),
     registryOwner = {};
   const networks = new Map<string, Promise<NetworkRuntimeV3>>();
   const listeners = new Set<() => void>();
@@ -620,8 +587,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         );
         const failed = drains.find((result) => result.status === "rejected");
         if (failed?.status === "rejected") throw failed.reason;
-        for (const [url, entry] of registry)
-          if (entry.owner === registryOwner) registry.delete(url);
+        registry.releaseOwner(registryOwner);
         stopped = true;
         debug.dispose();
         publish({ status: "disposed" });

@@ -317,7 +317,7 @@ test("signed bundle completes native transfer ports, installation, local Federat
       keys.publicKey,
       Buffer.from(input.signature, "base64"),
     );
-  const actual = new NodeModuleStorage(path.join(root, "cache"));
+  const actual = new NodeModuleStorage(path.join(root, "foundation"));
   let lock: string | undefined;
   let receives = 0,
     evaluations = 0,
