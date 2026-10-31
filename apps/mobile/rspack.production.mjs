@@ -2,6 +2,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DefinePlugin } from '@rspack/core';
 import * as Repack from '@callstack/repack';
+import { ReanimatedPlugin } from '@callstack/repack-plugin-reanimated';
+import { createFederationConfig } from '@foundation/federation-build';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 export default Repack.defineRspackConfig(({ mode, platform }) => {
@@ -13,33 +15,23 @@ export default Repack.defineRspackConfig(({ mode, platform }) => {
       process.env.FOUNDATION_HOST_ENTRY !== './index.production.js')
   )
     throw Error('Production bundle entry override rejected');
-  return {
+  // Initialize the same verified public host runtime/Core provider policy as the
+  // internal host, with no declared network/demo remotes or unavailable-module
+  // stand-in. Signed native artifact selection still owns dynamic registration.
+  return createFederationConfig({
     mode,
+    platform,
     context: root,
+    role: 'host',
+    name: 'foundation_production',
     entry: './index.production.js',
-    resolve: {
-      ...Repack.getResolveOptions({ enablePackageExports: true }),
-      modules: [path.join(root, 'node_modules'), 'node_modules'],
-      alias: { '@': path.join(root, 'src') },
-    },
-    output: { uniqueName: 'foundation_production' },
-    module: {
-      rules: [
-        {
-          test: /\.[cm]?[jt]sx?$/,
-          type: 'javascript/auto',
-          use: {
-            loader: '@callstack/repack/babel-swc-loader',
-            parallel: true,
-            options: {},
-          },
-        },
-        ...Repack.getAssetTransformRules({ inline: false }),
-      ],
-    },
-    plugins: [
+    resolve: { alias: { '@': path.join(root, 'src') } },
+    output: {},
+    remotes: {},
+    runtimePlugins: [],
+    beforePlugins: [
       new DefinePlugin({ __FOUNDATION_ACCEPTANCE_BASELINE__: 'undefined' }),
-      new Repack.RepackPlugin(),
     ],
-  };
+    plugins: [new ReanimatedPlugin({ unstable_disableTransform: true })],
+  });
 });

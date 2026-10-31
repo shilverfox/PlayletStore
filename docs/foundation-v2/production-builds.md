@@ -34,7 +34,9 @@ ANDROID_HOME="$HOME/Library/Android/sdk" tools/with-node24.sh apps/mobile/androi
   -p apps/mobile/android :app:mergeProductionAssets
 ```
 
-这些值的 `runtimeScope` 固定为 `build-inputs`，完整报告的 `deviceGate` 固定为 false。engineId 是真实 Hermes 配置身份；不是已测量引擎 ABI。旧 wire 的 `repack-federation-js` 名称保持兼容，也不证明 Production 已初始化 Federation。当前 [rspack.production.mjs](../../apps/mobile/rspack.production.mjs) 只配置 Repack host 和 DefinePlugin，没有 module-acceptance factory 的 ModuleFederationPlugin/shared-provider 初始化；正式远程执行、native link、ABI、签名及设备资格仍须针对实际组合验证。描述文件不会替代这些运行能力或发布门禁。
+The descriptor runtimeScope stays build-inputs and its full input report keeps deviceGate=false. engineId identifies the actual Hermes configuration, not a measured ABI. Production now uses the public @foundation/federation-build factory: actual ModuleFederationPluginV2 initialization, the single eager/strict Core host provider, and the same React/RN sharing contract. The entry is fixed to index.production.js, remotes is empty, and runtimePlugins is explicitly empty. No development remotes, loopback, unavailable-module stand-in or prefetch is introduced. Dynamic registration still belongs to the existing verified native-artifact and health chain.
+
+Both actual Production bundles compile. packages/tooling/verify-production-federation.mjs executes the emitted MF runtime entry and Core provider in a JS VM, checks that the enhanced consumer receives the same Core constructor, and verifies empty remotes and no internal source/fallback. The RN application entry is deliberately withheld: this is JS-bootstrap evidence, not native-engine, signed-artifact execution, health, ABI or device qualification. The build-input descriptor does not replace those gates.
 
 源码抽取后，库存已补入实际 host runtime 目录、三套 Android 源集、iOS 共享 `.inc`／脚本及独立能力原生源码。新构建的输入身份自然变化，旧 receipt 不能继续冒充当前构建证据；应重新构建模块与凭据，不修改历史签名／artifactId。现阶段是保守源码输入绑定，不是精确 ABI 或 Production runtimeId 的设备兼容证明。
 

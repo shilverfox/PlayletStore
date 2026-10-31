@@ -68,3 +68,5 @@ node tests/consumers/native-consumer/verify-federation.mjs \
 ```
 
 该工具的 Node 容器测试与真实 RN／Hermes 是不同范围。CLI 返回 0 还不够，必须检查实际 compiler stats 中的错误、产物和 source map。首个候选的缺失转译依赖失败保留，新候选不覆盖旧档案。当前结果和原生／设备待办见[整改看板](remediation-status.md)，完整证据见[本批验收](../../artifacts/foundation-v2/federation-delivery/verification.json)。长期 registry 和远端 CI 按用户要求暂不部署。
+
+Production uses the same public factory with a fixed production entry, empty remotes and runtimePlugins, and one eager/strict Core provider. Actual Android/iOS bundles and emitted MF/Core bootstrap passed. Remote registration still requires the verified native-artifact flow; native execution and health qualification remain independent.
