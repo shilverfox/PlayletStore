@@ -125,7 +125,13 @@ test("native hooks select real build configuration and keep only the minimal des
   );
   assert.match(gradle, /generate\$\{capitalized\}BuildConfig/);
   assert.match(gradle, /generateCodegenArtifactsFromSchema/);
-  assert.match(gradle, /merge\$\{capitalized\}Assets/);
+  assert.match(gradle, /addGeneratedSourceDirectory\(producer\)/);
+  assert.match(gradle, /verify\$\{capitalized\}RuntimeCompatibilityAsset/);
+  assert.match(gradle, /E_RUNTIME_ASSET_MISMATCH/);
+  assert.match(
+    gradle,
+    /java\.util\.Arrays\.equals\(expected\.bytes, actual\.bytes\)/,
+  );
   assert.match(gradle, /artifacts\/foundation-v2\/native-runtime-inputs/);
   const project = fs.readFileSync(
     path.join(root, "apps/mobile/ios/Boilerplate.xcodeproj/project.pbxproj"),

@@ -48,7 +48,20 @@
     "templates/federation/README.md",
     "base-templates.mjs",
     "foundation-harmony-templates.mjs",
-    "templates/foundation/federation-host.js"
+    "templates/foundation/federation-host.js",
+    "templates/foundation/consumer-mobile.ts",
+    "templates/foundation/resource-host-v3.ts",
+    "templates/foundation/site.ts",
+    "templates/foundation/App-mobile.tsx",
+    "native-v3-templates.mjs",
+    "templates/foundation/native/FoundationResourceHost.kt",
+    "templates/foundation/native/FoundationDebugPhysicalRuntime.kt",
+    "templates/foundation/native/FoundationDebugPackage.kt",
+    "templates/foundation/native/FoundationResourceHost.inc",
+    "templates/foundation/native/foundation-runtime.gradle",
+    "templates/foundation/native/foundation-runtime-ios.mjs",
+    "templates/foundation/native/foundation-runtime-ios.sh",
+    "templates/foundation/RESOURCE_HOST_V3.md"
   ],
   "engines": {
     "node": ">=24 <25"
@@ -57,5 +70,8 @@
     "access": "restricted",
     "tag": "next"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@foundation/federation-build": "0.1.0-next.0"
+  }
 }

@@ -1,22 +1,30 @@
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
+
+abstract class FoundationRuntimeAssetProducer extends Exec {
+    @OutputDirectory
+    abstract DirectoryProperty getRuntimeAssets()
+}
+
 // Actual per-variant build-input descriptor. The signed APK contains only the
 // minimal JSON; full conservative input reports remain outside binary resources.
 def runtimeRepository = rootProject.projectDir.parentFile.parentFile.parentFile
 def runtimeTool = new File(runtimeRepository, 'packages/tooling/native-runtime-compatibility.mjs')
 def runtimeNode = new File(runtimeRepository, 'tools/with-node24.sh')
-android.applicationVariants.all { variant ->
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def buildType = android.buildTypes.getByName(variant.buildType)
     def variantName = variant.name
     def capitalized = variantName.capitalize()
-    def profile = variant.buildType.name == 'production' ? 'production' : 'module-acceptance'
+    def profile = variant.buildType == 'production' ? 'production' : 'module-acceptance'
     def generated = layout.buildDirectory.dir("generated/foundationNativeRuntime/${variantName}")
     def assetDirectory = generated.map { it.dir('assets') }
-    android.sourceSets.getByName(variantName).assets.srcDir(assetDirectory)
-    def producer = tasks.register("generate${capitalized}RuntimeCompatibilityAsset", Exec) {
+    def producer = tasks.register("generate${capitalized}RuntimeCompatibilityAsset", FoundationRuntimeAssetProducer) {
         dependsOn("generate${capitalized}BuildConfig")
         // Inputs span native libraries and actual generated code. A deliberately
         // always-run collector detects source changes instead of caching a partial
         // Gradle input graph as an ABI/capability certificate.
         outputs.upToDateWhen { false }
-        outputs.dir(assetDirectory)
+        runtimeAssets.set(assetDirectory)
         workingDir(runtimeRepository)
         doFirst {
             if (!hermesEnabled.toBoolean()) throw new GradleException('Runtime descriptor currently supports actual Hermes build inputs only')
@@ -24,9 +32,9 @@ android.applicationVariants.all { variant ->
             directory.mkdirs()
             def settings = new File(directory, 'build-settings.json')
             def metadata = [
-                configuration: variant.buildType.name,
+                configuration: variant.buildType,
                 variant: variantName,
-                internalHost: variant.buildType.name == 'production' ? false : (project.findProperty('foundationInternalHost') == 'true'),
+                internalHost: variant.buildType == 'production' ? false : (project.findProperty('foundationInternalHost') == 'true'),
                 hermesEnabled: hermesEnabled.toBoolean(),
                 newArchitectureEnabled: project.findProperty('newArchEnabled')?.toString() == 'true',
                 architectures: (project.findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').toString().split(',').collect { it.trim() },
@@ -34,7 +42,7 @@ android.applicationVariants.all { variant ->
                 targetSdk: android.defaultConfig.targetSdkVersion.apiLevel,
                 compileSdk: android.compileSdk,
                 ndkVersion: android.ndkVersion,
-                applicationId: variant.applicationId,
+                applicationId: variant.applicationId.get(),
                 versionCode: android.defaultConfig.versionCode,
                 versionName: android.defaultConfig.versionName,
                 candidateEnabled: project.findProperty('foundationCandidateKeyProviderEnabled')?.toString() == 'true',
@@ -50,7 +58,27 @@ android.applicationVariants.all { variant ->
                 '--report-directory', new File(runtimeRepository, "artifacts/foundation-v2/native-runtime-inputs/android/${variantName}").absolutePath)
         }
     }
-    tasks.matching { it.name == "merge${capitalized}Assets" }.configureEach { dependsOn(producer) }
+    // AGP owns this task-backed asset input and its ordering. A raw sourceSet
+    // directory plus dependsOn can leave the incremental merger's snapshot stale.
+    variant.sources.assets.addGeneratedSourceDirectory(producer) { it.runtimeAssets }
+    def assetsArtifact = androidComponents.class.classLoader.loadClass('com.android.build.api.artifact.SingleArtifact$ASSETS').getField('INSTANCE').get(null)
+    def merged = variant.artifacts.get(assetsArtifact)
+    def verify = tasks.register("verify${capitalized}RuntimeCompatibilityAsset") {
+        dependsOn(producer)
+        inputs.dir(merged)
+        inputs.dir(producer.flatMap { it.runtimeAssets })
+        outputs.upToDateWhen { false }
+        doLast {
+            def expected = new File(assetDirectory.get().asFile, 'native-runtime-compatibility.json')
+            def actual = new File(merged.get().asFile, 'native-runtime-compatibility.json')
+            if (!expected.isFile() || !actual.isFile() ||
+                !java.util.Arrays.equals(expected.bytes, actual.bytes)) {
+                throw new GradleException('E_RUNTIME_ASSET_MISMATCH: merged descriptor differs from this variant producer')
+            }
+        }
+    }
+    tasks.matching { it.name in ["compress${capitalized}Assets", "package${capitalized}", "bundle${capitalized}"] }
+        .configureEach { dependsOn(verify) }
     gradle.projectsEvaluated {
         def generatedInputs = rootProject.allprojects.collectMany { item -> item.tasks.findAll { task ->
             task.name in ['generateAutolinkingPackageList', 'generateAutolinkingNewArchitectureFiles', 'generateCodegenArtifactsFromSchema']

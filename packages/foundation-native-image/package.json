@@ -45,7 +45,9 @@
     "android/src/main/java/org/foundation/image/FoundationImageDomainV3.kt",
     "android/src/main/java/org/foundation/image/FoundationImageLifecycleOwnerV3.kt",
     "ios/FoundationImageLifecycleOwnerV3.h",
-    "ios/FoundationImageLifecycleOwnerV3.mm"
+    "ios/FoundationImageLifecycleOwnerV3.mm",
+    "ios/FoundationImageExistingSessionInstallationProvider.h",
+    "ios/FoundationImageExistingSessionInstallationProvider.mm"
   ],
   "dependencies": {
     "@foundation/native-storage": "0.1.0-next.1",

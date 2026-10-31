@@ -28,6 +28,9 @@ const allowed = new Set([
   "session-har",
   "http-har",
   "storage-har",
+  "foundation-base-url",
+  "foundation-environment",
+  "foundation-native-policy-directory",
 ]);
 export function parseArgs(args) {
   const options = {};
@@ -195,6 +198,9 @@ export function generate(options) {
       destination,
     });
   if (
+    options["foundation-base-url"] ||
+    options["foundation-environment"] ||
+    options["foundation-native-policy-directory"] ||
     options["foundation-packages-dir"] ||
     options["boot-har"] ||
     options["session-har"] ||

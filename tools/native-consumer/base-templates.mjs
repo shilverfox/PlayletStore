@@ -4,6 +4,10 @@ import { execFileSync } from "node:child_process";
 import { applyFoundationHarmony } from "./foundation-harmony-templates.mjs";
 import { applyFederationFiles } from "./federation-templates.mjs";
 import { androidFiles, iosFiles } from "./native-templates.mjs";
+import {
+  applyFoundationNativeV3,
+  readFoundationNativePolicy,
+} from "./native-v3-templates.mjs";
 
 const fixedPackages = {
   "@foundation/boot": "0.1.0-next.1",
@@ -23,6 +27,7 @@ const nativeModules = [
   "storage",
   "security",
   "files",
+  "image",
   "deeplink",
 ];
 const exact = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -161,13 +166,14 @@ import org.foundation.http.HttpHostConfiguration
 import org.foundation.http.HttpsOnlyHttpTransportPolicy
 import org.foundation.security.FoundationSecurityPackage
 import org.foundation.files.FoundationFilesPackage
+import org.foundation.image.FoundationImagePackage
 
 class MainApplication : Application(), ReactApplication {
   lateinit var bootSnapshot: org.json.JSONObject
   private val sessionConfiguration = SessionHostConfiguration(
     applicationId = "${identity}", internalHost = false,
     candidateKeyProviderEnabled = false, candidateKeySigningPolicyHash = "",
-    moduleStorage = FoundationModuleStoragePort(),
+    moduleStorage = FoundationModuleStoragePort(), anonymousOnly = true,
   )
   private val bootConfiguration = BootHostConfiguration(
     preflight = { context -> FoundationSessionHost.preBootCheck(context) },
@@ -181,6 +187,7 @@ class MainApplication : Application(), ReactApplication {
       add(FoundationNetworkPackage(HttpHostConfiguration(FoundationSessionHttpService(this@MainApplication), HttpsOnlyHttpTransportPolicy)))
       add(FoundationSecurityPackage())
       add(FoundationFilesPackage())
+      add(FoundationImagePackage())
     }, useDevSupport = BuildConfig.DEBUG)
   }
   override fun onCreate() {
@@ -426,7 +433,7 @@ static NSDictionary *BaseBootSnapshot;
 + (NSDictionary *)prepare {
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    BaseRequire(FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc] initWithModuleStorage:[FoundationBaseModuleStorage new]]));
+    BaseRequire(FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc] initWithModuleStorage:[FoundationBaseModuleStorage new] authenticationProvider:nil moduleAuthorizer:nil domainOwners:nil anonymousOnly:YES]));
     FoundationConfigureNativeBootPreflight(^{ FoundationCandidateEnrollmentPreBootCheck(); });
     BaseRequire(FoundationNetworkConfigureHost([[FoundationNetworkHostConfiguration alloc] initWithTransportPolicy:FoundationNetworkTransportHTTPSOnly sessionFenceProvider:[FoundationBaseSessionFence new]]));
     BaseBootSnapshot = [FoundationBootLedger beginHostBoot];
@@ -541,8 +548,46 @@ export function generateFoundation({
     ].some((option) => options[option])
   )
     throw Error("Foundation HAR inputs require --platforms harmony");
+  const mobile = platforms.some(
+    (platform) => platform === "android" || platform === "ios",
+  );
+  const nativePolicy = readFoundationNativePolicy(options, identity, platforms);
+  const environment = options["foundation-environment"] ?? "production";
+  if (!["development", "staging", "production"].includes(environment))
+    throw Error("Invalid --foundation-environment");
+  let baseUrl = options["foundation-base-url"] ?? null;
+  if (baseUrl !== null) {
+    const url = new URL(baseUrl);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !url.pathname.endsWith("/")
+    )
+      throw Error(
+        "--foundation-base-url requires a reviewed HTTPS URL ending in /",
+      );
+    baseUrl = url.href;
+  }
+  if (
+    !mobile &&
+    (options["foundation-base-url"] || options["foundation-environment"])
+  )
+    throw Error(
+      "Foundation site V3 options require Android/iOS; Harmony keeps its independent V2 configuration",
+    );
   const requiredPackages = {
     ...fixedPackages,
+    ...(mobile
+      ? {
+          "@foundation/scoped-storage": "0.1.0-next.0",
+          "@foundation/security": "0.1.0-next.3",
+          "@foundation/native-image": "0.1.0-next.2",
+          "@foundation/federation-build": "0.1.0-next.0",
+        }
+      : {}),
     ...(platforms.some(
       (platform) => platform === "android" || platform === "ios",
     )
@@ -566,6 +611,7 @@ export function generateFoundation({
     scripts: { start: "react-native start", typecheck: "tsc --noEmit" },
     dependencies: {
       ...dependencies,
+      ...(mobile ? { "@tanstack/react-query": "5.90.21" } : {}),
       react: "19.2.3",
       "react-native": harmony ? "0.84.1" : "0.84.0",
     },
@@ -581,6 +627,11 @@ export function generateFoundation({
     },
     engines: { node: ">=24 <25" },
   };
+  if (mobile && !federation) {
+    manifest.devDependencies["@foundation/federation-build"] =
+      manifest.dependencies["@foundation/federation-build"];
+    delete manifest.dependencies["@foundation/federation-build"];
+  }
   if (federation) {
     const buildDependency =
       manifest.dependencies["@foundation/federation-build"];
@@ -662,6 +713,28 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
 }
 `,
   );
+  if (mobile) {
+    const template = (name) =>
+      fs.readFileSync(
+        new URL("./templates/foundation/" + name, import.meta.url),
+        "utf8",
+      );
+    files.set("consumer.ts", template("consumer-mobile.ts"));
+    files.set(
+      "resource-host-v3.ts",
+      template("resource-host-v3.ts").replaceAll(
+        "__APPLICATION_ID__",
+        identity,
+      ),
+    );
+    files.set(
+      "foundation-site.ts",
+      template("site.ts")
+        .replace("__ENVIRONMENT_JSON__", JSON.stringify(environment))
+        .replace("__BASE_URL_JSON__", JSON.stringify(baseUrl)),
+    );
+    files.set("App.tsx", template("App-mobile.tsx"));
+  }
   files.set(
     "index.js",
     `import { AppRegistry } from 'react-native';\nimport App from './App';\nAppRegistry.registerComponent('${name}', () => App);\n`,
@@ -682,6 +755,20 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
         ...(federation ? { bundler } : {}),
         packageInputs: inputs,
         nativeRuntimeVerified: false,
+        ...(mobile
+          ? {
+              resourceProtocol: "native-binary-constant",
+              generatedNativeDefault: nativePolicy.enabled ? 3 : 2,
+              authentication: "anonymous-only",
+              site: { environment, baseUrl },
+              v3: {
+                publicSdk: true,
+                requiresCompiledSigningPolicy: true,
+                compiledPolicyInputs: nativePolicy.inputs,
+                nativeCompositionVerified: false,
+              },
+            }
+          : {}),
       },
       null,
       2,
@@ -727,8 +814,22 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
   files.set("package.json", JSON.stringify(manifest, null, 2) + "\n");
   files.set(
     "README.md",
-    `# ${name}\n\nFoundation base for ${identity}: public Boot, Session and HTTP libraries, with exact package versions. Android/iOS also link the public native DeepLink/Inbox library; its operations remain explicit and native-only, with no automatic initialization, URL ingestion or JS provider. Harmony does not claim this capability. Only native initialization, fixed HTTPS policy, conservative ModuleStorage IO and App entry are generated. Session store, cryptography, Candidate and Boot algorithms remain owned by installed libraries.\n\nRun npm install with Node 24; retain package-lock.json and use npm ci thereafter. Archive inputs are absolute .tgz dependencies, never workspace source aliases or links. Registry credentials belong in your external npm configuration.\n\nAndroid: install JDK17 / Android SDK36, use shared ~/.gradle with Gradle9.0.0; run gradle -p android assembleDebug. iOS: cd ios && pod install, then open ${name}.xcworkspace. Release iOS embeds the normal Metro bundle. Device signing belongs to the application team.\n\nSession is configured before Boot native preflight and early beginHostBoot. NativeHTTP uses the real Session fence service and HTTPS-only policy. Native recovery pauses RN startup. Candidate key enrollment is disabled by fixed native build policy; enabling it requires a reviewed signed application policy, never JS input.\n\nThe App reads actual Boot state and Session capabilities, performs one production-environment Session attach, and marks the host ready after successful attach. New data starts anonymous; existing state is displayed unchanged. It does not create credentials, simulate authentication or reset existing data. Unsupported platform capabilities are displayed as unsupported.\n\nThe generated ModuleStorage adapter takes the real OS lock and inspects real filesystem inventory. It intentionally rejects unknown/non-empty debug, staging, quarantine, journal or legacy secure inventory rather than guessing ownership. This base has no dynamic-module writer or Debug RN bridge. An existing app with such data must provide its actual inventory adapter before migration; no data is deleted.\n\nGenerated files are implementation scaffolding, not a build, install or OS verification receipt. consumer.json leaves nativeRuntimeVerified false.\n`,
+    `# ${name}\n\nFoundation base for ${identity}: public Boot, Session and HTTP libraries, with exact package versions. Android/iOS also link the public native DeepLink/Inbox library; its operations remain explicit and native-only, with no automatic initialization, URL ingestion or JS provider. Harmony does not claim this capability. Only native initialization, fixed HTTPS policy, conservative ModuleStorage IO and App entry are generated. Session store, cryptography, Candidate and Boot algorithms remain owned by installed libraries.\n\nRun npm install with Node 24; retain package-lock.json and use npm ci thereafter. Archive inputs are absolute .tgz dependencies, never workspace source aliases or links. Registry credentials belong in your external npm configuration.\n\nAndroid: install JDK17 / Android SDK36, use shared ~/.gradle with Gradle9.0.0; run gradle -p android assembleDebug. iOS: cd ios && pod install, then open ${name}.xcworkspace. Release iOS embeds the normal Metro bundle. Device signing belongs to the application team.\n\nSession is configured before Boot native preflight and early beginHostBoot. NativeHTTP uses the real Session fence service and HTTPS-only policy. Native recovery pauses RN startup. Candidate key enrollment defaults disabled; an explicit reviewed native policy directory supplies the fixed compiled V3 inputs, never JS input.\n\nThe App reads actual Boot state and Session capabilities, performs one production-environment Session attach, and marks the host ready after successful attach. New data starts anonymous; existing state is displayed unchanged. It does not create credentials, simulate authentication or reset existing data. Unsupported platform capabilities are displayed as unsupported.\n\nThe generated ModuleStorage adapter takes the real OS lock and inspects real filesystem inventory. It intentionally rejects unknown/non-empty debug, staging, quarantine, journal or legacy secure inventory rather than guessing ownership. The generated Debug RN bridge delegates only the six native lifecycle operations to the SDK. This base has no scanner UI or script loader. An existing app with such data must provide its actual inventory adapter before migration; no data is deleted.\n\nGenerated files are implementation scaffolding, not a build, install or OS verification receipt. consumer.json leaves nativeRuntimeVerified false.\n`,
   );
+  if (mobile)
+    files.set(
+      "README.md",
+      files.get("README.md") +
+        "\nSession V3 JS uses the public @foundation/session/host-v3, @foundation/native-network/v3 and @foundation/scoped-storage/v3 APIs. The installed binary's read-only resourceProtocol must be exactly 2 or 3: 2 retains legacy attach; 3 never falls back to 2. Without an explicit reviewed native policy directory, the generated native default remains Candidate-disabled / V2 and explicitly anonymous-only. Existing authenticated data requires its real authentication integration; no keys or account data are reset.\n\nSet --foundation-base-url to the actual reviewed HTTPS API ending in / and --foundation-environment to the intended environment, or edit foundation-site.ts. V3 with no real URL fails as unconfigured. Business auth requires matching compiled native trusted-provider mode and a real JS authProvider; no backend is fabricated. The generated App creates no JS Debug controllers; if one is added, supply the real settlement callback. The generated native composition binds all four public domain owners to one Session authority. Enabling V3 requires the explicit reviewed policy directory; default binaries remain V2. See RESOURCE_HOST_V3.md.\n",
+    );
+  if (mobile)
+    files.set(
+      "RESOURCE_HOST_V3.md",
+      fs.readFileSync(
+        new URL("./templates/foundation/RESOURCE_HOST_V3.md", import.meta.url),
+        "utf8",
+      ),
+    );
   if (federation) {
     // The generic helper supplies only public build/native CLI glue. Restore
     // Foundation's explicit Android native ownership instead of auto-registering it twice.
@@ -773,6 +874,14 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
         "\nFoundation + Federation is a combined base: npm start starts Repack, and the Foundation child App must finish native Boot/Session attach before Load local remote becomes available. See federation/README.md.\n",
     );
   }
+  if (mobile)
+    applyFoundationNativeV3(files, {
+      name,
+      identity,
+      platforms,
+      policy: nativePolicy,
+      bundler,
+    });
   fs.mkdirSync(destination);
   try {
     for (const [relative, content] of files) {

@@ -1,0 +1,95 @@
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
+
+abstract class FoundationConsumerRuntimeAssetProducer extends Exec {
+  @OutputDirectory
+  abstract DirectoryProperty getRuntimeAssets()
+}
+
+// Consumer-owned wiring; the installed public producer owns fingerprint semantics.
+def foundationRoot = rootProject.projectDir.parentFile
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+  def buildType = android.buildTypes.getByName(variant.buildType)
+  def name = variant.name
+  def cap = name.capitalize()
+  def generated = layout.buildDirectory.dir("generated/foundationRuntime/${name}")
+  def assets = generated.map { it.dir('assets') }
+  def producer = tasks.register("generate${cap}FoundationRuntime", FoundationConsumerRuntimeAssetProducer) {
+    dependsOn("generate${cap}BuildConfig")
+    outputs.upToDateWhen { false }
+    runtimeAssets.set(assets)
+    workingDir(foundationRoot)
+    doFirst {
+      def directory = generated.get().asFile
+      directory.mkdirs()
+      def candidatePolicyPlatform = '__ANDROID_POLICY_PLATFORM__'
+      if (__CANDIDATE_ENABLED__ && variant.applicationId.get() != '__IDENTITY__') {
+        throw new GradleException('Candidate policy appId differs from this actual variant')
+      }
+      if (!buildType.debuggable && candidatePolicyPlatform == 'android-debug-emulator') {
+        throw new GradleException('A development candidate signing policy cannot build a production consumer')
+      }
+      def roots = []
+      def addGenerated = { File path ->
+        if (path.exists()) roots.add(foundationRoot.toPath().relativize(path.toPath()).toString())
+      }
+      addGenerated(new File(buildDir, "generated/source/buildConfig/${name}"))
+      rootProject.allprojects.each { item ->
+        addGenerated(new File(item.buildDir, 'generated/source/codegen'))
+        addGenerated(new File(item.buildDir, 'generated/autolinking'))
+      }
+      def settings = [
+        schemaVersion: 1, appName: '__APP_NAME__', applicationId: variant.applicationId.get(),
+        bundler: '__BUNDLER__', configuration: variant.buildType,
+        buildType: variant.buildType, variant: name, debuggable: buildType.debuggable,
+        internalHost: false, hermesEnabled: project.findProperty('hermesEnabled')?.toString() == 'true',
+        newArchitectureEnabled: project.findProperty('newArchEnabled')?.toString() == 'true',
+        architectures: (project.findProperty('reactNativeArchitectures') ?: 'arm64-v8a,x86_64').toString().split(',').collect { it.trim() },
+        minSdk: android.defaultConfig.minSdkVersion.apiLevel, targetSdk: android.defaultConfig.targetSdkVersion.apiLevel,
+        compileSdk: android.compileSdk, ndkVersion: android.ndkVersion,
+        versionCode: android.defaultConfig.versionCode, versionName: android.defaultConfig.versionName,
+        candidateEnabled: __CANDIDATE_ENABLED__, candidateSigningPolicyHash: '__ANDROID_POLICY_HASH__',
+        sourceInputs: ['index.js', 'App.tsx', 'consumer.ts', 'resource-host-v3.ts', 'foundation-site.ts',
+          'native-policy', 'foundation-native-policy-inputs.json', 'android/app/src/main', 'android/app/build.gradle', 'android/app/foundation-runtime.gradle',
+          'android/build.gradle', 'android/settings.gradle', 'android/gradle.properties', 'scripts/foundation-runtime-ios.mjs'],
+        generatedInputs: roots.unique().sort()
+      ]
+      if (file('../../rspack.config.mjs').exists()) settings.sourceInputs.add('rspack.config.mjs')
+      if (file('../../metro.config.cjs').exists()) settings.sourceInputs.add('metro.config.cjs')
+      if (file('../../native-policy-review').exists()) settings.sourceInputs.add('native-policy-review')
+      def settingsFile = new File(directory, 'settings.json')
+      settingsFile.text = groovy.json.JsonOutput.toJson(settings) + '\n'
+      commandLine(project.findProperty('foundationNodeBinary') ?: System.getenv('NODE_BINARY') ?: 'node',
+        new File(foundationRoot, 'node_modules/@foundation/federation-build/runtime-identity.mjs').absolutePath,
+        '--platform', 'android', '--profile', buildType.debuggable ? 'module-acceptance' : 'production',
+        '--project-root', foundationRoot.absolutePath, '--settings', settingsFile.absolutePath,
+        '--output', new File(assets.get().asFile, 'native-runtime-compatibility.json').absolutePath,
+        '--report-dir', new File(foundationRoot, "build/runtime-identity/android/${name}").absolutePath)
+    }
+  }
+  variant.sources.assets.addGeneratedSourceDirectory(producer) { it.runtimeAssets }
+  def assetsArtifact = androidComponents.class.classLoader.loadClass('com.android.build.api.artifact.SingleArtifact$ASSETS').getField('INSTANCE').get(null)
+  def merged = variant.artifacts.get(assetsArtifact)
+  def verify = tasks.register("verify${cap}FoundationRuntime") {
+    dependsOn(producer)
+    inputs.dir(merged)
+    inputs.dir(producer.flatMap { it.runtimeAssets })
+    outputs.upToDateWhen { false }
+    doLast {
+      def expected = new File(assets.get().asFile, 'native-runtime-compatibility.json')
+      def actual = new File(merged.get().asFile, 'native-runtime-compatibility.json')
+      if (!expected.isFile() || !actual.isFile() || !java.util.Arrays.equals(expected.bytes, actual.bytes)) {
+        throw new GradleException('E_RUNTIME_ASSET_MISMATCH: merged descriptor differs from this variant producer')
+      }
+    }
+  }
+  tasks.matching { it.name in ["compress${cap}Assets", "package${cap}", "bundle${cap}"] }
+    .configureEach { dependsOn(verify) }
+  gradle.projectsEvaluated {
+    producer.configure {
+      dependsOn(rootProject.allprojects.collectMany { item -> item.tasks.findAll {
+        it.name in ['generateAutolinkingPackageList', 'generateAutolinkingNewArchitectureFiles', 'generateCodegenArtifactsFromSchema']
+      } })
+    }
+  }
+}

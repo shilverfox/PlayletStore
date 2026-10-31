@@ -190,6 +190,35 @@ A registry can replace `--foundation-packages-dir` for the JS/npm tree, while al
 
 The generated Ability awaits real `BootCoordinator.begin`, refuses recovery and then initializes `SessionService` once with a fixed production environment before RN. Both native registration layers contain Boot/Session/HTTP/Security/Files exactly once. CMake uses NativeHTTP's public HAR `include/` directory for `FoundationHttpPackage.h`; the other native package headers use their own `src/main/cpp` directories. HTTP's fourth constructor argument delegates to the real native Session service; its Files adapter uses installed NativeFiles and only accepts staging handles. Harmony Candidate enrollment and schema3 remain unsupported. The template never fabricates capability flags or replaces failed native calls with a success result. It does not supply a Debug bridge or business credential/authentication provider.
 
+### Mobile Resource Host V3 composition
+
+New Android/iOS shells include `resource-host-v3.ts` and `foundation-site.ts`. They consume the public `@foundation/session/host-v3`, `@foundation/native-network/v3`, `@foundation/scoped-storage/v3` and Security digest APIs, and create a real empty TanStack QueryClient from the pinned app-tested `5.90.21` dependency. Lifecycle, storage and network implementations stay in installed packages.
+
+The installed binary's read-only `FoundationSession.resourceProtocol` selects `2` or `3`. V2 keeps the existing attach flow. V3 never retries V2 after missing domains, incompatible authentication, recovery, or another error. Missing/invalid mobile constants are unavailable. Harmony retains its separate V2 template and does not claim Resource V3 support.
+
+Supply the real site explicitly:
+
+```sh
+foundation-native-consumer --base foundation --name ResourceApp \
+  --application-id com.example.resourceapp --platforms android,ios \
+  --registry https://packages.example.com \
+  --foundation-base-url https://your-reviewed-api.example/ \
+  --foundation-environment production \
+  --destination /absolute/outside-repository/ResourceApp
+```
+
+The URL is a required V3 runtime input, not a generated endpoint or credential. HTTPS, no embedded credentials/query/fragment, and a trailing `/` are required. With no URL, V2 retains its attach behavior and V3 explicitly reports an unconfigured site. Options do not enable Candidate, change a binary resource protocol, reset keys or generate a signing hash.
+
+Default native configuration is Candidate-disabled/V2 and explicitly `anonymousOnly=true`; it has no business backend or placeholder native authentication provider. Existing business account state requires its actual matching provider and is never silently adopted or reset. Business integration changes the native authentication mode and supplies real JS validate/refresh in `foundation-site.ts`.
+
+The generated native shell already composes the public Storage, Image, Network and Debug owners before Boot/RN, with one actual Session authority. Its installed-module authorizer and physical Debug ports delegate to SDK libraries. To explicitly produce a V3 binary, supply `--foundation-native-policy-directory /absolute/reviewed-policy` and follow `RESOURCE_HOST_V3.md`; no hand-written runtime ID is accepted. The default App creates no JS Debug controllers; adding one requires its real close/settle barrier. Native physical Debug cleanup remains mandatory. Generated `consumer.json` records the native composition as unverified; JS generation and typechecks are not OS acceptance.
+
+The reviewed policy directory contains `host-policy.json`, the three fixed native policy resources, and one pre-reviewed CandidateSigningPolicy file per selected platform. `host-policy.json` has exact fields `schemaVersion:1`, `applicationId`, `resourceProtocol:3`, `authentication:"anonymous-only"`, and `candidateSigningPolicies`. Each platform entry is `{file,hash}`; `hash` must match the existing public canonical signing-policy hash. Android policies bind the actual app/certificate SHA; iOS policies bind app/prefix/access-group/team. The generator preserves reviewed source bytes separately from the three bundled policy resources and records raw SHA separately from the canonical hash. It does not invent signing material, establish a historical pin or verify a final signature. Do not use test certificate/prefix values for production.
+
+Gradle and Xcode invoke the installed `@foundation/federation-build/runtime-identity` producer with actual variant/Xcode settings, installed RN/Hermes/SDK sources, dependency locks and native/codegen inputs. The signed binary embeds only the minimal `native-runtime-compatibility.json`; full immutable input reports remain under `build/runtime-identity`. Its scope is `build-inputs`, with no linked ABI or device qualification claim. Gradle uses a task-backed AGP generated-assets input and rejects a merged descriptor that differs from the producer before packaging. Node 24 must be available through `NODE_BINARY` (or Android `-PfoundationNodeBinary=...`).
+
+Only the six native Debug lifecycle methods are generated; scanner UI and script execution are explicit application integrations. Default internal privileges and artifact keys remain absent, so empty remote declarations/keys deny remote modules. Generated composition is not a receipt for an independently linked, installed or OS-tested shell.
+
 ### Compose the Foundation base with Federation
 
 Android and iOS support the combined mode directly:

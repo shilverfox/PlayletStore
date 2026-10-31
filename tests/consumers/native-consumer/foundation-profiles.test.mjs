@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import ts from "typescript";
 import { generate } from "../../../tools/native-consumer/generate.mjs";
+import { candidateSigningPolicyHash } from "@foundation/federation-build/runtime-identity";
 
 const require = createRequire(import.meta.url);
 const React = require("react");
@@ -23,6 +24,9 @@ const fixed = {
   "@foundation/native-storage": "0.1.0-next.1",
   "@foundation/native-security": "0.1.0-next.3",
   "@foundation/native-files": "0.1.0-next.0",
+  "@foundation/scoped-storage": "0.1.0-next.0",
+  "@foundation/security": "0.1.0-next.3",
+  "@foundation/native-image": "0.1.0-next.2",
 };
 async function fixture(work) {
   const root = fs.mkdtempSync(
@@ -45,6 +49,59 @@ async function fixture(work) {
 }
 const read = (options, file) =>
   fs.readFileSync(path.join(options.destination, file), "utf8");
+function reviewedNativePolicy(root, identity) {
+  const directory = path.join(root, "reviewed-native-policy");
+  fs.mkdirSync(directory);
+  const android = {
+    formatVersion: 1,
+    protocolVersion: 1,
+    platform: "android-device",
+    appId: identity,
+    signingCertificateSha256: "a".repeat(64),
+  };
+  const ios = {
+    formatVersion: 1,
+    protocolVersion: 1,
+    platform: "ios-device",
+    appId: identity,
+    appIdentifierPrefix: "FIXTURETEAM",
+    accessGroup: "FIXTURETEAM." + identity,
+    teamIdentifier: "FIXTURETEAM",
+  };
+  const write = (name, value) =>
+    fs.writeFileSync(
+      path.join(directory, name),
+      JSON.stringify(value, null, 2) + "\n",
+    );
+  write("android-signing.json", android);
+  write("ios-signing.json", ios);
+  const host = {
+    schemaVersion: 1,
+    applicationId: identity,
+    resourceProtocol: 3,
+    authentication: "anonymous-only",
+    candidateSigningPolicies: Object.fromEntries(
+      Object.entries({ android, ios }).map(([platform, value]) => [
+        platform,
+        {
+          file: platform + "-signing.json",
+          hash: candidateSigningPolicyHash(value),
+        },
+      ]),
+    ),
+  };
+  write("host-policy.json", host);
+  write("native-host-manifest.json", {
+    schemaVersion: 1,
+    hostModules: ["host-session"],
+    internalModules: [],
+    artifactPublicKeys: {},
+    controlServices: {},
+  });
+  write("host-modules.json", { schemaVersion: 1, modules: {} });
+  write("module-host-acceptance.json", { schemaVersion: 1, enabled: false });
+  return { directory, host, write };
+}
 function compiled(source, filename, modules) {
   const output = ts.transpileModule(source, {
     fileName: filename,
@@ -136,6 +193,7 @@ async function gateHarness(options) {
       markRelease: async () => bootState,
     },
     FoundationSession: {
+      resourceProtocol: 2,
       getCapabilities: (input) => {
         calls.push(["capabilities", input]);
         return caps.promise;
@@ -162,6 +220,13 @@ async function gateHarness(options) {
   const app = compiled(read(options, "App.tsx"), "App.tsx", {
     "react-native": nativeModule,
     "./consumer": consumer,
+    "./foundation-site": {
+      foundationSite: {
+        environment: "production",
+        baseUrl: null,
+        authentication: "anonymous-only",
+      },
+    },
   }).default;
   compiled(read(options, "federation/host.js"), "host.js", {
     "react-native": nativeModule,
@@ -234,6 +299,7 @@ test("Foundation registry mode composes exact public build dependencies and one 
       "storage",
       "security",
       "files",
+      "image",
       "deeplink",
     ])
       assert.equal(
@@ -718,3 +784,404 @@ test(
       );
     }),
 );
+
+test("mobile Foundation generates public V3 composition and reviewed site inputs without enabling native Candidate", () =>
+  fixture(async ({ options }) => {
+    generate({
+      ...options,
+      "foundation-base-url": "https://api.example.test/v1/",
+      "foundation-environment": "staging",
+    });
+    assert.match(
+      read(options, "resource-host-v3.ts"),
+      /from "@foundation\/session\/host-v3"/,
+    );
+    assert.match(
+      read(options, "resource-host-v3.ts"),
+      /from "@foundation\/native-network\/v3"/,
+    );
+    assert.match(
+      read(options, "resource-host-v3.ts"),
+      /from "@foundation\/scoped-storage\/v3"/,
+    );
+    assert.match(read(options, "resource-host-v3.ts"), /new QueryClient/);
+    assert.match(
+      read(options, "foundation-site.ts"),
+      /"https:\/\/api.example.test\/v1\/"/,
+    );
+    assert.match(read(options, "foundation-site.ts"), /"staging"/);
+    assert.match(
+      read(options, "android/app/build.gradle"),
+      /'FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED', 'false'/,
+    );
+    assert.match(
+      read(
+        options,
+        "android/app/src/main/java/org/example/combineda/FoundationResourceHost.kt",
+      ),
+      /anonymousOnly = provider == null/,
+    );
+    assert.match(
+      read(options, "ios/CombinedA/FoundationResourceHost.inc"),
+      /anonymousOnly:provider == nil/,
+    );
+    assert.match(
+      read(options, "RESOURCE_HOST_V3.md"),
+      /not generated, signed, or attested/,
+    );
+    const receipt = JSON.parse(read(options, "consumer.json"));
+    assert.equal(receipt.resourceProtocol, "native-binary-constant");
+    assert.equal(receipt.v3.nativeCompositionVerified, false);
+  }));
+for (const input of [
+  "http://api.example.test/",
+  "https://user:password@api.example.test/",
+  "https://api.example.test/?token=secret",
+  "https://api.example.test/path",
+])
+  test(
+    "Foundation site rejects unreviewed or ambiguous endpoint " + input,
+    () =>
+      fixture(async ({ options }) => {
+        assert.throws(
+          () => generate({ ...options, "foundation-base-url": input }),
+          /reviewed HTTPS/,
+        );
+        assert.equal(fs.existsSync(options.destination), false);
+      }),
+  );
+
+test("generated mobile protocol selection never probes or falls back when binary constant is unavailable or V3 fails", () =>
+  fixture(async ({ options }) => {
+    generate(options);
+    let oldAttach = 0,
+      ready = 0,
+      v3 = 0;
+    const consumer = compiled(read(options, "consumer.ts"), "consumer.ts", {
+      "@foundation/boot": {
+        createNativeBoot: () => ({
+          attach: async () => bootState,
+          markHostReady: async () => {
+            ready++;
+            return { ...bootState, hostPending: false };
+          },
+        }),
+      },
+      "@foundation/session/fenced-v2": {
+        validatePublicSessionV2: (value) => value,
+      },
+      "./resource-host-v3": {
+        attachResourceHostV3: async () => {
+          v3++;
+          throw Error("actual-v3-refused");
+        },
+      },
+    });
+    const old = {
+      getCapabilities: async () => capabilities,
+      attach: async () => {
+        oldAttach++;
+        return sessionState;
+      },
+    };
+    await assert.rejects(
+      consumer.attachBase({}, old),
+      /resource protocol unavailable/,
+    );
+    assert.equal(oldAttach, 0);
+    await assert.rejects(
+      consumer.attachBase(
+        {},
+        { ...old, resourceProtocol: 3 },
+        { native: {}, site: {}, signal: new AbortController().signal },
+      ),
+      /actual-v3-refused/,
+    );
+    assert.equal(v3, 1);
+    assert.equal(oldAttach, 0);
+    assert.equal(ready, 0);
+    const value = await consumer.attachBase(
+      {},
+      { ...old, resourceProtocol: 2 },
+    );
+    assert.equal(value.resourceProtocol, 2);
+    assert.equal(oldAttach, 1);
+    assert.equal(ready, 1);
+  }));
+
+test("generated V3 adapter delegates actual ownership to public SDK and requires matching authentication and all native domains", () =>
+  fixture(async ({ options }) => {
+    generate(options);
+    let hostOptions, networkOptions;
+    class Query {
+      async cancelQueries() {}
+      clear() {}
+      getQueryCache() {
+        return { getAll: () => [] };
+      }
+      getMutationCache() {
+        return { getAll: () => [] };
+      }
+    }
+    const resource = compiled(
+      read(options, "resource-host-v3.ts"),
+      "resource-host-v3.ts",
+      {
+        "@tanstack/react-query": { QueryClient: Query },
+        "@foundation/session/host-v3": {
+          createHostSessionV3: async (input) => {
+            hostOptions = input;
+            return { fixture: true };
+          },
+        },
+        "@foundation/native-network/v3": {
+          createFencedNativeSessionNetworkProviderV3: async (
+            _binding,
+            input,
+          ) => {
+            networkOptions = input;
+            return { fixture: true };
+          },
+        },
+        "@foundation/security": {
+          createNativeDigest: (binding) => (value) => binding.sha256(value),
+        },
+      },
+    );
+    const lifecycle = Object.fromEntries(
+      [
+        "getLifecycleCapabilitiesV3",
+        "admitIdentityV3",
+        "beginIdentityCleanupV3",
+        "completeIdentityCleanupV3",
+        "inspectRetiredIdentityV3",
+        "compactIdentityMetadataV3",
+      ].map((method) => [method, async () => {}]),
+    );
+    const native = {
+      FoundationNetwork: {
+        ...lifecycle,
+        ...Object.fromEntries(
+          [
+            "requestV3",
+            "downloadV3",
+            "uploadV3",
+            "pickUploadV3",
+            "releaseTransferV3",
+            "cancel",
+            "cancelScope",
+          ].map((method) => [method, async () => {}]),
+        ),
+      },
+      FoundationFiles: {
+        ...lifecycle,
+        ...Object.fromEntries(
+          [
+            "openStorageLeaseV3",
+            "readStorageV3",
+            "writeStorageAtomicV3",
+            "inspectStorageWriteV3",
+          ].map((method) => [method, async () => {}]),
+        ),
+      },
+      FoundationImage: { ...lifecycle },
+      FoundationDebug: { ...lifecycle },
+      FoundationSecurity: { sha256: async () => "a".repeat(64) },
+    };
+    const input = {
+      native,
+      session: { authenticationMode: "anonymous-only" },
+      site: {
+        environment: "production",
+        baseUrl: "https://api.example.test/",
+        authentication: "anonymous-only",
+      },
+      bootId: "boot-real",
+      signal: new AbortController().signal,
+    };
+    await resource.attachResourceHostV3(input);
+    assert.equal(networkOptions.moduleId, "host-session");
+    assert.equal(hostOptions.storage, native.FoundationFiles);
+    assert.equal(hostOptions.domains.debug, native.FoundationDebug);
+    assert.equal(hostOptions.native, input.session);
+    assert(hostOptions.createQuery() instanceof Query);
+    assert.throws(
+      () =>
+        hostOptions.beforeRestore({
+          ...sessionState,
+          accountId: "old-business",
+          phase: "authenticated",
+        }),
+      /real authentication/,
+    );
+    await assert.rejects(
+      resource.attachResourceHostV3({
+        ...input,
+        site: { ...input.site, baseUrl: null },
+      }),
+      /real site baseUrl/,
+    );
+    await assert.rejects(
+      resource.attachResourceHostV3({
+        ...input,
+        native: { ...native, FoundationDebug: undefined },
+      }),
+      /FoundationDebug V3 unavailable/,
+    );
+    await assert.rejects(
+      resource.attachResourceHostV3({
+        ...input,
+        session: { authenticationMode: "trusted-provider" },
+      }),
+      /modes differ/,
+    );
+  }));
+
+test("native V3 shell delegates real four-domain owners and generates actual build identity hooks", () =>
+  fixture(async ({ options }) => {
+    generate(options);
+    const kotlin = read(
+      options,
+      "android/app/src/main/java/org/example/combineda/FoundationResourceHost.kt",
+    );
+    for (const owner of [
+      "FoundationStorageLifecycleOwnerV3",
+      "FoundationImageLifecycleOwnerV3",
+      "FoundationNetworkLifecycleOwnerV3",
+      "FoundationDebugPhysicalRuntime.owner",
+    ])
+      assert.ok(kotlin.includes(owner));
+    assert.match(kotlin, /initializeResourceOwners\(context\)/);
+    assert.match(
+      kotlin,
+      /if \(BuildConfig\.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED\)/,
+    );
+    assert.match(
+      read(options, "android/app/build.gradle"),
+      /apply from: 'foundation-runtime.gradle'/,
+    );
+    assert.match(
+      read(options, "android/app/foundation-runtime.gradle"),
+      /generate\$\{cap\}BuildConfig/,
+    );
+    assert.match(
+      read(options, "android/app/foundation-runtime.gradle"),
+      /runtime-identity\.mjs/,
+    );
+    const ios = read(options, "ios/CombinedA/FoundationResourceHost.inc");
+    assert.match(ios, /FoundationInstalledModulePolicyV3/);
+    assert.match(ios, /FoundationSessionInitializeResourceOwnersV3/);
+    assert.match(ios, /FoundationSessionDebugLifecycleV3/);
+    assert.match(ios, /FoundationImageExistingSessionInstallationProvider/);
+    assert.match(
+      read(options, "ios/CombinedA.xcodeproj/project.pbxproj"),
+      /Foundation runtime build identity/,
+    );
+    assert.match(
+      read(options, "scripts/foundation-runtime-ios.mjs"),
+      /produceRuntimeIdentity/,
+    );
+    assert.match(
+      read(options, "scripts/foundation-runtime-ios.mjs"),
+      /TARGET_BUILD_DIR/,
+    );
+    assert.doesNotMatch(
+      read(options, "scripts/foundation-runtime-ios.mjs"),
+      /installationFixture|android:sha256:/,
+    );
+    assert.equal(
+      JSON.parse(read(options, "foundation-native-policy-inputs.json"))
+        .resourceProtocol,
+      2,
+    );
+    assert.equal(
+      JSON.parse(read(options, "native-policy/native-host-manifest.json"))
+        .artifactPublicKeys.constructor,
+      Object,
+    );
+    assert.equal(
+      JSON.parse(read(options, "package.json")).devDependencies[
+        "@foundation/federation-build"
+      ],
+      "0.1.0-next.0",
+    );
+  }));
+
+test("V3 requires explicit matching pre-reviewed platform policies and preserves policy resource bytes", () =>
+  fixture(async ({ root, options }) => {
+    const policy = reviewedNativePolicy(root, options["application-id"]);
+    generate({
+      ...options,
+      "foundation-native-policy-directory": policy.directory,
+    });
+    assert.equal(
+      JSON.parse(read(options, "consumer.json")).generatedNativeDefault,
+      3,
+    );
+    assert.match(
+      read(options, "android/app/build.gradle"),
+      /'FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED', 'true'/,
+    );
+    assert.ok(
+      read(options, "android/app/build.gradle").includes(
+        policy.host.candidateSigningPolicies.android.hash,
+      ),
+    );
+    assert.ok(
+      read(options, "ios/CombinedA/Info.plist").includes(
+        policy.host.candidateSigningPolicies.ios.hash,
+      ),
+    );
+    assert.match(
+      read(options, "ios/CombinedA/Foundation.entitlements"),
+      /FIXTURETEAM\.org\.example\.combineda/,
+    );
+    assert.match(
+      read(options, "ios/CombinedA.xcodeproj/project.pbxproj"),
+      /CODE_SIGN_ENTITLEMENTS/,
+    );
+    assert.equal(
+      read(options, "native-policy/native-host-manifest.json"),
+      fs.readFileSync(
+        path.join(policy.directory, "native-host-manifest.json"),
+        "utf8",
+      ),
+    );
+    assert.equal(
+      JSON.parse(read(options, "foundation-native-policy-inputs.json")).inputs
+        .length,
+      6,
+    );
+  }));
+
+for (const mutation of ["appId", "hash", "platform", "group", "diagnostics"]) {
+  test("V3 rejects invalid reviewed native input: " + mutation, () =>
+    fixture(async ({ root, options }) => {
+      const policy = reviewedNativePolicy(root, options["application-id"]);
+      if (mutation === "appId") policy.host.applicationId = "org.other.app";
+      if (mutation === "hash")
+        policy.host.candidateSigningPolicies.android.hash = "b".repeat(64);
+      if (mutation === "platform")
+        delete policy.host.candidateSigningPolicies.ios;
+      if (mutation === "group") {
+        const file = path.join(policy.directory, "ios-signing.json");
+        const value = JSON.parse(fs.readFileSync(file));
+        value.accessGroup = "OTHER.org.example.combineda";
+        policy.write("ios-signing.json", value);
+      }
+      if (mutation === "diagnostics")
+        policy.write("module-host-acceptance.json", {
+          schemaVersion: 1,
+          enabled: true,
+        });
+      policy.write("host-policy.json", policy.host);
+      assert.throws(() =>
+        generate({
+          ...options,
+          "foundation-native-policy-directory": policy.directory,
+        }),
+      );
+      assert.equal(fs.existsSync(options.destination), false);
+    }),
+  );
+}
