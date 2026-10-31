@@ -4,5 +4,7 @@
   "name": "entry",
   "description": "example description",
   "version": "1.0.0",
-  "dependencies": {}
+  "dependencies": {
+    "libfoundation_release_health.so": "file:./src/main/cpp/types/libfoundation_release_health"
+  }
 }

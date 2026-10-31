@@ -22,6 +22,7 @@ const names = [
   "prepareHealth",
   "ackCancellation",
   "ackHealth",
+  "ackFailure",
 ];
 function code(file) {
   return transpileEts(fs.readFileSync(path.join(library, file), "utf8"), {
@@ -48,6 +49,7 @@ function harness(t) {
       return keys.has(this.app);
     }
     async seal(scope, payload) {
+      ports.onSeal?.(payload);
       assert.equal(scope, "0".repeat(64));
       if (!keys.has(this.app)) keys.set(this.app, crypto.randomBytes(32));
       return crypto
@@ -154,8 +156,9 @@ async function publicModule(t, h) {
       code("src/main/ets/FoundationBootPackage.ets"),
   );
   const index = url(
-    fs
-      .readFileSync(path.join(library, "Index.ets"), "utf8")
+    transpileEts(fs.readFileSync(path.join(library, "Index.ets"), "utf8"), {
+      keepExports: true,
+    })
       .replace("./src/main/ets/FoundationBootPackage", pkg)
       .replace("./src/main/ets/FoundationBoot", boot)
       .replace("./src/main/ets/BootPolicy", policy),
@@ -330,4 +333,348 @@ test("complete11 methods have unique ETS/C++ registration and normal/Production 
     ),
     /FOUNDATION_INTERNAL_HOST:\s*boolean\s*=\s*false/,
   );
+});
+
+test("global bridge healthy paths require compiled native authority, without changing the pending journal", async (t) => {
+  const h = harness(t),
+    { api } = await publicModule(t, h),
+    owner = api.BootCoordinator;
+  const state = await owner.begin(h.context),
+    release = "r-" + "a".repeat(64),
+    scope = "b".repeat(64);
+  await owner.ready(state.bootId);
+  await owner.beginReleaseScoped(
+    state.bootId,
+    release,
+    "launch-native",
+    1,
+    scope,
+  );
+  const before = fs.readFileSync(
+    path.join(h.directory, "foundation-boot/ledger.json"),
+  );
+  const bridge = new api.FoundationBoot({});
+  await assert.rejects(
+    bridge.markRelease(state.bootId, release, "launch-native", 1, true),
+    /E_NATIVE_HEALTH_AUTHORITY/,
+  );
+  await assert.rejects(
+    bridge.prepareReleaseHealth(
+      state.bootId,
+      release,
+      "launch-native",
+      1,
+      scope,
+    ),
+    /E_NATIVE_HEALTH_AUTHORITY/,
+  );
+  assert.deepEqual(
+    fs.readFileSync(path.join(h.directory, "foundation-boot/ledger.json")),
+    before,
+  );
+});
+
+test("actual Boot publication consumes native health at the final seal boundary and writes durable intent", async (t) => {
+  const h = harness(t),
+    { api } = await publicModule(t, h),
+    owner = api.BootCoordinator;
+  let prepares = 0,
+    commits = 0,
+    healthSealed = false;
+  const authority = {
+    prepare: async (input) => {
+      prepares++;
+      assert.equal(input.scopeKey, "b".repeat(64));
+      return {
+        consumeAndCommit(publish) {
+          assert.equal(healthSealed, true);
+          commits++;
+          publish();
+        },
+      };
+    },
+  };
+  owner.configureNativeReleaseHealth(authority);
+  const state = await owner.begin(h.context),
+    release = "r-" + "a".repeat(64),
+    scope = "b".repeat(64);
+  await owner.ready(state.bootId);
+  assert.throws(() => owner.configureNativeReleaseHealth(authority), /FROZEN/);
+  await owner.beginReleaseScoped(
+    state.bootId,
+    release,
+    "launch-native",
+    1,
+    scope,
+  );
+  h.ports.onSeal = (payload) => {
+    if (JSON.parse(payload).healthCommit) healthSealed = true;
+  };
+  await owner.markRelease(state.bootId, release, "launch-native", 1, true);
+  const journal = await owner.getReleaseHealth(state.bootId, scope);
+  assert.equal(journal.status, "pending");
+  assert.equal(journal.id, "launch-native");
+  assert.equal(prepares, 1);
+  assert.equal(commits, 1);
+  await assert.rejects(
+    owner.prepareReleaseHealth(
+      state.bootId,
+      release,
+      "launch-native",
+      1,
+      scope,
+    ),
+    /E_NATIVE_HEALTH_ATTEMPT/,
+  );
+});
+
+test("revocation during seal and late asynchronous native publication cannot write a healthy journal", async (t) => {
+  for (const mode of ["revoked", "late"]) {
+    const h = harness(t),
+      { api } = await publicModule(t, h),
+      owner = api.BootCoordinator;
+    let valid = true,
+      late;
+    owner.configureNativeReleaseHealth({
+      prepare: async () => ({
+        consumeAndCommit(publish) {
+          if (mode === "late") {
+            late = publish;
+            return;
+          }
+          if (!valid) throw Error("E_NATIVE_HEALTH_REVOKED");
+          publish();
+        },
+      }),
+    });
+    const state = await owner.begin(h.context),
+      release = "r-" + "a".repeat(64),
+      scope = "b".repeat(64);
+    await owner.ready(state.bootId);
+    await owner.beginReleaseScoped(
+      state.bootId,
+      release,
+      "launch-native",
+      1,
+      scope,
+    );
+    const target = path.join(h.directory, "foundation-boot/ledger.json"),
+      before = fs.readFileSync(target);
+    h.ports.onSeal = (payload) => {
+      if (JSON.parse(payload).healthCommit) valid = false;
+    };
+    await assert.rejects(
+      owner.prepareReleaseHealth(
+        state.bootId,
+        release,
+        "launch-native",
+        1,
+        scope,
+      ),
+      new RegExp(
+        mode === "late"
+          ? "E_NATIVE_HEALTH_COMMIT_MISSING"
+          : "E_NATIVE_HEALTH_REVOKED",
+      ),
+    );
+    if (late) assert.throws(() => late(), /E_NATIVE_HEALTH_COMMIT_REPLAY/);
+    assert.deepEqual(fs.readFileSync(target), before);
+    assert.equal(await owner.getReleaseHealth(state.bootId, scope), null);
+  }
+});
+
+test("Boot ACK requires fresh compiled shared-commit authority and preserves pending intent on rejection", async (t) => {
+  const h = harness(t),
+    { api } = await publicModule(t, h),
+    owner = api.BootCoordinator;
+  let ackAllowed = false,
+    ackCalls = 0;
+  owner.configureNativeReleaseHealth({
+    prepare: async () => ({ consumeAndCommit: (publish) => publish() }),
+    acknowledge: async (input, proof) => {
+      ackCalls++;
+      assert.equal(input.scopeKey, proof.scopeKey);
+      return {
+        consumeAndCommit(publish) {
+          if (!ackAllowed) throw Error("E_NATIVE_SHARED_COMMIT");
+          publish();
+        },
+      };
+    },
+  });
+  const state = await owner.begin(h.context),
+    release = "r-" + "a".repeat(64),
+    scope = "b".repeat(64);
+  await owner.ready(state.bootId);
+  await owner.beginReleaseScoped(
+    state.bootId,
+    release,
+    "launch-native",
+    1,
+    scope,
+  );
+  await owner.prepareReleaseHealth(
+    state.bootId,
+    release,
+    "launch-native",
+    1,
+    scope,
+  );
+  await assert.rejects(
+    owner.ackReleaseHealth(
+      state.bootId,
+      scope,
+      release,
+      "launch-native",
+      1,
+      state.bootId,
+    ),
+    /E_NATIVE_SHARED_COMMIT/,
+  );
+  assert.equal(
+    (await owner.getReleaseHealth(state.bootId, scope)).status,
+    "pending",
+  );
+  ackAllowed = true;
+  await owner.ackReleaseHealth(
+    state.bootId,
+    scope,
+    release,
+    "launch-native",
+    1,
+    state.bootId,
+  );
+  assert.equal(
+    (await owner.getReleaseHealth(state.bootId, scope)).status,
+    "acknowledged",
+  );
+  await owner.ackReleaseHealth(
+    state.bootId,
+    scope,
+    release,
+    "launch-native",
+    1,
+    state.bootId,
+  );
+  assert.equal(ackCalls, 3);
+});
+
+test("scoped native failure is durable and idempotent; ACK requires private publication and does not erase strike count", async (t) => {
+  const h = harness(t),
+    { api } = await publicModule(t, h),
+    owner = api.BootCoordinator;
+  let allow = false;
+  owner.configureNativeReleaseHealth({
+    prepare: async () => {
+      throw Error("no healthy producer");
+    },
+    acknowledge: async (_input, proof) => {
+      assert.equal(proof.kind, "failed");
+      return {
+        consumeAndCommit(publish) {
+          if (!allow) throw Error("shared publication revoked");
+          publish();
+        },
+      };
+    },
+  });
+  const state = await owner.begin(h.context),
+    release = "r-" + "c".repeat(64),
+    scope = "d".repeat(64);
+  await owner.ready(state.bootId);
+  const target = path.join(h.directory, "foundation-boot/ledger.json");
+  const initial = JSON.parse(
+    JSON.parse(fs.readFileSync(target, "utf8")).payload,
+  );
+  assert.equal(Object.hasOwn(initial, "failureCommit"), false);
+  await owner.beginReleaseScoped(
+    state.bootId,
+    release,
+    "failed-launch",
+    3,
+    scope,
+  );
+  await owner.markRelease(state.bootId, release, "failed-launch", 3, false);
+  const bytes = fs.readFileSync(target),
+    proof = await owner.getReleaseFailure(state.bootId, scope);
+  assert.equal(proof.kind, "failed");
+  assert.equal(proof.status, "pending");
+  await owner.markRelease(state.bootId, release, "failed-launch", 3, false);
+  assert.deepEqual(fs.readFileSync(target), bytes);
+  await assert.rejects(
+    owner.ackReleaseFailure(
+      state.bootId,
+      scope,
+      release,
+      "failed-launch",
+      3,
+      state.bootId,
+    ),
+    /shared publication revoked/,
+  );
+  assert.deepEqual(fs.readFileSync(target), bytes);
+  allow = true;
+  await owner.ackReleaseFailure(
+    state.bootId,
+    scope,
+    release,
+    "failed-launch",
+    3,
+    state.bootId,
+  );
+  assert.equal(
+    (await owner.getReleaseFailure(state.bootId, scope)).status,
+    "acknowledged",
+  );
+  const final = JSON.parse(JSON.parse(fs.readFileSync(target, "utf8")).payload);
+  assert.equal(final.releaseFailures[release].count, 1);
+});
+
+test("cold native rotation journals original scoped attempt exactly once and retains original boot identity", async (t) => {
+  const h = harness(t),
+    { api } = await publicModule(t, h),
+    policy = api;
+  const ledger = {
+    schemaVersion: 1,
+    revision: 0,
+    binaryId: "binary",
+    bootId: "old-boot",
+    hostPending: false,
+    hostFailures: 0,
+    releasePending: null,
+    releaseFailures: {},
+    startedAt: 1,
+    policyCancellation: null,
+    healthCommit: null,
+  };
+  const release = "r-" + "e".repeat(64),
+    scope = "f".repeat(64);
+  policy.startScopedRelease(
+    ledger,
+    "old-boot",
+    { releaseId: release, launchId: "interrupted", generation: 9 },
+    scope,
+    100,
+  );
+  policy.rotate(ledger, "binary", "new-boot", 200);
+  assert.deepEqual(ledger.failureCommit, {
+    kind: "failed",
+    scopeKey: scope,
+    releaseId: release,
+    id: "interrupted",
+    generation: 9,
+    bootId: "old-boot",
+    status: "pending",
+  });
+  policy.rotate(ledger, "binary", "next-boot", 300);
+  assert.equal(ledger.releaseFailures[release].count, 1);
+  policy.ackFailure(
+    ledger,
+    "next-boot",
+    scope,
+    { releaseId: release, launchId: "interrupted", generation: 9 },
+    "old-boot",
+  );
+  assert.equal(ledger.failureCommit.status, "acknowledged");
+  assert.equal(ledger.releaseFailures[release].count, 1);
 });

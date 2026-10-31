@@ -25,8 +25,31 @@ import {
   ackCancellation,
   ackHealth,
   PolicyCancellation,
-  HealthCommit
+  HealthCommit,
+  FailureCommit,
+  ackFailure
 } from './BootPolicy';
+/** Trusted compiled-host authority. This is not a TurboModule or a JS proof API.
+ * The implementation must own the actual native health registry and perform its
+ * final MAIN-thread, one-shot recheck after every asynchronous sealing boundary.
+ */
+export interface NativeReleaseHealthInput {
+  bootId: string;
+  scopeKey: string;
+  releaseId: string;
+  launchId: string;
+  generation: number;
+}
+export interface NativeReleaseHealthPublication {
+  consumeAndCommit(publish: () => void): void;
+}
+export interface NativeReleaseHealthAuthority {
+  prepare(input: NativeReleaseHealthInput): Promise<NativeReleaseHealthPublication>;
+  acknowledge(
+    input: NativeReleaseHealthInput,
+    proof: HealthCommit
+  ): Promise<NativeReleaseHealthPublication>;
+}
 interface SealedLedger {
   payload: string;
   tag: string;
@@ -34,6 +57,17 @@ interface SealedLedger {
 const scope = '0'.repeat(64);
 export class BootCoordinator {
   private static context: common.UIAbilityContext | undefined = undefined;
+  private static healthAuthority: NativeReleaseHealthAuthority | undefined = undefined;
+  static configureNativeReleaseHealth(authority: NativeReleaseHealthAuthority): void {
+    if (!authority || typeof authority.prepare !== 'function')
+      throw new Error('E_NATIVE_HEALTH_AUTHORITY');
+    if (
+      BootCoordinator.initialization ||
+      (BootCoordinator.healthAuthority && BootCoordinator.healthAuthority !== authority)
+    )
+      throw new Error('E_NATIVE_HEALTH_CONFIGURATION_FROZEN');
+    BootCoordinator.healthAuthority = authority;
+  }
   private static securityErrorFactory: SecurityErrorFactory = defaultSecurityErrorFactory;
   private static binaryId = '';
   private static initialization: Promise<BootState> | undefined = undefined;
@@ -56,7 +90,8 @@ export class BootCoordinator {
   private static async transaction(
     work: (ledger: BootLedger) => void | Promise<void>,
     fresh: boolean = false,
-    readOnly: boolean = false
+    readOnly: boolean = false,
+    healthPublication?: () => NativeReleaseHealthPublication | undefined
   ): Promise<BootState> {
     const execute = async (): Promise<BootState> => {
       if (!BootCoordinator.context || BootCoordinator.unavailable)
@@ -142,35 +177,53 @@ export class BootCoordinator {
         const encoded = new util.TextEncoder().encodeInto(JSON.stringify(record));
         if (encoded.length > 32768) throw new Error('Boot record too large');
         const temporary = path + '.' + util.generateRandomUUID(false) + '.tmp';
-        try {
-          const output = fs.openSync(
-            temporary,
-            fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.NOFOLLOW
-          );
+        const publish = (): void => {
           try {
-            let offset = 0;
-            while (offset < encoded.length) {
-              const n = fs.writeSync(output.fd, encoded.slice(offset).buffer);
-              if (n <= 0) throw new Error('Short boot write');
-              offset += n;
+            const output = fs.openSync(
+              temporary,
+              fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.NOFOLLOW
+            );
+            try {
+              let offset = 0;
+              while (offset < encoded.length) {
+                const n = fs.writeSync(output.fd, encoded.slice(offset).buffer);
+                if (n <= 0) throw new Error('Short boot write');
+                offset += n;
+              }
+              fs.fsyncSync(output.fd);
+            } finally {
+              fs.closeSync(output);
             }
-            fs.fsyncSync(output.fd);
+            fs.renameSync(temporary, path);
+            const dir = fs.openSync(
+              root,
+              fs.OpenMode.READ_ONLY | fs.OpenMode.DIR | fs.OpenMode.NOFOLLOW
+            );
+            try {
+              fs.fsyncSync(dir.fd);
+            } finally {
+              fs.closeSync(dir);
+            }
           } finally {
-            fs.closeSync(output);
+            if (fs.accessSync(temporary)) fs.unlinkSync(temporary);
           }
-          fs.renameSync(temporary, path);
-          const dir = fs.openSync(
-            root,
-            fs.OpenMode.READ_ONLY | fs.OpenMode.DIR | fs.OpenMode.NOFOLLOW
-          );
+        };
+        if (healthPublication) {
+          const publication = healthPublication();
+          if (!publication) throw new Error('E_NATIVE_HEALTH_AUTHORITY');
+          let active = true;
+          let commits = 0;
           try {
-            fs.fsyncSync(dir.fd);
+            publication.consumeAndCommit((): void => {
+              if (!active || commits !== 0) throw new Error('E_NATIVE_HEALTH_COMMIT_REPLAY');
+              commits++;
+              publish();
+            });
+            if (commits !== 1) throw new Error('E_NATIVE_HEALTH_COMMIT_MISSING');
           } finally {
-            fs.closeSync(dir);
+            active = false;
           }
-        } finally {
-          if (fs.accessSync(temporary)) fs.unlinkSync(temporary);
-        }
+        } else publish();
         return publicState(ledger);
       } finally {
         if (held) lock.unlock();
@@ -301,17 +354,65 @@ export class BootCoordinator {
     generation: number,
     healthy: boolean
   ): Promise<BootState> {
+    if (typeof healthy !== 'boolean') throw new Error('E_NATIVE_HEALTH_ARGUMENT');
+    if (healthy)
+      return BootCoordinator.prepareNativeReleaseHealth(id, releaseId, launchId, generation);
     return BootCoordinator.transaction((s) =>
       finishRelease(
         s,
         id,
         { releaseId, launchId, generation },
-        healthy,
+        false,
         Date.now(),
         systemDateTime.getUptime(systemDateTime.TimeType.STARTUP)
       )
     );
   }
+  private static prepareNativeReleaseHealth(
+    id: string,
+    releaseId: string,
+    launchId: string,
+    generation: number,
+    scopeKey?: string
+  ): Promise<BootState> {
+    const authority = BootCoordinator.healthAuthority;
+    if (!authority) return Promise.reject(new Error('E_NATIVE_HEALTH_AUTHORITY'));
+    let publication: NativeReleaseHealthPublication | undefined = undefined;
+    return BootCoordinator.transaction(
+      async (s): Promise<void> => {
+        assertBoot(s, id);
+        const pending = s.releasePending;
+        const actualScope = scopeKey ?? pending?.scopeKey;
+        if (
+          !actualScope ||
+          !pending ||
+          pending.scopeKey !== actualScope ||
+          pending.releaseId !== releaseId ||
+          pending.launchId !== launchId ||
+          pending.generation !== generation
+        )
+          throw new Error('E_NATIVE_HEALTH_ATTEMPT');
+        publication = await authority.prepare({
+          bootId: id,
+          scopeKey: actualScope,
+          releaseId,
+          launchId,
+          generation
+        });
+        prepareHealth(
+          s,
+          id,
+          { releaseId, launchId, generation },
+          actualScope,
+          systemDateTime.getUptime(systemDateTime.TimeType.STARTUP)
+        );
+      },
+      false,
+      false,
+      (): NativeReleaseHealthPublication | undefined => publication
+    );
+  }
+
   static beginReleaseScoped(
     id: string,
     releaseId: string,
@@ -346,16 +447,15 @@ export class BootCoordinator {
     generation: number,
     scopeKey: string
   ): Promise<BootState> {
-    return BootCoordinator.transaction((s) =>
-      prepareHealth(
-        s,
-        id,
-        { releaseId, launchId, generation },
-        scopeKey,
-        systemDateTime.getUptime(systemDateTime.TimeType.STARTUP)
-      )
+    return BootCoordinator.prepareNativeReleaseHealth(
+      id,
+      releaseId,
+      launchId,
+      generation,
+      scopeKey
     );
   }
+
   static async getPolicyCancellation(
     id: string,
     scopeKey: string
@@ -411,8 +511,84 @@ export class BootCoordinator {
     generation: number,
     originBootId: string
   ): Promise<BootState> {
-    return BootCoordinator.transaction((s) =>
-      ackHealth(s, id, scopeKey, { releaseId, launchId, generation }, originBootId)
+    const authority = BootCoordinator.healthAuthority;
+    if (!authority || typeof authority.acknowledge !== 'function')
+      return Promise.reject(new Error('E_NATIVE_HEALTH_AUTHORITY'));
+    let publication: NativeReleaseHealthPublication | undefined = undefined;
+    return BootCoordinator.transaction(
+      async (s): Promise<void> => {
+        assertBoot(s, id);
+        const proof = s.healthCommit;
+        if (
+          !proof ||
+          proof.scopeKey !== scopeKey ||
+          proof.releaseId !== releaseId ||
+          proof.id !== launchId ||
+          proof.generation !== generation ||
+          proof.bootId !== originBootId
+        )
+          throw new Error('E_NATIVE_HEALTH_ACK');
+        publication = await authority.acknowledge(
+          { bootId: id, scopeKey, releaseId, launchId, generation },
+          JSON.parse(JSON.stringify(proof)) as HealthCommit
+        );
+        ackHealth(s, id, scopeKey, { releaseId, launchId, generation }, originBootId);
+      },
+      false,
+      false,
+      (): NativeReleaseHealthPublication | undefined => publication
+    );
+  }
+  static async getReleaseFailure(id: string, scopeKey: string): Promise<FailureCommit | null> {
+    let result: FailureCommit | null = null;
+    await BootCoordinator.transaction(
+      (s) => {
+        assertBoot(s, id);
+        if (!/^[a-f0-9]{64}$/.test(scopeKey)) throw new Error('Invalid journal scope');
+        if (s.failureCommit) {
+          if (s.failureCommit.scopeKey !== scopeKey) throw new Error('Journal scope mismatch');
+          result = JSON.parse(JSON.stringify(s.failureCommit)) as FailureCommit;
+        }
+      },
+      false,
+      true
+    );
+    return result;
+  }
+  static ackReleaseFailure(
+    id: string,
+    scopeKey: string,
+    releaseId: string,
+    launchId: string,
+    generation: number,
+    originBootId: string
+  ): Promise<BootState> {
+    const authority = BootCoordinator.healthAuthority;
+    if (!authority || typeof authority.acknowledge !== 'function')
+      return Promise.reject(new Error('E_NATIVE_HEALTH_AUTHORITY'));
+    let publication: NativeReleaseHealthPublication | undefined = undefined;
+    return BootCoordinator.transaction(
+      async (s): Promise<void> => {
+        assertBoot(s, id);
+        const proof = s.failureCommit;
+        if (
+          !proof ||
+          proof.scopeKey !== scopeKey ||
+          proof.releaseId !== releaseId ||
+          proof.id !== launchId ||
+          proof.generation !== generation ||
+          proof.bootId !== originBootId
+        )
+          throw new Error('E_NATIVE_FAILURE_ACK');
+        publication = await authority.acknowledge(
+          { bootId: id, scopeKey, releaseId, launchId, generation },
+          JSON.parse(JSON.stringify(proof)) as HealthCommit
+        );
+        ackFailure(s, id, scopeKey, { releaseId, launchId, generation }, originBootId);
+      },
+      false,
+      false,
+      (): NativeReleaseHealthPublication | undefined => publication
     );
   }
 }

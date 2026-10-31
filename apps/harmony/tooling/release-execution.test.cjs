@@ -12,7 +12,18 @@ const app = path.resolve(__dirname, ".."),
  * doubles. This proves code contracts, never a Harmony device/realm effect. */
 function loadEts(name, exports, bindings = {}) {
   let code = fs
-    .readFileSync(path.join(name === "BootPolicy" ? path.resolve(app,"../../packages/foundation-native-boot/harmony/src/main/ets") : nativePath, name + ".ets"), "utf8")
+    .readFileSync(
+      path.join(
+        name === "BootPolicy"
+          ? path.resolve(
+              app,
+              "../../packages/foundation-native-boot/harmony/src/main/ets",
+            )
+          : nativePath,
+        name + ".ets",
+      ),
+      "utf8",
+    )
     .replace(/^import[^;]+;\s*/gm, "")
     .replace(/\bexport\s+/g, "");
   code = stripTypeScriptTypes(code, { mode: "transform" });
@@ -27,7 +38,14 @@ const plan = loadEts("HarmonyReleasePlan", [
   "validateReleaseLayout",
   "selectReleaseCombo",
 ]);
-const { verifySignedReleaseContent } = loadEts("HarmonyReleaseSignedContent", ["verifySignedReleaseContent"], { ...plan, releasePath: loadEts("HarmonyReleasePlan", ["releasePath"]).releasePath });
+const { verifySignedReleaseContent } = loadEts(
+  "HarmonyReleaseSignedContent",
+  ["verifySignedReleaseContent"],
+  {
+    ...plan,
+    releasePath: loadEts("HarmonyReleasePlan", ["releasePath"]).releasePath,
+  },
+);
 
 function planFixture() {
   const hash = "a".repeat(64),
@@ -195,7 +213,7 @@ function realmClass() {
   return loadEts("HarmonyReleaseRealm", ["HarmonyReleaseRealm"], {
     // Earlier H18 isolated realm unit contracts use an explicit always-active OS
     // port. H19 actual HostLifecycle tests live in release-control.test.cjs.
-    HostLifecycle: { capture: context => ({context}), assert: () => {} },
+    HostLifecycle: { capture: (context) => ({ context }), assert: () => {} },
     util: utilHost,
     ResourceJSBundleProvider: class {
       constructor(manager, url) {
@@ -334,11 +352,39 @@ const fixture = signedFixture();
 const execution = () =>
   import("../harmony/entry/src/main/js/HarmonyReleaseExecution.ts");
 function nativeDouble() {
-  let journal = null;
+  let journal = null,
+    failureJournal = null;
   const calls = { claim: 0, execute: 0, retire: 0 },
     native = {
-      status: async () => ({phase: "valid"}), // explicit existing execution-contract port
+      status: async () => ({ phase: "valid" }), // explicit existing execution-contract port
+      prepareHealth: async () => {
+        throw Error("native-health-proof-not-ported");
+      },
+      // Explicit bottom failure-journal port for JS lifecycle tests. Actual
+      // durable native bodies are exercised by actualNativeFixture below.
+      readFailure: async () => (failureJournal ? { ...failureJournal } : null),
+      prepareFailure: async ({ ticket }) => {
+        assert(failureJournal && failureJournal.id === ticket.id);
+      },
+      ackFailure: async ({ proof }) => {
+        assert(failureJournal && failureJournal.id === proof.id);
+        failureJournal.status = "acknowledged";
+      },
+      readHealth: async () => null,
+      ackHealth: async () => {
+        throw Error("native-health-proof-not-ported");
+      },
       finishAttempt: async ({ ticket, scopeKey, outcome }) => {
+        if (outcome === "failed")
+          failureJournal = {
+            kind: "failed",
+            scopeKey,
+            releaseId: ticket.releaseId,
+            id: ticket.id,
+            generation: ticket.generation,
+            bootId: "native-boot",
+            status: "pending",
+          };
         if (outcome === "cancel")
           journal = {
             scopeKey,
@@ -512,12 +558,17 @@ async function actualNativeFixture(t, mutate, previous) {
   // Explicit H18 isolated observation port. These legacy loader/FS cases do
   // not assert B1 native capability; actual producer/channel races are covered
   // with the real Realm class in release-control.test.cjs and C++ core separately.
-  Realm.reserveNativeRender = async () => { trace.push("native-render-reserved-port"); };
-  Realm.armNativeRender = async () => { trace.push("native-render-armed-port"); };
+  Realm.reserveNativeRender = async () => {
+    trace.push("native-render-reserved-port");
+  };
+  Realm.armNativeRender = async () => {
+    trace.push("native-render-armed-port");
+  };
   const bp = loadEts("BootPolicy", [
     "startScopedRelease",
     "cancelRelease",
     "ackCancellation",
+    "ackFailure",
     "finishRelease",
     "rotate",
     "publicState",
@@ -612,6 +663,39 @@ async function actualNativeFixture(t, mutate, previous) {
         bp.cancelRelease(ledger, id, { releaseId, launchId, generation }),
       );
       trace.push("native-cancel");
+    },
+    getReleaseHealth: async (id, scopeKey) => {
+      bp.assertBoot(ledger, id);
+      return ledger.healthCommit
+        ? JSON.parse(JSON.stringify(ledger.healthCommit))
+        : null;
+    },
+    getReleaseFailure: async (id, scopeKey) => {
+      bp.assertBoot(ledger, id);
+      if (ledger.failureCommit && ledger.failureCommit.scopeKey !== scopeKey)
+        throw Error("scope");
+      return ledger.failureCommit
+        ? JSON.parse(JSON.stringify(ledger.failureCommit))
+        : null;
+    },
+    ackReleaseFailure: async (
+      id,
+      scopeKey,
+      releaseId,
+      launchId,
+      generation,
+      originBootId,
+    ) => {
+      await bootTransaction(() =>
+        bp.ackFailure(
+          ledger,
+          id,
+          scopeKey,
+          { releaseId, launchId, generation },
+          originBootId,
+        ),
+      );
+      trace.push("native-failure-ack");
     },
     getPolicyCancellation: async (id, scopeKey) => {
       bp.assertBoot(ledger, id);
@@ -715,6 +799,18 @@ async function actualNativeFixture(t, mutate, previous) {
     ["FoundationReleaseRuntime"],
     {
       ...plan,
+      BootCoordinator: boot,
+      // Explicit native resource/ACK ports; no native draw or health producer is asserted by these host fixtures.
+      HarmonyNativeReleaseHealth: {
+        register() {},
+        revoke() {},
+        resource: () => "resource-host-port",
+        imageUri: () => "file:///host-port.png",
+        stageAcknowledgement() {},
+        waitAndStage: async () => {
+          throw Error("native-health-not-ported");
+        },
+      },
       verifySignedReleaseContent,
       deviceInfo: { sdkApiVersion: 24 }, // explicit host OS port, not compiler/device evidence
       systemDateTime: { TimeType: { STARTUP: 1 }, getUptime: () => 100 }, // isolated native monotonic host port
@@ -769,7 +865,12 @@ async function actualNativeFixture(t, mutate, previous) {
   // real A admission/floor and B2b revocation tests execute their own sources.
   runtime.nativePolicy = async () => ({
     snapshot: () => ({ status: "valid", revision: 1, disabledModules: [] }),
-    nativeRenderLease: async () => ({ policyEpoch: 1, sampledAtMillis: 100, validUntilMillis: 15100, clockDomain: "ohos-startup-boottime-ms-v1" }),
+    nativeRenderLease: async () => ({
+      policyEpoch: 1,
+      sampledAtMillis: 100,
+      validUntilMillis: 15100,
+      clockDomain: "ohos-startup-boottime-ms-v1",
+    }),
   });
   const owner = new Realm(
     {
@@ -805,7 +906,13 @@ async function actualNativeFixture(t, mutate, previous) {
   );
   await owner.start(async () => instance);
   const native = {
-    status: async () => ({phase: "valid"}), // isolated H18 native-contract port
+    status: async () => ({ phase: "valid" }), // isolated H18 native-contract port
+    prepareHealth: runtime.prepareHealth.bind(runtime),
+    readHealth: runtime.readHealth.bind(runtime),
+    ackHealth: runtime.ackHealth.bind(runtime),
+    prepareFailure: runtime.prepareFailure.bind(runtime),
+    readFailure: runtime.readFailure.bind(runtime),
+    ackFailure: runtime.ackFailure.bind(runtime),
     finishAttempt: runtime.finishAttempt.bind(runtime),
     readCancellation: runtime.readCancellation.bind(runtime),
     ackCancellation: runtime.ackCancellation.bind(runtime),
@@ -845,7 +952,14 @@ test("ACTUAL ArkTS formal loader: real signed HTTP/FS/state-MAC/enrollment reche
     assert.deepEqual(loaded.ticket.moduleIds, ["a", "b"]);
     assert.deepEqual(
       f.trace.filter((x) => !x.startsWith("inventory:")),
-      ["bootstrap", "native-render-reserved-port", "native-begin", "remote:entry.js", "remote:entry.js", "native-render-armed-port"],
+      [
+        "bootstrap",
+        "native-render-reserved-port",
+        "native-begin",
+        "remote:entry.js",
+        "remote:entry.js",
+        "native-render-armed-port",
+      ],
     );
     const receipt = await f.service.resource("a", "font.ttf", "font");
     assert.match(
@@ -1418,113 +1532,516 @@ test("release builder refuses traversal/arbitrary files/dependency topology befo
   }
 });
 for (const stage of ["start", "replace"])
-  test("actual owner close during bootstrap state await: " + stage + " never begins base JS and destroys late instance once", async () => {
-    const Realm = realmClass(), oldTrace = [], nextTrace = [];
-    const old = fakeInstance(oldTrace), next = fakeInstance(nextTrace);
-    let release, entered, destroys = 0, closed = false;
-    const pending = new Promise(r => release = r), reached = new Promise(r => entered = r);
-    const target = stage === "start" ? old : next;
-    target.getTurboModule = () => ({ getState: () => { entered(); return pending; } });
-    const owner = new Realm({
-      uiAbilityContext: { resourceManager: {} },
-      reloadRNInstance: async instance => { assert.equal(instance, old); return next; },
-      destroyAndUnregisterRNInstance: async instance => { assert.equal(instance, target); destroys++; },
-    }, () => {});
-    let starting;
-    if (stage === "start") starting = owner.start(async () => old);
-    else { await owner.start(async () => old); Realm.retire(old); }
-    await reached;
-    const closing = owner.close().then(() => closed = true);
-    await Promise.resolve(); assert.equal(closed, false);
-    release({ bootId: "boot-1", recoveryRequired: false, blockedReleaseIds: [] });
-    if (starting) await starting.catch(() => {});
-    await closing;
-    assert.deepEqual(stage === "start" ? oldTrace : nextTrace, []);
-    assert.equal(destroys, 1); assert.equal(owner.current, undefined);
-    assert.throws(() => Realm.record(target));
-  });
-for (const stage of ["current", "create", "initial-boot", "reload", "replace-boot"])
-  test("actual concurrent close single flight: " + stage + " drains and destroys at most once", async () => {
-    const Realm = realmClass(), oldTrace = [], nextTrace = [], old = fakeInstance(oldTrace), next = fakeInstance(nextTrace);
-    let release, reached, destroyRelease, destroys = 0, drains = 0;
-    const gate = new Promise(r => release = r), entered = new Promise(r => reached = r), destroying = new Promise(r => destroyRelease = r);
-    const boot = { bootId: "boot-1", recoveryRequired: false, blockedReleaseIds: [] };
-    if (stage === "initial-boot") old.getTurboModule = () => ({ getState: () => { reached(); return gate.then(() => boot); } });
-    if (stage === "replace-boot") next.getTurboModule = () => ({ getState: () => { reached(); return gate.then(() => boot); } });
-    const owner = new Realm({
-      uiAbilityContext: { resourceManager: {} },
-      reloadRNInstance: async () => { if (stage === "reload") { reached(); await gate; } return next; },
-      destroyAndUnregisterRNInstance: async () => { destroys++; await destroying; },
-    }, () => {});
-    let starting, first, second;
-    try {
-      starting = owner.start(async () => { if (stage === "create") { reached(); await gate; } return old; });
-      if (stage === "current" || stage === "reload" || stage === "replace-boot") {
-        await starting; Realm.drainOnRetire(old, async () => { drains++; });
-        if (stage !== "current") Realm.retire(old);
+  test(
+    "actual owner close during bootstrap state await: " +
+      stage +
+      " never begins base JS and destroys late instance once",
+    async () => {
+      const Realm = realmClass(),
+        oldTrace = [],
+        nextTrace = [];
+      const old = fakeInstance(oldTrace),
+        next = fakeInstance(nextTrace);
+      let release,
+        entered,
+        destroys = 0,
+        closed = false;
+      const pending = new Promise((r) => (release = r)),
+        reached = new Promise((r) => (entered = r));
+      const target = stage === "start" ? old : next;
+      target.getTurboModule = () => ({
+        getState: () => {
+          entered();
+          return pending;
+        },
+      });
+      const owner = new Realm(
+        {
+          uiAbilityContext: { resourceManager: {} },
+          reloadRNInstance: async (instance) => {
+            assert.equal(instance, old);
+            return next;
+          },
+          destroyAndUnregisterRNInstance: async (instance) => {
+            assert.equal(instance, target);
+            destroys++;
+          },
+        },
+        () => {},
+      );
+      let starting;
+      if (stage === "start") starting = owner.start(async () => old);
+      else {
+        await owner.start(async () => old);
+        Realm.retire(old);
       }
-      if (stage !== "current") await entered;
-      first = owner.close(); second = owner.close();
-      assert.equal(first, second);
-      release(); destroyRelease();
-      await Promise.allSettled([starting, first, second]);
-      assert.equal(destroys, 1); assert.equal(drains, ["current", "reload", "replace-boot"].includes(stage) ? 1 : 0); assert.equal(owner.current, undefined);
-      assert.equal(nextTrace.length, 0);
-      if (["create", "initial-boot"].includes(stage)) assert.equal(oldTrace.length, 0);
-      const later = new Realm({ uiAbilityContext: {}, destroyAndUnregisterRNInstance: async () => {} }, () => {});
-      await later.close();
-    } finally { release(); destroyRelease(); await Promise.allSettled([starting, first, second]); }
-  });
+      await reached;
+      const closing = owner.close().then(() => (closed = true));
+      await Promise.resolve();
+      assert.equal(closed, false);
+      release({
+        bootId: "boot-1",
+        recoveryRequired: false,
+        blockedReleaseIds: [],
+      });
+      if (starting) await starting.catch(() => {});
+      await closing;
+      assert.deepEqual(stage === "start" ? oldTrace : nextTrace, []);
+      assert.equal(destroys, 1);
+      assert.equal(owner.current, undefined);
+      assert.throws(() => Realm.record(target));
+    },
+  );
+for (const stage of [
+  "current",
+  "create",
+  "initial-boot",
+  "reload",
+  "replace-boot",
+])
+  test(
+    "actual concurrent close single flight: " +
+      stage +
+      " drains and destroys at most once",
+    async () => {
+      const Realm = realmClass(),
+        oldTrace = [],
+        nextTrace = [],
+        old = fakeInstance(oldTrace),
+        next = fakeInstance(nextTrace);
+      let release,
+        reached,
+        destroyRelease,
+        destroys = 0,
+        drains = 0;
+      const gate = new Promise((r) => (release = r)),
+        entered = new Promise((r) => (reached = r)),
+        destroying = new Promise((r) => (destroyRelease = r));
+      const boot = {
+        bootId: "boot-1",
+        recoveryRequired: false,
+        blockedReleaseIds: [],
+      };
+      if (stage === "initial-boot")
+        old.getTurboModule = () => ({
+          getState: () => {
+            reached();
+            return gate.then(() => boot);
+          },
+        });
+      if (stage === "replace-boot")
+        next.getTurboModule = () => ({
+          getState: () => {
+            reached();
+            return gate.then(() => boot);
+          },
+        });
+      const owner = new Realm(
+        {
+          uiAbilityContext: { resourceManager: {} },
+          reloadRNInstance: async () => {
+            if (stage === "reload") {
+              reached();
+              await gate;
+            }
+            return next;
+          },
+          destroyAndUnregisterRNInstance: async () => {
+            destroys++;
+            await destroying;
+          },
+        },
+        () => {},
+      );
+      let starting, first, second;
+      try {
+        starting = owner.start(async () => {
+          if (stage === "create") {
+            reached();
+            await gate;
+          }
+          return old;
+        });
+        if (
+          stage === "current" ||
+          stage === "reload" ||
+          stage === "replace-boot"
+        ) {
+          await starting;
+          Realm.drainOnRetire(old, async () => {
+            drains++;
+          });
+          if (stage !== "current") Realm.retire(old);
+        }
+        if (stage !== "current") await entered;
+        first = owner.close();
+        second = owner.close();
+        assert.equal(first, second);
+        release();
+        destroyRelease();
+        await Promise.allSettled([starting, first, second]);
+        assert.equal(destroys, 1);
+        assert.equal(
+          drains,
+          ["current", "reload", "replace-boot"].includes(stage) ? 1 : 0,
+        );
+        assert.equal(owner.current, undefined);
+        assert.equal(nextTrace.length, 0);
+        if (["create", "initial-boot"].includes(stage))
+          assert.equal(oldTrace.length, 0);
+        const later = new Realm(
+          {
+            uiAbilityContext: {},
+            destroyAndUnregisterRNInstance: async () => {},
+          },
+          () => {},
+        );
+        await later.close();
+      } finally {
+        release();
+        destroyRelease();
+        await Promise.allSettled([starting, first, second]);
+      }
+    },
+  );
 for (const failure of ["destroy", "drain"])
-  test("actual concurrent close rejects once on " + failure + " failure and never releases unsafe owner", async () => {
-    const Realm = realmClass(), instance = fakeInstance([]); let destroys = 0, drains = 0;
-    const owner = new Realm({ uiAbilityContext: { resourceManager: {} }, destroyAndUnregisterRNInstance: async () => { destroys++; if (failure === "destroy") throw Error("destroy-failed"); } }, () => {});
-    await owner.start(async () => instance);
-    Realm.drainOnRetire(instance, async () => { drains++; if (failure === "drain") throw Error("drain-failed"); });
-    const first = owner.close(), second = owner.close();
-    const results = await Promise.allSettled([first, second]);
-    assert.equal(first, second); assert(results.every(r => r.status === "rejected"));
-    assert.equal(drains, 1); assert.equal(destroys, failure === "destroy" ? 1 : 0);
-    assert.equal(owner.close(), first);
-    assert.throws(() => new Realm({ uiAbilityContext: {} }, () => {}), /OWNER/);
-  });
+  test(
+    "actual concurrent close rejects once on " +
+      failure +
+      " failure and never releases unsafe owner",
+    async () => {
+      const Realm = realmClass(),
+        instance = fakeInstance([]);
+      let destroys = 0,
+        drains = 0;
+      const owner = new Realm(
+        {
+          uiAbilityContext: { resourceManager: {} },
+          destroyAndUnregisterRNInstance: async () => {
+            destroys++;
+            if (failure === "destroy") throw Error("destroy-failed");
+          },
+        },
+        () => {},
+      );
+      await owner.start(async () => instance);
+      Realm.drainOnRetire(instance, async () => {
+        drains++;
+        if (failure === "drain") throw Error("drain-failed");
+      });
+      const first = owner.close(),
+        second = owner.close();
+      const results = await Promise.allSettled([first, second]);
+      assert.equal(first, second);
+      assert(results.every((r) => r.status === "rejected"));
+      assert.equal(drains, 1);
+      assert.equal(destroys, failure === "destroy" ? 1 : 0);
+      assert.equal(owner.close(), first);
+      assert.throws(
+        () => new Realm({ uiAbilityContext: {} }, () => {}),
+        /OWNER/,
+      );
+    },
+  );
 test("actual close drains every registered physical flight before rejecting a failed drain", async () => {
-  const Realm = realmClass(), instance = fakeInstance([]); let release, first = 0, second = 0, destroys = 0, settled = false;
-  const pending = new Promise(r => release = r);
-  const owner = new Realm({ uiAbilityContext: { resourceManager: {} }, destroyAndUnregisterRNInstance: async () => { destroys++; } }, () => {});
+  const Realm = realmClass(),
+    instance = fakeInstance([]);
+  let release,
+    first = 0,
+    second = 0,
+    destroys = 0,
+    settled = false;
+  const pending = new Promise((r) => (release = r));
+  const owner = new Realm(
+    {
+      uiAbilityContext: { resourceManager: {} },
+      destroyAndUnregisterRNInstance: async () => {
+        destroys++;
+      },
+    },
+    () => {},
+  );
   await owner.start(async () => instance);
-  Realm.drainOnRetire(instance, async () => { first++; throw Error("drain-failed"); });
-  Realm.drainOnRetire(instance, async () => { second++; await pending; });
-  const closing = owner.close(); closing.then(() => settled = true, () => settled = true);
-  await new Promise(r => setImmediate(r));
-  assert.equal(settled, false); assert.equal(first, 1); assert.equal(second, 1); assert.equal(destroys, 0);
-  assert.equal(owner.close(), closing); release(); await assert.rejects(closing, /drain-failed/);
-  assert.equal(destroys, 0); assert.throws(() => new Realm({ uiAbilityContext: {} }, () => {}), /OWNER/);
+  Realm.drainOnRetire(instance, async () => {
+    first++;
+    throw Error("drain-failed");
+  });
+  Realm.drainOnRetire(instance, async () => {
+    second++;
+    await pending;
+  });
+  const closing = owner.close();
+  closing.then(
+    () => (settled = true),
+    () => (settled = true),
+  );
+  await new Promise((r) => setImmediate(r));
+  assert.equal(settled, false);
+  assert.equal(first, 1);
+  assert.equal(second, 1);
+  assert.equal(destroys, 0);
+  assert.equal(owner.close(), closing);
+  release();
+  await assert.rejects(closing, /drain-failed/);
+  assert.equal(destroys, 0);
+  assert.throws(() => new Realm({ uiAbilityContext: {} }, () => {}), /OWNER/);
 });
 test("native presentation epochs remain pure UI keys after proxy wrapping, retire and close without weakening native identity", async () => {
-  const Realm = realmClass(), events = [], old = fakeInstance([]), next = fakeInstance([]);
-  const owner = new Realm({ uiAbilityContext: { resourceManager: {} }, reloadRNInstance: async () => next, destroyAndUnregisterRNInstance: async () => {} }, (instance, epoch) => events.push({ instance, epoch }));
+  const Realm = realmClass(),
+    events = [],
+    old = fakeInstance([]),
+    next = fakeInstance([]);
+  const owner = new Realm(
+    {
+      uiAbilityContext: { resourceManager: {} },
+      reloadRNInstance: async () => next,
+      destroyAndUnregisterRNInstance: async () => {},
+    },
+    (instance, epoch) => events.push({ instance, epoch }),
+  );
   try {
     await owner.start(async () => old);
-    const first = events.find(e => e.instance === old);
-    assert.equal(typeof first.epoch, "string"); assert(first.epoch.length > 0);
+    const first = events.find((e) => e.instance === old);
+    assert.equal(typeof first.epoch, "string");
+    assert(first.epoch.length > 0);
     assert.equal(first.epoch, Realm.record(old).epoch);
-    const { releasePresentationKey } = loadEts("HarmonyReleaseRealm", ["releasePresentationKey"]);
+    const { releasePresentationKey } = loadEts("HarmonyReleaseRealm", [
+      "releasePresentationKey",
+    ]);
     const wrapped = new Proxy(old, {});
-    assert.equal(wrapped.getId(), old.getId()); assert.throws(() => Realm.record(wrapped), /STALE/);
+    assert.equal(wrapped.getId(), old.getId());
+    assert.throws(() => Realm.record(wrapped), /STALE/);
     assert.throws(() => Realm.record(Object.create(old)), /STALE/);
     assert.equal(releasePresentationKey(first.epoch), first.epoch);
     Realm.retire(old);
     assert.throws(() => Realm.record(old), /STALE/);
     assert.equal(releasePresentationKey(first.epoch), first.epoch);
     await owner.queue;
-    const second = events.find(e => e.instance === next);
-    assert.equal(typeof second.epoch, "string"); assert.notEqual(first.epoch, second.epoch);
+    const second = events.find((e) => e.instance === next);
+    assert.equal(typeof second.epoch, "string");
+    assert.notEqual(first.epoch, second.epoch);
     assert.equal(old.getId(), next.getId());
     await owner.close();
     assert.throws(() => Realm.record(next), /STALE/);
     assert.equal(releasePresentationKey(first.epoch), first.epoch);
     assert.equal(releasePresentationKey(second.epoch), second.epoch);
-    assert(events.filter(e => !e.instance).every(e => e.epoch === ""));
-  } finally { await owner.close(); }
+    assert(events.filter((e) => !e.instance).every((e) => e.epoch === ""));
+  } finally {
+    await owner.close();
+  }
+});
+
+// Actual signed storage/shared journal/outbox orchestration. Native health is a
+// deliberately explicit bottom authority port, not a Harmony render proof.
+for (const lostReply of [false, true])
+  test(`native-health intent/shared CAS/ACK/outbox survives ${lostReply ? "lost prepare reply" : "offline send"} and cold retry`, async (t) => {
+    const f = await fixture(t),
+      prep = await f.create();
+    await prep.synchronize(new AbortController().signal);
+    await prep.dispose();
+    const { createHarmonyReleaseExecution } = await execution();
+    let journal = null,
+      failedFinishes = 0,
+      sends = 0;
+    function authority() {
+      const n = nativeDouble();
+      n.native.readHealth = async () => (journal ? { ...journal } : null);
+      n.native.prepareHealth = async ({ ticket, scopeKey }) => {
+        journal = {
+          kind: "healthy",
+          scopeKey,
+          releaseId: ticket.releaseId,
+          id: ticket.id,
+          generation: ticket.generation,
+          bootId: "native-boot",
+          status: "pending",
+        };
+        if (lostReply) throw Error("native-response-lost-after-intent");
+      };
+      n.native.ackHealth = async ({ proof }) => {
+        assert.equal(proof.id, journal.id);
+        journal.status = "acknowledged";
+      };
+      n.native.finishAttempt = async () => {
+        failedFinishes++;
+        throw Error("must-not-overwrite-native-health");
+      };
+      return n.native;
+    }
+    const service = await createHarmonyReleaseExecution({
+      ...f.options,
+      native: authority(),
+      healthReportSender: async () => {
+        sends++;
+        throw Error("offline");
+      },
+    });
+    await service.launch(new AbortController().signal);
+    if (lostReply)
+      await assert.rejects(
+        service.commitNativeHealth(),
+        /native-response-lost/,
+      );
+    else {
+      await service.commitNativeHealth();
+      assert.equal(service.snapshot().phase, "healthy");
+      const queued = JSON.parse(
+        await fsp.readFile(await f.comboPath(), "utf8"),
+      );
+      assert.equal(queued.state.healthOutbox.events.length, 1);
+      assert.equal(queued.state.healthOutbox.events[0].status, "ready");
+      await assert.rejects(service.flushHealthReports(), /offline/);
+      const stillQueued = JSON.parse(
+        await fsp.readFile(await f.comboPath(), "utf8"),
+      );
+      assert.equal(stillQueued.state.healthOutbox.events.length, 1);
+      assert.equal(sends, 1);
+    }
+    await service.dispose().catch(() => {});
+    assert.equal(failedFinishes, 0);
+    const reports = [];
+    const cold = await createHarmonyReleaseExecution({
+      ...f.options,
+      native: authority(),
+      healthReportSender: async (report) => {
+        reports.push(report);
+        return { accepted: true, duplicate: true };
+      },
+    });
+    await cold.reconcileNativeHealth();
+    await cold.flushHealthReports();
+    const final = JSON.parse(await fsp.readFile(await f.comboPath(), "utf8"));
+    assert.equal(final.state.launching, null);
+    assert.equal(final.state.healthCommit, null);
+    assert.equal(final.state.healthOutbox.events.length, 0);
+    assert.equal(journal.status, "acknowledged");
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].event.bootId, "native-boot");
+    assert.equal(failedFinishes, 0);
+    await cold.dispose();
+  });
+
+test("Harmony default health sender uses fresh credentials, bounded native transport and only removes an ACKed outbox item", async (t) => {
+  const f = await fixture(t),
+    prep = await f.create();
+  await prep.synchronize(new AbortController().signal);
+  await prep.dispose();
+  const { createHarmonyReleaseExecution } = await execution();
+  const n = nativeDouble();
+  let journal = null,
+    credentials = 0;
+  const requests = [];
+  n.native.prepareHealth = async ({ ticket, scopeKey }) => {
+    journal = {
+      kind: "healthy",
+      scopeKey,
+      releaseId: ticket.releaseId,
+      id: ticket.id,
+      generation: ticket.generation,
+      bootId: "native-boot",
+      status: "pending",
+    };
+  };
+  n.native.readHealth = async () => (journal ? { ...journal } : null);
+  n.native.ackHealth = async () => {
+    journal.status = "acknowledged";
+  };
+  const original = f.options.network;
+  const service = await createHarmonyReleaseExecution({
+    ...f.options,
+    native: n.native,
+    credentials: async (context) => {
+      if (context.purpose !== "health") return f.options.credentials(context);
+      credentials++;
+      return {
+        audienceId: context.audienceId,
+        expiresAt: Date.now() + 60000,
+        token: "fresh-health-token-" + credentials,
+      };
+    },
+    network: {
+      ...original,
+      request: async (request) => {
+        if (!request.url.endsWith("/health")) return original.request(request);
+        requests.push(request);
+        return {
+          requestId: request.requestId,
+          status: 200,
+          headers: { "content-type": "application/json" },
+          bodyText: JSON.stringify({
+            accepted: requests.length > 1,
+            duplicate: false,
+          }),
+        };
+      },
+    },
+  });
+  await service.launch(new AbortController().signal);
+  await service.commitNativeHealth();
+  await assert.rejects(
+    service.flushHealthReports(),
+    /health-report-not-acknowledged/,
+  );
+  assert.equal(
+    JSON.parse(await fsp.readFile(await f.comboPath(), "utf8")).state
+      .healthOutbox.events.length,
+    1,
+  );
+  await service.flushHealthReports();
+  assert.equal(credentials, 2);
+  assert.equal(requests.length, 2);
+  assert.equal(
+    requests[0].headers.Authorization,
+    "Bearer fresh-health-token-1",
+  );
+  assert.equal(
+    requests[1].headers.Authorization,
+    "Bearer fresh-health-token-2",
+  );
+  const payload = JSON.parse(requests[1].body);
+  assert.equal(payload.outcome, "healthy");
+  assert.equal(payload.platform, "harmony");
+  assert.equal(requests[1].moduleId, "harmony-release-preparation");
+  const final = await fsp.readFile(await f.comboPath(), "utf8");
+  assert.equal(JSON.parse(final).state.healthOutbox.events.length, 0);
+  assert(!final.includes("fresh-health-token"));
+  await service.dispose();
+});
+
+test("actual Harmony failed journal settles shared CAS and durable failed event before native realm retirement", async (t) => {
+  const f = await actualNativeFixture(t);
+  try {
+    const loaded = await f.service.launch(new AbortController().signal);
+    try {
+      await f.service.retire("failure");
+    } catch (error) {
+      error.message +=
+        " diagnostics " +
+        JSON.stringify({
+          trace: f.trace,
+          ledger: f.ledger,
+          envelope: JSON.parse(await fsp.readFile(await f.comboPath(), "utf8")),
+        });
+      throw error;
+    }
+    const envelope = JSON.parse(
+      await fsp.readFile(await f.comboPath(), "utf8"),
+    );
+    assert.equal(envelope.state.launching, null);
+    assert.equal(envelope.state.failureCommit, null);
+    assert.equal(f.ledger.failureCommit.id, loaded.ticket.id);
+    assert.equal(f.ledger.failureCommit.status, "acknowledged");
+    assert.equal(f.ledger.releaseFailures[loaded.ticket.releaseId].count, 1);
+    const event = envelope.state.healthOutbox.events.find(
+      (event) => event.launchId === loaded.ticket.id,
+    );
+    assert.equal(event.outcome, "failed");
+    assert.equal(event.status, "ready");
+    assert(
+      f.trace.indexOf("native-failure-ack") <
+        f.trace.indexOf("native-reload-worker-ACK"),
+    );
+  } finally {
+    await f.close();
+  }
 });

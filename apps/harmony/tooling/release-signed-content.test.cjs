@@ -101,6 +101,6 @@ test('actual Runtime rejects current Boot block introduced during final real art
 test('existing cached signature frame does not become generation/channel/expiry Plan authorization',async()=>{
  const f=fixture(),signature=copy(f.combo.releaseSignature);f.combo.generation=900;f.combo.channel='other';f.config.scope.channel='other';const result=await verify(f.combo,f.config,f.layout,23,f.nativeCrypto,f.guard);assert.deepEqual(result.releaseSignature,signature);assert.equal(result.generation,900);assert.equal(result.channel,'other');assert.equal(Object.hasOwn(result,'nativePlanAuthority'),false);assert.equal(Object.hasOwn(result,'expiresAt'),false);
 });
-test('native production execution/formal/fixture gates remain unchanged false; no Boot registration introduced',()=>{
- assert.equal(plan.HARMONY_RELEASE_EXECUTION_READY,false);const cpp=fs.readFileSync(path.resolve(native,'../../cpp/FoundationReleaseRender.cpp'),'utf8');assert(cpp.includes('constexpr bool kFormalRenderAuthorityReady = false'));assert(cpp.includes('constexpr bool kNativeObservationFixture = false'));
+test('native production execution/formal/fixture gates remain unchanged false; private producer does not open formal admission',()=>{
+ assert.equal(plan.HARMONY_RELEASE_EXECUTION_READY,false);const cpp=fs.readFileSync(path.resolve(native,'../../cpp/FoundationReleaseRender.cpp'),'utf8');assert.match(cpp,/constexpr bool kFormalRenderAuthorityReady\s*=\s*false/);assert.match(cpp,/constexpr bool kNativeObservationFixture\s*=\s*false/);
 });

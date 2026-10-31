@@ -1,4 +1,5 @@
 import BuildProfile from 'BuildProfile';
+import { HarmonyNativeReleaseHealth } from '../foundation/HarmonyNativeReleaseHealth';
 import { initializeHostSession } from '../foundation/HostSessionService';
 import window from '@ohos.window';
 import { HostLifecycle } from '../foundation/FoundationHostServices';
@@ -30,6 +31,7 @@ export default class FoundationBaseAbility extends RNAbility {
   private releaseFoundationStage():void {const stage=this.foundationStage,listener=this.foundationWindowListener;this.foundationStage=undefined;this.foundationWindowListener=undefined;if(stage){HostLifecycle.unregisterStage(this.context,stage);if(listener)stage.off('windowStageEvent',listener);}}
   override onWindowStageWillDestroy():void {this.releaseFoundationStage();super.onWindowStageWillDestroy();}
   protected override async onPrepareRNInstance(ctx: RNOHCoreContext): Promise<void> {
+    HarmonyNativeReleaseHealth.configureHost();
     const state = await BootCoordinator.begin(this.context,hostSecurityErrorFactory);
     initializeHostSession(this.context,BuildProfile.FOUNDATION_PRODUCTION);
     AppStorage.setOrCreate('FoundationBootAllowed',!state.recoveryRequired);

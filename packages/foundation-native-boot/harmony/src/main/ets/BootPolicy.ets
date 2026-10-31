@@ -26,6 +26,7 @@ export interface HealthCommit {
   bootId: string;
   status: string;
 }
+export interface FailureCommit extends HealthCommit {}
 export interface BootLedger {
   schemaVersion: number;
   revision: number;
@@ -38,6 +39,7 @@ export interface BootLedger {
   startedAt: number;
   policyCancellation?: PolicyCancellation | null;
   healthCommit?: HealthCommit | null;
+  failureCommit?: FailureCommit | null;
 }
 export interface BootState {
   schemaVersion: number;
@@ -102,13 +104,36 @@ export function validateHealth(p: HealthCommit): void {
   )
     throw new Error('Invalid health journal');
 }
+export function validateFailureCommit(p: FailureCommit): void {
+  if (!p || p.kind !== 'failed') throw new Error('Invalid failure journal');
+  const normalized = JSON.parse(JSON.stringify(p)) as HealthCommit;
+  normalized.kind = 'healthy';
+  validateHealth(normalized);
+}
+function recordFailedAttempt(s: BootLedger, p: ReleasePending, bootId: string): void {
+  if (!p.scopeKey) return;
+  if (s.failureCommit || s.healthCommit || s.policyCancellation)
+    throw new Error('Conflicting failure');
+  s.failureCommit = {
+    kind: 'failed',
+    scopeKey: p.scopeKey,
+    releaseId: p.releaseId,
+    id: p.launchId,
+    generation: p.generation,
+    bootId,
+    status: 'pending'
+  };
+}
 export function validateLedger(s: BootLedger): void {
   if (!s) throw new Error('Missing boot ledger');
   // Authenticated legacy ledgers migrate in place; bad existing journal values are never replaced.
   if (s.policyCancellation === undefined) s.policyCancellation = null;
   if (s.healthCommit === undefined) s.healthCommit = null;
   if (
-    Object.keys(s).sort().join(',') !==
+    Object.keys(s)
+      .filter((key) => key !== 'failureCommit')
+      .sort()
+      .join(',') !==
       'binaryId,bootId,healthCommit,hostFailures,hostPending,policyCancellation,releaseFailures,releasePending,revision,schemaVersion,startedAt' ||
     s.schemaVersion !== 1 ||
     !Number.isSafeInteger(s.revision) ||
@@ -141,6 +166,11 @@ export function validateLedger(s: BootLedger): void {
     validateHealth(s.healthCommit);
     if (s.releasePending !== null || s.policyCancellation !== null)
       throw new Error('Conflicting health');
+  }
+  if (s.failureCommit !== undefined && s.failureCommit !== null) {
+    validateFailureCommit(s.failureCommit);
+    if (s.releasePending !== null || s.healthCommit !== null || s.policyCancellation !== null)
+      throw new Error('Conflicting failure');
   }
   for (const key of Object.keys(s.releaseFailures)) {
     const f = s.releaseFailures[key];
@@ -181,7 +211,10 @@ export function rotate(
   retry: boolean = false
 ): void {
   validateLedger(s);
-  if (s.releasePending) failure(s, s.releasePending.releaseId, now);
+  if (s.releasePending) {
+    recordFailedAttempt(s, s.releasePending, s.bootId);
+    failure(s, s.releasePending.releaseId, now);
+  }
   s.releasePending = null;
   s.hostFailures =
     retry || s.binaryId !== binaryId ? 0 : Math.min(100, s.hostFailures + (s.hostPending ? 1 : 0));
@@ -221,6 +254,7 @@ export function startRelease(
     s.releasePending ||
     s.policyCancellation ||
     s.healthCommit ||
+    s.failureCommit ||
     (s.releaseFailures[p.releaseId]?.count ?? 0) >= 3
   )
     throw new Error('Pending or blocked release');
@@ -256,8 +290,14 @@ export function startScopedRelease(
     (s.healthCommit.status !== 'acknowledged' || s.healthCommit.scopeKey !== scopeKey)
   )
     throw new Error('Health recovery required');
+  if (
+    s.failureCommit &&
+    (s.failureCommit.status !== 'acknowledged' || s.failureCommit.scopeKey !== scopeKey)
+  )
+    throw new Error('Failure recovery required');
   s.policyCancellation = null;
   s.healthCommit = null;
+  if (s.failureCommit !== undefined) s.failureCommit = null;
   startRelease(s, bootId, p, elapsed);
   s.releasePending!.scopeKey = scopeKey;
 }
@@ -282,6 +322,19 @@ export function finishRelease(
   now: number,
   elapsed?: number
 ): void {
+  if (!healthy && s.failureCommit) {
+    const prior = s.failureCommit;
+    assertBoot(s, bootId);
+    validateFailureCommit(prior);
+    if (
+      prior.bootId === bootId &&
+      prior.releaseId === p.releaseId &&
+      prior.id === p.launchId &&
+      prior.generation === p.generation
+    )
+      return;
+    throw new Error('Stale failure');
+  }
   const old = matching(s, bootId, p);
   if (typeof healthy !== 'boolean') throw new Error('Invalid health');
   if (
@@ -291,7 +344,10 @@ export function finishRelease(
   )
     throw new Error('Release health deadline expired');
   if (healthy) removeFailure(s, p.releaseId);
-  else failure(s, p.releaseId, now);
+  else {
+    recordFailedAttempt(s, old, bootId);
+    failure(s, p.releaseId, now);
+  }
   s.releasePending = null;
   s.revision++;
 }
@@ -412,6 +468,31 @@ export function ackHealth(
   if (j.status === 'pending') {
     j.status = 'acknowledged';
     removeFailure(s, p.releaseId);
+    s.revision++;
+  }
+}
+
+export function ackFailure(
+  s: BootLedger,
+  bootId: string,
+  scopeKey: string,
+  p: ReleasePending,
+  originBootId: string
+): void {
+  validateLedger(s);
+  assertBoot(s, bootId);
+  const journal = s.failureCommit;
+  if (
+    !journal ||
+    journal.scopeKey !== scopeKey ||
+    journal.releaseId !== p.releaseId ||
+    journal.id !== p.launchId ||
+    journal.generation !== p.generation ||
+    journal.bootId !== originBootId
+  )
+    throw new Error('Failure proof mismatch');
+  if (journal.status === 'pending') {
+    journal.status = 'acknowledged';
     s.revision++;
   }
 }

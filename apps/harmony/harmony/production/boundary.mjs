@@ -34,7 +34,9 @@ export function applyProductionProject(context, projectDir) {
 export function applyModuleBoundary(context, projectDir, production) {
   if (production) {
     assertProductionInputs({mode:context.getBuildMode(), buildFields:productionBuildFields(context), internalSource:fs.readFileSync(path.join(projectDir,'entry/src/main/ets/foundation/InternalBuild.ets'),'utf8'), faultSource:fs.readFileSync(path.join(projectDir,'entry/src/main/ets/foundation/BootTestFlags.ets'),'utf8')});
-    context.setDependenciesOpt({});
+    // Private compiled-health NAPI types belong to the entry module. Keep the
+    // allowlist explicit; scanner/debug or arbitrary entry dependencies stay out.
+    context.setDependenciesOpt({'libfoundation_release_health.so':'file:./src/main/cpp/types/libfoundation_release_health'});
     context.setDevDependenciesOpt({});
   }
   context.setModuleJsonOpt(readManifest(projectDir, production));

@@ -1,5 +1,5 @@
 import "react-native-url-polyfill/auto";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   AppRegistry,
   View,
@@ -15,7 +15,7 @@ import { ResourceSample } from "../modules/ResourceSample";
 import { createHarmonyReleaseExecution } from "../harmony/entry/src/main/js/HarmonyReleaseExecution.ts";
 import policy from "./release-host-config.json";
 import layout from "./metro-layout.json";
-import { LocalModuleResourceSample } from "../modules/LocalModuleResourceSample";
+import { ReleaseModuleResourceSample as LocalModuleResourceSample } from "./ReleaseModuleResourceSample";
 // Included once by the release base, never by a downloaded delta.
 export { LocalModuleResourceSample };
 const registry = Object.create(null);
@@ -37,6 +37,9 @@ function ReleaseRoot() {
   );
   const [host, setHost] = useState(null),
     [selected, setSelected] = useState(null);
+  const moduleResources=useMemo(()=>Object.fromEntries(layout.modules.map(module=>[module.moduleId,{
+    imagePath:module.imagePath,fontPath:module.fontPath,service:{resolveImage:path=>host.resource(module.moduleId,path,"image"),registerFont:path=>host.resource(module.moduleId,path,"font")}
+  }])),[host]);
   useEffect(() => {
     let alive = true,
       service;
@@ -80,6 +83,7 @@ function ReleaseRoot() {
             ? "Remote scripts executed; health pending"
             : "No verified offline release",
         );
+        if(loaded){await service.commitNativeHealth();if(alive)setStatus("Native module/resource health committed");await service.flushHealthReports().catch(()=>{});}
       }
     })().catch(
       () =>
@@ -104,14 +108,7 @@ function ReleaseRoot() {
       <ResourceSample label="single-bundle" />
       {layout.modules.map((module) => {
         const loaded = selected ? releaseModule(module.moduleId) : null;
-        const resources = {
-          imagePath: module.imagePath,
-          fontPath: module.fontPath,
-          service: {
-            resolveImage: (path) => host.resource(module.moduleId, path, "image"),
-            registerFont: (path) => host.resource(module.moduleId, path, "font"),
-          },
-        };
+        const resources=moduleResources[module.moduleId];
         // Fixed trusted native slots exist before launch. A fragment-returning
         // module receives one real root; JS onReady is never health authority.
         return <View key={module.moduleId} nativeID={`foundation-release-slot-${module.moduleId}`} collapsable={false}>

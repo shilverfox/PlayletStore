@@ -12,6 +12,12 @@ import {
   createReleaseValidator,
   type ComboStorage,
   type PolicyCancellationAuthority,
+  type HealthCommitAuthority,
+  type FailureCommitAuthority,
+  type HealthReporting,
+  type HealthReport,
+  type HealthReportAck,
+  validateHealthReportAck,
 } from "@foundation/release-runtime";
 import { NativeComboStorage } from "@foundation/release-runtime/native-storage";
 import { createNativeReleaseInstaller } from "@foundation/release-runtime/native-installer";
@@ -60,6 +66,7 @@ export interface HarmonyReleasePreparation {
   dispose(): Promise<void>;
 }
 export type CredentialRequest = Readonly<{
+  purpose?: "resolve" | "health";
   audienceId: string;
   scope: Readonly<{ appId: string; environment: string; channel: string }>;
   signal: AbortSignal;
@@ -75,6 +82,8 @@ export type PreparationOptions = {
   network?: NativeNetworkBinding & NativeDownloadBinding;
   createId?: () => string;
   operationTimeoutMs?: number;
+  /** Captured trusted host transport; receives metadata only, never persisted credentials. */
+  healthReportSender?: HealthReporting["send"];
   testOnlyLoopback?: boolean;
 };
 /** First-party host service. Deliberately exposes no launch, ready or health API. */
@@ -82,6 +91,8 @@ export async function createHarmonyReleaseContext(
   input: PreparationOptions,
   claimFreshRealm?: () => Promise<string>,
   cancellationAuthority?: (scopeHash: string) => PolicyCancellationAuthority,
+  healthAuthority?: (scopeHash: string) => HealthCommitAuthority,
+  failureAuthority?: (scopeHash: string) => FailureCommitAuthority,
 ): Promise<
   HarmonyReleasePreparation & {
     execution?: { runtime: ReleaseRuntime; scopeHash: string };
@@ -109,6 +120,9 @@ export async function createHarmonyReleaseContext(
       },
     });
   const executionAdmission = input.executionAdmission;
+  const reportControllers = new Set<AbortController>();
+  const reportFlights = new Set<Promise<void>>();
+  const healthReportSender = input.healthReportSender;
   const credentials = input.credentials,
     installationId = input.installationId,
     createId = input.createId;
@@ -332,6 +346,17 @@ export async function createHarmonyReleaseContext(
   };
   // This is a preparation-only boundary assertion, not a native realm capability.
   const runtime = new ReleaseRuntime({
+    ...(healthAuthority
+      ? {
+          healthCommit: healthAuthority(scopeHash),
+          healthReporting: {
+            scope: { ...policy.scope },
+            installationId,
+            send: healthReportSender ?? sendHealthReport,
+          },
+        }
+      : {}),
+    ...(failureAuthority ? { failureCommit: failureAuthority(scopeHash) } : {}),
     ...(cancellationAuthority
       ? { policyCancellation: cancellationAuthority(scopeHash) }
       : {}),
@@ -346,6 +371,92 @@ export async function createHarmonyReleaseContext(
       }),
     ...hooks,
   });
+  async function sendHealthReport(
+    report: HealthReport,
+  ): Promise<HealthReportAck> {
+    need(
+      !disposed &&
+        report.scopeKey === scopeHash &&
+        report.installationId === installationId &&
+        canonicalJson(report.scope) === canonicalJson(policy.scope) &&
+        report.event.status === "ready",
+      "health-report-context",
+    );
+    need(typeof credentials === "function", "release-host-unconfigured");
+    let completed: () => void = () => {};
+    const completion = new Promise<void>((resolve) => {
+      completed = resolve;
+    });
+    reportFlights.add(completion);
+    const controller = new AbortController(),
+      timer = setTimeout(() => controller.abort(), Math.min(timeout, 15000));
+    reportControllers.add(controller);
+    try {
+      const candidate = await credentials!(
+        Object.freeze({
+          purpose: "health" as const,
+          audienceId: policy.audienceId,
+          scope: policy.scope,
+          signal: controller.signal,
+        }),
+      );
+      need(!disposed && !controller.signal.aborted, "health-report-cancelled");
+      const grant = candidate as {
+        audienceId: string;
+        expiresAt: number;
+        token: string;
+      };
+      need(
+        grant &&
+          Object.keys(grant).sort().join(",") ===
+            "audienceId,expiresAt,token" &&
+          grant.audienceId === policy.audienceId &&
+          Number.isSafeInteger(grant.expiresAt) &&
+          grant.expiresAt > Date.now() &&
+          typeof grant.token === "string" &&
+          /^[A-Za-z0-9._~-]{16,1024}$/.test(grant.token),
+        "release-credential-rejected",
+      );
+      const response = await transport(
+        {
+          requestId: createId!(),
+          url: `${policy.releaseOrigin}/v1/apps/${encodeURIComponent(policy.scope.appId)}/environments/${policy.scope.environment}/health`,
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${grant.token}`,
+            "Content-Type": "application/json",
+          },
+          body: canonicalJson({
+            channel: report.scope.channel,
+            releaseId: report.event.releaseId,
+            platform: report.event.platform,
+            generation: report.event.generation,
+            installationId: report.installationId,
+            launchId: report.event.launchId,
+            outcome: report.event.outcome ?? "healthy",
+          }),
+        },
+        controller.signal,
+      );
+      need(
+        !disposed && !controller.signal.aborted && response.status === 200,
+        "health-report-http-rejected",
+      );
+      need(
+        response.bodyText.length <= 4096 &&
+          /^[\x00-\x7f]*$/.test(response.bodyText),
+        "health-report-response-too-large",
+      );
+      const ack: unknown = JSON.parse(response.bodyText);
+      validateHealthReportAck(ack);
+      return ack;
+    } finally {
+      clearTimeout(timer);
+      reportControllers.delete(controller);
+      reportFlights.delete(completion);
+      completed();
+    }
+  }
   const transport = createNativeNetworkTransport(binding, {
     owner: () => owner,
     maxResponseBytes: 1048576,
@@ -360,11 +471,16 @@ export async function createHarmonyReleaseContext(
     check(signal);
     await executionAdmission?.();
     check(signal);
+    if (healthAuthority || failureAuthority) {
+      await runtime.reconcileHealthCommitNow();
+      check(signal);
+    }
     const snapshot = await runtime.snapshot();
     check(signal);
     if (
       snapshot.launching ||
       snapshot.healthCommit ||
+      snapshot.failureCommit ||
       snapshot.policyCancellation
     )
       throw new PreparationError("release-recovery-required");
@@ -501,11 +617,15 @@ export async function createHarmonyReleaseContext(
         disposed = true;
         state = freeze({ status: "disposed", executionReady: false });
         active?.abort();
+        for (const controller of reportControllers) controller.abort();
         disposal = (async () => {
           await Promise.allSettled(
-            [running, hooks.dispose(), transport.dispose()].filter(
-              (v): v is Promise<any> => !!v,
-            ),
+            [
+              running,
+              ...reportFlights,
+              hooks.dispose(),
+              transport.dispose(),
+            ].filter((v): v is Promise<any> => !!v),
           );
           await hooks.dispose();
           await drain(flights);

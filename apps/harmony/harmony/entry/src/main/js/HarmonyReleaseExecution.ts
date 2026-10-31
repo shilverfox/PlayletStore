@@ -6,9 +6,23 @@ import { parseHarmonyReleasePolicy, need } from "./HarmonyReleasePolicy.ts";
 import type {
   LaunchTicket,
   PolicyCancellation,
+  HealthCommit,
+  FailureCommit,
 } from "@foundation/release-runtime";
 export interface ReleaseNative {
-  status():Promise<{phase:string}>;
+  status(): Promise<{ phase: string }>;
+  prepareHealth(input: {
+    ticket: LaunchTicket;
+    scopeKey: string;
+  }): Promise<void>;
+  readHealth(input: { scopeKey: string }): Promise<HealthCommit | null>;
+  ackHealth(input: { scopeKey: string; proof: HealthCommit }): Promise<void>;
+  prepareFailure(input: {
+    ticket: LaunchTicket;
+    scopeKey: string;
+  }): Promise<void>;
+  readFailure(input: { scopeKey: string }): Promise<FailureCommit | null>;
+  ackFailure(input: { scopeKey: string; proof: FailureCommit }): Promise<void>;
   finishAttempt(input: {
     ticket: LaunchTicket;
     scopeKey: string;
@@ -46,7 +60,7 @@ export interface ReleaseNative {
     reason: "exit" | "failure" | "policy";
   }): Promise<{ phase: string }>;
 }
-/** Trusted embedded bootstrap only. No markHealthy or caller-chosen script path. */
+/** Trusted embedded bootstrap. Health requests require an already existing native proof; no caller-supplied ready flag or script path. */
 export async function createHarmonyReleaseExecution(
   options: PreparationOptions & { native?: ReleaseNative },
 ) {
@@ -69,6 +83,12 @@ export async function createHarmonyReleaseExecution(
     source &&
       [
         "status",
+        "prepareHealth",
+        "readHealth",
+        "ackHealth",
+        "prepareFailure",
+        "readFailure",
+        "ackFailure",
         "finishAttempt",
         "readCancellation",
         "ackCancellation",
@@ -82,6 +102,12 @@ export async function createHarmonyReleaseExecution(
   );
   const native = Object.freeze({
     status: source.status.bind(source),
+    prepareHealth: source.prepareHealth.bind(source),
+    readHealth: source.readHealth.bind(source),
+    ackHealth: source.ackHealth.bind(source),
+    prepareFailure: source.prepareFailure.bind(source),
+    readFailure: source.readFailure.bind(source),
+    ackFailure: source.ackFailure.bind(source),
     finish: source.finishAttempt.bind(source),
     readCancellation: source.readCancellation.bind(source),
     ackCancellation: source.ackCancellation.bind(source),
@@ -98,7 +124,13 @@ export async function createHarmonyReleaseExecution(
     retirement: Promise<unknown> | undefined;
   // Capture all producers/bindings through the same H17 context before any await.
   const context = await createHarmonyReleaseContext(
-    { ...options, executionAdmission: async () => { const status = await native.status(); need(status.phase === "valid", "release-native-admission-blocked"); } },
+    {
+      ...options,
+      executionAdmission: async () => {
+        const status = await native.status();
+        need(status.phase === "valid", "release-native-admission-blocked");
+      },
+    },
     async () => {
       const claim = await native.claim();
       need(
@@ -117,9 +149,22 @@ export async function createHarmonyReleaseExecution(
       read: () => native.readCancellation({ scopeKey }),
       ack: (proof) => native.ackCancellation({ scopeKey, proof }),
     }),
+    (scopeKey) => ({
+      scopeKey,
+      prepare: (ticket) => native.prepareHealth({ scopeKey, ticket }),
+      read: () => native.readHealth({ scopeKey }),
+      ack: (proof) => native.ackHealth({ scopeKey, proof }),
+    }),
+    (scopeKey) => ({
+      scopeKey,
+      prepare: (ticket) => native.prepareFailure({ scopeKey, ticket }),
+      read: () => native.readFailure({ scopeKey }),
+      ack: (proof) => native.ackFailure({ scopeKey, proof }),
+    }),
   );
   const runtime = context.execution!.runtime,
     scopeKey = context.execution!.scopeHash;
+  let healthRequested = false;
   let closed = false,
     running = false,
     consumed = false,
@@ -179,6 +224,7 @@ export async function createHarmonyReleaseExecution(
     // preserves recovery-required and never authorizes another execution.
     try {
       await requestRevoke(reason, selected.id);
+      if (healthRequested) return; // native intent may already exist; never overwrite unknown health with failure
       await native.finish({
         ticket: selected,
         scopeKey,
@@ -195,6 +241,36 @@ export async function createHarmonyReleaseExecution(
   }
   return Object.freeze({
     snapshot: () => Object.freeze({ phase }),
+    commitNativeHealth: async () => {
+      live();
+      need(
+        !running && ticket && phase === "executed-unhealthy",
+        "release-health-owner",
+      );
+      const selected = ticket!;
+      // The module set comes from the owned launch, not from a caller's ready
+      // list. Native Boot still requires the private compiled health authority.
+      healthRequested = true;
+      try {
+        await runtime.markHealthy(selected, selected.moduleIds.slice());
+      } catch (error) {
+        phase = "recovery-required";
+        throw error;
+      }
+      live();
+      need(ticket === selected, "release-health-retired");
+      phase = "healthy";
+    },
+    reconcileNativeHealth: async () => {
+      live();
+      need(!running && !ticket, "release-health-owner");
+      await runtime.reconcileHealthCommitNow();
+    },
+    flushHealthReports: async () => {
+      live();
+      need(!running, "release-busy");
+      return runtime.flushHealthReports();
+    },
     launch: (signal: AbortSignal) => {
       if (running || consumed)
         return Promise.reject(Error("release-fresh-realm-required"));
@@ -211,7 +287,10 @@ export async function createHarmonyReleaseExecution(
         try {
           const admission = await native.status();
           live();
-          need(!signal.aborted && !cancellationRequested, "release-operation-cancelled");
+          need(
+            !signal.aborted && !cancellationRequested,
+            "release-operation-cancelled",
+          );
           need(admission.phase === "valid", "release-native-admission-blocked");
           phase = "claiming";
           const selected = await runtime.beginLaunch();
