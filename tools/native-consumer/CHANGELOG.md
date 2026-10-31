@@ -68,3 +68,5 @@
 ## 0.1.0-next.0
 
 - Initial independently installable Android, iOS and Harmony thin-shell generator.
+
+- Add explicit reviewed `--devtools true` opt-in for Foundation + Federation + native Session V3. Generated Debug hosts consume the public native-debug DevTools API and optional native libraries; Release remains camera-free. Refuse missing signing policy, undeclared module identity or unsupported insecure iOS origins before creating output.

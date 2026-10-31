@@ -1,7 +1,7 @@
 {
   "name": "@foundation/native-debug",
   "version": "0.1.0-next.0",
-  "description": "JavaScript adapter for the host-owned native Debug bridge",
+  "description": "Optional native internal DevTools and reusable V3 signed-module controller",
   "type": "module",
   "license": "UNLICENSED",
   "main": "./dist/index.js",
@@ -11,13 +11,39 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./devtools": {
+      "types": "./dist/devtools.d.ts",
+      "import": "./dist/devtools.js",
+      "default": "./dist/devtools.js"
     }
   },
   "files": [
     "dist/index.js",
     "dist/index.d.ts",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "dist/devtools.js",
+    "dist/devtools.d.ts",
+    "FoundationNativeDebug.podspec",
+    "react-native.config.cjs",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/scanner/build.gradle",
+    "android/scanner/consumer-rules.pro",
+    "android/scanner/src/main/AndroidManifest.xml",
+    "android/scanner/src/main/java/org/foundation/debugtools/FoundationScannerActivity.kt",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/debugtools/FoundationDebugHost.kt",
+    "android/src/main/java/org/foundation/debugtools/FoundationDebugModule.kt",
+    "android/src/main/java/org/foundation/debugtools/FoundationDebugPackage.kt",
+    "ios/Bridge/FoundationDebugHost.h",
+    "ios/Bridge/FoundationDebugHost.mm",
+    "ios/Bridge/FoundationDebugHostInternal.h",
+    "ios/Bridge/FoundationDebugModule.h",
+    "ios/Bridge/FoundationDebugModule.mm",
+    "ios/Scanner/FoundationNativeScannerViewController.h",
+    "ios/Scanner/FoundationNativeScannerViewController.mm"
   ],
   "engines": {
     "node": ">=24"
@@ -27,6 +53,46 @@
     "tag": "next"
   },
   "dependencies": {
-    "@foundation/core": "0.1.0-next.0"
+    "@foundation/core": "0.1.0-next.0",
+    "@foundation/debug": "0.1.0-next.0",
+    "@foundation/module-runtime": "0.1.0-next.0",
+    "@foundation/native-network": "0.1.0-next.1",
+    "@foundation/security": "0.1.0-next.3"
+  },
+  "peerDependencies": {
+    "@foundation/native-session": "0.1.0-next.1",
+    "@foundation/native-files": "0.1.0-next.0",
+    "@foundation/native-storage": "0.1.0-next.1",
+    "@foundation/native-boot": "0.1.0-next.1",
+    "@foundation/native-http": "0.1.0-next.1",
+    "@foundation/native-permissions": "0.1.0-next.0",
+    "react-native": "0.84.0 || 0.84.1",
+    "@callstack/repack": "5.4.2"
+  },
+  "peerDependenciesMeta": {
+    "@foundation/native-session": {
+      "optional": true
+    },
+    "@foundation/native-files": {
+      "optional": true
+    },
+    "@foundation/native-storage": {
+      "optional": true
+    },
+    "@foundation/native-boot": {
+      "optional": true
+    },
+    "@foundation/native-http": {
+      "optional": true
+    },
+    "@foundation/native-permissions": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "@callstack/repack": {
+      "optional": true
+    }
   }
 }

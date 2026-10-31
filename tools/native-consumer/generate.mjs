@@ -9,6 +9,7 @@ import { applyFederationFiles } from "./federation-templates.mjs";
 const templates = fileURLToPath(new URL("./templates/", import.meta.url));
 const allowed = new Set([
   "destination",
+  "devtools",
   "name",
   "application-id",
   "package",
@@ -198,6 +199,7 @@ export function generate(options) {
       destination,
     });
   if (
+    options.devtools !== undefined ||
     options["foundation-base-url"] ||
     options["foundation-environment"] ||
     options["foundation-native-policy-directory"] ||

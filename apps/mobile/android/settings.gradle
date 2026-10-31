@@ -44,3 +44,7 @@ project(":foundation-native-session").projectDir = file("../../../packages/found
 // DeepLink/Inbox has exactly one native implementation owner.
 include ":foundation-native-deeplink"
 project(":foundation-native-deeplink").projectDir = file("../../../packages/foundation-native-deeplink/android")
+
+// Explicit scanner UI owner for internal source sets only; no RN bridge autolinking.
+include ':foundation-native-debug-scanner'
+project(':foundation-native-debug-scanner').projectDir = file('../../../packages/foundation-native-debug/android/scanner')

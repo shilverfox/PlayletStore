@@ -1,11 +1,69 @@
-# @foundation/native-debug
+# Native Debug
 
-Version `0.1.0-next.0`. This is a **JavaScript adapter** for a consuming application's native Debug bridge, not an Android/iOS/Harmony native library.
+The default entry exports `createNativeDebug`, the JS owner/cancellation adapter for an existing host bridge. Installing this package does not autolink native code or add camera permissions.
 
-```ts
-import { createNativeDebug, NativeDebugError } from '@foundation/native-debug';
+The optional `@foundation/native-debug/devtools` entry exports `createDevtoolsController`. It is a React-free controller for an explicitly internal **Android/iOS, Session V3, Re.Pack Federation** host. It reuses the public DebugSessionController, NativeModuleStorage, ModuleInstaller, RepackLocalRuntime, NativeNetwork V3 and native Security verifier. It does not contain a second installer, Session ledger, signing implementation or test service.
+
+## Native composition
+
+Android explicitly includes `android/scanner` and `android` as `:foundation-native-debug-scanner` and `:foundation-native-debug-bridge`. Only the Debug application configuration declares `debugImplementation` and registers `org.foundation.debugtools.FoundationDebugPackage`. Configure `FoundationDebugHost` once from compiled native host code with the real `FoundationInstalledModulePolicyV3` instance and a Boot-snapshot update callback. Configure the existing Permissions broker with its actual camera availability before first use. The Scanner library alone has no RN module and can also serve an existing internal host bridge.
+
+On iOS explicitly add `FoundationNativeDebug/Bridge` only to Debug configurations. `FoundationNativeDebug/Scanner` is independently selectable for an existing bridge. Use `FoundationNativePermissions/HostVariants` and its published configuration helper, selecting camera only in intended configurations. The Bridge uses `FoundationDebugConfigureHost` and the same installed-module policy as Session. A distributable production configuration must not link Bridge/Scanner or add `NSCameraUsageDescription`. The generated shell configures these variants explicitly.
+
+All task admission, full Current fences, protected Debug metadata, controlled files and script execution use NativeSession V3. The bridge refuses V2. The retained metadata command grammar internally returns protocol 2 receipts; `commandV3` is an adapter into a **verified V3 native domain**, not a fallback to a V2 Session. Lifecycle/file/transfer ports remain wire 3. Native tasks cannot be minted from JS booleans.
+
+## Reviewed binary inputs
+
+The bundle contains the existing native-host-manifest.json, host-modules.json, module-host-acceptance.json and the actual native-runtime-compatibility.json produced by the public runtime identity producer. Remote artifacts must be signed by a compiled P256 key and match native declarations. Runtime identity has `runtimeScope: build-inputs`; it does not certify device ABI or linked Federation execution.
+
+Debug builds additionally embed `native-devtools.json`:
+
+```json
+{
+  "schemaVersion": 1,
+  "appId": "org.example.actualapp",
+  "sdkVersion": "1.0.0",
+  "sdkCapabilities": [],
+  "trustedSessionOrigins": ["https://debug.example.com"],
+  "trustedArtifactOrigins": ["https://modules.example.com"],
+  "artifactBaseUrls": { "example": "https://modules.example.com/example/" },
+  "identities": { "example": { "expose": "./App", "identity": "example:v1" } },
+  "allowLoopbackHttp": false
+}
 ```
 
-The host supplies the actual `NativeDebugBinding` and Core module scope. The adapter keeps requests scoped to the current owner and rejects unavailable or disposed native capabilities. Native permission, scan UI, manifest configuration, admission policy and production exclusions belong to that host. Installing this npm package does not install or enable a scanner or create native support.
+These are schema examples, not running services or signing credentials. `identities` must agree with the installed host-modules declarations, and `native-host-manifest.internalModules` must explicitly contain `debug-host`. Origins and keys are native build inputs; JS cannot change them. Reusable iOS DevTools currently requires HTTPS. Android can additionally permit explicit reviewed loopback origins; arbitrary cleartext hosts remain rejected.
 
-Exact runtime dependency: `@foundation/core@0.1.0-next.0`. The artifact contains only `dist/index.js`, its declaration and documentation. The repository's native harnesses, synthetic fixtures, test runners and diagnostic tools are excluded. No platform acceptance is implied by this implementation-only publication.
+## Controller integration
+
+Pass the real ready `HostSessionV3.resources()` snapshot, native bindings, the actual ScriptManager singleton, public Federation registration functions and loadRemote. No React or React Native import is required by the controller itself.
+
+```ts
+import { createDevtoolsController } from "@foundation/native-debug/devtools";
+const controller = await createDevtoolsController({
+  resources: host.resources(),
+  native: NativeModules.FoundationDebug,
+  network: NativeModules.FoundationNetwork,
+  security: NativeModules.FoundationSecurity,
+  files: NativeModules.FoundationFiles,
+  scriptManager: ScriptManager.shared,
+  federation: { registerPlugins, registerRemotes },
+  loadRemote,
+});
+const unsubscribe = controller.subscribe(() => render(controller.snapshot()));
+await controller.scan(); // Or controller.open(untrustedQrText).
+```
+
+Render `snapshot.component` only while `controller.canRender()` is true. A mounted remote must call the provided `onFoundationReady` callback with its compiled declared identity; forward it to `controller.ready(identity)`. Forward render errors to `controller.fail()`. `close()` exits and requests a real native RN reload after execution. `dispose()` participates in the host's actual owned-resource barrier and waits outstanding work. Keep the unsubscribe function with the owning UI.
+
+The full identity, boot and realm are pinned. Every bridge RPC captures a fresh complete fence; identity/realm changes reject the old controller. Download handles stay opaque, and native transfer receive copies under the actual module lock, checks inventory and fsyncs. Managed script URLs are registered for the exact native evaluator and cannot silently use the default Re.Pack evaluator.
+
+Only signed **bundle** QR sessions are supported. Dev-server mode is refused by the existing DebugSessionController. QR contents and session URL tokens never enter public status snapshots. Executed JS cannot be unloaded: changing modules requires a fresh native RN realm. Retirement or failed reload can require an explicit application restart; a failed barrier is not reported as successful cleanup. Native physical identity cleanup remains owned by the Session V3 Debug domain.
+
+## Generated application
+
+Use `@foundation/native-consumer` with `--base foundation --bundler federation --devtools true`, a real HTTPS `--foundation-base-url` and an explicit reviewed `--foundation-native-policy-directory`. The directory must include the existing platform Candidate signing policies and the Debug file above. The generator does not create signing hashes from device output, enable Candidate implicitly or reset data. Debug selects `index.devtools.js`; Release selects the ordinary camera-free App entry. Normal V2 and non-opted applications retain the six-method lifecycle adapter.
+
+## Verification boundary
+
+Library compilation and JS/controller/generator tests do not establish that a particular generated binary scanned a physical QR or executed a module. Device qualification must use the same installed binary descriptor, signed artifact, real Session bootstrap and final native build inputs. Preserve that distinction when reporting acceptance.

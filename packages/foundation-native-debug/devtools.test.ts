@@ -1,0 +1,520 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { createDebugLink } from "@foundation/debug";
+import {
+  createDevtoolsController,
+  type DevtoolsOptions,
+  type NativeDevtoolsConfiguration,
+} from "./src/devtools.ts";
+const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+  .publicKey.export({ type: "spki", format: "der" })
+  .toString("base64");
+function fixture() {
+  let current = {
+    protocolVersion: 3 as const,
+    identity: {
+      installation: "install",
+      appId: "org.example.devtools",
+      environment: "development" as const,
+      accountId: null,
+      generation: 0,
+    },
+    fence: {
+      installation: "install",
+      bootId: "boot",
+      realmId: "realm",
+      environment: "development",
+      generation: 0,
+      revision: 1,
+    },
+  };
+  const config: NativeDevtoolsConfiguration = {
+    schemaVersion: 1,
+    appId: current.identity.appId,
+    sdkVersion: "1.0.0",
+    sdkCapabilities: [],
+    trustedSessionOrigins: ["https://debug.example"],
+    trustedArtifactOrigins: ["https://artifacts.example"],
+    artifactBaseUrls: { demo: "https://artifacts.example/demo/" },
+    identities: { demo: { identity: "demo:v1", expose: "./App" } },
+    allowLoopbackHttp: false,
+    artifactPublicKeys: { test: key },
+    host: {
+      platform: "android",
+      engineId: "hermes",
+      bundleFormat: "repack-federation-js",
+      runtimeId: "r".repeat(64),
+      runtimeScope: "build-inputs",
+      basePackageFingerprint: "f".repeat(64),
+      sdkVersion: "1.0.0",
+      sdkCapabilities: [],
+      modules: {},
+      osApi: 35,
+    },
+  };
+  const calls: { operation: string; input: Record<string, unknown> }[] = [];
+  let scans = 0,
+    requests = 0,
+    networkDrains = 0;
+  let disposal: (() => Promise<void>) | undefined;
+  const signal = new AbortController();
+  let response: () => Promise<string> = async () => "{}";
+  const never = async () => {
+    throw Error("unexpected IO");
+  };
+  const network = Object.fromEntries(
+    [
+      "admitIdentityV3",
+      "beginIdentityCleanupV3",
+      "completeIdentityCleanupV3",
+      "inspectRetiredIdentityV3",
+      "compactIdentityMetadataV3",
+      "requestV3",
+      "downloadV3",
+      "pickUploadV3",
+      "uploadV3",
+      "releaseTransferV3",
+      "cancel",
+      "cancelScope",
+    ].map((key) => [key, never]),
+  );
+  network.getLifecycleCapabilitiesV3 = async () => ({
+    protocolVersion: 3,
+    domain: "network",
+    coverageRetirement: 1,
+    recoverableCommit: 1,
+    nativeProducerGate: true,
+  });
+  const options = {
+    native: {
+      getDevtoolsConfiguration: async () => config,
+      getCapabilities: async () => ({
+        internalHost: true,
+        scan: true,
+        reload: true,
+        cameraPermission: "granted",
+      }),
+      scan: async () => {
+        scans++;
+        return createDebugLink("https://debug.example/session");
+      },
+      reload: async () => ({ accepted: true as const }),
+      cancel: async () => true,
+      cancelScope: async () => 1,
+      commandV3: async (operation: string, input: Record<string, unknown>) => {
+        calls.push({ operation, input });
+        return {
+          protocolVersion: 2,
+          identity: input.identity,
+          status: operation === "prepare" ? "prepared" : "registered",
+        };
+      },
+      moduleFileV3: never,
+      receiveTransferV3: never,
+      evaluateScriptV3: () => {
+        throw Error("unexpected evaluate");
+      },
+    },
+    network,
+    security: {
+      sha256: async (value: string) =>
+        createHash("sha256").update(value).digest("hex"),
+      verify: async () => true,
+    },
+    files: { acquireModuleLock: never, releaseModuleLock: never },
+    resources: {
+      resourceProtocol: 3 as const,
+      identity: current.identity,
+      signal: signal.signal,
+      captureCurrent: () => current,
+      async ownNetwork() {
+        return {
+          client: {
+            request() {
+              requests++;
+              return {
+                promise: response().then((data) => ({
+                  status: 200,
+                  data,
+                  headers: {},
+                })),
+              };
+            },
+          },
+          downloader: { downloadWithResult: never },
+          releaseTransfer: never,
+          async dispose() {
+            networkDrains++;
+          },
+        };
+      },
+      ownDisposable(value: { dispose(): Promise<void> }) {
+        disposal = value.dispose;
+        return value;
+      },
+    },
+    scriptManager: { addResolver() {}, hooks: { load() {} } },
+    federation: { registerPlugins() {}, registerRemotes() {} },
+    loadRemote: never,
+  } as unknown as DevtoolsOptions<object>;
+  return {
+    options,
+    config,
+    calls,
+    stats: () => ({ scans, requests, networkDrains }),
+    setCurrent(value: typeof current) {
+      current = value;
+    },
+    current: () => current,
+    respond(value: () => Promise<string>) {
+      response = value;
+    },
+    dispose: () => disposal?.(),
+  };
+}
+test("V3 bridge prepares the full fresh native fence before QR session network IO", async () => {
+  const f = fixture();
+  const c = await createDevtoolsController(f.options);
+  f.setCurrent({
+    ...f.current(),
+    fence: { ...f.current().fence, revision: 7 },
+  });
+  await assert.rejects(c.scan());
+  assert.equal(f.calls[0]?.operation, "prepare");
+  assert.equal((f.calls[0]?.input.fence as { revision: number }).revision, 7);
+  assert.equal(f.calls[0]?.input.protocolVersion, 3);
+  assert.deepEqual(f.stats(), { scans: 1, requests: 1, networkDrains: 0 });
+  await c.dispose();
+  assert.equal(f.stats().networkDrains, 1);
+});
+test("identity or realm changes never silently rebind a Debug controller", async () => {
+  for (const field of ["identity", "realm"]) {
+    const f = fixture();
+    const c = await createDevtoolsController(f.options);
+    const old = f.current();
+    f.setCurrent(
+      field === "identity"
+        ? { ...old, identity: { ...old.identity, generation: 1 } }
+        : { ...old, fence: { ...old.fence, realmId: "other" } },
+    );
+    await assert.rejects(c.scan(), /E_DEBUG_CALLER_REALM/);
+    assert.equal(f.stats().scans, 0);
+    assert.equal(f.stats().requests, 0);
+    await c.dispose();
+  }
+});
+test("untrusted paste never gets transport; diagnostics omit URL tokens", async () => {
+  const f = fixture();
+  const c = await createDevtoolsController(f.options);
+  await assert.rejects(
+    c.open(createDebugLink("https://evil.example/session?token=secret")),
+  );
+  assert.equal(f.stats().requests, 0);
+  assert.doesNotMatch(JSON.stringify(c.snapshot()), /secret|https/);
+  await c.dispose();
+});
+test("disposal waits an actual pending session read and drops late results", async () => {
+  const f = fixture();
+  let release!: (value: string) => void;
+  let entered!: () => void;
+  const started = new Promise<void>((r) => (entered = r));
+  f.respond(() => {
+    entered();
+    return new Promise<string>((r) => (release = r));
+  });
+  const c = await createDevtoolsController(f.options);
+  const opening = c.open(createDebugLink("https://debug.example/session"));
+  const rejected = assert.rejects(opening);
+  await started;
+  let done = false;
+  const ending = c.dispose().then(() => {
+    done = true;
+  });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(done, false);
+  release("{}");
+  await ending;
+  await rejected;
+  assert.equal(c.snapshot().status, "disposed");
+  assert.equal(c.canRender(), false);
+});
+
+test("signed bundle completes native transfer ports, installation, local Federation and mounted readiness", async (t) => {
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+  const os = await import("node:os");
+  const { sign, verify } = await import("node:crypto");
+  const { createArtifactManifest } =
+    await import("../module-contracts/artifact-manifest.mjs");
+  const { canonicalJson } = await import("@foundation/module-runtime");
+  const { NodeModuleStorage } =
+    await import("../foundation-module-runtime/src/node.ts");
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "foundation-devtools-flow-"),
+  );
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const source = path.join(root, "source");
+  await fs.mkdir(source);
+  await fs.writeFile(
+    path.join(source, "demo.container.bundle"),
+    "globalThis.__testModule=1;",
+  );
+  await fs.writeFile(
+    path.join(source, "mf-manifest.json"),
+    JSON.stringify({
+      name: "demo",
+      metaData: {
+        publicPath: "https://artifacts.example/demo/",
+        remoteEntry: { name: "demo.container.bundle", path: "" },
+      },
+      shared: [],
+      exposes: [],
+    }),
+  );
+  const f = fixture();
+  const fingerprint = "f".repeat(64);
+  (f.config.host as any).runtimeId = "android:sha256:" + fingerprint;
+  const manifest = createArtifactManifest(source, {
+    platform: "android",
+    engineId: "hermes",
+    bundleFormat: "repack-federation-js",
+    runtimeId: f.config.host.runtimeId,
+    runtimeScope: "build-inputs",
+    basePackageFingerprint: fingerprint,
+    moduleId: "demo",
+    moduleVersion: "1.0.0",
+    buildId: "devtools-flow",
+    entry: "demo.container.bundle",
+    federationManifest: "mf-manifest.json",
+    sdkVersionRange: "*",
+    routes: ["App"],
+    sdkCapabilities: [],
+    dependencies: {},
+  });
+  const keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  (f.config as any).artifactPublicKeys = {
+    test: keys.publicKey
+      .export({ type: "spki", format: "der" })
+      .toString("base64"),
+  };
+  const signed = {
+    manifest,
+    signature: {
+      algorithm: "ecdsa-p256-sha256",
+      keyId: "test",
+      value: sign(
+        "sha256",
+        Buffer.from(canonicalJson(manifest)),
+        keys.privateKey,
+      ).toString("base64"),
+    },
+  };
+  f.options.security.verify = async (input) =>
+    verify(
+      "sha256",
+      Buffer.from(input.payload),
+      keys.publicKey,
+      Buffer.from(input.signature, "base64"),
+    );
+  const actual = new NodeModuleStorage(path.join(root, "cache"));
+  let lock: string | undefined;
+  let receives = 0,
+    evaluations = 0,
+    healthy = false;
+  const resolve = (handle: string) => actual.resolve(handle);
+  f.options.files.acquireModuleLock = async () => {
+    assert.equal(lock, undefined);
+    lock = "actual-test-lock";
+    return lock;
+  };
+  f.options.files.releaseModuleLock = async (token) => {
+    assert.equal(token, lock);
+    lock = undefined;
+  };
+  f.options.native.commandV3 = async (operation, input) => {
+    f.calls.push({ operation, input });
+    return {
+      protocolVersion: 2,
+      identity: input.identity,
+      status:
+        operation === "prepare"
+          ? "prepared"
+          : operation === "executing"
+            ? "executing"
+            : "registered",
+      ...Object.fromEntries(
+        [
+          "namespace",
+          "debugSessionId",
+          "stage",
+          "journal",
+          "target",
+          "quarantine",
+        ]
+          .filter((key) => key in input)
+          .map((key) => [key, input[key]]),
+      ),
+    };
+  };
+  f.options.native.moduleFileV3 = async (input) => {
+    const p = input.path as string;
+    switch (input.operation) {
+      case "mkdir":
+        await fs.mkdir(await resolve(p), { recursive: true });
+        return;
+      case "readText":
+        try {
+          return await fs.readFile(await resolve(p), "utf8");
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+          throw error;
+        }
+      case "writeTextAtomic": {
+        assert.equal(input.moduleLockToken, lock);
+        const file = await resolve(p);
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(file, input.text as string);
+        if (
+          p.startsWith("pointers/") &&
+          JSON.parse(input.text as string).current === manifest.artifactId &&
+          JSON.parse(input.text as string).launching === null
+        )
+          healthy = true;
+        return;
+      }
+      case "listChildren":
+        return actual.listChildren(p);
+      case "inspectFile":
+        return actual.inspectFile(p);
+      case "moveDirectory": {
+        const target = await resolve(input.target as string);
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.rename(await resolve(input.source as string), target);
+        return;
+      }
+      case "removeTree":
+        await fs.rm(await resolve(p), { recursive: true, force: true });
+        return;
+      case "fileUrl":
+        return "file://" + (await resolve(p));
+      default:
+        assert.fail("unexpected operation " + input.operation);
+    }
+  };
+  const transfers = new Map<string, Buffer>();
+  let transferSequence = 0;
+  let resolver: any, hook: any;
+  f.options.native.receiveTransferV3 = async (input) => {
+    assert.equal(input.moduleLockToken, lock);
+    assert.equal(input.namespace, "debug/s1/demo");
+    const data = transfers.get(input.transferHandle as string)!;
+    assert.ok(data);
+    const target = await resolve(input.stage + "/" + input.relativePath);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, data);
+    receives++;
+    return {
+      size: data.length,
+      sha256: createHash("sha256").update(data).digest("hex"),
+    };
+  };
+  f.options.resources.ownNetwork = async () =>
+    ({
+      client: {
+        request({ path: url }: { path: string }) {
+          return {
+            promise: Promise.resolve({
+              status: 200,
+              headers: {},
+              data: JSON.stringify(
+                url.includes("envelope")
+                  ? signed
+                  : {
+                      schemaVersion: 1,
+                      sessionId: "s1",
+                      mode: "bundle",
+                      appId: f.config.appId,
+                      moduleId: "demo",
+                      platform: "android",
+                      runtimeId: f.config.host.runtimeId,
+                      sdkVersionRange: "*",
+                      expiresAt: Date.now() + 60000,
+                      entryRoute: "App",
+                      artifactManifestUrl:
+                        "https://artifacts.example/envelope.json",
+                    },
+              ),
+            }),
+          };
+        },
+      },
+      downloader: {
+        async downloadWithResult(input: { url: string }) {
+          const file = decodeURIComponent(
+            new URL(input.url).pathname.split("/").pop()!,
+          );
+          const bytes = await fs.readFile(path.join(source, file));
+          const handle = "net3:test" + ++transferSequence;
+          transfers.set(handle, bytes);
+          return {
+            handle,
+            size: bytes.length,
+            sha256: createHash("sha256").update(bytes).digest("hex"),
+          };
+        },
+      },
+      async releaseTransfer(handle: string) {
+        transfers.delete(handle);
+      },
+      async dispose() {},
+    }) as any;
+  f.options.scriptManager = {
+    addResolver(value) {
+      resolver = value;
+    },
+    hooks: {
+      load(value) {
+        hook = value;
+      },
+    },
+  };
+  f.options.native.evaluateScriptV3 = (input) => {
+    assert.equal(input.relativePath, "demo.container.bundle");
+    assert.equal(input.artifactId, manifest.artifactId);
+    assert.equal(input.namespace, "debug/s1/demo");
+    evaluations++;
+    return true;
+  };
+  const Component = {};
+  f.options.loadRemote = async (expose) => {
+    assert.equal(expose, "demo/App");
+    const locator = await resolver("demo");
+    assert.ok(locator?.url);
+    await hook({
+      script: { locator },
+      loadScript: async () => assert.fail("generic evaluator bypass"),
+    });
+    return { default: Component, foundationModuleIdentity: "demo:v1" };
+  };
+  const controller = await createDevtoolsController(f.options);
+  t.after(() => controller.close().catch(() => {}));
+  let sent = false;
+  const remove = controller.subscribe(() => {
+    if (controller.snapshot().component && !sent) {
+      sent = true;
+      queueMicrotask(() => controller.ready("demo:v1"));
+    }
+  });
+  const result = await controller.scan();
+  assert.equal(result.status, "active");
+  assert.equal(controller.snapshot().component, Component);
+  assert.equal(controller.canRender(), true);
+  assert.equal(receives, manifest.files.length);
+  assert.equal(evaluations, 1);
+  assert.equal(healthy, true);
+  assert.equal(transfers.size, 0);
+  remove();
+  await controller.close();
+  await controller.dispose();
+});

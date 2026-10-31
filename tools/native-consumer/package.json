@@ -61,7 +61,12 @@
     "templates/foundation/native/foundation-runtime.gradle",
     "templates/foundation/native/foundation-runtime-ios.mjs",
     "templates/foundation/native/foundation-runtime-ios.sh",
-    "templates/foundation/RESOURCE_HOST_V3.md"
+    "templates/foundation/RESOURCE_HOST_V3.md",
+    "devtools-templates.mjs",
+    "templates/foundation/devtools/FoundationDevtoolsAdapter-debug.kt",
+    "templates/foundation/devtools/FoundationDevtoolsAdapter-release.kt",
+    "templates/foundation/devtools/FoundationDevtoolsAdapter.inc",
+    "templates/foundation/devtools/index.devtools.js"
   ],
   "engines": {
     "node": ">=24 <25"

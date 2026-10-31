@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { readDevtoolsPolicy, applyDevtools } from "./devtools-templates.mjs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { applyFoundationHarmony } from "./foundation-harmony-templates.mjs";
@@ -552,6 +553,13 @@ export function generateFoundation({
     (platform) => platform === "android" || platform === "ios",
   );
   const nativePolicy = readFoundationNativePolicy(options, identity, platforms);
+  const devtools = readDevtoolsPolicy(
+    options,
+    identity,
+    platforms,
+    nativePolicy,
+    bundler,
+  );
   const environment = options["foundation-environment"] ?? "production";
   if (!["development", "staging", "production"].includes(environment))
     throw Error("Invalid --foundation-environment");
@@ -580,6 +588,12 @@ export function generateFoundation({
     );
   const requiredPackages = {
     ...fixedPackages,
+    ...(devtools
+      ? {
+          "@foundation/native-debug": "0.1.0-next.0",
+          "@foundation/native-permissions": "0.1.0-next.0",
+        }
+      : {}),
     ...(mobile
       ? {
           "@foundation/scoped-storage": "0.1.0-next.0",
@@ -882,6 +896,7 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
       policy: nativePolicy,
       bundler,
     });
+  applyDevtools(files, { name, identity, platforms, devtools });
   fs.mkdirSync(destination);
   try {
     for (const [relative, content] of files) {

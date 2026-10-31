@@ -23,6 +23,7 @@ target 'Boilerplate' do
   pod 'FoundationNativeBoot', :path => '../../../packages/foundation-native-boot'
   pod 'FoundationNativeAppStore', :path => '../../../packages/foundation-native-app-store'
   pod 'FoundationNativePermissions/HostVariants', :path => '../../../packages/foundation-native-permissions'
+  pod 'FoundationNativeDebug/Scanner', :path => '../../../packages/foundation-native-debug', :configurations => ['Debug', 'Release']
   pod 'FoundationNativeStorage', :path => '../../../packages/foundation-native-storage'
   pod 'FoundationNativeAppInfo', :path => '../../../packages/foundation-native-app-info'
   pod 'FoundationNativeSecurity', :path => '../../../packages/foundation-native-security'

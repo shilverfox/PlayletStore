@@ -97,8 +97,8 @@ if (qualificationEnabled) {
 def qualificationPolicy = qualificationEnabled ? file(qualificationPolicyInput).canonicalFile : null
 if (qualificationPolicy != null) {
     def repository = rootProject.projectDir.parentFile.parentFile.parentFile.canonicalFile
-    def allowed = new File(repository, "artifacts/foundation-v2/debug-v3-qualification").canonicalFile
-    if (!qualificationPolicy.isDirectory() || !qualificationPolicy.toPath().startsWith(allowed.toPath())) throw new GradleException("Qualification policy must be under the owned fixture directory")
+    def policyRelative = repository.toPath().relativize(qualificationPolicy.toPath()).toString().replace(File.separatorChar, '/' as char)
+    if (!qualificationPolicy.isDirectory() || !(policyRelative ==~ /artifacts\/foundation-v2\/(?:debug-v3-qualification|revalidation-[0-9]{8}T[0-9]{4}\/debug-v3-qualification)\/(?:android|ios)-r[1-9][0-9]*\/policy/)) throw new GradleException("Qualification policy must be under the owned fixture directory")
     ["native-host-manifest.json", "host-modules.json", "module-host-acceptance.json", "installationFixture.json", "configFixture.json", "upgradeFixture.json"].each { name ->
         if (!new File(qualificationPolicy, name).isFile()) throw new GradleException("Missing qualification policy resource: " + name)
     }
@@ -225,14 +225,8 @@ dependencies {
     implementation project(":foundation-native-boot")
     implementation project(":foundation-native-session")
     implementation project(":foundation-native-deeplink")
-    debugImplementation("androidx.camera:camera-camera2:1.4.2")
-    releaseImplementation("androidx.camera:camera-camera2:1.4.2")
-    debugImplementation("androidx.camera:camera-lifecycle:1.4.2")
-    releaseImplementation("androidx.camera:camera-lifecycle:1.4.2")
-    debugImplementation("androidx.camera:camera-view:1.4.2")
-    releaseImplementation("androidx.camera:camera-view:1.4.2")
-    debugImplementation("com.google.zxing:core:3.5.3")
-    releaseImplementation("com.google.zxing:core:3.5.3")
+    debugImplementation project(":foundation-native-debug-scanner")
+    releaseImplementation project(":foundation-native-debug-scanner")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 

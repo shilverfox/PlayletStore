@@ -1004,9 +1004,30 @@
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts"],
+      "sourceFiles": ["src/index.ts", "src/devtools.ts"],
       "sourceRoot": "src",
-      "legacyImports": {}
+      "legacyImports": {},
+      "nativeFiles": [
+        "FoundationNativeDebug.podspec",
+        "react-native.config.cjs",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/scanner/build.gradle",
+        "android/scanner/consumer-rules.pro",
+        "android/scanner/src/main/AndroidManifest.xml",
+        "android/scanner/src/main/java/org/foundation/debugtools/FoundationScannerActivity.kt",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/debugtools/FoundationDebugHost.kt",
+        "android/src/main/java/org/foundation/debugtools/FoundationDebugModule.kt",
+        "android/src/main/java/org/foundation/debugtools/FoundationDebugPackage.kt",
+        "ios/Bridge/FoundationDebugHost.h",
+        "ios/Bridge/FoundationDebugHost.mm",
+        "ios/Bridge/FoundationDebugHostInternal.h",
+        "ios/Bridge/FoundationDebugModule.h",
+        "ios/Bridge/FoundationDebugModule.mm",
+        "ios/Scanner/FoundationNativeScannerViewController.h",
+        "ios/Scanner/FoundationNativeScannerViewController.mm"
+      ]
     },
     {
       "directory": "packages/foundation-module-policy",

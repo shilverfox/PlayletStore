@@ -1,0 +1,1 @@
+-keepclassmembers class org.foundation.debugtools.FoundationDebugModule { @com.facebook.react.bridge.ReactMethod <methods>; }

@@ -148,7 +148,10 @@ export function readFoundationNativePolicy(options, identity, platforms) {
           Array.isArray(resource.value.hostModules) &&
           resource.value.hostModules.includes("host-session") &&
           Array.isArray(resource.value.internalModules) &&
-          resource.value.internalModules.length === 0,
+          (options.devtools === "true"
+            ? resource.value.internalModules.length === 1 &&
+              resource.value.internalModules[0] === "debug-host"
+            : resource.value.internalModules.length === 0),
         "Native host policy must authorize host-session and exclude internal modules",
       );
     } else if (name === "host-modules.json") {
