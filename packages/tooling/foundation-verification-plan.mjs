@@ -22,6 +22,7 @@ const packages = [
   "foundation-image",
   "foundation-native-network",
   "foundation-native-debug",
+  "foundation-native-deeplink",
   "foundation-security",
   "foundation-module-runtime",
   "foundation-release-runtime",

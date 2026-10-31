@@ -168,7 +168,9 @@
     "packages/tooling/host-acceptance.test.mjs",
     "packages/tooling/module-build-receipt.test.mjs",
     "packages/tooling/module-host-acceptance-lifecycle.test.mjs",
-    "packages/tooling/tests/deeplink-native-sources.test.mjs"
+    "packages/tooling/tests/deeplink-native-sources.test.mjs",
+    "packages/foundation-native-deeplink/tests/parity.test.mjs",
+    "packages/foundation-native-deeplink/tests/package.test.mjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",

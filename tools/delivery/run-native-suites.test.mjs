@@ -51,10 +51,11 @@ test("native manifest: 63 files and every declared gate exists in source", () =>
       fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
     ),
   );
-  assert.equal(manifest.suites.length, 63);
+  // Preserve the original test identity; P1 adds two candidate-only suites.
+  assert.equal(manifest.suites.length, 65);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    68,
+    70,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
 });

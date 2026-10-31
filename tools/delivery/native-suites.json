@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "63 unscheduled opt-in files from reviewed TSV; 5 cross-platform files yield 68 isolated runs. Two host suites apply to all platforms, run once. No scheduling policy.",
+  "description": "63 original opt-in files / 68 runs plus 2 P1 DeepLink candidate files / 2 runs. Two host suites apply to all platforms, run once. No scheduling policy.",
   "suites": [
     {
       "file": "apps/mobile/scripts/debug-capacity-lifecycle.test.mjs",
@@ -985,6 +985,34 @@
         "FOUNDATION_ANDROID_INBOX_HEAD_ARTIFACTS",
         "FOUNDATION_ANDROID_INBOX_JOURNAL_ARTIFACTS"
       ]
+    },
+    {
+      "file": "packages/foundation-native-deeplink/tests/android-module.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_DEEPLINK_ANDROID_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-36"]
+        }
+      ],
+      "notes": "Independent module compilation using real Session/Storage and cached RN 0.84.0 debug AAR, okhttp 4.9.2, okio 2.9.0; missing cached inputs fail explicitly, no downloads or Android runtime."
+    },
+    {
+      "file": "packages/foundation-native-deeplink/tests/ios.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_DEEPLINK_IOS_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "notes": "Separate static Storage/DeepLink archives and facade-only external macOS host consumer. Dynamic USE_FRAMEWORKS unsupported; no iOS App build."
     }
   ]
 }

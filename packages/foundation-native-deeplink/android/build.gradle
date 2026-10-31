@@ -1,0 +1,16 @@
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+
+def hostOrDefault = { key, fallback -> rootProject.ext.has(key) ? rootProject.ext.get(key) : fallback }
+android {
+    namespace "org.foundation.deeplink"
+    compileSdk hostOrDefault("compileSdkVersion", 35)
+    defaultConfig {
+        minSdk hostOrDefault("minSdkVersion", 24)
+        consumerProguardFiles "consumer-rules.pro"
+    }
+}
+dependencies {
+    implementation project(":foundation-native-session")
+    implementation project(":foundation-native-storage")
+}

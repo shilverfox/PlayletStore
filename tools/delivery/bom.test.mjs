@@ -39,9 +39,10 @@ function json(base, relative, change) {
 
 test("BOM regenerates deterministically from all41 actual manifests without altering products", () => {
   const actual = buildBom();
-  assert.equal(actual.packageCount, 41);
-  assert.equal(actual.packages.length, 41);
-  assert.equal(new Set(actual.packages.map((p) => p.name)).size, 41);
+  // The historical test name stays stable; P1 adds the 42nd candidate package.
+  assert.equal(actual.packageCount, 42);
+  assert.equal(actual.packages.length, 42);
+  assert.equal(new Set(actual.packages.map((p) => p.name)).size, 42);
   assert.equal(serializeBom(actual), serializeBom(baseline));
   assert.equal(serializeBom(buildBom()), serializeBom(actual));
   assert.equal(byName(actual, "@foundation/native-debug").kind, "js-sdk");

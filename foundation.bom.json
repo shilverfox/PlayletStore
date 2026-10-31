@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "444360a8d272875025993bf4022532a4f9fe76a69ac8bf7742148f6e56d8a5d0"
+        "sha256": "1d281d66d45cd36420885233ae2851d85a5d348a21a7a5301ed444c0702b8917"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -133,6 +133,18 @@
       {
         "path": "packages/foundation-native-debug/package.json",
         "sha256": "ba010870e0c38491aab1228e373af471c0ad8c83a555755e12e96b32d84ae2c2"
+      },
+      {
+        "path": "packages/foundation-native-deeplink/android/build.gradle",
+        "sha256": "c9d2a4a13067ca89b6bb16c46aebd29dfa89dcb3e3f83e2d247cf853dac662d4"
+      },
+      {
+        "path": "packages/foundation-native-deeplink/FoundationNativeDeepLink.podspec",
+        "sha256": "c6429af5eb5ec7d1bc04da070b3698458e1be44e0adc7207efce19da7a0e83dd"
+      },
+      {
+        "path": "packages/foundation-native-deeplink/package.json",
+        "sha256": "d10af31664f88438a656f1dce4be3fb53681d4f01b8e6f284467d890aef930bc"
       },
       {
         "path": "packages/foundation-native-files/android/build.gradle",
@@ -341,7 +353,7 @@
     ]
   },
   "kind": "foundation-first-party-delivery-bom",
-  "packageCount": 41,
+  "packageCount": 42,
   "packages": [
     {
       "directory": "packages/foundation-app-info",
@@ -1030,6 +1042,69 @@
       "npm": {
         "dependencies": {
           "@foundation/core": "0.1.0-next.0"
+        },
+        "devDependencies": {},
+        "engines": {
+          "node": ">=24"
+        },
+        "optionalDependencies": {},
+        "peerDependencies": {},
+        "peerDependenciesMeta": {}
+      },
+      "peerPairs": [],
+      "version": "0.1.0-next.0"
+    },
+    {
+      "directory": "packages/foundation-native-deeplink",
+      "kind": "native-source",
+      "name": "@foundation/native-deeplink",
+      "native": {
+        "android": {
+          "buildFile": "packages/foundation-native-deeplink/android/build.gradle",
+          "dependencies": [
+            {
+              "configuration": "implementation",
+              "project": ":foundation-native-session",
+              "selected": {
+                "name": "@foundation/native-session",
+                "version": "0.1.0-next.1"
+              },
+              "versionSource": "BOM-local-project-not-Maven-published-version"
+            },
+            {
+              "configuration": "implementation",
+              "project": ":foundation-native-storage",
+              "selected": {
+                "name": "@foundation/native-storage",
+                "version": "0.1.0-next.1"
+              },
+              "versionSource": "BOM-local-project-not-Maven-published-version"
+            }
+          ]
+        },
+        "ios": {
+          "dependencies": [
+            {
+              "expression": "'0.1.0-next.1'",
+              "name": "FoundationNativeStorage",
+              "requested": "0.1.0-next.1",
+              "selected": {
+                "name": "@foundation/native-storage",
+                "version": "0.1.0-next.1"
+              },
+              "versionSource": "podspec-pin"
+            }
+          ],
+          "name": "FoundationNativeDeepLink",
+          "podspec": "packages/foundation-native-deeplink/FoundationNativeDeepLink.podspec",
+          "version": "0.1.0-next.0",
+          "versionSource": "npm-package.json"
+        }
+      },
+      "npm": {
+        "dependencies": {
+          "@foundation/native-session": "0.1.0-next.1",
+          "@foundation/native-storage": "0.1.0-next.1"
         },
         "devDependencies": {},
         "engines": {
@@ -1994,6 +2069,10 @@
           "version": "0.1.0-next.1"
         },
         {
+          "name": "@foundation/native-deeplink",
+          "version": "0.1.0-next.0"
+        },
+        {
           "name": "@foundation/native-files",
           "version": "0.1.0-next.0"
         },
@@ -2051,6 +2130,10 @@
         {
           "name": "@foundation/native-boot",
           "version": "0.1.0-next.1"
+        },
+        {
+          "name": "@foundation/native-deeplink",
+          "version": "0.1.0-next.0"
         },
         {
           "name": "@foundation/native-files",
