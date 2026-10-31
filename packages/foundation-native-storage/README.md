@@ -24,4 +24,4 @@ Android 的 `FoundationStorageLifecycleOwnerV3` 持有固定资源锁，并在�
 
 Android 现已增加 V2 非空 inventory 的严格预检、受保护 legacy manifest、准确 epoch 映射、可恢复物理清理和按实际 native pins 回收。旧业务数据只作为待清理资源，不导入 V3 数据；缺失或歧义映射保持源数据并拒绝。NativeFiles 配置了冻结的原生 owner 后提供 V3 能力发现，未配置返回 unavailable。
 
-iOS 对等路径、完整 Host/SDK 接线和升级／故障验收仍在收口；能力发现不代表正式发布已验收。当前 RC3 SDK 归档不包含这些开发中变更。迁移细则及验收状态见仓库 docs/tasks/storage-v3-legacy-cutover.md。
+iOS 对等 owner、租约／CAS／WAL 和受保护旧数据接管也已实现，两端均有实际原生系统探针通过；探针使用编译测试 authority。完整 Host/SDK 接线和升级／故障验收仍在收口；能力发现不代表正式发布已验收。当前 RC3 SDK 归档不包含这些开发中变更。迁移细则及验收状态见仓库 docs/tasks/storage-v3-legacy-cutover.md。

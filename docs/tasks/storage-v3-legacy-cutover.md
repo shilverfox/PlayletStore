@@ -1,6 +1,6 @@
 # Storage V3：V2 文件接管约定
 
-状态：实现依据；Android/iOS 尚在接线与验证，不是迁移已通过的声明。沿用 [V3 集成约定](b15b-session-v3-integration-audit.md)及[有界回执约定](session-lifecycle-v3-operation-retention.md)。这里只接管旧资源，不从未受保护的 V2 JSON 签发身份、业务生产或退役区间证明。
+状态：Android／iOS 原生 owner、受保护 manifest 和负向旧资源接管均已实现，独立原生系统探针通过；完整真实 Session／SDK 启动链、故障切点及升级矩阵尚未验收。沿用 [V3 集成约定](b15b-session-v3-integration-audit.md)及[有界回执约定](session-lifecycle-v3-operation-retention.md)。这里只接管旧资源，不从未受保护的 V2 JSON 签发身份、业务生产或退役区间证明。
 
 ## 输入与锁
 
@@ -35,3 +35,9 @@
 - [ ] pending cleanup、256 条历史、空 tombstone、多个环境与真实 native pins 均不丢必要映射。
 - [ ] 缺／错／重复 epoch、未索引／未知文件、越权路径、源变化、超预算均不改旧源、不 mint。
 - [ ] 受保护 head 发布的崩溃切点可恢复；旧接口被封，旧源清理失败不能提前确认。
+
+## 当前复现边界
+
+- Android 原生系统探针：`python3 packages/foundation-native-storage/tests/android-v3-runtime.py --serial <在线设备> --output <新的输出目录>`。只操作独立 `org.foundation.storage.v3probe.r1`，复用共享 Gradle 缓存，保留应用数据；第一次安装覆盖非空旧资源接管，之后同安装验证新代际及冷启动，不把重复运行冒充首次接管。
+- 原生 codec／预算用例：`JAVA_HOME=/path/to/jdk17 FOUNDATION_NATIVE_STORAGE_ANDROID_TESTS=1 tools/with-node24.sh node --test packages/foundation-native-storage/tests/*.test.mjs`。Android 用例执行实际 Kotlin；iOS 用例在具备 Xcode 的 macOS 上编译执行实际实现，其他环境按各用例条件跳过。
+- 系统探针的 authority 是编译测试实现；实际 Session provider、桥接、业务 App 保留数据升级与上列验收清单仍需完成，不能用探针通过替代。

@@ -14,15 +14,14 @@
     ".bz2",
     ".gz"
   ],
-  "protectedPrefixes": [
-    "testing-20261025-root/release-candidate-r3/"
-  ],
+  "protectedPrefixes": ["testing-20261025-root/release-candidate-r3/"],
   "excludedPrefixes": [
     "release-readiness-20261026/",
     "deeplink-host-integration-20261031/",
     "harmony-native-health-20261031/",
     "harmony-health-qualification-20261031/",
-    "storage-v3-20261031-ios-r1/"
+    "storage-v3-20261031-ios-r1/",
+    "storage-v3-20261031-ios-legacy-r1/"
   ],
   "maxAllocatedArchiveBytes": 10737418240,
   "maxReplaceableDuplicateBytes": 16777216,
