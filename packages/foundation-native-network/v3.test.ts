@@ -459,3 +459,101 @@ test("a late grant after identity change never releases into the new account", a
   assert.equal(f.calls.length, 1);
   await f.value.dispose();
 });
+
+test("explicit protected owner session is captured once for exact native task cancellation correlation", async () => {
+  const f = fixture();
+  const options = {
+    appId: identity.appId,
+    environment: identity.environment,
+    moduleId: "debug-host",
+    sessionId: "host-scope-a",
+    baseUrl: "https://api.example.test",
+    digest: async () => hash,
+  };
+  const provider = await createFencedNativeSessionNetworkProviderV3(
+    f.binding,
+    options,
+  );
+  options.sessionId = "mutated-later";
+  const value = await provider.create({
+    identity,
+    fence: first.fence,
+    captureCurrent: () => first,
+    auth,
+    signal: new AbortController().signal,
+  });
+  try {
+    await value.downloader.download({
+      url: "https://api.example.test/file",
+      expectedSize: 12,
+      signal: new AbortController().signal,
+    });
+    assert.equal(
+      (f.calls[0] as { sessionId: string }).sessionId,
+      "host-scope-a",
+    );
+    await value.client.request({ path: "/text" }).promise;
+    assert.equal(
+      (f.calls[1] as { sessionId: string }).sessionId,
+      "host-scope-a",
+    );
+  } finally {
+    await value.dispose();
+  }
+});
+test("fixed owner session rejects non-wire identifiers before capability/native RPC", async () => {
+  const f = fixture();
+  await assert.rejects(
+    createFencedNativeSessionNetworkProviderV3(f.binding, {
+      appId: identity.appId,
+      environment: identity.environment,
+      moduleId: "debug-host",
+      sessionId: "../another",
+      baseUrl: "https://api.example.test",
+      digest: async () => hash,
+    }),
+    /owner-session/,
+  );
+  assert.equal(f.calls.length, 0);
+});
+
+test("separate runtimes sharing a protected owner still allocate different native transfer task ids", async () => {
+  const f = fixture();
+  const provider = await createFencedNativeSessionNetworkProviderV3(f.binding, {
+    appId: identity.appId,
+    environment: identity.environment,
+    moduleId: "debug-host",
+    sessionId: "host-scope-a",
+    baseUrl: "https://api.example.test",
+    digest: async () => hash,
+  });
+  const input = {
+    identity,
+    fence: first.fence,
+    captureCurrent: () => first,
+    auth,
+    signal: new AbortController().signal,
+  };
+  const a = await provider.create(input),
+    b = await provider.create(input);
+  const clock = Date.now;
+  Date.now = () => 123456;
+  try {
+    await Promise.all(
+      [a, b].map((value) =>
+        value.downloader.download({
+          url: "https://api.example.test/file",
+          expectedSize: 12,
+          signal: new AbortController().signal,
+        }),
+      ),
+    );
+    assert.notEqual(
+      (f.calls[0] as { requestId: string }).requestId,
+      (f.calls[1] as { requestId: string }).requestId,
+    );
+  } finally {
+    Date.now = clock;
+    await Promise.all([a.dispose(), b.dispose()]);
+  }
+});

@@ -187,6 +187,9 @@ export type NetworkProviderOptionsV3 = {
   environment: NetworkSessionIdentity["environment"];
   baseUrl: string;
   moduleId: string;
+  /** Exact native Debug/ModuleScope owner correlation; not identity authority.
+   * Captured once per provider. Use a unique scope lifetime. */
+  sessionId?: string;
   credentialMode?: "session" | "host-control";
   digest(value: string): Promise<string>;
   allowInsecureHttp?: boolean;
@@ -316,6 +319,12 @@ export async function createFencedNativeSessionNetworkProviderV3(
       throw Error("network-v3-unavailable");
   id.parse(options.appId);
   id.parse(options.moduleId);
+  const fixedSessionId = options.sessionId;
+  if (
+    fixedSessionId !== undefined &&
+    !/^[A-Za-z0-9][A-Za-z0-9:._-]{0,255}$/.test(fixedSessionId)
+  )
+    throw Error("network-v3-owner-session");
   environment.parse(options.environment);
   if (
     options.credentialMode !== undefined &&
@@ -380,9 +389,10 @@ export async function createFencedNativeSessionNetworkProviderV3(
       signalCheck(input.signal);
       const hash = await options.digest(networkSessionIdentityKey(identity));
       if (!/^[0-9a-f]{64}$/.test(hash)) throw Error("network-v3-digest");
+      const runtimeInstance = ++instances;
       const owner: NetworkOwner = Object.freeze({
         moduleId: options.moduleId,
-        sessionId: `identity-v3:${hash}:${++instances}`,
+        sessionId: fixedSessionId ?? `identity-v3:${hash}:${runtimeInstance}`,
       });
       let disposed = false;
       let sequence = 0;
@@ -482,7 +492,7 @@ export async function createFencedNativeSessionNetworkProviderV3(
         ) => Promise<unknown>,
         parse: (value: unknown, requestId: string) => T,
       ): Promise<T> => {
-        const requestId = `network-v3-${kind}:${Date.now().toString(36)}:${instances}:${++sequence}`;
+        const requestId = `network-v3-${kind}:${Date.now().toString(36)}:${runtimeInstance}:${++sequence}`;
         signalCheck(value.signal);
         if (kind !== "pick") {
           urlCheck(value.url ?? "");
