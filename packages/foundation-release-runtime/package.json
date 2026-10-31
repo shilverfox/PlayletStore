@@ -41,6 +41,11 @@
       "types": "./dist/host-controller.d.ts",
       "import": "./dist/host-controller.js",
       "default": "./dist/host-controller.js"
+    },
+    "./native-io-v3": {
+      "types": "./dist/native-io-v3.d.ts",
+      "import": "./dist/native-io-v3.js",
+      "default": "./dist/native-io-v3.js"
     }
   },
   "files": [
@@ -59,7 +64,9 @@
     "README.md",
     "CHANGELOG.md",
     "dist/host-controller.js",
-    "dist/host-controller.d.ts"
+    "dist/host-controller.d.ts",
+    "dist/native-io-v3.js",
+    "dist/native-io-v3.d.ts"
   ],
   "dependencies": {
     "@foundation/module-runtime": "0.1.0-next.0",
@@ -67,7 +74,8 @@
     "@foundation/release-contracts": "0.1.0-next.0",
     "@foundation/boot": "0.1.0-next.1",
     "@foundation/network": "0.1.0-next.0",
-    "@foundation/module-policy": "0.1.0-next.0"
+    "@foundation/module-policy": "0.1.0-next.0",
+    "@foundation/native-session": "0.1.0-next.1"
   },
   "engines": {
     "node": ">=24"

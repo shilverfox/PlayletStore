@@ -115,6 +115,31 @@ export function packageBuildLayout(item) {
  * a wildcard alias would expose private implementation files instead.
  */
 export function dependencyTypePaths(item) {
+  if (item.nativeOnly) {
+    // Native source packages may expose reviewed type-only wire subpaths.
+    // readCatalog validates their exact exports/files/API registration.
+    const result = {};
+    for (const [entry, conditions] of Object.entries(
+      item.manifest.exports ?? {},
+    )) {
+      if (entry === "./package.json") continue;
+      const file = item.nativeTypeExports?.[entry];
+      if (
+        !/^\.\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entry) ||
+        typeof file !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9._-]*\.d\.ts$/.test(file) ||
+        !item.nativeFiles?.includes(file) ||
+        !item.nativeApiFiles?.includes(file) ||
+        !item.manifest.files?.includes(file) ||
+        JSON.stringify(conditions) !== JSON.stringify({ types: "./" + file })
+      )
+        throw Error("Unregistered native dependency declaration: " + entry);
+      result[item.name + entry.slice(1)] = [
+        path.join(item.absoluteDirectory, file),
+      ];
+    }
+    return result;
+  }
   const layout = packageBuildLayout(item);
   if (!layout) {
     const result = {};
@@ -223,7 +248,10 @@ export function buildPackages(base = root) {
         const registered = catalog.packages.find(
           (row) => row.name === dependency,
         );
-        if (!earlier && registered?.nativeOnly) continue;
+        if (!earlier && registered?.nativeOnly) {
+          Object.assign(paths, dependencyTypePaths(registered));
+          continue;
+        }
         if (!earlier && item.externalDependencies?.[dependency]) {
           const directory = path.join(base, "node_modules", dependency);
           const metadata = JSON.parse(

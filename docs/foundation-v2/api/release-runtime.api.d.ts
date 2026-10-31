@@ -348,6 +348,63 @@ export declare function createNativeReleaseInstaller(options: NativeReleaseInsta
     dispose(): Promise<void>;
 };
 
+// native-io-v3.d.ts
+import type { NativeReleaseSessionBindingV3, NativeReleaseNetworkBindingV3 } from "@foundation/native-session/release-v3";
+import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { NetworkTransport } from "@foundation/network";
+import type { NativeNetworkBindingV3 } from "@foundation/native-network/v3";
+import type { ReleaseDownloaderFactory } from "./native-installer.js";
+import type { ReleaseHostLaunch } from "./host-controller.js";
+import type { NetworkCurrentV3, NetworkRuntimeV3, FencedNativeSessionNetworkProviderV3 } from "@foundation/native-network/v3";
+export type ReleaseNativeFiles = NativeModuleFileBinding & {
+    fileUrl(path: string): Promise<string>;
+};
+export type ReleaseNativeIO = Readonly<{
+    protocolVersion: 2 | 3;
+    files: ReleaseNativeFiles;
+    network: NetworkTransport & {
+        dispose(): Promise<void>;
+    };
+    createDownloader: ReleaseDownloaderFactory;
+    stageId(): string;
+    executionFiles(launch: ReleaseHostLaunch, context: {
+        signal: AbortSignal;
+        checkpoint(): void;
+    }): Pick<ReleaseNativeFiles, "fileUrl" | "readText">;
+}>;
+export type ReleaseNativeResourcesV3 = Readonly<{
+    identity: NetworkCurrentV3["identity"];
+    signal: AbortSignal;
+    captureCurrent(): NetworkCurrentV3;
+    ownNetwork(provider: FencedNativeSessionNetworkProviderV3): Promise<NetworkRuntimeV3>;
+}>;
+export type ReleaseNativeScriptManager = {
+    hooks: {
+        load(hook: (input: {
+            script: {
+                locator: {
+                    url: string;
+                };
+            };
+            loadScript(): Promise<unknown>;
+        }) => Promise<boolean>): void;
+    };
+};
+/** Production code is public immutable cache; identity-owned IO still requires
+ * fresh native Current and the same opaque runtime on every dispatch. */
+export declare function createReleaseNativeIOV3(options: {
+    resources: ReleaseNativeResourcesV3;
+    native: NativeReleaseSessionBindingV3;
+    network: NativeNetworkBindingV3 & NativeReleaseNetworkBindingV3;
+    locks: Pick<NativeModuleFileBinding, "acquireModuleLock" | "releaseModuleLock">;
+    scriptManager: ReleaseNativeScriptManager;
+    digest(text: string): Promise<string>;
+    scopeKey: string;
+    origin: string;
+    internalHost: boolean;
+    signal: AbortSignal;
+}): Promise<ReleaseNativeIO>;
+
 // native-storage.d.ts
 import type { CacheIntegrity, ComboStorage, SealedState } from "./index.js";
 import type { Scope } from "./validator.js";

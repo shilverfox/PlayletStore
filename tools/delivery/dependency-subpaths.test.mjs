@@ -28,6 +28,42 @@ test("dependency aliases expose explicit public declarations, without wildcard s
   });
 });
 
+test("native dependencies expose only registered wire types and no executable root", () => {
+  const native = {
+    name: "@foundation/native-fixture",
+    nativeOnly: true,
+    absoluteDirectory: "/example/native",
+    nativeTypeExports: { "./wire": "wire.d.ts" },
+    nativeFiles: ["wire.d.ts"],
+    nativeApiFiles: ["wire.d.ts"],
+    manifest: {
+      files: ["wire.d.ts"],
+      exports: {
+        "./package.json": "./package.json",
+        "./wire": { types: "./wire.d.ts" },
+      },
+    },
+  };
+  assert.deepEqual(dependencyTypePaths(native), {
+    "@foundation/native-fixture/wire": ["/example/native/wire.d.ts"],
+  });
+  for (const invalid of [
+    { ...native, nativeTypeExports: { "./wire": "../wire.d.ts" } },
+    { ...native, nativeApiFiles: [] },
+    {
+      ...native,
+      manifest: {
+        ...native.manifest,
+        exports: { "./wire": { types: "./wire.d.ts", default: "./wire.js" } },
+      },
+    },
+  ])
+    assert.throws(
+      () => dependencyTypePaths(invalid),
+      /Unregistered native dependency declaration/,
+    );
+});
+
 test("unregistered, escaping and wildcard declaration aliases reject", () => {
   for (const [entry, types] of [
     ["./schema", "./src/schema.ts"],

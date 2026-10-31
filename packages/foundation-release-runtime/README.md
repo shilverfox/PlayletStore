@@ -12,6 +12,8 @@ npm install --save-exact @foundation/release-runtime@0.1.0-next.0
 
 开发中公开入口 `./host-controller` 提供 `createReleaseHostController<Component>({ configuration, ports })`，不依赖 React 或 RN 全局。它组合现有签名校验、ModuleInstaller、NativeComboStorage、ReleaseRuntime、模块策略门禁和 Boot 健康／取消事务。`start()` 只运行一次，`snapshot()/subscribe()` 返回模块组件及真实 mount lease，`handleReady(identity)` 收齐整套模块后才申请原生健康证据；JS 回调本身不构成健康证明。渲染错误调用 `fail()`，卸载等待 `dispose()`。
 
+开发中入口 `./native-io-v3` 提供可复用的 `createReleaseNativeIOV3`。接入方显式传入真实 NativeSession／NativeNetwork／Files 绑定、同一 Host 的 V3 资源与 Re.Pack ScriptManager；SDK 不读取 RN 全局，也不导入主工程。它使用原生 runtime token 和每次最新 Current，下载只接收签名清单中的指定文件，模块锁与组合锁保持真实所有权，取消／关闭等待原生物理任务结束。脚本 hook 只允许已登记的受控文件走同步原生执行，拒绝未登记的 release 文件回退。接入方仍须在原生初始化中配置真实 Release owner、签名策略和脚本 evaluator；JS 适配测试不构成端上运行资格。
+
 配置来自受信编译输入：单端 HostCompatibility、app/environment/channel、HTTPS 服务 origin、公开 HostModuleDeclarations 和显式 expectedIdentities。签名验证器、真实安装身份、当前 Host admission、模块策略、凭证来源、专属网络 transport、原生文件与脚本端口均由宿主注入。控制器不产生 token 或安装身份，不导入诊断 fixture。只有完整 combo 验签通过后，才将该组合的真实模块版本图用于安装；不会从组件 identity 猜依赖版本。
 
 `protocolVersion` 必须明确为 2 或 3。两种协议都使用显式 `createDownloader`；3 的实际宿主必须提供受控下载、生产文件／执行端口和 native `failureCommit` authority，缺失时阻断，不回退旧桥，也不借用 Debug 权限。公开签名代码缓存归 app/environment/channel；临时网络传输与实际发布／执行仍由原生 Current 约束。`forLaunch(ticket, { signal, checkpoint })` 应将已验证组合绑定到真实 RepackLocalRuntime 与受控 ScriptManager loader；其可选 `dispose` 负责移除自己注册的实际 hooks。

@@ -1055,7 +1055,8 @@
         "src/native-storage.ts",
         "src/health-commit.ts",
         "src/health-outbox.ts",
-        "src/host-controller.ts"
+        "src/host-controller.ts",
+        "src/native-io-v3.ts"
       ],
       "legacyImports": {}
     },
