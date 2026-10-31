@@ -47,6 +47,8 @@ function fixture(authenticated = false) {
   let prepared: any = null;
   const modes = {
     rejectPrepare: false,
+    rejectRefresh: false,
+    unknownRefresh: false,
     losePrepare: false,
     unknownPrepare: false,
     loseEnsure: false,
@@ -96,13 +98,17 @@ function fixture(authenticated = false) {
       trace.push("attach");
       return copy(state);
     },
-    inspect: async (r: any) => copy(receipts.get(r.operationId)),
+    inspect: async (r: any) => {
+      trace.push("inspect-v2");
+      return copy(receipts.get(r.operationId));
+    },
     execute: async (request: SessionV2Request) => {
       fence(request.fence);
       trace.push(request.kind);
       let restore: unknown;
       if (request.kind === "begin") {
-        if (!pendingTicket) previous = copy(state);
+        if (!pendingTicket || pendingTicket === "refresh-ticket")
+          previous = copy(state);
         if (
           request.intent === "restore" &&
           credentials &&
@@ -159,6 +165,11 @@ function fixture(authenticated = false) {
         update({});
       } else if (request.kind === "commitRefresh") {
         assert.equal(request.ticket, pendingTicket);
+        if (modes.rejectRefresh)
+          throw Object.assign(Error("native refresh rejected"), {
+            code: "E_AUTHENTICATION_REJECTED",
+          });
+        if (modes.unknownRefresh) throw Error("transport outcome unknown");
         credentials = copy(request.credentials) as typeof credentials;
         update({ expiresAt: request.credentials.expiresAt });
         pendingTicket = null;
@@ -594,4 +605,29 @@ test("only the specified pre-WAL native authentication rejection permits explici
     expiresAt: Date.now() + 60000,
   });
   assert.equal(manager.snapshot().phase, "authenticated");
+});
+
+test("V3 known pre-WAL refresh authentication rejection revokes through real lifecycle cleanup", async (t) => {
+  const f = fixture(true);
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  await manager.restore();
+  f.modes.rejectRefresh = true;
+  await assert.rejects(manager.refresh(), /authentication-failed/);
+  assert.equal(f.trace.includes("inspect-v2"), false);
+  assert.equal(manager.snapshot().phase, "anonymous");
+  assert.equal(manager.currentV3().identity.accountId, null);
+});
+
+test("V3 ambiguous refresh outcome inspects the original UUID and blocks without a new revoke", async (t) => {
+  const f = fixture(true);
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  await manager.restore();
+  const begins = f.trace.filter((x) => x === "begin").length;
+  f.modes.unknownRefresh = true;
+  await assert.rejects(manager.refresh(), /authentication-failed/);
+  assert.equal(f.trace.includes("inspect-v2"), true);
+  assert.equal(f.trace.filter((x) => x === "begin").length, begins);
+  assert.throws(() => manager.currentV3(), /outcome-unknown/);
 });

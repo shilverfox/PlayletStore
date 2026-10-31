@@ -665,7 +665,20 @@ export class FencedSessionCoordinator {
         } as SessionV2Request),
         this.options.timeoutMs!,
       );
-    } catch {
+    } catch (cause) {
+      // The V3 native service checks this exact authentication result before
+      // starting commitRefresh's WAL, after looking up a retained receipt.
+      // A known rejection can therefore enter the ordinary revoke lifecycle.
+      // Transport failures and other errors still require original-ID inspection.
+      if (
+        this.lifecycle &&
+        request.kind === "commitRefresh" &&
+        cause &&
+        typeof cause === "object" &&
+        "code" in cause &&
+        cause.code === "E_AUTHENTICATION_REJECTED"
+      )
+        return error("authentication-failed");
       // Never resend a mutation after timeout: native may already have committed.
       try {
         raw = {

@@ -4,6 +4,7 @@
 
 - 增加显式 createV3：单次 attach 后 ensure、四域原生清理确认、Query settlement、候选 prepare/admit 与原有 commit。
 - currentV3 返回完整的本地身份/fence 分派快照；unknown 仅查询原操作，不自动重放；缺恢复凭据要求显式重新认证。
+- V3 刷新仅对原生规定的写入前认证拒绝走正常撤销；其他异常继续查询原 UUID，结果不明时保持阻塞。
 - V2 create 保持原流程。四域实际 Host 接线、旧数据迁移与新版 SDK 封版仍在进行。
 
 ## 0.1.0-next.2
