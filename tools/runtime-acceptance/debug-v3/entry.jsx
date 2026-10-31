@@ -16,12 +16,196 @@ import DebugHost from "../../../apps/mobile/src/foundation/DebugHost";
 import { HostSiteProvider } from "../../../apps/mobile/src/foundation/HostSiteContext";
 import { useHostServices } from "../../../apps/mobile/src/foundation/HostContext";
 const fixture = __FOUNDATION_DEBUG_QUALIFICATION__;
+const timing = {
+  clock: "performance.now",
+  events: [],
+  dropped: 0,
+  observerErrors: 0,
+};
+const timingMethods = new Set([
+  "getConstants",
+  "getCapabilities",
+  "getIdentityCapabilities",
+  "getDebugIdentityCapabilities",
+  "attach",
+  "execute",
+  "inspect",
+  "close",
+  "closeRealm",
+  "getLifecycleCapabilitiesV3",
+  "ensureLifecycleV3",
+  "prepareCandidateV3",
+  "acknowledgeCleanupV3",
+  "inspectLifecycleOperationV3",
+  "inspectSessionOperationV3",
+  "admitIdentityV3",
+  "beginIdentityCleanupV3",
+  "completeIdentityCleanupV3",
+  "inspectRetiredIdentityV3",
+  "compactIdentityMetadataV3",
+  "sha256",
+]);
+const timingStatuses = new Set([
+  "ready",
+  "blocked",
+  "pending",
+  "completed",
+  "restart-required",
+  "acknowledged",
+  "prepared",
+  "admitted",
+  "committed",
+  "rejected",
+  "recorded",
+  "unknown",
+]);
+const timingCodes = new Set([
+  "E_SESSION",
+  "E_DISPOSED",
+  "E_STALE_FENCE",
+  "E_SESSION_UNAVAILABLE",
+  "E_LIFECYCLE_NOT_READY",
+  "E_RECOVERY_REQUIRED",
+  "E_CLEANUP_REQUIRED",
+  "E_INVALID_REQUEST",
+  "E_CANDIDATE_MISMATCH",
+  "E_AUTHENTICATION_UNAVAILABLE",
+  "E_AUTHENTICATION_REJECTED",
+  "timeout",
+  "outcome-unknown",
+  "disposed",
+  "cancelled",
+  "cleanup-failed",
+  "invalid-protocol",
+  "restart-required",
+]);
+let timingSequence = 0;
+function ownValue(value, key) {
+  if (!value || typeof value !== "object") return undefined;
+  return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+function timingResult(value, error) {
+  const status = ownValue(value, "status");
+  const receipt = ownValue(ownValue(value, "receipt"), "status");
+  const code = ownValue(error, "code");
+  return {
+    ...(timingStatuses.has(status) ? { status } : {}),
+    ...(timingStatuses.has(receipt) ? { receiptStatus: receipt } : {}),
+    ...(error ? { code: timingCodes.has(code) ? code : "other" } : {}),
+  };
+}
+function timingEvent(value) {
+  try {
+    if (timing.events.length >= 512) {
+      timing.dropped++;
+      return;
+    }
+    timing.events.push(value);
+    // No per-call file writes or use of the Session/Files gates for observation.
+    console.log("qualification-native-timing", JSON.stringify(value));
+  } catch {
+    timing.observerErrors++;
+  }
+}
+function timedCall(domain, method, work) {
+  const start = globalThis.performance?.now();
+  if (!Number.isFinite(start)) {
+    timing.observerErrors++;
+    return work();
+  }
+  const sequence = ++timingSequence;
+  timingEvent({ sequence, domain, method, phase: "start", atMs: start });
+  const end = (outcome, value, error) => {
+    try {
+      const atMs = globalThis.performance.now();
+      timingEvent({
+        sequence,
+        domain,
+        method,
+        phase: "end",
+        atMs,
+        durationMs: atMs - start,
+        outcome,
+        ...timingResult(value, error),
+      });
+    } catch {
+      timing.observerErrors++;
+    }
+  };
+  let result;
+  try {
+    result = work();
+  } catch (error) {
+    end("threw", undefined, error);
+    throw error;
+  }
+  try {
+    if (result && typeof result.then === "function") {
+      // Observe only. Return the original Promise, including its original rejection.
+      result.then(
+        (value) => end("resolved", value),
+        (error) => end("rejected", undefined, error),
+      );
+    } else end("returned", result);
+  } catch {
+    timing.observerErrors++;
+  }
+  return result;
+}
+function timedBinding(binding, domain) {
+  if (!binding || !["object", "function"].includes(typeof binding))
+    return binding;
+  const methods = new Map();
+  const read = (key) => {
+    const value = Reflect.get(binding, key, binding);
+    if (typeof value !== "function") return value;
+    const cached = methods.get(key);
+    if (cached?.original === value) return cached.bound;
+    const bound = (...args) =>
+      timingMethods.has(key)
+        ? timedCall(domain, key, () => Reflect.apply(value, binding, args))
+        : Reflect.apply(value, binding, args);
+    methods.set(key, { original: value, bound });
+    return bound;
+  };
+  // Own accessors avoid invariants of frozen native data properties while all
+  // getters and function receivers still use the original native binding.
+  const facade = Object.create(Object.getPrototypeOf(binding));
+  for (const key of Reflect.ownKeys(binding)) {
+    Object.defineProperty(facade, key, {
+      configurable: true,
+      enumerable:
+        Object.getOwnPropertyDescriptor(binding, key)?.enumerable ?? true,
+      get: () => read(key),
+    });
+  }
+  return new Proxy(facade, {
+    get: (_target, key) => read(key),
+    has: (_target, key) => Reflect.has(binding, key),
+  });
+}
+function timedNative(native) {
+  return Object.fromEntries(
+    Object.entries(native).map(([key, value]) => [
+      key,
+      ["session", "debug", "images", "files", "network", "security"].includes(
+        key,
+      )
+        ? timedBinding(
+            value,
+            key === "images" ? "image" : key === "files" ? "storage" : key,
+          )
+        : value,
+    ]),
+  );
+}
 const report = {
   formatVersion: 1,
   purpose: "isolated-compiled-debug-v3-qualification",
   appId: fixture.appId,
   runId: fixture.runId,
   events: [],
+  ...(fixture.timingOnly ? { timing } : {}),
 };
 let tail = Promise.resolve();
 function record(kind, value) {
@@ -41,14 +225,34 @@ function record(kind, value) {
     );
 }
 NativeModules.FoundationBoot.getState().then(
-  (value) => record("initial-native-boot", value),
-  (error) => record("initial-native-boot-error", { code: error.code }),
+  (value) =>
+    record(
+      "initial-native-boot",
+      fixture.timingOnly ? { status: "observed" } : value,
+    ),
+  (error) =>
+    record(
+      "initial-native-boot-error",
+      fixture.timingOnly
+        ? timingResult(undefined, error)
+        : { code: error.code },
+    ),
 );
 function Probes() {
   const host = useHostServices();
   const [status, setStatus] = useState("ready");
   useEffect(() => {
     const snapshot = host.session?.snapshot();
+    if (fixture.timingOnly) {
+      record("host-ready", {
+        profile: host.profile,
+        resourceProtocol: host.session?.resourceProtocol,
+        status: snapshot?.status,
+        phase: snapshot?.session?.phase,
+        cleanupPending: snapshot?.session?.cleanupPending,
+      });
+      return;
+    }
     record("host-ready", {
       profile: host.profile,
       resourceProtocol: host.session?.resourceProtocol,
@@ -256,11 +460,23 @@ function Root() {
               pollConfiguration={false}
               bootstrapSession={async (options) => {
                 try {
-                  const selected = await bootstrapHostSession(options);
+                  const selected = await (fixture.timingOnly
+                    ? timedCall("bootstrap", "hostSession", () =>
+                        bootstrapHostSession({
+                          ...options,
+                          native: timedNative(options.native),
+                        }),
+                      )
+                    : bootstrapHostSession(options));
                   const snapshot = selected.session?.snapshot();
                   const safe = {
                     status: snapshot?.status,
-                    error: snapshot?.error,
+                    error:
+                      fixture.timingOnly && snapshot?.error
+                        ? timingCodes.has(snapshot.error)
+                          ? snapshot.error
+                          : "other"
+                        : snapshot?.error,
                     phase: snapshot?.session?.phase,
                     cleanupPending: snapshot?.session?.cleanupPending,
                   };
@@ -268,6 +484,12 @@ function Root() {
                   console.log("qualification-session-result", safe);
                   return selected;
                 } catch (error) {
+                  if (fixture.timingOnly) {
+                    const safe = timingResult(undefined, error);
+                    record("host-bootstrap-error", safe);
+                    console.log("qualification-session-error", safe.code);
+                    throw error;
+                  }
                   console.log(
                     "qualification-session-error",
                     error.code ?? error.message,

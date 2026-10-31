@@ -185,7 +185,9 @@
     "packages/foundation-native-storage/tests/*.test.mjs",
     "packages/foundation-native-image/tests/harmony-token.test.mjs",
     "apps/harmony/tooling/production-release-graph.test.cjs",
-    "packages/foundation-session/host-v3.test.ts"
+    "packages/foundation-session/host-v3.test.ts",
+    "tools/runtime-acceptance/debug-v3/issuer.test.mjs",
+    "tests/native/mobile-host/ios-qualification-resources.test.mjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",
