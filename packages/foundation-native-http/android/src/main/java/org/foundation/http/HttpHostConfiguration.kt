@@ -4,8 +4,10 @@ import okhttp3.HttpUrl
 
 /** Trusted native configuration only. No RN method can replace or relax these services. */
 class HttpHostConfiguration(
-  val sessionService: NativeHttpSessionService? = null,
-  val transportPolicy: HttpTransportPolicy = HttpsOnlyHttpTransportPolicy,
+    val sessionService: NativeHttpSessionService? = null,
+    val transportPolicy: HttpTransportPolicy = HttpsOnlyHttpTransportPolicy,
+    val sessionV3: NativeHttpSessionServiceV3? = null,
+    val controlAuthorizationPolicy: HttpControlAuthorizationPolicy = DenyControlAuthorizationPolicy,
 )
 
 fun interface HttpTransportPolicy {
@@ -14,4 +16,16 @@ fun interface HttpTransportPolicy {
 
 object HttpsOnlyHttpTransportPolicy : HttpTransportPolicy {
   override fun allows(url: HttpUrl): Boolean = url.isHttps
+}
+
+/**
+ * Compiled host allowlist for external-audience credentials. It never permits access to a native
+ * Session credential and is consulted for text requests only.
+ */
+fun interface HttpControlAuthorizationPolicy {
+  fun allows(moduleId: String, url: HttpUrl): Boolean
+}
+
+object DenyControlAuthorizationPolicy : HttpControlAuthorizationPolicy {
+  override fun allows(moduleId: String, url: HttpUrl) = false
 }

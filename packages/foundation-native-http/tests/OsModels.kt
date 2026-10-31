@@ -1,13 +1,70 @@
 package android.system
+
 import java.io.*
 import java.nio.file.*
-class ErrnoException(val errno:Int):Exception()
-class StructStat(val st_mode:Int)
-object OsConstants {const val ENOENT=2;const val O_RDONLY=1;const val O_NOFOLLOW=2;const val O_NONBLOCK=4;fun S_ISLNK(mode:Int)=mode==10;fun S_ISREG(mode:Int)=mode==1}
+import java.util.IdentityHashMap
+
+/** Models POSIX shape and real JVM file-channel locking, not Android kernel/Keystore. */
+class ErrnoException(val errno: Int) : Exception()
+
+class StructStat(val st_mode: Int, val st_nlink: Long = 1, val st_uid: Int = 1000)
+
+object OsConstants {
+  const val ENOENT = 2
+  const val O_RDONLY = 1
+  const val O_NOFOLLOW = 2
+  const val O_NONBLOCK = 4
+  const val O_RDWR = 8
+  const val O_CREAT = 16
+
+  fun S_ISLNK(mode: Int) = mode and 0xf000 == 0xa000
+
+  fun S_ISREG(mode: Int) = mode and 0xf000 == 0x8000
+
+  fun S_ISDIR(mode: Int) = mode and 0xf000 == 0x4000
+}
+
 object Os {
- fun lstat(path:String):StructStat {val p=File(path).toPath();if(!Files.exists(p,LinkOption.NOFOLLOW_LINKS))throw ErrnoException(2);return StructStat(if(Files.isSymbolicLink(p))10 else if(Files.isDirectory(p))2 else 1)}
- fun rename(a:String,b:String){Files.move(File(a).toPath(),File(b).toPath(),StandardCopyOption.REPLACE_EXISTING)}
- fun open(path:String,flags:Int,mode:Int):FileDescriptor=throw UnsupportedOperationException("not exercised by request contracts")
- fun fstat(fd:FileDescriptor):StructStat=throw UnsupportedOperationException("not exercised by request contracts")
- fun close(fd:FileDescriptor)=Unit
+  private data class Open(val file: File, val stream: RandomAccessFile?)
+
+  private val descriptors = IdentityHashMap<FileDescriptor, Open>()
+
+  fun lstat(path: String): StructStat {
+    val p = File(path).toPath()
+    if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) throw ErrnoException(2)
+    return StructStat(
+        (if (Files.isSymbolicLink(p)) 0xa000 else if (Files.isDirectory(p)) 0x4000 else 0x8000) or
+            0x180)
+  }
+
+  fun rename(a: String, b: String) {
+    Files.move(File(a).toPath(), File(b).toPath(), StandardCopyOption.REPLACE_EXISTING)
+  }
+
+  @Synchronized
+  fun open(path: String, flags: Int, mode: Int): FileDescriptor {
+    val file = File(path)
+    if (Files.isSymbolicLink(file.toPath())) throw IOException("NOFOLLOW")
+    if (!file.exists() && flags and OsConstants.O_CREAT == 0) throw ErrnoException(2)
+    val stream =
+        if (file.isDirectory) null
+        else RandomAccessFile(file, if (flags and OsConstants.O_RDWR != 0) "rw" else "r")
+    val fd = stream?.fd ?: FileDescriptor()
+    descriptors[fd] = Open(file, stream)
+    return fd
+  }
+
+  @Synchronized
+  fun fstat(fd: FileDescriptor): StructStat = lstat(checkNotNull(descriptors[fd]).file.path)
+
+  @Synchronized
+  fun close(fd: FileDescriptor) {
+    descriptors.remove(fd)?.stream?.close()
+  }
+
+  fun fsync(fd: FileDescriptor) {}
+
+  fun chmod(path: String, mode: Int) {}
+
+  fun getuid() = 1000
 }

@@ -49,6 +49,7 @@ function prepare() {
   ].map((name) => jar(path.join(cache, name)));
   assert.ok(compiler.every(Boolean), "Prepared Kotlin compiler cache required");
   classpath = [
+    jar(path.join(cache, "org.json/json/20180813")),
     compiler[1],
     compiler.at(-1),
     jar(path.join(cache, "com.squareup.okhttp3/okhttp/4.9.2")),
@@ -84,10 +85,15 @@ function prepare() {
       "FoundationOwnedTaskSnapshot.kt",
       "HttpHostConfiguration.kt",
       "NativeHttpSessionService.kt",
+      "NativeHttpSessionServiceV3.kt",
+      "FoundationNetworkLifecycleOwnerV3.kt",
     ].map((name) => path.join(http, name)),
-    ...["FoundationCommitAndroidFiles.kt", "FoundationFileTransactions.kt"].map(
-      (name) => path.join(storage, name),
-    ),
+    ...[
+      "FoundationCommitAndroidFiles.kt",
+      "FoundationFileTransactions.kt",
+      "ResourceSessionAuthorityV3.kt",
+      "FoundationResourceJsonV3.kt",
+    ].map((name) => path.join(storage, name)),
     ...fs
       .readdirSync(import.meta.dirname)
       .filter((name) => name.endsWith(".kt"))

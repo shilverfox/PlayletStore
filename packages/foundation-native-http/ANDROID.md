@@ -104,3 +104,5 @@ Promise, clock and OS bindings are explicit test models. It verifies admission,
 header injection, result fencing, retirement, legacy preservation and callback
 misintegration. It does not establish Android ART, filesystem race resistance,
 Keystore behavior, device TLS or real host lock ownership.
+
+Network V3 document selection reserves Activity request codes `42121..65534`. Codes are allocated once per process across all Module/bridge instances and never reused; exhaustion rejects selection. Other native integrations in the same Activity must keep this range reserved. Pending selection authority is memory-only: an old result after process death or Activity restoration without its original owner is ignored. This does not add a persisted chooser recovery capability.

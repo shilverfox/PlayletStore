@@ -225,7 +225,9 @@
         "ios/FoundationNetworkSessionProviderV3.h",
         "ios/FoundationNetworkLifecycleOwnerV3.h",
         "ios/FoundationNetworkLifecycleOwnerV3.mm",
-        "ios/FoundationNetworkLifecycleOwnerV3Internal.h"
+        "ios/FoundationNetworkLifecycleOwnerV3Internal.h",
+        "android/src/main/java/org/foundation/http/FoundationNetworkLifecycleOwnerV3.kt",
+        "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/http/HttpHostConfiguration.kt",
@@ -250,7 +252,9 @@
         "harmony/src/main/ets/TransportUrlPolicy.ets",
         "harmony/src/main/ets/NativeSessionAccess.ets",
         "ios/FoundationNetworkSessionProviderV3.h",
-        "ios/FoundationNetworkLifecycleOwnerV3.h"
+        "ios/FoundationNetworkLifecycleOwnerV3.h",
+        "android/src/main/java/org/foundation/http/FoundationNetworkLifecycleOwnerV3.kt",
+        "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt"
       ],
       "vendorFiles": [
         "vendor/archives/curl-8.22.0.tar.xz",

@@ -1,0 +1,9 @@
+// Opt-in probe only; never included in the production/consumer graph.
+gradle.settingsEvaluated { settings ->
+    def repository = settings.settingsDir
+    while (repository != null && !new File(repository, 'foundation.packages.json').isFile()) repository = repository.parentFile
+    if (repository != null && settings.settingsDir == new File(repository, 'apps/mobile/android')) {
+        settings.include ':foundation-network-runtime-probe'
+        settings.project(':foundation-network-runtime-probe').projectDir = new File(repository, 'packages/foundation-native-http/tests/fixtures/android-runtime')
+    }
+}

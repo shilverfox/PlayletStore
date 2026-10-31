@@ -1,0 +1,26 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+android {
+    namespace 'org.foundation.network.v3probe'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.foundation.network.v3probe.r1'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    packagingOptions { jniLibs { useLegacyPackaging true } }
+}
+dependencies {
+    implementation project(':foundation-native-http')
+    implementation project(':foundation-native-storage')
+    implementation 'com.facebook.react:react-android'
+}
+// Exercise the real pure Network command reducer with a compiled authority
+// fixture. This is not the complete Session OS ledger/authentication chain.
+def repository = rootProject.projectDir.parentFile.parentFile.parentFile
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    source(new File(repository, 'packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionEmbeddedDomainReducerV3.kt'))
+}
