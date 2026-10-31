@@ -457,7 +457,7 @@ function Root() {
                 console.log("qualification-bootstrap-failure", value);
               }}
               profile="internal-tools"
-              pollConfiguration={false}
+              pollConfiguration={fixture.controlPlane === "signed-config"}
               bootstrapSession={async (options) => {
                 try {
                   const selected = await (fixture.timingOnly
