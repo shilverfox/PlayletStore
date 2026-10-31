@@ -26,7 +26,12 @@
       "require": "./runtime-plugin.cjs",
       "default": "./runtime-plugin.cjs"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./runtime-identity": {
+      "types": "./runtime-identity.d.mts",
+      "import": "./runtime-identity.mjs",
+      "default": "./runtime-identity.mjs"
+    }
   },
   "files": [
     "index.mjs",
@@ -38,10 +43,13 @@
     "config.d.mts",
     "runtime-plugin.d.cts",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "runtime-identity.mjs",
+    "runtime-identity.d.mts"
   ],
   "dependencies": {
-    "@foundation/core": "0.1.0-next.0"
+    "@foundation/core": "0.1.0-next.0",
+    "@foundation/module-contracts": "0.1.0-next.0"
   },
   "peerDependencies": {
     "react": "19.2.3",
@@ -68,5 +76,8 @@
     "@rspack/core": "2.2.6",
     "@module-federation/enhanced": "2.9.1",
     "@module-federation/rspack": "2.9.1"
+  },
+  "bin": {
+    "foundation-runtime-identity": "./runtime-identity.mjs"
   }
 }

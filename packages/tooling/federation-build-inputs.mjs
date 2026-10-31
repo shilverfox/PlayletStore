@@ -13,6 +13,11 @@ const entries = Object.freeze({
   './runtime-plugin': 'runtime-plugin.cjs',
   './package.json': 'package.json',
 });
+// Older archived SDKs predate this build-only entry. Keep their exact input
+// envelope while binding the additional published bytes when it is installed.
+const optionalEntries = Object.freeze({
+  './runtime-identity': 'runtime-identity.mjs',
+});
 
 function bytes(file) {
   const stat = fs.lstatSync(file);
@@ -44,7 +49,8 @@ export function resolveFederationBuildPackage(app) {
   const manifest = JSON.parse(bytes(metadata));
   if (manifest.name !== name || typeof manifest.version !== 'string' || !Array.isArray(manifest.files))
     throw Error('Invalid installed Federation build package');
-  for (const [entry, expected] of Object.entries(entries)) {
+  const publicEntries = Object.freeze({...entries,...Object.fromEntries(Object.entries(optionalEntries).filter(([entry])=>Object.hasOwn(manifest.exports ?? {},entry)))});
+  for (const [entry, expected] of Object.entries(publicEntries)) {
     const published = manifest.exports?.[entry];
     const targets = typeof published === 'string' ? [published]
       : published && typeof published === 'object' ? Object.entries(published).filter(([condition]) => condition !== 'types').map(([,target]) => target) : [];
@@ -62,24 +68,24 @@ export function resolveFederationBuildPackage(app) {
   for (const file of manifest.files) {
     if (typeof file !== 'string' || file.includes('\\') || file.split('/').some(part => !part || part === '.' || part === '..'))
       throw Error('Invalid Federation publication path');
-    if (/\.(?:[cm]?js|json)$/.test(file) && !Object.values(entries).includes(file))
+    if (/\.(?:[cm]?js|json)$/.test(file) && !Object.values(publicEntries).includes(file))
       throw Error('Unregistered Federation runtime input: ' + file);
   }
   if (new Set(manifest.files).size !== manifest.files.length)
     throw Error('Duplicate Federation publication path');
-  return {directory, manifest};
+  return {directory, manifest, publicEntries};
 }
 
 /** Records use package coordinates rather than physical workspace paths, so a
  * relocation cannot silently replace bytes or introduce machine-local IDs. */
 export function captureFederationBuildInputs(root) {
   root = path.resolve(root);
-  const {directory, manifest} = resolveFederationBuildPackage(path.join(root, 'apps/mobile'));
-  const files = [...new Set(Object.values(entries))].sort().map(file =>
+  const {directory, manifest, publicEntries} = resolveFederationBuildPackage(path.join(root, 'apps/mobile'));
+  const files = [...new Set(Object.values(publicEntries))].sort().map(file =>
     record(path.join(directory, file), 'node_modules/' + name + '/' + file));
   const locks = ['package-lock.json', 'apps/mobile/yarn.lock'].map(file => record(path.join(root, file), file));
   const optional = 'apps/mobile/package-lock.json';
   try { fs.lstatSync(path.join(root, optional)); locks.push(record(path.join(root, optional), optional)); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
-  return {name, version: manifest.version, publicEntries: entries, files, locks};
+  return {name, version: manifest.version, publicEntries, files, locks};
 }

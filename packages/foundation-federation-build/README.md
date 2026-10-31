@@ -63,3 +63,50 @@ Exports: root, `./shared`, `./config`, `./runtime-plugin`, and `./package.json`.
 ## Verification scope
 
 The package tests cover the pure policy, explicit configuration validation and existing fallback semantics. A separate mobile-toolchain test checks actual installed Re.Pack factory construction. Installed NodeNext declarations are checked without source aliases. Native hosts, device runtime, release admission, signed module delivery and production failure recovery require their own integration verification.
+
+## Portable native build identity
+
+The `@foundation/federation-build/runtime-identity` entry and
+`foundation-runtime-identity` binary work from an external application's installed
+packages. Native Gradle/Xcode hooks must first emit their **actual selected**
+build settings and generate native/codegen inputs, then run:
+
+```sh
+foundation-runtime-identity --platform android --profile production \
+  --project-root /absolute/app --settings /absolute/build/native-settings.json \
+  --output /absolute/build/assets/native-runtime-compatibility.json \
+  --report-dir /absolute/buildlogs/runtime-inputs
+```
+
+Settings use schema version 1 and reject unknown fields. Supply `appName`,
+`applicationId`, `bundler` (`metro` or `federation`), `configuration`, `debuggable`,
+`internalHost`, `hermesEnabled=true`, `newArchitectureEnabled`, `architectures`,
+`candidateEnabled`, `candidateSigningPolicyHash`, `sourceInputs` and
+`generatedInputs`. Android additionally requires actual `buildType`, `variant`,
+`minSdk`, `targetSdk`, `compileSdk`, `ndkVersion`; iOS requires `sdkVersion`,
+`platformName` (`iphoneos` or `iphonesimulator`) and `deploymentTarget`.
+Optional known fields are `versionCode` and `versionName`. Input arrays contain
+application-relative files/directories; each inventory needs real native source
+files. Production requires `debuggable=false` and `internalHost=false`.
+
+The producer binds installed React/RN, RN's Hermes configuration, public SDK
+manifests/dist/native files, JS locks, selected native sources and generated
+inputs. iOS also requires identical `Podfile.lock`/`Pods/Manifest.lock` selecting
+Hermes. It rejects symlinks, missing/empty inputs, unknown settings and including
+the descriptor or report directory in its inputs. Use ordinary installed package
+directories; workspace/pnpm symlink stores require a materialized consumer.
+Sources/installations must stay frozen while producing and consuming the result.
+
+Only the eight-field descriptor enters the binary; the detailed SHA inventory is
+written once per identity under `report-dir`. Build output may be atomically
+replaced for incremental builds; prior report bytes cannot be overwritten.
+`runtimeScope=build-inputs` and `deviceGate=false` describe the evidence: this does
+not attest a linked ABI, final signature, Federation initialization or device run.
+
+`candidateSigningPolicyHash(policy)` shares the exact seven-field iOS policy
+validation/canonical SHA with the final iOS signing gate. Android accepts exactly
+`formatVersion=1`, `protocolVersion=1`, `platform=android-device|android-debug-emulator`,
+`appId`, and lowercase `signingCertificateSha256`. This validates and hashes a
+reviewed policy; it never creates a trusted historical baseline or proves a final
+APK/App signature. Compile the reviewed hash before signing, then separately
+verify the actual signed artifact and pinned history.

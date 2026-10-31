@@ -16,15 +16,10 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-const fields = [
-  "formatVersion",
-  "protocolVersion",
-  "platform",
-  "appId",
-  "appIdentifierPrefix",
-  "accessGroup",
-  "teamIdentifier",
-];
+import {
+  candidateSigningPolicyHash,
+  validateCandidateSigningPolicy,
+} from "@foundation/federation-build/runtime-identity";
 const id = (v) =>
   typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9:._-]{0,255}$/.test(v);
 const hash = (v) => createHash("sha256").update(v).digest("hex");
@@ -50,36 +45,13 @@ function canonical(v) {
 }
 export function signingPolicyHash(policy) {
   validatePolicy(policy);
-  return hash(canonical(policy));
+  return candidateSigningPolicyHash(policy);
 }
-function validatePolicy(p) {
+function validatePolicy(policy) {
+  validateCandidateSigningPolicy(policy, "ios");
   requireGate(
-    p &&
-      typeof p === "object" &&
-      !Array.isArray(p) &&
-      Object.keys(p).length === fields.length &&
-      fields.every((k) => Object.hasOwn(p, k)),
-    "E_SIGNING_POLICY_SHAPE",
-  );
-  requireGate(
-    p.formatVersion === 1 &&
-      p.protocolVersion === 1 &&
-      ["ios-simulator", "ios-device"].includes(p.platform),
+    ["ios-simulator", "ios-device"].includes(policy.platform),
     "E_SIGNING_POLICY_VERSION",
-  );
-  requireGate(
-    id(p.appId) &&
-      id(p.accessGroup) &&
-      typeof p.appIdentifierPrefix === "string" &&
-      /^[A-Za-z0-9]{1,64}$/.test(p.appIdentifierPrefix) &&
-      p.accessGroup.startsWith(p.appIdentifierPrefix + "."),
-    "E_SIGNING_POLICY_LOCATOR",
-  );
-  requireGate(
-    p.platform === "ios-device"
-      ? id(p.teamIdentifier)
-      : p.teamIdentifier === null,
-    "E_SIGNING_POLICY_TEAM",
   );
 }
 export function verifyCandidateSigningEvidence(policy, pinnedPolicy, actual) {

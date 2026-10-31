@@ -23,14 +23,14 @@ function packageFile(root,file) {return path.join(root,'packages/foundation-fede
 test('installed public exports and exact executable closure bind actual bytes without a source fallback',t=>{
   const root=fixture(t),before=captureFederationBuildInputs(root);
   assert.equal(before.name,'@foundation/federation-build');
-  assert.deepEqual(before.files.map(file=>path.basename(file.path)),['config.mjs','index.mjs','package.json','runtime-plugin.cjs','shared.mjs']);
+  assert.deepEqual(before.files.map(file=>path.basename(file.path)),['config.mjs','index.mjs','package.json','runtime-identity.mjs','runtime-plugin.cjs','shared.mjs']);
   assert.deepEqual(before.locks.map(file=>file.path),['package-lock.json','apps/mobile/yarn.lock']);
   const expected=resolveFederationBuildPackage(path.join(source,'apps/mobile'));
   for(const file of before.files)assert.deepEqual(fs.readFileSync(packageFile(root,path.basename(file.path))),fs.readFileSync(path.join(expected.directory,path.basename(file.path))));
   const resolved=createRequire(path.join(root,'apps/mobile/package.json')).resolve('@foundation/federation-build/shared');
   assert.equal(resolved,packageFile(root,'shared.mjs'));
   assert.equal(fs.existsSync(packageFile(root,'src')),false);
-  for(const name of ['index.mjs','shared.mjs','config.mjs','runtime-plugin.cjs','package.json']) {
+  for(const name of ['index.mjs','shared.mjs','config.mjs','runtime-plugin.cjs','runtime-identity.mjs','package.json']) {
     const file=packageFile(root,name),original=fs.readFileSync(file);
     fs.appendFileSync(file,name==='package.json'?'\n':'\n// changed installed executable bytes\n');
     const changed=captureFederationBuildInputs(root);
@@ -38,6 +38,21 @@ test('installed public exports and exact executable closure bind actual bytes wi
     assert.notEqual(changed.files.find(item=>item.path.endsWith('/'+name)).sha256,before.files.find(item=>item.path.endsWith('/'+name)).sha256);
     fs.writeFileSync(file,original);assert.deepEqual(captureFederationBuildInputs(root),before);
   }
+});
+
+test('older published packages keep the original public input envelope without the new build-only entry',t=>{
+  const root=fixture(t),file=packageFile(root,'package.json'),manifest=JSON.parse(fs.readFileSync(file,'utf8'));
+  delete manifest.exports['./runtime-identity'];
+  manifest.files=manifest.files.filter(f=>!f.startsWith('runtime-identity.'));
+  delete manifest.bin;
+  fs.writeFileSync(file,JSON.stringify(manifest));
+  const captured=captureFederationBuildInputs(root);
+  assert.deepEqual(captured.publicEntries,{'.':'index.mjs','./shared':'shared.mjs','./config':'config.mjs','./runtime-plugin':'runtime-plugin.cjs','./package.json':'package.json'});
+  assert.deepEqual(captured.files.map(f=>path.basename(f.path)),['config.mjs','index.mjs','package.json','runtime-plugin.cjs','shared.mjs']);
+  manifest.files.push('runtime-identity.mjs');fs.writeFileSync(file,JSON.stringify(manifest));
+  assert.throws(()=>captureFederationBuildInputs(root),/Unregistered Federation runtime input/);
+  manifest.exports['./runtime-identity']={import:'./shared.mjs',default:'./shared.mjs'};fs.writeFileSync(file,JSON.stringify(manifest));
+  assert.throws(()=>captureFederationBuildInputs(root),/Unsupported Federation public runtime export/);
 });
 
 test('missing installed package fails even when an authored source-like directory is present',t=>{

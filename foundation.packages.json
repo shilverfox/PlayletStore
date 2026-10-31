@@ -698,13 +698,15 @@
         "index.mjs",
         "shared.mjs",
         "config.mjs",
-        "runtime-plugin.cjs"
+        "runtime-plugin.cjs",
+        "runtime-identity.mjs"
       ],
       "declarationApiFiles": [
         "index.d.mts",
         "shared.d.mts",
         "config.d.mts",
-        "runtime-plugin.d.cts"
+        "runtime-plugin.d.cts",
+        "runtime-identity.d.mts"
       ]
     },
     {
