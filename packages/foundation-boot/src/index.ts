@@ -1,4 +1,7 @@
 import {
+  validateFailureCommit,
+  type FailureCommit,
+  type FailureCommitAuthority,
   validateHealthCommit,
   type HealthCommit,
   type HealthCommitAuthority,
@@ -32,6 +35,22 @@ export interface NativeBootBinding {
   ): Promise<BootState>;
   getReleaseHealth?(bootId: string, scopeKey: string): Promise<unknown>;
   ackReleaseHealth?(
+    bootId: string,
+    scopeKey: string,
+    releaseId: string,
+    id: string,
+    generation: number,
+    originBootId: string,
+  ): Promise<BootState>;
+  prepareReleaseFailure?(
+    bootId: string,
+    releaseId: string,
+    id: string,
+    generation: number,
+    scopeKey: string,
+  ): Promise<BootState>;
+  getReleaseFailure?(bootId: string, scopeKey: string): Promise<unknown>;
+  ackReleaseFailure?(
     bootId: string,
     scopeKey: string,
     releaseId: string,
@@ -283,6 +302,88 @@ export function createNativeBoot(binding: NativeBootBinding) {
               ([key, value]) =>
                 key !== "status" &&
                 acknowledged[key as keyof HealthCommit] !== value,
+            )
+          )
+            throw new BootError("invalid-native-state");
+        },
+      };
+    },
+    failureAuthority: (scopeKey: string): FailureCommitAuthority => {
+      if (
+        !/^[a-f0-9]{64}$/.test(scopeKey) ||
+        !binding.prepareReleaseFailure ||
+        !binding.getReleaseFailure ||
+        !binding.ackReleaseFailure
+      )
+        throw new BootError("capability-unavailable");
+      const read = async (): Promise<FailureCommit | null> => {
+        let raw: unknown;
+        try {
+          raw = await binding.getReleaseFailure!(identity(), scopeKey);
+        } catch {
+          throw new BootError("native-unavailable");
+        }
+        if (raw === null) return null;
+        const proof = raw as FailureCommit;
+        try {
+          validateFailureCommit(proof);
+        } catch {
+          throw new BootError("invalid-native-state");
+        }
+        if (proof.scopeKey !== scopeKey)
+          throw new BootError("invalid-native-state");
+        return Object.freeze({ ...proof });
+      };
+      return {
+        scopeKey,
+        read,
+        prepare: async (ticket) => {
+          attempt(ticket);
+          same(
+            await call(() =>
+              binding.prepareReleaseFailure!(
+                identity(),
+                ticket.releaseId,
+                ticket.id,
+                ticket.generation,
+                scopeKey,
+              ),
+            ),
+          );
+          const prepared = await read();
+          if (
+            !prepared ||
+            prepared.bootId !== identity() ||
+            prepared.id !== ticket.id ||
+            prepared.releaseId !== ticket.releaseId ||
+            prepared.generation !== ticket.generation
+          )
+            throw new BootError("invalid-native-state");
+        },
+        ack: async (proof) => {
+          validateFailureCommit(proof);
+          if (proof.scopeKey !== scopeKey)
+            throw new BootError("invalid-attempt");
+          same(
+            await call(() =>
+              binding.ackReleaseFailure!(
+                identity(),
+                scopeKey,
+                proof.releaseId,
+                proof.id,
+                proof.generation,
+                proof.bootId,
+              ),
+            ),
+          );
+          const acknowledged = await read();
+          if (
+            !acknowledged ||
+            acknowledged.status !== "acknowledged" ||
+            Object.entries(proof).some(
+              ([key, value]) =>
+                key !== "status" &&
+                acknowledged[key as keyof FailureCommit] !== value,
             )
           )
             throw new BootError("invalid-native-state");

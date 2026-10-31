@@ -55,6 +55,22 @@ The original methods are `getState`, `markHostReady`, `beginRelease`,
 `ackReleaseHealth`. Native startup, recovery/retry and Session gate interfaces
 remain native host APIs; they are not added as unrestricted JS setters.
 
+Android/iOS development sources additionally expose `prepareReleaseFailure`,
+`getReleaseFailure` and `ackReleaseFailure`. A trusted native host must enable
+the failure journal before startup (`configureReleaseFailureJournal` on Android,
+`FoundationConfigureReleaseFailureJournal` on iOS). Default legacy hosts keep
+their existing record shape and failure behavior. Enabled scoped launches
+persist the exact failed launch tuple and failure count atomically in the same
+authenticated Boot ledger. Acknowledgement preserves the count; it does not
+turn a failed launch into a healthy one. Pending facts prevent overwriting the
+launch with a new ticket until reconciliation completes. Harmony does not yet
+provide these three new methods.
+
+The native-only `withReleaseLaunchGate` checks the actual pending launch,
+current boot and deadline under the existing Boot lock. It is for native
+admission before an inner Session check; callers must not reenter Boot or
+perform IO/script evaluation while holding that gate.
+
 Harmony still has no native FoundationSession registration. Its HTTP fenced
 request refusal remains in force. Moving Boot into a HAR does not implement
 that missing capability, release grants or Production runtime identity.

@@ -1,4 +1,4 @@
-import { type HealthCommitAuthority } from "@foundation/release-contracts";
+import { type FailureCommitAuthority, type HealthCommitAuthority } from "@foundation/release-contracts";
 import type { PolicyCancellationAuthority } from "@foundation/release-contracts";
 export type BootState = {
     schemaVersion: 1;
@@ -19,6 +19,9 @@ export interface NativeBootBinding {
     prepareReleaseHealth?(bootId: string, releaseId: string, id: string, generation: number, scopeKey: string): Promise<BootState>;
     getReleaseHealth?(bootId: string, scopeKey: string): Promise<unknown>;
     ackReleaseHealth?(bootId: string, scopeKey: string, releaseId: string, id: string, generation: number, originBootId: string): Promise<BootState>;
+    prepareReleaseFailure?(bootId: string, releaseId: string, id: string, generation: number, scopeKey: string): Promise<BootState>;
+    getReleaseFailure?(bootId: string, scopeKey: string): Promise<unknown>;
+    ackReleaseFailure?(bootId: string, scopeKey: string, releaseId: string, id: string, generation: number, originBootId: string): Promise<BootState>;
     getState(): Promise<BootState>;
     markHostReady(bootId: string): Promise<BootState>;
     beginRelease(bootId: string, releaseId: string, launchId: string, generation: number): Promise<BootState>;
@@ -38,6 +41,7 @@ export declare function createNativeBoot(binding: NativeBootBinding): {
     markHostReady: () => Promise<BootState>;
     beginRelease: (ticket: ReleaseAttempt) => Promise<BootState>;
     healthAuthority: (scopeKey: string) => HealthCommitAuthority;
+    failureAuthority: (scopeKey: string) => FailureCommitAuthority;
     policyAuthority: (scopeKey: string) => PolicyCancellationAuthority;
     beginReleaseScoped: (ticket: ReleaseAttempt, scopeKey: string) => Promise<BootState>;
     cancelRelease: (ticket: ReleaseAttempt) => Promise<BootState>;

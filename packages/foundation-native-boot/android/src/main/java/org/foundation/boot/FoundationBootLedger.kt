@@ -24,6 +24,18 @@ object FoundationBootLedger {
   private const val THRESHOLD = 3
   private var memory: JSONObject? = null
   private var realmAttached = false
+  private var failureJournalConfigured = false
+  private var failureJournalEnabled = false
+
+  /** Immutable native host choice before RN; old V2 hosts retain their ledger behavior. */
+  @Synchronized
+  fun configureReleaseFailureJournal(enabled: Boolean) {
+    require(!failureJournalConfigured || failureJournalEnabled == enabled) {
+      "E_BOOT_FAILURE_CONFIGURATION"
+    }
+    failureJournalEnabled = enabled
+    failureJournalConfigured = true
+  }
 
   private fun root(context: Context): File {
     val directory = File(context.noBackupFilesDir, "foundation-boot")
@@ -96,7 +108,8 @@ object FoundationBootLedger {
                 "hostFailures",
                 "releasePending",
                 "releaseFailures",
-                "startedAt"))
+                "startedAt") +
+                if (state.has("failureCommit")) setOf("failureCommit") else emptySet())
     require(
         state.getInt("schemaVersion") == 1 &&
             state.getLong("revision") >= 0 &&
@@ -148,6 +161,29 @@ object FoundationBootLedger {
               state.isNull("policyCancellation"))
     }
     val failures = state.getJSONObject("releaseFailures")
+    if (!state.isNull("failureCommit")) {
+      val j = state.getJSONObject("failureCommit")
+      require(
+          j.keys().asSequence().toSet() ==
+              setOf("kind", "scopeKey", "releaseId", "id", "generation", "bootId", "status"))
+      require(
+          j.getString("kind") == "failed" &&
+              j.getString("scopeKey").matches(Regex("[a-f0-9]{64}")) &&
+              j.getString("releaseId").matches(Regex("r-[a-f0-9]{64}")))
+      for (k in listOf("id", "bootId")) require(
+          j.getString(k).matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")))
+      val g = j.get("generation")
+      require(
+          g is Number &&
+              g.toDouble().isFinite() &&
+              g.toDouble() % 1.0 == 0.0 &&
+              g.toDouble() in 1.0..9007199254740991.0)
+      require(
+          j.getString("status") in setOf("pending", "acknowledged") &&
+              state.isNull("releasePending") &&
+              state.isNull("policyCancellation") &&
+              state.isNull("healthCommit"))
+    }
     require(failures.length() <= 16)
     for (id in failures.keys()) {
       require(id.matches(Regex("r-[a-f0-9]{64}")))
@@ -253,6 +289,22 @@ object FoundationBootLedger {
   }
 
   private fun failRelease(state: JSONObject, pending: JSONObject) {
+    if (failureJournalEnabled && pending.has("scopeKey")) {
+      require(
+          state.isNull("failureCommit") &&
+              state.isNull("healthCommit") &&
+              state.isNull("policyCancellation"))
+      state.put(
+          "failureCommit",
+          JSONObject()
+              .put("kind", "failed")
+              .put("scopeKey", pending.getString("scopeKey"))
+              .put("releaseId", pending.getString("releaseId"))
+              .put("id", pending.getString("launchId"))
+              .put("generation", pending.getLong("generation"))
+              .put("bootId", state.getString("bootId"))
+              .put("status", "pending"))
+    }
     val failures = state.getJSONObject("releaseFailures")
     val id = pending.getString("releaseId")
     if (!failures.has(id) && failures.length() >= 16) {
@@ -394,6 +446,35 @@ object FoundationBootLedger {
         work()
       }
 
+  /** Read-only native launch authorization. Caller then takes Session; never reenter Boot. */
+  @Synchronized
+  fun <T> withReleaseLaunchGate(
+      context: Context,
+      bootId: String,
+      scopeKey: String,
+      releaseId: String,
+      launchId: String,
+      generation: Long,
+      work: () -> T
+  ): T =
+      locked(context) {
+        val state = current(context, bootId)
+        require(
+            state.getInt("hostFailures") < THRESHOLD &&
+                scopeKey.matches(Regex("[a-f0-9]{64}")) &&
+                generation in 1..9007199254740991L)
+        val p = state.getJSONObject("releasePending")
+        require(
+            p.getString("scopeKey") == scopeKey &&
+                p.getString("releaseId") == releaseId &&
+                p.getString("launchId") == launchId &&
+                p.getLong("generation") == generation &&
+                android.os.SystemClock.elapsedRealtime() <= p.getLong("deadlineElapsedMs")) {
+              "E_RELEASE_LAUNCH_CLOSED"
+            }
+        work()
+      }
+
   @Synchronized
   fun hostReady(context: Context, bootId: String): JSONObject =
       locked(context) {
@@ -422,6 +503,7 @@ object FoundationBootLedger {
             state.isNull("releasePending") &&
                 state.isNull("policyCancellation") &&
                 state.isNull("healthCommit") &&
+                state.isNull("failureCommit") &&
                 state.getInt("hostFailures") < THRESHOLD)
         require(
             (state.getJSONObject("releaseFailures").optJSONObject(releaseId)?.optInt("count")
@@ -461,11 +543,16 @@ object FoundationBootLedger {
           val j = state.getJSONObject("healthCommit")
           require(j.getString("status") == "acknowledged" && j.getString("scopeKey") == scopeKey)
         }
+        if (!state.isNull("failureCommit")) {
+          val j = state.getJSONObject("failureCommit")
+          require(j.getString("status") == "acknowledged" && j.getString("scopeKey") == scopeKey)
+        }
         require(
             (state.getJSONObject("releaseFailures").optJSONObject(releaseId)?.optInt("count")
                 ?: 0) < THRESHOLD)
         state.put("healthCommit", JSONObject.NULL)
         state.put("policyCancellation", JSONObject.NULL)
+        state.remove("failureCommit")
         state.put(
             "releasePending",
             JSONObject()
@@ -577,6 +664,83 @@ object FoundationBootLedger {
           require(j.getString("scopeKey") == scopeKey)
           JSONObject(j.toString())
         }
+      }
+
+  @Synchronized
+  fun prepareReleaseFailure(
+      context: Context,
+      bootId: String,
+      releaseId: String,
+      launchId: String,
+      generation: Long,
+      scopeKey: String
+  ): JSONObject =
+      locked(context) {
+        require(failureJournalEnabled && scopeKey.matches(Regex("[a-f0-9]{64}"))) {
+          "E_BOOT_FAILURE_UNAVAILABLE"
+        }
+        val state = current(context, bootId)
+        if (!state.isNull("failureCommit")) {
+          val j = state.getJSONObject("failureCommit")
+          require(
+              j.getString("scopeKey") == scopeKey &&
+                  j.getString("releaseId") == releaseId &&
+                  j.getString("id") == launchId &&
+                  j.getLong("generation") == generation &&
+                  j.getString("bootId") == bootId)
+          return@locked snapshotValue(state)
+        }
+        require(state.isNull("healthCommit") && state.isNull("policyCancellation"))
+        val p = state.getJSONObject("releasePending")
+        require(
+            p.getString("scopeKey") == scopeKey &&
+                p.getString("releaseId") == releaseId &&
+                p.getString("launchId") == launchId &&
+                p.getLong("generation") == generation)
+        failRelease(state, p)
+        snapshotValue(write(context, state))
+      }
+
+  @Synchronized
+  fun getReleaseFailure(context: Context, bootId: String, scopeKey: String): Any =
+      locked(context) {
+        require(failureJournalEnabled && scopeKey.matches(Regex("[a-f0-9]{64}"))) {
+          "E_BOOT_FAILURE_UNAVAILABLE"
+        }
+        val state = current(context, bootId)
+        if (state.isNull("failureCommit")) JSONObject.NULL
+        else {
+          val j = state.getJSONObject("failureCommit")
+          require(j.getString("scopeKey") == scopeKey)
+          JSONObject(j.toString())
+        }
+      }
+
+  @Synchronized
+  fun ackReleaseFailure(
+      context: Context,
+      bootId: String,
+      scopeKey: String,
+      releaseId: String,
+      launchId: String,
+      generation: Long,
+      originBootId: String
+  ): JSONObject =
+      locked(context) {
+        require(failureJournalEnabled) { "E_BOOT_FAILURE_UNAVAILABLE" }
+        val state = current(context, bootId)
+        val j = state.getJSONObject("failureCommit")
+        require(
+            j.getString("scopeKey") == scopeKey &&
+                j.getString("releaseId") == releaseId &&
+                j.getString("id") == launchId &&
+                j.getLong("generation") == generation &&
+                j.getString("bootId") == originBootId)
+        if (j.getString("status") == "pending") {
+          j.put("status", "acknowledged")
+          write(context, state)
+        }
+        snapshotValue(state)
       }
 
   @Synchronized

@@ -1,5 +1,11 @@
 # Changelog
 
+## 开发中（未发布）
+
+- Android/iOS 增加原生显式启用的 scoped failure journal 与 prepare/read/ACK 桥；原有 V2 默认不写新增字段，不以计数猜测具体失败票。
+- 增加原生-only pending release 启动 gate，复用既有 Boot 锁、真实票和截止时间。
+- iOS 提供 Foundation-only C 配置入口，避免宿主策略头依赖 React/UIKit。
+
 ## 0.1.0-next.1
 
 Add Harmony native-only atomic Session transaction gate on the authenticated Boot ledger and existing OS lock. RN bridge and Android/iOS storage identities are preserved.

@@ -144,6 +144,54 @@ class FoundationBootModule(private val context: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun prepareReleaseFailure(
+      bootId: String,
+      releaseId: String,
+      launchId: String,
+      generation: Double,
+      scopeKey: String,
+      promise: Promise
+  ) =
+      result(promise) {
+        require(
+            generation.isFinite() &&
+                generation % 1.0 == 0.0 &&
+                generation in 1.0..9007199254740991.0)
+        FoundationBootLedger.prepareReleaseFailure(
+            context, bootId, releaseId, launchId, generation.toLong(), scopeKey)
+      }
+
+  @ReactMethod
+  fun getReleaseFailure(bootId: String, scopeKey: String, promise: Promise) {
+    try {
+      val value = FoundationBootLedger.getReleaseFailure(context, bootId, scopeKey)
+      if (value == JSONObject.NULL) promise.resolve(null)
+      else promise.resolve(Arguments.makeNativeMap(jsonMap(value as JSONObject)))
+    } catch (_: Exception) {
+      promise.reject("E_BOOT", "Native boot ledger operation failed")
+    }
+  }
+
+  @ReactMethod
+  fun ackReleaseFailure(
+      bootId: String,
+      scopeKey: String,
+      releaseId: String,
+      launchId: String,
+      generation: Double,
+      originBootId: String,
+      promise: Promise
+  ) =
+      result(promise) {
+        require(
+            generation.isFinite() &&
+                generation % 1.0 == 0.0 &&
+                generation in 1.0..9007199254740991.0)
+        FoundationBootLedger.ackReleaseFailure(
+            context, bootId, scopeKey, releaseId, launchId, generation.toLong(), originBootId)
+      }
+
+  @ReactMethod
   fun ackReleaseHealth(
       bootId: String,
       scopeKey: String,

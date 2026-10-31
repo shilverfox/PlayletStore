@@ -11,6 +11,9 @@ typedef void (^FoundationNativeBootPreflight)(void);
  * rejected; first use with no configuration freezes unavailable. Missing policy
  * is never silently replaced with a no-op. The host may explicitly opt into its
  * own native policy, but must preserve its enrollment checks on every call. */
-FOUNDATION_EXPORT void FoundationConfigureNativeBootPreflight(
-    FoundationNativeBootPreflight preflight);
+FOUNDATION_EXPORT void
+FoundationConfigureNativeBootPreflight(FoundationNativeBootPreflight preflight);
+/** Native-only opt-in for durable scoped release failures. Configure before
+ * host initialization; subsequent configuration must select the same value. */
+FOUNDATION_EXPORT void FoundationConfigureReleaseFailureJournal(BOOL enabled);
 NS_ASSUME_NONNULL_END

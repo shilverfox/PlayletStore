@@ -15,6 +15,8 @@ static const NSUInteger BootThreshold = 3;
 static NSMutableDictionary *BootMemory;
 static NSRecursiveLock *BootMutex;
 static BOOL BootRealmAttached;
+static BOOL BootFailureJournalConfigured;
+static BOOL BootFailureJournalEnabled;
 static NSError *BootError(void) {
   return [NSError errorWithDomain:@"FoundationBoot"
                              code:1
@@ -29,6 +31,9 @@ static void BootRequire(BOOL condition) {
 // Native host configuration only; the ledger/mutex/queue remain process singletons.
 static FoundationNativeBootPreflight BootPreflight;
 static BOOL BootPreflightUsed;
+void FoundationConfigureReleaseFailureJournal(BOOL enabled) {
+  [FoundationBootLedger configureReleaseFailureJournal:enabled];
+}
 void FoundationConfigureNativeBootPreflight(FoundationNativeBootPreflight preflight) {
   @synchronized(FoundationBootLedger.class) {
     BootRequire(preflight != nil);
@@ -340,10 +345,12 @@ static void BootValidate(NSMutableDictionary *state) {
     state[@"healthCommit"] = NSNull.null;
   if (!state[@"policyCancellation"])
     state[@"policyCancellation"] = NSNull.null;
-  NSSet *keys = [NSSet setWithArray:@[
+  NSMutableSet *keys = [NSMutableSet setWithArray:@[
     @"healthCommit", @"policyCancellation", @"schemaVersion", @"revision", @"binaryId", @"bootId",
     @"hostPending", @"hostFailures", @"releasePending", @"releaseFailures", @"startedAt"
   ]];
+  if (state[@"failureCommit"])
+    [keys addObject:@"failureCommit"];
   BootRequire([state isKindOfClass:NSDictionary.class] &&
               [[NSSet setWithArray:state.allKeys] isEqual:keys] &&
               [state[@"schemaVersion"] isEqual:@1] &&
@@ -398,6 +405,30 @@ static void BootValidate(NSMutableDictionary *state) {
     BootRequire([@[ @"pending", @"acknowledged" ] containsObject:j[@"status"]] &&
                 state[@"releasePending"] == NSNull.null &&
                 state[@"policyCancellation"] == NSNull.null);
+  }
+  if (state[@"failureCommit"] && state[@"failureCommit"] != NSNull.null) {
+    NSDictionary *j = state[@"failureCommit"];
+    BootRequire([j isKindOfClass:NSDictionary.class] &&
+                [[NSSet setWithArray:j.allKeys]
+                    isEqual:[NSSet setWithArray:@[
+                      @"kind", @"scopeKey", @"releaseId", @"id", @"generation", @"bootId", @"status"
+                    ]]]);
+    BootRequire([j[@"kind"] isEqual:@"failed"] && [j[@"scopeKey"] isKindOfClass:NSString.class] &&
+                [j[@"scopeKey"] length] == 64 &&
+                [j[@"scopeKey"] rangeOfString:@"^[a-f0-9]{64}$" options:NSRegularExpressionSearch]
+                        .location != NSNotFound &&
+                BootReleaseId(j[@"releaseId"]));
+    for (NSString *k in @[ @"id", @"bootId" ])
+      BootRequire([j[k] isKindOfClass:NSString.class] &&
+                  [j[k] rangeOfString:@"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                              options:NSRegularExpressionSearch]
+                          .location != NSNotFound);
+    BootRequire(BootInteger(j[@"generation"], 9007199254740991ULL) &&
+                [j[@"generation"] longLongValue] > 0 &&
+                [@[ @"pending", @"acknowledged" ] containsObject:j[@"status"]] &&
+                state[@"releasePending"] == NSNull.null &&
+                state[@"policyCancellation"] == NSNull.null &&
+                state[@"healthCommit"] == NSNull.null);
   }
   for (NSString *release in state[@"releaseFailures"]) {
     NSDictionary *failure = state[@"releaseFailures"][release];
@@ -539,6 +570,20 @@ static unsigned long long BootNow(void) {
   return (unsigned long long)(NSDate.date.timeIntervalSince1970 * 1000);
 }
 static void BootFailRelease(NSMutableDictionary *state, NSDictionary *pending) {
+  if (BootFailureJournalEnabled && pending[@"scopeKey"]) {
+    BootRequire((!state[@"failureCommit"] || state[@"failureCommit"] == NSNull.null) &&
+                state[@"healthCommit"] == NSNull.null &&
+                state[@"policyCancellation"] == NSNull.null);
+    state[@"failureCommit"] = [@{
+      @"kind" : @"failed",
+      @"scopeKey" : pending[@"scopeKey"],
+      @"releaseId" : pending[@"releaseId"],
+      @"id" : pending[@"launchId"],
+      @"generation" : pending[@"generation"],
+      @"bootId" : state[@"bootId"],
+      @"status" : @"pending"
+    } mutableCopy];
+  }
   NSMutableDictionary *failures = state[@"releaseFailures"];
   NSString *release = pending[@"releaseId"];
   if (!failures[release] && failures.count >= 16) {
@@ -604,9 +649,35 @@ static NSDictionary *BootRecoveryPresentation(NSDictionary *snapshot, BOOL retry
 }
 
 @implementation FoundationBootLedger
++ (void)configureReleaseFailureJournal:(BOOL)enabled {
+  @synchronized(self) {
+    BootRequire(!BootFailureJournalConfigured || BootFailureJournalEnabled == enabled);
+    BootFailureJournalEnabled = enabled;
+    BootFailureJournalConfigured = YES;
+  }
+}
 + (id)withSessionGate:(NSString *)bootId work:(id (^)(void))work {
   return BootLocked(^id {
     BootCurrent(bootId);
+    return work();
+  });
+}
++ (id)withReleaseLaunchGate:(NSString *)bootId
+                   scopeKey:(NSString *)scopeKey
+                  releaseId:(NSString *)releaseId
+                   launchId:(NSString *)launchId
+                 generation:(NSNumber *)generation
+                       work:(id (^)(void))work {
+  return BootLocked(^id {
+    NSMutableDictionary *state = BootCurrent(bootId);
+    BootRequire([state[@"hostFailures"] unsignedIntegerValue] < BootThreshold &&
+                [scopeKey isKindOfClass:NSString.class] && scopeKey.length == 64 &&
+                BootInteger(generation, 9007199254740991ULL) && generation.longLongValue > 0);
+    NSDictionary *p = state[@"releasePending"];
+    BootRequire([p isKindOfClass:NSDictionary.class] && [p[@"scopeKey"] isEqual:scopeKey] &&
+                [p[@"releaseId"] isEqual:releaseId] && [p[@"launchId"] isEqual:launchId] &&
+                [p[@"generation"] isEqual:generation] &&
+                NSProcessInfo.processInfo.systemUptime <= [p[@"deadlineUptime"] doubleValue]);
     return work();
   });
 }
@@ -820,6 +891,7 @@ RCT_EXPORT_METHOD(beginRelease : (NSString *)bootId releaseId : (NSString *)rele
                           generation.longLongValue > 0 && state[@"releasePending"] == NSNull.null &&
                           state[@"policyCancellation"] == NSNull.null &&
                           state[@"healthCommit"] == NSNull.null &&
+                          (!state[@"failureCommit"] || state[@"failureCommit"] == NSNull.null) &&
                           [state[@"hostFailures"] unsignedIntegerValue] < BootThreshold &&
                           [state[@"releaseFailures"][releaseId][@"count"] unsignedIntegerValue] <
                               BootThreshold);
@@ -861,8 +933,12 @@ RCT_EXPORT_METHOD(beginReleaseScoped : (NSString *)bootId releaseId : (
               if (state[@"healthCommit"] != NSNull.null)
                 BootRequire([state[@"healthCommit"][@"status"] isEqual:@"acknowledged"] &&
                             [state[@"healthCommit"][@"scopeKey"] isEqual:scopeKey]);
+              if (state[@"failureCommit"] && state[@"failureCommit"] != NSNull.null)
+                BootRequire([state[@"failureCommit"][@"status"] isEqual:@"acknowledged"] &&
+                            [state[@"failureCommit"][@"scopeKey"] isEqual:scopeKey]);
               state[@"healthCommit"] = NSNull.null;
               state[@"policyCancellation"] = NSNull.null;
+              [state removeObjectForKey:@"failureCommit"];
               state[@"releasePending"] = [@{
                 @"scopeKey" : scopeKey,
                 @"releaseId" : releaseId,
@@ -962,6 +1038,86 @@ RCT_EXPORT_METHOD(prepareReleaseHealth : (NSString *)bootId releaseId : (
             } mutableCopy];
             state[@"releasePending"] = NSNull.null;
             return BootSnapshot(BootWrite(state));
+          });
+        }];
+}
+RCT_EXPORT_METHOD(prepareReleaseFailure : (NSString *)bootId releaseId : (
+    NSString *)releaseId launchId : (NSString *)launchId generation : (NSNumber *)
+                      generation scopeKey : (NSString *)scopeKey resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            return BootLocked(^id {
+              BootRequire(
+                  BootFailureJournalEnabled && [scopeKey isKindOfClass:NSString.class] &&
+                  scopeKey.length == 64 &&
+                  [scopeKey rangeOfString:@"^[a-f0-9]{64}$" options:NSRegularExpressionSearch]
+                          .location != NSNotFound &&
+                  BootInteger(generation, 9007199254740991ULL) && generation.longLongValue > 0);
+              NSMutableDictionary *state = BootCurrent(bootId);
+              NSDictionary *j = state[@"failureCommit"];
+              if (j && j != NSNull.null) {
+                BootRequire([j[@"scopeKey"] isEqual:scopeKey] &&
+                            [j[@"releaseId"] isEqual:releaseId] && [j[@"id"] isEqual:launchId] &&
+                            [j[@"generation"] isEqual:generation] && [j[@"bootId"] isEqual:bootId]);
+                return BootSnapshot(state);
+              }
+              BootRequire(state[@"healthCommit"] == NSNull.null &&
+                          state[@"policyCancellation"] == NSNull.null);
+              NSDictionary *pending = state[@"releasePending"];
+              BootRequire([pending isKindOfClass:NSDictionary.class] &&
+                          [pending[@"scopeKey"] isEqual:scopeKey] &&
+                          [pending[@"releaseId"] isEqual:releaseId] &&
+                          [pending[@"launchId"] isEqual:launchId] &&
+                          [pending[@"generation"] isEqual:generation]);
+              BootFailRelease(state, pending);
+              return BootSnapshot(BootWrite(state));
+            });
+          }];
+}
+RCT_EXPORT_METHOD(getReleaseFailure : (NSString *)bootId scopeKey : (NSString *)
+                      scopeKey resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            return BootLocked(^id {
+              BootRequire(BootFailureJournalEnabled && [scopeKey isKindOfClass:NSString.class] &&
+                          scopeKey.length == 64 &&
+                          [scopeKey rangeOfString:@"^[a-f0-9]{64}$"
+                                          options:NSRegularExpressionSearch]
+                                  .location != NSNotFound);
+              NSMutableDictionary *state = BootCurrent(bootId);
+              id j = state[@"failureCommit"];
+              if (j && j != NSNull.null)
+                BootRequire([j[@"scopeKey"] isEqual:scopeKey]);
+              return j ?: NSNull.null;
+            });
+          }];
+}
+RCT_EXPORT_METHOD(ackReleaseFailure : (NSString *)bootId scopeKey : (NSString *)
+                      scopeKey releaseId : (NSString *)releaseId launchId : (NSString *)
+                          launchId generation : (NSNumber *)generation originBootId : (NSString *)
+                              originBootId resolver : (RCTPromiseResolveBlock)
+                                  resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self
+      result:resolve
+      reject:reject
+        work:^id {
+          return BootLocked(^id {
+            BootRequire(BootFailureJournalEnabled && BootInteger(generation, 9007199254740991ULL) &&
+                        generation.longLongValue > 0);
+            NSMutableDictionary *state = BootCurrent(bootId), *j = state[@"failureCommit"];
+            BootRequire([j isKindOfClass:NSDictionary.class] && [j[@"scopeKey"] isEqual:scopeKey] &&
+                        [j[@"releaseId"] isEqual:releaseId] && [j[@"id"] isEqual:launchId] &&
+                        [j[@"generation"] isEqual:generation] &&
+                        [j[@"bootId"] isEqual:originBootId]);
+            if ([j[@"status"] isEqual:@"pending"]) {
+              j[@"status"] = @"acknowledged";
+              BootWrite(state);
+            }
+            return BootSnapshot(state);
           });
         }];
 }

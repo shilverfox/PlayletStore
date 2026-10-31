@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { HealthCommit } from "@foundation/release-contracts";
+import type {
+  HealthCommit,
+  FailureCommit,
+} from "@foundation/release-contracts";
 import {
   BootError,
   createNativeBoot,
@@ -339,4 +342,109 @@ test("health native IO failure is sanitized and stale boot response never mutate
       e.code === "native-unavailable" &&
       !String(e).includes("private"),
   );
+});
+
+test("failure authority requires native tuple facts and retains failed outcome through ACK", async () => {
+  const f = binding(),
+    client = createNativeBoot(f.native),
+    scope = "d".repeat(64);
+  let fact: FailureCommit | null = null;
+  f.native.prepareReleaseFailure = async (
+    bootId,
+    releaseId,
+    id,
+    generation,
+    scopeKey,
+  ) => {
+    fact = {
+      kind: "failed",
+      scopeKey,
+      releaseId,
+      id,
+      generation,
+      bootId,
+      status: "pending",
+    };
+    return structuredClone(initial);
+  };
+  f.native.getReleaseFailure = async () => fact;
+  f.native.ackReleaseFailure = async (
+    _bootId,
+    scopeKey,
+    releaseId,
+    id,
+    generation,
+    originBootId,
+  ) => {
+    assert(fact);
+    assert.deepEqual(
+      { scopeKey, releaseId, id, generation, originBootId },
+      {
+        scopeKey: fact.scopeKey,
+        releaseId: fact.releaseId,
+        id: fact.id,
+        generation: fact.generation,
+        originBootId: fact.bootId,
+      },
+    );
+    fact = { ...fact, status: "acknowledged" };
+    return structuredClone(initial);
+  };
+  await client.attach();
+  const authority = client.failureAuthority(scope);
+  await authority.prepare(ticket);
+  const pending = await authority.read();
+  assert(pending);
+  assert.equal(pending.kind, "failed");
+  assert(Object.isFrozen(pending));
+  await authority.ack(pending);
+  assert.equal((await authority.read())?.status, "acknowledged");
+  assert.equal((await authority.read())?.kind, "failed");
+});
+
+test("failure cannot be inferred from health, aggregate counts or an ACK without matching native facts", async () => {
+  const f = binding(),
+    client = createNativeBoot(f.native),
+    scope = "e".repeat(64);
+  await client.attach();
+  assert.throws(() => client.failureAuthority(scope), {
+    code: "capability-unavailable",
+  });
+  f.native.prepareReleaseFailure = async () => initial;
+  let raw: unknown = null;
+  f.native.getReleaseFailure = async () => raw;
+  f.native.ackReleaseFailure = async () => initial;
+  const authority = client.failureAuthority(scope);
+  await assert.rejects(authority.prepare(ticket), {
+    code: "invalid-native-state",
+  });
+  const valid = {
+    kind: "failed",
+    scopeKey: scope,
+    releaseId: ticket.releaseId,
+    id: ticket.id,
+    generation: ticket.generation,
+    bootId: initial.bootId,
+    status: "pending",
+  };
+  for (const fact of [
+    { ...valid, kind: "healthy" },
+    { ...valid, scopeKey: "a".repeat(64) },
+    { count: 3 },
+    { ...valid, extra: true },
+  ]) {
+    raw = fact;
+    await assert.rejects(authority.read(), { code: "invalid-native-state" });
+  }
+  raw = valid;
+  await assert.rejects(authority.ack(valid as FailureCommit), {
+    code: "invalid-native-state",
+  });
+  f.native.getReleaseFailure = async () => {
+    throw Error("private-file-path");
+  };
+  await assert.rejects(authority.read(), {
+    code: "native-unavailable",
+    message: "Foundation boot native-unavailable",
+  });
 });
