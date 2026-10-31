@@ -94,8 +94,8 @@ test("DeepLink missing mapped files fail with the exact expected location", (t) 
   );
 });
 
-test("DeepLink runner and negative-probe package is centralized without a P0 rename", () => {
-  assert.equal(deepLinkKotlinPackage, "com.boilerplate");
+test("DeepLink runner and negative-probe package uses the library namespace", () => {
+  assert.equal(deepLinkKotlinPackage, "org.foundation.deeplink");
   assert.equal(
     deepLinkKotlinClass("DeepLinkInboxStoreJournalRunnerKt"),
     `${deepLinkKotlinPackage}.DeepLinkInboxStoreJournalRunnerKt`,
@@ -122,7 +122,7 @@ function sourceFiles(directory) {
 }
 
 test("DeepLink path guard detects direct and split host paths", () => {
-  const root = deepLinkAndroidRelativeSource(deepLinkAndroidNames[0]);
+  const root = "com" + "/boilerplate/" + deepLinkAndroidNames[0];
   assert.equal(hasHostFamilyPath(`read('${root}')`), true);
   assert.equal(
     hasHostFamilyPath(

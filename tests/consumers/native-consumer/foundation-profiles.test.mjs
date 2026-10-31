@@ -202,6 +202,18 @@ test("Foundation registry mode composes exact public build dependencies and one 
   fixture(async ({ options }) => {
     generate({ ...options, bundler: "federation" });
     const manifest = JSON.parse(read(options, "package.json"));
+    assert.equal(
+      manifest.dependencies["@foundation/native-deeplink"],
+      "0.1.0-next.0",
+    );
+    assert.match(
+      read(options, "android/settings.gradle"),
+      /include '\:foundation-native-deeplink'/,
+    );
+    assert.match(
+      read(options, "ios/CombinedA/FoundationBaseHost.mm"),
+      /FoundationNativeDeepLink\/FoundationNativeDeepLink.h/,
+    );
     for (const [name, version] of Object.entries(fixed))
       assert.equal(manifest.dependencies[name], version);
     assert.equal(manifest.dependencies["@foundation/core"], "0.1.0-next.0");
@@ -222,6 +234,7 @@ test("Foundation registry mode composes exact public build dependencies and one 
       "storage",
       "security",
       "files",
+      "deeplink",
     ])
       assert.equal(
         configuration.dependencies["@foundation/native-" + name].platforms
@@ -356,6 +369,7 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
     fs.mkdirSync(directory);
     const packages = {
       ...fixed,
+      "@foundation/native-deeplink": "0.1.0-next.0",
       "@foundation/core": "0.1.0-next.0",
       "@foundation/federation-build": "0.1.0-next.0",
       "@foundation/release-contracts": "0.1.0-next.0",
@@ -526,6 +540,12 @@ test("Harmony HTTP bridge converts distinct nominal public interfaces through ex
       ]),
     );
     generate({ ...options, ...inputs, platforms: "harmony" });
+    assert.equal(
+      JSON.parse(read(options, "package.json")).dependencies[
+        "@foundation/native-deeplink"
+      ],
+      undefined,
+    );
     const source = read(
       options,
       "harmony/entry/src/main/ets/HostNativeServices.ets",
@@ -629,6 +649,12 @@ test("Harmony CMake resolves the NativeHTTP public header from its package inclu
       ]),
     );
     generate({ ...options, ...inputs, platforms: "harmony" });
+    assert.equal(
+      JSON.parse(read(options, "package.json")).dependencies[
+        "@foundation/native-deeplink"
+      ],
+      undefined,
+    );
     const directory = httpPublicInclude(options);
     assert.equal(
       fs.existsSync(
@@ -660,6 +686,12 @@ test(
         ]),
       );
       generate({ ...options, ...inputs, platforms: "harmony" });
+      assert.equal(
+        JSON.parse(read(options, "package.json")).dependencies[
+          "@foundation/native-deeplink"
+        ],
+        undefined,
+      );
       const member =
         "package/" + httpPublicInclude(options) + "/FoundationHttpPackage.h";
       const members = execFileSync("tar", ["-tf", har], { encoding: "utf8" })

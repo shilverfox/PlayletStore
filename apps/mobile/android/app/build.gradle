@@ -185,6 +185,7 @@ dependencies {
     implementation project(":foundation-native-app-store")
     implementation project(":foundation-native-boot")
     implementation project(":foundation-native-session")
+    implementation project(":foundation-native-deeplink")
     debugImplementation("androidx.camera:camera-camera2:1.4.2")
     releaseImplementation("androidx.camera:camera-camera2:1.4.2")
     debugImplementation("androidx.camera:camera-lifecycle:1.4.2")

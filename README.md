@@ -2,9 +2,9 @@
 
 面向 Android、iOS、HarmonyOS，提供 RN 宿主、基础能力和模块接入。短剧是首个消费场景；基座不包含短剧业务。
 
-## 当前交付（2026-10-29，P1 候选维护）
+## 当前交付（2026-10-31，功能补齐中）
 
-基座以版本依赖交付，当前登记 42 个公开包（含尚未接入 App 的 P1 DeepLink/Inbox 候选包，仅支持 Android/iOS）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
+基座以版本依赖交付，当前登记 42 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
 第二批默认回归连续三轮通过：Node 2083 项，2000 通过、83 项原生/依赖 opt-in 跳过、0 失败；Python 3 文件、13 项全部通过。首批正常默认结果与原生工具链全通过记录见[复现入口](docs/foundation-v2/testing-report.md#复现入口)。
 
@@ -26,7 +26,7 @@ npm run delivery:build
 
 `delivery:check` 检查公开契约，`delivery:test` 使用统一清单发现回归，`delivery:test:ci` 另生成 JUnit；原生编译端口和系统运行需要相应工具链，见[测试报告](docs/foundation-v2/testing-report.md)。`delivery:pack` 默认先构建并检查公开契约。版本清单为 `foundation.packages.json`，公开 API 位于 `docs/foundation-v2/api/`。
 
-`@foundation/native-consumer@0.1.0-next.10` 的 `foundation-native-consumer` 支持默认 Connectivity、Foundation Boot／Session／HTTP 基座、Android／iOS Federation 可选模式。生成身份、配置、入口与原生适配，能力实现从依赖取得。自部署 registry 或本地 `.tgz` 目录均可接入；业务鉴权、生产地址、签名和应用商店身份由消费方配置。历史复制式生成器已移除，新工程统一使用上述版本依赖入口。
+`@foundation/native-consumer@0.1.0-next.11` 的 `foundation-native-consumer` 支持默认 Connectivity、Foundation Boot／Session／HTTP 基座、Android／iOS Federation 可选模式。生成身份、配置、入口与原生适配，能力实现从依赖取得。自部署 registry 或本地 `.tgz` 目录均可接入；业务鉴权、生产地址、签名和应用商店身份由消费方配置。历史复制式生成器已移除，新工程统一使用上述版本依赖入口。
 
 ## 原有工程与验证
 

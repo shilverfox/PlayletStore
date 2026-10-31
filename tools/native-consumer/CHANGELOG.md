@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-next.11
+
+- Foundation Android/iOS consumers now declare the exact NativeDeepLink dependency and link its sole native library owner. Public facade operations remain explicit; no implicit Inbox initialization, URL capture or data migration.
+- Keep Harmony dependency trees unchanged: NativeDeepLink currently supports Android/iOS only.
+
 ## 0.1.0-next.10
 
 - Update repository verification command paths to `tests/consumers/native-consumer/` and clarify their source-checkout requirement. Documentation only; no generator, template, native or protocol behavior changes.

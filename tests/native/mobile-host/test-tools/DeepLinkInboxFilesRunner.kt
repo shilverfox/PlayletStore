@@ -1,4 +1,4 @@
-package com.boilerplate
+package org.foundation.deeplink
 import org.foundation.session.FoundationCandidateTrustedOsBaseV1
 
 import org.json.JSONObject

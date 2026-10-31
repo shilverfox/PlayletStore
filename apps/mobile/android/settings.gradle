@@ -40,3 +40,7 @@ project(':foundation-native-boot').projectDir = file('../../../packages/foundati
 
 include ":foundation-native-session"
 project(":foundation-native-session").projectDir = file("../../../packages/foundation-native-session/android")
+
+// DeepLink/Inbox has exactly one native implementation owner.
+include ":foundation-native-deeplink"
+project(":foundation-native-deeplink").projectDir = file("../../../packages/foundation-native-deeplink/android")

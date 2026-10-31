@@ -1,0 +1,367 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "70feedb",
+  "scope": "Pre-retirement exact host core bytes; Android normalization permits only its declared package/import namespace migration. No broad whitespace or semantic normalization.",
+  "files": [
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxBootstrapCodecV1.kt",
+      "sha256": "ce6da001d00c6e916bb574b9f8223df72d926b0a63bd62880ce320ead83ab6b0"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxBootstrapFilesV1.kt",
+      "sha256": "fabe857dfd74fe546e86ff822d8d421cb2a7b922fc3e2473c2fc34fdb3ad76b2"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxBootstrapKeysV1.kt",
+      "sha256": "51575f00dc3775f80927f7a8d045bf79df625a342ea1e3e57f727a1beedd525b"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxBootstrapV1.kt",
+      "sha256": "4c82b1d8def64b7095ae07a8f7972be388b2c0dfb447ee9b42cc40d13ecb90b3"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxCodecV1.kt",
+      "sha256": "ac7a89be278a3e92a781851ef7ed1386dd5762cd46c612b575cf80a769710d74"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxCryptoV1.kt",
+      "sha256": "9cf4a846fdcc1c4d02653be3756b97ec211cb9e029094d96a4936abc4ff70e7e"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxExistingLoaderV1.kt",
+      "sha256": "8182ec58704016af641bce2c04e622b92c3924a91188925888bb0eb9f87bd97a"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxFilesV1.kt",
+      "sha256": "9f81a2050bbd98d49984f43b1d65b4e283bab8e6ff8e923a863104bc20f2a472"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxHeadBootstrapV1.kt",
+      "sha256": "6035063991ddfd16ab09e7518340fee87c02d63cfaeed91392135e7195b0a165"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxHeadProviderV1.kt",
+      "sha256": "5ed2c03ae3b6fab8430291a33686dc4be14a0bb5d2e0d731658ed40cd67bc7ad"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxHeadWriterV1.kt",
+      "sha256": "a8ab444277014d49e27af5d07763bb55baafb2e92d332a5a1a36fe757049a34d"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxJournalV1.kt",
+      "sha256": "4bf0263a146666937cd903caa3ee9ec99cb74230f004984d296490cf94f101fc"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxKeyProviderV1.kt",
+      "sha256": "1baeac75473f317b9189ed1b46969b6f99814f649abe4ae15fb284118fdfd361"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxNamespaceV1.kt",
+      "sha256": "443b345299e79f102175b17a446aaade469d4d6cb6a96dbeeb32ad888dcaf5fc"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxPreparedCodecV1.kt",
+      "sha256": "bbfad6ac18cf8b1e573b5cd4221f6b4707333ac29563dd064f3958004c3bf4bc"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxPreparedCryptoV1.kt",
+      "sha256": "af2e3c94463e07969287cf25aa428938c86a6aeec6d59a4ef06393324a9989c9"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxProcessOwnerV1.kt",
+      "sha256": "d505f4b96c51e9fd32056dee326b33d70cc50eaa4c6bbfbafd58704edc128ef9"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxStoreCodecV2.kt",
+      "sha256": "3f62f1e1d94ad4a8a2876a55876ac6d1c0ba9b88a7cb1e8918a7a93513a1b958"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxStoreCryptoV2.kt",
+      "sha256": "6ea12abe0240191e2f6f5883418faa7c1366bfb3b3a16c8aee61170621c32031"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxStoreJournalV2.kt",
+      "sha256": "0c5b6431327e8ef425846d7f010d22a2588aae672b23d031da3e5b852c47e58d"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxStorePreparedCodecV2.kt",
+      "sha256": "fac44db46d7f493a184ce7b80a864073a1af210d49cbc53f0af4da45d8374e39"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkInboxStorePreparedCryptoV2.kt",
+      "sha256": "330de2825d883924a1e8a91e6d2dc1f26fc241ed1d067ce24c70fb4470d9df23"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationDeepLinkIngressReducerV1.kt",
+      "sha256": "abe7bace33ab022c9ea507943a1e10c2052c976be4ba36cfd67eaa9495d3e003"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationSessionDeepLinkCommitV1.kt",
+      "sha256": "56da9561556e3a88011e4f6d03049e7fd6ce897bdebd30435b088f23b72b62b6"
+    },
+    {
+      "platform": "android",
+      "file": "FoundationSessionDeepLinkFloorV1.kt",
+      "sha256": "b404cadf1285fa6a09dee9d7a39203313b80ce557bf43101aa719e3d37ca8181"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapCodecV1.h",
+      "sha256": "f891ed86eac3c35d5565a29e7d2b96f90de37032abb0686bfe024d288292064b"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapCodecV1.mm",
+      "sha256": "774fc50713ccb27067e68047167d13875edfd732845b0cd7bf4f0492ae9bc91f"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapFilesV1.h",
+      "sha256": "39e3c6f54ef61a02397d2673c854b4c09f3e99e81b185659299ef20a0e86ef1e"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapFilesV1.mm",
+      "sha256": "79d48031f1cd37e0607d5149a610cd3a3258b5d6321a440513b4d30f79e6ba58"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapKeysV1.h",
+      "sha256": "9e47fe2f1b9fbe2413a740bbecdd0f9c18b03912ed2c8d2f298f61c425e918ec"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapKeysV1.mm",
+      "sha256": "9e35a82f14cac7e2973ac984c4126d46e6a41cf2d06fa2b08a2c5670ce2de38a"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapV1.h",
+      "sha256": "00a81d85656a9ba45ee5bd6a35594fd99f88bba39e3c2677944e861d4fe3f37c"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxBootstrapV1.mm",
+      "sha256": "da759e71673a469d1c1f5378504d06b2b589c5885aec2049e9e69923fff7f069"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxCodecV1.h",
+      "sha256": "080eacfaa4227ed36e6f634539a4fdee0e83f0573cb8ed6780545ba6088bae2f"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxCryptoKitV1.swift",
+      "sha256": "4f566a9b651ce08f68f0674e20e55c6353c736b7a7ba82bfb0c40d3bca673744"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxCryptoV1.h",
+      "sha256": "32dc799c4f6e204ddbe4624d4a3b9616eaa6b5791f4df8ceb0d4e013812b789a"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxCryptoV1.mm",
+      "sha256": "90dbe98ab8fa2b8315d0fd0b1f91ad504928817a7b784e668f3e9a5196e53e24"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxFilesV1.h",
+      "sha256": "4ce10b7c4d584327e87a48d1cd5f8e25955518e996856055e1452e23656a3bfc"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxFilesV1.mm",
+      "sha256": "35e44f72c7b5869f97ac7138ac4559c22093ffea540c283240fd964b193b2e80"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxHeadBootstrapV1.h",
+      "sha256": "88c074fadc851363652936028963ce16ff7052fa75fc60ba2cc1ac8215b798cb"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxHeadBootstrapV1.mm",
+      "sha256": "b5ba44140c60de49736e7f0c2753c86c216eaf2c1785e72fe74fcfa47a1c208d"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxHeadV1.h",
+      "sha256": "fd50957672b2b93a76a9b662aeb539fc7947da676cc666d449dcf352162d2240"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxHeadV1.mm",
+      "sha256": "4aba970ee1f434df2622c53355e5bc39f96a498371a8c1f7a5e325dd4c5d79f5"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxJournalV1.h",
+      "sha256": "10465e0caaf44341e9e64b3e4345b94ed2b877c57aec54ecef78d649a2cd1900"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxJournalV1.mm",
+      "sha256": "f03a709c74017826be1106b89080c7efff6641788f82278c1a002c145c0012ca"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxKeyProviderV1.h",
+      "sha256": "a7a0850332e796e37def08268dfb08e836b4e5daffaf46cf1d491daebb27dcc6"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxKeyProviderV1.mm",
+      "sha256": "81d03e78328d14150f872ba89f04231d317c24127c3690d7f5fe2ef70d94171a"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxKeychainV1.h",
+      "sha256": "d86199b2a112c88de7c90879095313f040e617046f3d21f08dd9177264dbbcee"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxKeychainV1.mm",
+      "sha256": "f5a83526b928e9884e921f3d2ef06dd4e22b30e609a9c80d6775994c18c1b08e"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxNamespaceV1.h",
+      "sha256": "ae6d985bdb6b572a82447691cf3e86c865087a31ee9cc597aeed51385547833f"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxNamespaceV1.mm",
+      "sha256": "d370c5517234b84c43aaa42807fce0ac23ce6273a239629af68cf98858e31613"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxPreparedCodecV1.h",
+      "sha256": "8dc6147aa080582ee6832947c6bf4db5ea09282dfba2c849c803b3c86b6c7242"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxPreparedCodecV1.mm",
+      "sha256": "f2e9192b764b64f3356a99bd3081c91954d45d4268a2686ba5e6a546cd0cfcfb"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxPreparedCryptoV1.h",
+      "sha256": "8a915ee1760ab16d5cb9300af51b47ccc9b01c76c6890852375c69294efe8d3c"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxPreparedCryptoV1.mm",
+      "sha256": "bfae82a254e6f64efc7205ccb638c4dcc87ea9602053c414e5e3502b615a3a44"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxProcessOwnerV1.h",
+      "sha256": "bcc0d3565f94eee86dd3aa421bce93bd2d656bc888df4bc17d033f8564aae1a4"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxProcessOwnerV1.mm",
+      "sha256": "c9680820176d87ebf170089a0ee191eea9a0c44c40b6452296a4f0d4097e6e2c"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStoreCodecV2.h",
+      "sha256": "c2372f3245ef57cab133f154f3667c8a9be230bc6499cc36469cea9c47b7c7ec"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStoreCodecV2.mm",
+      "sha256": "d5c6b19fffe7e048f909846603404ff5ea78ca3f51bbad545124cfd99ff1e02f"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStoreCryptoV2.h",
+      "sha256": "3b86401e6003bc4a5c496c2f19cd97d35594d560ba0b5d5374277f583f03c77f"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStoreCryptoV2.mm",
+      "sha256": "db7f4fb4b17b1a6c85bf9952cf939f047e5b4c270a5ddeb61fc331ad8f895740"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStoreJournalV2.h",
+      "sha256": "a438fa1d7c0cf52618c93256dff9a0db940787f3af7b3d7397dcb02a907b8c07"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStoreJournalV2.mm",
+      "sha256": "cb02a95637843ac89b74238b7faa8fd6180396251f0edcba5605ad540da66cbc"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStorePreparedCodecV2.h",
+      "sha256": "5cc50a5e12b6d6af96a878858e40b33c33365101c98442ecf6dfc3175c37ed31"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStorePreparedCodecV2.mm",
+      "sha256": "cab97fbffa0670af8b75606407e32cb5f46ae84eedd7a8d04db28babe9648fc1"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStorePreparedCryptoV2.h",
+      "sha256": "87e75e22545fe204aeda479381541500c9ed56bf1e062c9754f45c3f959e8241"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkInboxStorePreparedCryptoV2.mm",
+      "sha256": "881551869a055e4bcf6d3d5cf1dd62683fa1ca6fb25f811cf437bc518ea9821d"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationDeepLinkIngressReducerV1.h",
+      "sha256": "b6c1b34024e92beaf786d5744f1a50b808517eb4b9b16df3c2fdf5567b9b26ee"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationSessionDeepLinkCommitV1.h",
+      "sha256": "b134b6a2e7558912b4aa9a1bbf4d2f069512083863a98572dd8ac3072da832d4"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationSessionDeepLinkCommitV1.mm",
+      "sha256": "82855db88f3f14e1de5c892a101eceea06f5cb6e8e370f0f432fc6b987782d5d"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationSessionDeepLinkFloorV1.h",
+      "sha256": "51d6064c7355bbea7839882d60acec8bee42037b2639a5da3677487c9fb8cc5a"
+    },
+    {
+      "platform": "ios",
+      "file": "FoundationSessionDeepLinkFloorV1.mm",
+      "sha256": "0285127f7d536e3272802f624893ef272f46af623887b1c03e541a10f486e85d"
+    }
+  ]
+}

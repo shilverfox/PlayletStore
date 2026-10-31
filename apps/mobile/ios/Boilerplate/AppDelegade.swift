@@ -1,4 +1,5 @@
 import UIKit
+import FoundationNativeDeepLink
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider

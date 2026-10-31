@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "1d281d66d45cd36420885233ae2851d85a5d348a21a7a5301ed444c0702b8917"
+        "sha256": "5b094df9cd786d994cb4e1a21afbceb17405970c34b9f5b7c5249c310b74ccd6"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -140,7 +140,7 @@
       },
       {
         "path": "packages/foundation-native-deeplink/FoundationNativeDeepLink.podspec",
-        "sha256": "c6429af5eb5ec7d1bc04da070b3698458e1be44e0adc7207efce19da7a0e83dd"
+        "sha256": "794b72b45bad3553e37f432ffde24c95f37e27219d843357aa5f8bbc7f802dcd"
       },
       {
         "path": "packages/foundation-native-deeplink/package.json",
@@ -348,7 +348,7 @@
       },
       {
         "path": "tools/native-consumer/package.json",
-        "sha256": "5c49f64e163fd6d10c6827a77404b30e3448e91ce97701929e84fcc63bd02234"
+        "sha256": "08b789afddd5445e68639c5682537a473926fca965b1b0c493b730abafc45d31"
       }
     ]
   },
@@ -1032,7 +1032,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.10"
+      "version": "0.1.0-next.11"
     },
     {
       "directory": "packages/foundation-native-debug",
@@ -2049,7 +2049,10 @@
   ],
   "platformProfiles": [
     {
-      "bundlers": ["Metro", "Re.Pack"],
+      "bundlers": [
+        "Metro",
+        "Re.Pack"
+      ],
       "compatibilityMeaning": "Reviewed declared dependency-tree combination; does not certify all packages, OS releases, ABIs, authentication, OTA or production operation. Consult scoped testing-report/support-and-patches evidence.",
       "nativeComponents": [
         {
@@ -2112,7 +2115,10 @@
       "source": "apps/mobile/package.json"
     },
     {
-      "bundlers": ["Metro", "Re.Pack"],
+      "bundlers": [
+        "Metro",
+        "Re.Pack"
+      ],
       "compatibilityMeaning": "Reviewed declared dependency-tree combination; does not certify all packages, OS releases, ABIs, authentication, OTA or production operation. Consult scoped testing-report/support-and-patches evidence.",
       "nativeComponents": [
         {
@@ -2175,7 +2181,9 @@
       "source": "apps/mobile/package.json"
     },
     {
-      "bundlers": ["Metro-with-official-Harmony-CLI"],
+      "bundlers": [
+        "Metro-with-official-Harmony-CLI"
+      ],
       "compatibilityMeaning": "Reviewed declared dependency-tree combination; does not certify all packages, OS releases, ABIs, authentication, OTA or production operation. Consult scoped testing-report/support-and-patches evidence.",
       "nativeComponents": [
         {

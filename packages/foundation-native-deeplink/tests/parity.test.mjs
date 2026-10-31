@@ -2,9 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import {
-  deepLinkAndroidSource,
-  deepLinkIosSource,
   deepLinkAndroidRoot,
   deepLinkIosRoot,
   deepLinkKotlinPackage,
@@ -18,61 +17,74 @@ import {
   iosRoot,
 } from "./sources.mjs";
 
-// Transitional P1-P3 guard: replace with retained compatibility fixtures when
-// each host copy is retired. Never broaden normalization to hide behavior changes.
-test("candidate DeepLink Android core differs only by the approved Kotlin namespace", () => {
+const baseline = JSON.parse(
+  fs.readFileSync(
+    new URL("./fixtures/host-extraction-hashes.json", import.meta.url),
+    "utf8",
+  ),
+);
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+
+test("retired Android core preserves original bytes except the approved Kotlin namespace", () => {
   assert.equal(androidNames.length, 25);
   for (const name of androidNames) {
-    const host = fs.readFileSync(deepLinkAndroidSource(name), "utf8");
-    assert.match(host, /^package com\.boilerplate\r?$/m);
-    const expected = host
+    const actual = fs.readFileSync(androidSource(name), "utf8");
+    assert.match(actual, /^package org\.foundation\.deeplink\r?$/m);
+    const restored = actual
       .replace(
-        /^package com\.boilerplate\r?$/m,
-        "package org.foundation.deeplink",
+        /^package org\.foundation\.deeplink\r?$/m,
+        "package com.boilerplate",
       )
       .replace(
-        /^import com\.boilerplate\./gm,
-        "import org.foundation.deeplink.",
+        /^import org\.foundation\.deeplink\./gm,
+        "import com.boilerplate.",
       );
-    assert.equal(fs.readFileSync(androidSource(name), "utf8"), expected, name);
+    const before = baseline.files.find(
+      (row) => row.platform === "android" && row.file === name,
+    );
+    assert.ok(before, name);
+    assert.equal(digest(restored), before.sha256, name);
   }
 });
 
-test("candidate DeepLink iOS core preserves all 47 implementation bytes", () => {
+test("retired iOS core preserves all 47 original implementation bytes", () => {
   assert.equal(iosNames.length, 47);
   for (const name of iosNames) {
-    assert.deepEqual(
-      fs.readFileSync(iosSource(name)),
-      fs.readFileSync(deepLinkIosSource(name)),
-      name,
+    const before = baseline.files.find(
+      (row) => row.platform === "ios" && row.file === name,
     );
+    assert.ok(before, name);
+    assert.equal(digest(fs.readFileSync(iosSource(name))), before.sha256, name);
   }
 });
 
-test("candidate source locators do not switch the P0 live-host owner", () => {
-  assert.notEqual(androidRoot, deepLinkAndroidRoot);
-  assert.notEqual(iosRoot, deepLinkIosRoot);
-  assert.equal(deepLinkKotlinPackage, "com.boilerplate");
-  assert.ok(
-    deepLinkAndroidRoot.endsWith(
-      path.join(
-        "apps",
-        "mobile",
-        "android",
-        "app",
-        "src",
-        "main",
-        "java",
-        "com",
-        "boilerplate",
-      ),
-    ),
-  );
-  assert.ok(
-    deepLinkIosRoot.endsWith(path.join("apps", "mobile", "ios", "Boilerplate")),
-  );
-  for (const name of androidNames)
+test("all DeepLink harnesses resolve the unique library owner without host fallback", () => {
+  assert.equal(androidRoot, deepLinkAndroidRoot);
+  assert.equal(iosRoot, deepLinkIosRoot);
+  assert.equal(deepLinkKotlinPackage, "org.foundation.deeplink");
+  for (const name of androidNames) {
     assert.equal(path.dirname(androidSource(name)), androidRoot);
-  for (const name of iosNames)
+    assert.equal(
+      fs.existsSync(
+        new URL(
+          "../../../apps/mobile/android/app/src/main/java/com/boilerplate/" +
+            name,
+          import.meta.url,
+        ),
+      ),
+      false,
+    );
+  }
+  for (const name of iosNames) {
     assert.equal(path.dirname(iosSource(name)), iosRoot);
+    assert.equal(
+      fs.existsSync(
+        new URL(
+          "../../../apps/mobile/ios/Boilerplate/" + name,
+          import.meta.url,
+        ),
+      ),
+      false,
+    );
+  }
 });

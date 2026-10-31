@@ -32,6 +32,8 @@ PODS:
     - React-Core
   - FoundationNativeBoot (0.1.0-next.1):
     - React-Core
+  - FoundationNativeDeepLink (0.1.0-next.0):
+    - FoundationNativeStorage (= 0.1.0-next.1)
   - FoundationNativeFiles (0.1.0-next.0):
     - React-Core
   - FoundationNativeHttp (0.1.0-next.1):
@@ -2248,6 +2250,7 @@ DEPENDENCIES:
   - FoundationNativeAppInfo (from `../../../packages/foundation-native-app-info`)
   - FoundationNativeAppStore (from `../../../packages/foundation-native-app-store`)
   - FoundationNativeBoot (from `../../../packages/foundation-native-boot`)
+  - FoundationNativeDeepLink (from `../../../packages/foundation-native-deeplink`)
   - FoundationNativeFiles (from `../../../packages/foundation-native-files`)
   - FoundationNativeHttp (from `../../../packages/foundation-native-http`)
   - FoundationNativeImage (from `../../../packages/foundation-native-image`)
@@ -2358,6 +2361,8 @@ EXTERNAL SOURCES:
     :path: "../../../packages/foundation-native-app-store"
   FoundationNativeBoot:
     :path: "../../../packages/foundation-native-boot"
+  FoundationNativeDeepLink:
+    :path: "../../../packages/foundation-native-deeplink"
   FoundationNativeFiles:
     :path: "../../../packages/foundation-native-files"
   FoundationNativeHttp:
@@ -2545,6 +2550,7 @@ SPEC CHECKSUMS:
   FoundationNativeAppInfo: 69480ecc6d104c45c0312fd1671d7788d5b31371
   FoundationNativeAppStore: 9427f999ae65979dda1950a78ff4d7bbbf36510c
   FoundationNativeBoot: 80fa5de8a7e9c415f28df620189d0ce9229fd4af
+  FoundationNativeDeepLink: 8b87d2b3e3c6e7e148d0373221d35b1d4fbe7820
   FoundationNativeFiles: 23363d4e4f33b93b408456c5d2bfe35697cd2120
   FoundationNativeHttp: c5501789a9133c49d6924192d6dfb237dc4f0989
   FoundationNativeImage: f3f93a35d3bc32b0e5b49d8880167c775d081b21
@@ -2638,6 +2644,6 @@ SPEC CHECKSUMS:
   SwiftyRSA: 8c6dd1ea7db1b8dc4fb517a202f88bb1354bc2c6
   Yoga: 772166513f9cd2d61a6251d0dacbbfaa5b537479
 
-PODFILE CHECKSUM: 91b2e876f5f83dfea5d4228731917eab51a313cf
+PODFILE CHECKSUM: da6ca6b367bb2d1c806050f88eb25d2f552ed9ba
 
 COCOAPODS: 1.17.0

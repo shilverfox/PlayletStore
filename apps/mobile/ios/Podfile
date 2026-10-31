@@ -18,6 +18,7 @@ if linkage != nil
 end
 
 target 'Boilerplate' do
+  pod 'FoundationNativeDeepLink', :path => '../../../packages/foundation-native-deeplink'
   pod 'FoundationNativeSession', :path => '../../../packages/foundation-native-session'
   pod 'FoundationNativeBoot', :path => '../../../packages/foundation-native-boot'
   pod 'FoundationNativeAppStore', :path => '../../../packages/foundation-native-app-store'

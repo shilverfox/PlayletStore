@@ -23,6 +23,7 @@ const nativeModules = [
   "storage",
   "security",
   "files",
+  "deeplink",
 ];
 const exact = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -344,6 +345,7 @@ NS_ASSUME_NONNULL_END
     host + ".mm",
     `#import "FoundationBaseHost.h"
 #import <FoundationNativeBoot/FoundationBoot.h>
+#import <FoundationNativeDeepLink/FoundationNativeDeepLink.h>
 #import <FoundationNativeSession/FoundationSessionHostConfiguration.h>
 #import <FoundationNativeSession/FoundationCandidateEnrollmentGate.h>
 #import <FoundationNativeSession/FoundationSessionNativeServices.h>
@@ -539,15 +541,23 @@ export function generateFoundation({
     ].some((option) => options[option])
   )
     throw Error("Foundation HAR inputs require --platforms harmony");
+  const requiredPackages = {
+    ...fixedPackages,
+    ...(platforms.some(
+      (platform) => platform === "android" || platform === "ios",
+    )
+      ? { "@foundation/native-deeplink": "0.1.0-next.0" }
+      : {}),
+  };
   const { dependencies, inputs } = packageDependencies(
     options,
     federation
       ? {
-          ...fixedPackages,
+          ...requiredPackages,
           "@foundation/core": "0.1.0-next.0",
           "@foundation/federation-build": "0.1.0-next.0",
         }
-      : fixedPackages,
+      : requiredPackages,
   );
   const manifest = {
     name: name.toLowerCase(),
@@ -717,7 +727,7 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
   files.set("package.json", JSON.stringify(manifest, null, 2) + "\n");
   files.set(
     "README.md",
-    `# ${name}\n\nFoundation base for ${identity}: public Boot, Session and HTTP libraries, with exact package versions. Only native initialization, fixed HTTPS policy, conservative ModuleStorage IO and App entry are generated. Session store, cryptography, Candidate and Boot algorithms remain owned by installed libraries.\n\nRun npm install with Node 24; retain package-lock.json and use npm ci thereafter. Archive inputs are absolute .tgz dependencies, never workspace source aliases or links. Registry credentials belong in your external npm configuration.\n\nAndroid: install JDK17 / Android SDK36, use shared ~/.gradle with Gradle9.0.0; run gradle -p android assembleDebug. iOS: cd ios && pod install, then open ${name}.xcworkspace. Release iOS embeds the normal Metro bundle. Device signing belongs to the application team.\n\nSession is configured before Boot native preflight and early beginHostBoot. NativeHTTP uses the real Session fence service and HTTPS-only policy. Native recovery pauses RN startup. Candidate key enrollment is disabled by fixed native build policy; enabling it requires a reviewed signed application policy, never JS input.\n\nThe App reads actual Boot state and Session capabilities, performs one production-environment Session attach, and marks the host ready after successful attach. New data starts anonymous; existing state is displayed unchanged. It does not create credentials, simulate authentication or reset existing data. Unsupported platform capabilities are displayed as unsupported.\n\nThe generated ModuleStorage adapter takes the real OS lock and inspects real filesystem inventory. It intentionally rejects unknown/non-empty debug, staging, quarantine, journal or legacy secure inventory rather than guessing ownership. This base has no dynamic-module writer or Debug RN bridge. An existing app with such data must provide its actual inventory adapter before migration; no data is deleted.\n\nGenerated files are implementation scaffolding, not a build, install or OS verification receipt. consumer.json leaves nativeRuntimeVerified false.\n`,
+    `# ${name}\n\nFoundation base for ${identity}: public Boot, Session and HTTP libraries, with exact package versions. Android/iOS also link the public native DeepLink/Inbox library; its operations remain explicit and native-only, with no automatic initialization, URL ingestion or JS provider. Harmony does not claim this capability. Only native initialization, fixed HTTPS policy, conservative ModuleStorage IO and App entry are generated. Session store, cryptography, Candidate and Boot algorithms remain owned by installed libraries.\n\nRun npm install with Node 24; retain package-lock.json and use npm ci thereafter. Archive inputs are absolute .tgz dependencies, never workspace source aliases or links. Registry credentials belong in your external npm configuration.\n\nAndroid: install JDK17 / Android SDK36, use shared ~/.gradle with Gradle9.0.0; run gradle -p android assembleDebug. iOS: cd ios && pod install, then open ${name}.xcworkspace. Release iOS embeds the normal Metro bundle. Device signing belongs to the application team.\n\nSession is configured before Boot native preflight and early beginHostBoot. NativeHTTP uses the real Session fence service and HTTPS-only policy. Native recovery pauses RN startup. Candidate key enrollment is disabled by fixed native build policy; enabling it requires a reviewed signed application policy, never JS input.\n\nThe App reads actual Boot state and Session capabilities, performs one production-environment Session attach, and marks the host ready after successful attach. New data starts anonymous; existing state is displayed unchanged. It does not create credentials, simulate authentication or reset existing data. Unsupported platform capabilities are displayed as unsupported.\n\nThe generated ModuleStorage adapter takes the real OS lock and inspects real filesystem inventory. It intentionally rejects unknown/non-empty debug, staging, quarantine, journal or legacy secure inventory rather than guessing ownership. This base has no dynamic-module writer or Debug RN bridge. An existing app with such data must provide its actual inventory adapter before migration; no data is deleted.\n\nGenerated files are implementation scaffolding, not a build, install or OS verification receipt. consumer.json leaves nativeRuntimeVerified false.\n`,
   );
   if (federation) {
     // The generic helper supplies only public build/native CLI glue. Restore

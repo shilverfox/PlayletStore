@@ -1,7 +1,7 @@
-package com.boilerplate
+package org.foundation.deeplink
 
-import com.boilerplate.FoundationDeepLinkInboxBootstrapCodecV1 as C
-import com.boilerplate.FoundationDeepLinkInboxKeyProviderV1 as P
+import org.foundation.deeplink.FoundationDeepLinkInboxBootstrapCodecV1 as C
+import org.foundation.deeplink.FoundationDeepLinkInboxKeyProviderV1 as P
 import android.security.keystore.KeyProperties
 import java.io.File
 import java.util.Collections

@@ -1,10 +1,10 @@
 # Foundation v2 接入入口
 
-状态：2026-10-29（P1 候选维护）。当前能力与未完成开发见[整改看板](remediation-status.md)，执行范围见[测试报告](testing-report.md)。定位：通用 Android / iOS / HarmonyOS 基座，短剧是首个接入场景。
+状态：2026-10-29（原生库维护）。当前能力与未完成开发见[整改看板](remediation-status.md)，执行范围见[测试报告](testing-report.md)。定位：通用 Android / iOS / HarmonyOS 基座，短剧是首个接入场景。
 
 ## 当前交付
 
-当前登记 42 个公开版本包：12 个 native-only 能力包（含 NativeSession，以及尚未接入 App、仅支持 Android/iOS 的 P1 DeepLink/Inbox 候选包），Connectivity 三端库，RN 基础 SDK，ModuleContracts／ModuleRuntime／ReleaseRuntime，Federation 构建工具，以及两个用途不同的 CLI。新增 Debug／NativeDebug JS adapter、ModulePolicy、Observability、Routing、UI 通用组件均通过公开包入口交付；仓内诊断页面与展示资源不进入 UI 产品包。
+当前登记 42 个公开版本包：12 个 native-only 能力包（含 NativeSession，以及已由 Android/iOS 主 App 显式引用、仅支持 Android/iOS 的 P1 DeepLink/Inbox 候选包），Connectivity 三端库，RN 基础 SDK，ModuleContracts／ModuleRuntime／ReleaseRuntime，Federation 构建工具，以及两个用途不同的 CLI。新增 Debug／NativeDebug JS adapter、ModulePolicy、Observability、Routing、UI 通用组件均通过公开包入口交付；仓内诊断页面与展示资源不进入 UI 产品包。
 
 当前源码候选采用 CLI `.10`（仅文档路径修订）、NativeBoot／BootJS／NativeHTTP／NativeNetworkJS `.1`、NativeImage `.2`、ImageJS `.1`、SessionJS `.2`、NativeSession `.1`；Security SDK／原生库为 `.3`，其余精确坐标以 `foundation.packages.json` 为准。生成器支持 `--base foundation` 的原生会话基座；完整说明见[生成器 README](../../tools/native-consumer/README.md)。
 

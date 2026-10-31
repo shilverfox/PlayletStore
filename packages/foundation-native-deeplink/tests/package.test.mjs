@@ -13,7 +13,7 @@ const catalog = json(path.join(root, "foundation.packages.json")).packages.find(
   (item) => item.name === manifest.name,
 );
 
-test("DeepLink candidate exposes only native Android and iOS package metadata", () => {
+test("DeepLink library exposes only native Android and iOS package metadata", () => {
   assert.equal(manifest.name, "@foundation/native-deeplink");
   assert.equal(manifest.version, "0.1.0-next.0");
   assert.equal(manifest.nativeOnly, true);
@@ -80,22 +80,34 @@ test("DeepLink public native surface contains only facade declarations", () => {
   );
 });
 
-test("P1 DeepLink candidate is not wired to the live App", () => {
+test("live App links the sole DeepLink owner explicitly without Android autolinking", () => {
   const config = createRequire(import.meta.url)(
     path.join(base, "react-native.config.cjs"),
   );
   assert.equal(config.dependency.platforms.android, null);
-  const app = json(path.join(root, "apps/mobile/package.json"));
-  assert.equal(app.dependencies?.[manifest.name], undefined);
-  assert.equal(app.devDependencies?.[manifest.name], undefined);
-  for (const file of [
-    "apps/mobile/android/settings.gradle",
-    "apps/mobile/android/app/build.gradle",
-    "apps/mobile/ios/Podfile",
-    "apps/mobile/ios/Boilerplate.xcodeproj/project.pbxproj",
-  ])
-    assert.doesNotMatch(
-      fs.readFileSync(path.join(root, file), "utf8"),
-      /foundation-native-deeplink|FoundationNativeDeepLink/,
-    );
+  assert.match(
+    fs.readFileSync(
+      path.join(root, "apps/mobile/android/settings.gradle"),
+      "utf8",
+    ),
+    /include\s+['"]:foundation-native-deeplink['"]/,
+  );
+  assert.match(
+    fs.readFileSync(
+      path.join(root, "apps/mobile/android/app/build.gradle"),
+      "utf8",
+    ),
+    /implementation\s+project\(\s*['"]:foundation-native-deeplink['"]\s*\)/,
+  );
+  assert.match(
+    fs.readFileSync(path.join(root, "apps/mobile/ios/Podfile"), "utf8"),
+    /pod 'FoundationNativeDeepLink'/,
+  );
+  assert.doesNotMatch(
+    fs.readFileSync(
+      path.join(root, "apps/mobile/ios/Boilerplate.xcodeproj/project.pbxproj"),
+      "utf8",
+    ),
+    /Foundation(?:DeepLinkInbox|SessionDeepLink)[^\n]* in Sources/,
+  );
 });

@@ -6,7 +6,7 @@ import {
   deepLinkIosNames,
 } from "../../tooling/tests/deeplink-native-sources.mjs";
 
-// Candidate-package tests only. P0's live-host source map is deliberately unchanged.
+// Library and original native harnesses share the same production source owner.
 export const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 export const androidRoot = path.join(
   packageRoot,

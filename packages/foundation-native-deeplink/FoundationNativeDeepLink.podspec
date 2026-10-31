@@ -42,6 +42,8 @@ Pod::Spec.new do |s|
   s.dependency 'FoundationNativeStorage', '0.1.0-next.1'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
+    # Pods imports Foundation through its prefix before per-file feature macros.
+    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) __STDC_WANT_LIB_EXT1__=1',
     'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',
     'GCC_ENABLE_CPP_EXCEPTIONS' => 'YES',
     'GCC_ENABLE_OBJC_EXCEPTIONS' => 'YES',

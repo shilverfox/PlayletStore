@@ -3,16 +3,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
-// P0 keeps one owner per platform. Switching owners must never use a fallback.
+// One library owner per platform. Source lookup must never fall back to a host copy.
 export const deepLinkAndroidRelativeRoot =
-  "apps/mobile/android/app/src/main/java/com/boilerplate";
-export const deepLinkIosRelativeRoot = "apps/mobile/ios/Boilerplate";
+  "packages/foundation-native-deeplink/android/src/main/java/org/foundation/deeplink";
+export const deepLinkIosRelativeRoot =
+  "packages/foundation-native-deeplink/ios";
 export const deepLinkAndroidRoot = path.join(
   repository,
   deepLinkAndroidRelativeRoot,
 );
 export const deepLinkIosRoot = path.join(repository, deepLinkIosRelativeRoot);
-export const deepLinkKotlinPackage = "com.boilerplate";
+export const deepLinkKotlinPackage = "org.foundation.deeplink";
 export const deepLinkKotlinClass = (simpleName) =>
   `${deepLinkKotlinPackage}.${simpleName}`;
 

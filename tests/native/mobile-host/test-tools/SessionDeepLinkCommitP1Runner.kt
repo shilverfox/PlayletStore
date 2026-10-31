@@ -1,4 +1,4 @@
-package com.boilerplate
+package org.foundation.deeplink
 import java.io.File
 import java.util.Base64
 import org.json.JSONObject

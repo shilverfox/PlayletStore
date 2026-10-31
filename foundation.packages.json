@@ -56,7 +56,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.10"
+      "version": "0.1.0-next.11"
     },
     {
       "directory": "packages/foundation-native-storage",
@@ -237,7 +237,10 @@
         "src/FoundationImage.tsx"
       ],
       "legacyImports": {},
-      "typecheckPeers": ["react", "react-native"],
+      "typecheckPeers": [
+        "react",
+        "react-native"
+      ],
       "version": "0.1.0-next.1"
     },
     {
@@ -285,7 +288,10 @@
       "directory": "packages/foundation-files",
       "name": "@foundation/files",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts", "src/native.ts"],
+      "sourceFiles": [
+        "src/index.ts",
+        "src/native.ts"
+      ],
       "legacyImports": {}
     },
     {
@@ -398,7 +404,10 @@
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/security", "@foundation/native-security"]
+          "packages": [
+            "@foundation/security",
+            "@foundation/native-security"
+          ]
         }
       ]
     },
@@ -446,7 +455,9 @@
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/native-security"]
+          "packages": [
+            "@foundation/native-security"
+          ]
         },
         {
           "file": "ANDROID.md",
@@ -457,7 +468,9 @@
         },
         {
           "file": "IOS.md",
-          "packages": ["@foundation/native-security"]
+          "packages": [
+            "@foundation/native-security"
+          ]
         },
         {
           "file": "harmony/README.md",
@@ -526,15 +539,21 @@
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/native-permissions"]
+          "packages": [
+            "@foundation/native-permissions"
+          ]
         },
         {
           "file": "ANDROID.md",
-          "packages": ["@foundation/native-permissions"]
+          "packages": [
+            "@foundation/native-permissions"
+          ]
         },
         {
           "file": "IOS.md",
-          "packages": ["@foundation/native-permissions"]
+          "packages": [
+            "@foundation/native-permissions"
+          ]
         },
         {
           "file": "harmony/README.md",
@@ -592,15 +611,21 @@
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/native-app-store"]
+          "packages": [
+            "@foundation/native-app-store"
+          ]
         },
         {
           "file": "ANDROID.md",
-          "packages": ["@foundation/native-app-store"]
+          "packages": [
+            "@foundation/native-app-store"
+          ]
         },
         {
           "file": "IOS.md",
-          "packages": ["@foundation/native-app-store"]
+          "packages": [
+            "@foundation/native-app-store"
+          ]
         },
         {
           "file": "harmony/README.md",
@@ -615,12 +640,18 @@
       "directory": "packages/foundation-config",
       "name": "@foundation/config",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts", "src/schema.ts", "src/native-storage.ts"],
+      "sourceFiles": [
+        "src/index.ts",
+        "src/schema.ts",
+        "src/native-storage.ts"
+      ],
       "legacyImports": {},
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/config"]
+          "packages": [
+            "@foundation/config"
+          ]
         }
       ]
     },
@@ -636,7 +667,10 @@
         "src/UpgradeGuide.tsx"
       ],
       "legacyImports": {},
-      "typecheckPeers": ["react", "react-native"],
+      "typecheckPeers": [
+        "react",
+        "react-native"
+      ],
       "versionedDocuments": [
         {
           "file": "README.md",
@@ -671,12 +705,17 @@
       "directory": "packages/foundation-storage",
       "name": "@foundation/scoped-storage",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts", "src/canonical.ts"],
+      "sourceFiles": [
+        "src/index.ts",
+        "src/canonical.ts"
+      ],
       "legacyImports": {},
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/scoped-storage"]
+          "packages": [
+            "@foundation/scoped-storage"
+          ]
         }
       ]
     },
@@ -695,7 +734,9 @@
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/session"]
+          "packages": [
+            "@foundation/session"
+          ]
         }
       ],
       "version": "0.1.0-next.2"
@@ -751,7 +792,10 @@
         },
         {
           "file": "harmony/README.md",
-          "packages": ["@foundation/native-boot", "@foundation/native-security"]
+          "packages": [
+            "@foundation/native-boot",
+            "@foundation/native-security"
+          ]
         }
       ],
       "version": "0.1.0-next.1"
@@ -760,12 +804,17 @@
       "directory": "packages/foundation-release-contracts",
       "name": "@foundation/release-contracts",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts", "src/validation.ts"],
+      "sourceFiles": [
+        "src/index.ts",
+        "src/validation.ts"
+      ],
       "legacyImports": {},
       "versionedDocuments": [
         {
           "file": "README.md",
-          "packages": ["@foundation/release-contracts"]
+          "packages": [
+            "@foundation/release-contracts"
+          ]
         }
       ]
     },
@@ -773,7 +822,9 @@
       "directory": "packages/foundation-boot",
       "name": "@foundation/boot",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts"],
+      "sourceFiles": [
+        "src/index.ts"
+      ],
       "legacyImports": {},
       "versionedDocuments": [
         {
@@ -792,7 +843,10 @@
       "name": "@foundation/module-contracts",
       "entry": "artifact-manifest.mjs",
       "buildTool": true,
-      "runtimeFiles": ["artifact-manifest.mjs", "platform-artifact-policy.mjs"],
+      "runtimeFiles": [
+        "artifact-manifest.mjs",
+        "platform-artifact-policy.mjs"
+      ],
       "declarationApiFiles": [
         "artifact-manifest.d.mts",
         "platform-artifact-policy.d.mts"
@@ -813,7 +867,10 @@
         "src/host-acceptance.ts",
         "src/node.ts"
       ],
-      "nodeEntryFiles": ["node.js", "node.d.ts"],
+      "nodeEntryFiles": [
+        "node.js",
+        "node.d.ts"
+      ],
       "nodeTypes": true,
       "legacyImports": {}
     },
@@ -931,7 +988,9 @@
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts"],
+      "sourceFiles": [
+        "src/index.ts"
+      ],
       "sourceRoot": "src",
       "legacyImports": {}
     },
@@ -939,7 +998,9 @@
       "directory": "packages/foundation-module-policy",
       "name": "@foundation/module-policy",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts"],
+      "sourceFiles": [
+        "src/index.ts"
+      ],
       "sourceRoot": "src",
       "legacyImports": {}
     },
@@ -947,7 +1008,10 @@
       "directory": "packages/foundation-observability",
       "name": "@foundation/observability",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts", "src/native-storage.ts"],
+      "sourceFiles": [
+        "src/index.ts",
+        "src/native-storage.ts"
+      ],
       "sourceRoot": "src",
       "legacyImports": {}
     },
@@ -979,14 +1043,20 @@
       ],
       "sourceRoot": "src",
       "legacyImports": {},
-      "typecheckPeers": ["react", "react-native"]
+      "typecheckPeers": [
+        "react",
+        "react-native"
+      ]
     },
     {
       "directory": "packages/foundation-native-deeplink",
       "name": "@foundation/native-deeplink",
       "version": "0.1.0-next.0",
       "nativeOnly": true,
-      "platforms": ["android", "ios"],
+      "platforms": [
+        "android",
+        "ios"
+      ],
       "nativeFiles": [
         "FoundationNativeDeepLink.podspec",
         "android/build.gradle",
