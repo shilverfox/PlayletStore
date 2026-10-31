@@ -83,6 +83,8 @@ def main():
             "FoundationNetworkHostConfiguration.h",
             "FoundationNetworkHostConfiguration.mm",
             "FoundationNetworkSessionProviderV3.h",
+            "FoundationNetworkReleaseProviderV3.h",
+            "FoundationNetworkReleaseProviderV3.m",
             "FoundationNetworkLifecycleOwnerV3.h",
             "FoundationNetworkLifecycleOwnerV3Internal.h",
             "FoundationNetworkLifecycleOwnerV3.mm",
@@ -144,11 +146,11 @@ def main():
                 "@protocol RCTInvalidating\n- (void)invalidate;\n@end\n"
             )
             (headers / "React/RCTEventEmitter.h").write_text(
-                "#import <Foundation/Foundation.h>\n@interface RCTEventEmitter:NSObject\n- (void)invalidate;\n- (void)sendEventWithName:(NSString *)name body:(id)body;\n@end\n"
+                "#import <Foundation/Foundation.h>\n@interface FNNProbeModuleRegistry:NSObject\n- (id)moduleForName:(const char *)name;\n@end\n@interface RCTEventEmitter:NSObject\n@property(nonatomic, readonly) FNNProbeModuleRegistry *moduleRegistry;\n- (void)invalidate;\n- (void)sendEventWithName:(NSString *)name body:(id)body;\n@end\n"
             )
             bridge = work / "BridgeFixture.mm"
             bridge.write_text(
-                "#import <React/RCTEventEmitter.h>\n@implementation RCTEventEmitter\n- (void)invalidate {}\n- (void)sendEventWithName:(NSString *)name body:(id)body {}\n@end\n"
+                "#import <React/RCTEventEmitter.h>\n@implementation FNNProbeModuleRegistry\n- (id)moduleForName:(const char *)name { @throw [NSException exceptionWithName:@\"UnusedReleaseCaller\" reason:@\"Release bridge caller is not configured by this transport fixture\" userInfo:nil]; }\n@end\n@implementation RCTEventEmitter\n- (FNNProbeModuleRegistry *)moduleRegistry { @throw [NSException exceptionWithName:@\"UnusedReleaseCaller\" reason:@\"Release bridge caller is not configured by this transport fixture\" userInfo:nil]; }\n- (void)invalidate {}\n- (void)sendEventWithName:(NSString *)name body:(id)body {}\n@end\n"
             )
 
             def run(cmd, timeout=120):
@@ -172,9 +174,10 @@ def main():
             sdk = run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"])
             response = next(
                 p
+                for configuration in ("Release", "Production", "Debug")
                 for p in (
                     ROOT
-                    / "artifacts/ios-derived/Build/Intermediates.noindex/Pods.build/Debug-iphonesimulator/FoundationNativeHttp.build/Objects-normal/arm64"
+                    / f"artifacts/ios-derived/Build/Intermediates.noindex/Pods.build/{configuration}-iphonesimulator/FoundationNativeHttp.build/Objects-normal/arm64"
                 ).glob("*common-args.resp")
                 if "-std=c++" in p.read_text()
             )
@@ -199,6 +202,7 @@ def main():
                 http_native / "FoundationNetwork.mm",
                 http_native / "FoundationNetworkLifecycleOwnerV3.mm",
                 http_native / "FoundationNetworkHostConfiguration.mm",
+                http_native / "FoundationNetworkReleaseProviderV3.m",
                 storage / "FoundationResourceJsonV3.mm",
                 storage / "ResourceSessionAuthorityV3.m",
                 bridge,

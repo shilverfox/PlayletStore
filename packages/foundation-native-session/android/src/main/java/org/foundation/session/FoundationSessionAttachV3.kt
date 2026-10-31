@@ -420,6 +420,20 @@ private constructor(
     if (bytes(meta).size > if (mode == Mode.Business) 65536 else META_LIMIT) throw Capacity()
   }
 
+  /**
+   * Dynamic bindings are deliberately repeated when a single proof reuses its exact immutable WAL
+   * parse. Never memoize current floors, physical assets, existing keys/material or the native
+   * preflight across checkpoints.
+   */
+  private fun recheckDynamicBindings(body: JSONObject) {
+    if (mode == Mode.Business)
+        store.attachV3Validate(
+            decode(body.get("sourceCipher"), FoundationSessionStore.LIMIT),
+            body.getJSONObject("sourceFloors"))
+    store.attachV3Validate(candidate(body), afterFloors(body))
+    store.attachV3Wal().preflightPreparedRetaining(body.getJSONObject("inner"))
+  }
+
   private fun afterFloors(body: JSONObject) =
       clone(body.getJSONObject("sourceFloors")).also {
         it.put(
@@ -479,14 +493,28 @@ private constructor(
     return relevant
   }
 
-  private fun read(): ByteArray? {
+  /**
+   * Local to one synchronous read/proof. No authority, current position or OS observation is
+   * cached, and this value never survives a checkpoint.
+   */
+  private data class ReadWithBody(val raw: ByteArray, val body: JSONObject)
+
+  private fun readWithBody(reuse: ReadWithBody? = null): ReadWithBody? {
     val ns = names()
     val n = ns.singleOrNull() ?: return null
     val raw = files.read(File(root, n), actualLimit) ?: error("Attach disappeared")
-    val body = open(raw)
+    val body =
+        if (reuse != null && raw.contentEquals(reuse.raw)) {
+          // Only the exact bytes just re-read may reuse pure parsing/reducer
+          // checks. Keep the physical bindings performed by the old open.
+          recheckDynamicBindings(reuse.body)
+          reuse.body
+        } else open(raw)
     if (n != actualFormal) check(n == actualTempPrefix + body.getString("transactionId") + ".part")
-    return raw
+    return ReadWithBody(raw, body)
   }
+
+  private fun read(): ByteArray? = readWithBody()?.raw
 
   private fun records():
       Pair<
@@ -578,9 +606,10 @@ private constructor(
     q.expectedTag32()?.let { check(it.contentEquals(tag(r))) }
     q.bindingCipherHash?.let { check(it == r.rawHash) }
     q.finalBindingHash?.let { check(it == final(p, r)) }
-    val raw = read()
-    origin(raw?.let(::open), p, r)
-    if (raw != null) requiredPeak(raw)
+    val observed = readWithBody()
+    if (observed != null) recheckDynamicBindings(observed.body)
+    origin(observed?.body, p, r)
+    if (observed != null) requiredPeak(observed, true)
     return FoundationSessionCandidateKeyProviderV1.ProofDecision.Validated
   }
 
@@ -618,8 +647,12 @@ private constructor(
     return pos.first
   }
 
-  fun requiredPeak(raw: ByteArray): Long {
-    val body = open(raw)
+  fun requiredPeak(raw: ByteArray): Long = requiredPeak(ReadWithBody(raw, open(raw)), false)
+
+  private fun requiredPeak(observed: ReadWithBody, recheckBindings: Boolean): Long {
+    val raw = observed.raw
+    val body = observed.body
+    if (recheckBindings) recheckDynamicBindings(body)
     position(body)
     val (p, r) = records()
     val rows = inventory.scan()
@@ -640,10 +673,10 @@ private constructor(
     deduct("candidate-key-binding.enc", r.raw())
     val a = store.attachV3Active()
     deduct("state.enc", a)
-    val existing = read()
+    val existing = readWithBody(observed)
     if (existing != null) {
-      check(existing.contentEquals(raw))
-      deduct(names().single(), existing)
+      check(existing.raw.contentEquals(raw))
+      deduct(names().single(), existing.raw)
     }
     files.read(File(root, "commit.prepare"), actualLimit)?.let {
       check(same(store.attachV3Inner(it), body.getJSONObject("inner")))

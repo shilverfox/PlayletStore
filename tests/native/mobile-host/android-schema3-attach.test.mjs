@@ -1,3 +1,7 @@
+// Compatibility/fault matrix: the immutable captured V2 Bridge consumer drives
+// CURRENT native Store/Gate/Attach/WAL. Its refusal is the historical consumer
+// behavior, not a claim that the current V3 Bridge is unavailable. Current V3
+// Bridge startup/scanner behavior is verified by the separate installed App.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -14,7 +18,11 @@ process.env.FOUNDATION_NATIVE_SCHEMA3_ATTACH_ONLY = "1";
 const { fixture, run, snapshot, asyncRun, untilFile, bounded } =
   await import("./android-candidate-enrollment-gate.test.mjs");
 function t(name, fn) {
-  test(name, { skip: !enabled }, fn);
+  test(
+    "legacy captured V2 consumer / current native core: " + name,
+    { skip: !enabled },
+    fn,
+  );
 }
 function enrolled() {
   const f = bounded();

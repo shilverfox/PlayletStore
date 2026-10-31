@@ -298,6 +298,7 @@ static void Report(NSDictionary *input) {
   return YES;
 }
 - (void)probe {
+  NSString *phase = @"configure";
   @try {
     NetworkAuthority *a = [NetworkAuthority new];
     a.current = [[FoundationResourceIdentityV3 alloc]
@@ -339,10 +340,13 @@ static void Report(NSDictionary *input) {
     NSCAssert(FoundationNetworkConfigureHost(configuration), @"fresh isolated configuration");
     FoundationNetworkLifecycleOwnerV3 *owner =
         [FoundationNetworkLifecycleOwnerV3 ownerWithConfiguration:configuration];
+    phase = @"enroll";
     [owner enrollCurrentIdentity:a.current fence:a.fence];
+    phase = @"admit";
     [owner admitCandidateIdentity:a.current
                      currentFence:a.fence
                  transitionTicket:@"candidate-ticket"];
+    phase = @"request";
     FoundationNetwork *network = [FoundationNetwork new];
     NSString *base = Argument(@"--server");
     NSMutableDictionary *request = Base(a, [base stringByAppendingString:@"/plain"]);
@@ -353,6 +357,7 @@ static void Report(NSDictionary *input) {
     });
     NSCAssert([response[@"bodyText"] isEqual:@"authorized"] && [response[@"status"] isEqual:@200],
               @"actual network injected native auth");
+    phase = @"large-request";
     NSMutableDictionary *large = Base(a, [base stringByAppendingString:@"/echo"]);
     large[@"method"] = @"POST";
     large[@"maxResponseBytes"] = @4096;
@@ -382,6 +387,7 @@ static void Report(NSDictionary *input) {
       invalidBoolean = YES;
     }
     NSCAssert(invalidBoolean, @"boolean is never numeric limit");
+    phase = @"control-text";
     NSUInteger credentialReads = a.nativeCredentialReads;
     NSMutableDictionary *control = Base(a, [base stringByAppendingString:@"/control"]);
     control[@"method"] = @"GET";
@@ -432,6 +438,7 @@ static void Report(NSDictionary *input) {
       legacyRejected = YES;
     }
     NSCAssert(legacyRejected, @"sticky legacy guard");
+    phase = @"download";
     NSMutableDictionary *download = Base(a, [base stringByAppendingString:@"/binary"]);
     download[@"expectedSize"] = @262144;
     download[@"maxBytes"] = @262144;
@@ -440,6 +447,7 @@ static void Report(NSDictionary *input) {
     });
     NSCAssert([transfer[@"handle"] hasPrefix:@"net3:"] && [transfer[@"size"] isEqual:@262144],
               @"opaque actual downloaded transfer");
+    phase = @"borrow-read";
     __block NSUInteger readBytes = 0;
     [owner withTransferReadForIdentity:a.current
                                  fence:a.fence
@@ -464,6 +472,7 @@ static void Report(NSDictionary *input) {
                                     readBytes = bytes.length;
                                     return nil;
                                   }];
+    phase = @"upload";
     NSMutableDictionary *upload = Base(a, [base stringByAppendingString:@"/echo"]);
     upload[@"method"] = @"POST";
     upload[@"sourceHandle"] = transfer[@"handle"];
@@ -487,6 +496,7 @@ static void Report(NSDictionary *input) {
               @"server observed exact actual upload bytes");
     // Exercise the default real UIDocumentPicker and production result/copy path.
     // Selection itself is injected by this fixture; it is not human interaction.
+    phase = @"picker-copy";
     NSMutableDictionary *pick = Base(a, base);
     for (NSString *key in @[ @"url", @"headers", @"authentication" ])
       [pick removeObjectForKey:key];
@@ -529,6 +539,7 @@ static void Report(NSDictionary *input) {
     });
     NSCAssert([pickedReply[@"status"] isEqual:@200],
               @"local selected bytes reach real HTTP upload");
+    phase = @"picker-cancel";
     NSMutableDictionary *cancelled = [pick mutableCopy];
     cancelled[@"requestId"] = NSUUID.UUID.UUIDString.lowercaseString;
     cancelled[@"taskId"] = cancelled[@"requestId"];
@@ -564,6 +575,7 @@ static void Report(NSDictionary *input) {
     });
     usleep(500000);
     NSCAssert(cancellationReplies == 1, @"late old picker cannot mint or settle again");
+    phase = @"retirement-with-borrow";
     // An actual borrowed FD outlives Promise completion and blocks physical cleanup.
     dispatch_semaphore_t borrowed = dispatch_semaphore_create(0),
                          release = dispatch_semaphore_create(0),
@@ -633,7 +645,7 @@ static void Report(NSDictionary *input) {
       @"pickerCancellationLateReplyRejected" : @YES
     });
   } @catch (NSException *e) {
-    Report(@{@"passed" : @NO, @"failure" : FNN3Error(e)});
+    Report(@{@"passed" : @NO, @"failure" : FNN3Error(e), @"phase" : phase, @"frames" : [e.callStackSymbols subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)16, e.callStackSymbols.count))]});
   }
 }
 @end

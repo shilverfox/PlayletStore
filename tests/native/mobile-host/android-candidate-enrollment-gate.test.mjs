@@ -15,8 +15,12 @@ import {
   existsSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { spawnSync, spawn } from "../../../packages/foundation-native-session/tests/native-port-process.mjs";
+import {
+  spawnSync,
+  spawn,
+} from "../../../packages/foundation-native-session/tests/native-port-process.mjs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 process.umask(0o077);
 const enabled = process.env.FOUNDATION_NATIVE_CANDIDATE_GATE_TESTS === "1";
@@ -158,29 +162,54 @@ object Os {
     String.raw`package android.util
 object Base64 {const val NO_WRAP=2;fun decode(s:String,flags:Int)=java.util.Base64.getDecoder().decode(s);fun encodeToString(b:ByteArray,flags:Int)=java.util.Base64.getEncoder().encodeToString(b)}`,
   );
+  file(
+    "UnusedResourceAuthority.kt",
+    `package org.foundation.session
+fun FoundationSessionResourceAuthorityV3(context:android.content.Context):org.foundation.storage.ResourceSessionAuthorityV3=error("Primitive old Bridge fixture has no resource authority")`,
+  );
+  file(
+    "Log.kt",
+    `package android.util
+object Log {fun e(tag:String,message:String):Int=0}`,
+  );
   const gateSource = readFileSync(
     androidNativeSource(native, "FoundationCandidateEnrollmentGateV1.kt"),
     "utf8",
   );
+  const access = /return AndroidAccess\(context,\s*store\)/g;
   assert.equal(
-    gateSource.split("return AndroidAccess(context,store)").length,
-    2,
+    [...gateSource.matchAll(access)].length,
+    1,
+    "One explicit OS-port adaptation required",
   );
   file(
     "ActualGate.kt",
-    gateSource.replace(
-      "return AndroidAccess(context,store)",
-      "return ModelGateAccess(context,store)",
-    ),
+    gateSource.replace(access, "return ModelGateAccess(context,store)"),
   );
   const sessionText = readFileSync(
     androidNativeSource(native, "FoundationSessionPackage.kt"),
     "utf8",
   );
-  const actualAttach = sessionText.slice(
-    sessionText.indexOf("  @ReactMethod\n  fun attach("),
-    sessionText.indexOf("  @ReactMethod\n  fun inspect("),
+  // This matrix preserves the old V2 consumer's refusal of Schema3. Its exact
+  // historical Bridge body drives CURRENT native Store/Gate/Attach/WAL methods.
+  // It does not claim the current V3 Bridge or Source2 async entry was exercised.
+  const captured = JSON.parse(
+    readFileSync(
+      path.join(
+        ROOT,
+        "packages/foundation-native-session/tests/fixtures/mobile-original.json",
+      ),
+      "utf8",
+    ),
+  ).files.find((r) => r.path.endsWith("/FoundationSessionPackage.kt"));
+  assert.equal(
+    createHash("sha256").update(captured.utf8Source).digest("hex"),
+    captured.sha256,
   );
+  const actualAttach = captured.utf8Source.match(
+    /@ReactMethod\s+fun attach\([^]*?(?=@ReactMethod\s+fun inspect\()/,
+  )?.[0];
+  assert(actualAttach, "Immutable legacy attach fixture boundary missing");
   const methods = [
     " private fun clone(",
     " private fun encode(",
@@ -192,13 +221,14 @@ object Base64 {const val NO_WRAP=2;fun decode(s:String,flags:Int)=java.util.Base
     " private fun fence(",
     " private fun bump(",
   ];
-  const methodLines = methods.map((prefix) =>
-    sessionText.match(
-      new RegExp(
-        `^ ${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^]*?(?=\\n  private fun|\\n  @ReactMethod)`,
-        "m",
-      ),
-    )?.[0],
+  const methodLines = methods.map(
+    (prefix) =>
+      sessionText.match(
+        new RegExp(
+          `^ ${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^]*?(?=\\n  private fun|\\n  @ReactMethod)`,
+          "m",
+        ),
+      )?.[0],
   );
   assert.ok(methodLines.every(Boolean));
   file(
@@ -281,6 +311,18 @@ fun main(args:Array<String>){
   else->if(kind.isNotEmpty())error("unknown mutation")
  }}
  fun describe(v:JSONObject){out.put("schema",v.getInt("schema")).put("state",v.get("state"));if(v.getInt("schema")==3){val p=policy(v);val src=sourceState();out.put("publicPreserved",p.same(v.get("state"),src.get("state"))).put("secretPreserved",p.same(v.get("credentials"),src.get("credentials"))).put("receiptsPreserved",p.same(v.get("receipts"),src.get("receipts"))).put("heads",JSONObject().put("debug",v.getJSONObject("debugHead").get("revision")).put("network",v.getJSONObject("networkHead").get("revision")));saved.writeText(v.toString())}}
+ val sourceAuthentication=if(x.getString("action")=="enroll-prepare") {
+  val capture=store.locked {val raw=store.attachV3Active();FoundationSessionSource2Authentication.Capture.read(context.packageName,raw,store.candidateEnrollmentSourcePayload(raw))}
+  val trusted=object:SessionSource2AuthenticationProvider {
+   override fun authenticate(request:SessionAuthenticationRequest,completion:SessionAuthenticationCompletion)=error("Ordinary auth is outside this source fixture")
+   override fun validateExistingSource(request:SessionSource2AuthenticationRequest,completion:SessionSource2AuthenticationCompletion){
+    if(request.accountId!="account-a" || request.accessToken!="synthetic-not-secret" || request.refreshToken!="synthetic-refresh" || request.expiresAt!=9007199254740000L)completion.rejected()
+    else completion.verified(SessionVerifiedAuthentication(request.accountId,request.accessToken,request.expiresAt,request.refreshToken))
+   }
+  }
+  val approval=FoundationSessionSource2Authentication.authorize(trusted,capture).get(5,java.util.concurrent.TimeUnit.SECONDS)
+  store.locked {val raw=store.attachV3Active();val current=FoundationSessionSource2Authentication.Capture.read(context.packageName,raw,store.candidateEnrollmentSourcePayload(raw));approval.claim(current).normalized(current)}
+ }else null
  fun dispatch(){when(x.getString("action")){
  "init"->{val v=store.read("boot-a","realm-a","development");v.getJSONObject("state").getJSONObject("fence").put("generation",3).put("revision",9);if(x.optBoolean("auth",true)){v.getJSONObject("state").put("phase","authenticated").put("accountId","account-a").put("expiresAt",9007199254740000L);v.put("credentials",JSONObject().put("accessToken","synthetic-not-secret").put("refreshToken","synthetic-refresh").put("expiresAt",9007199254740000L))};val r=FoundationDebugIdentityRegistry.newRegistry();val prior=JSONObject(v.getJSONObject("state").toString());prior.getJSONObject("fence").put("generation",2);val id=JSONObject().put("installation",prior.getJSONObject("fence").get("installation")).put("appId",context.packageName).put("environment","development").put("accountId",prior.get("accountId")).put("generation",2);FoundationDebugIdentityRegistry.prepare(r,id,prior.getJSONObject("fence"),prior,null,context.packageName,0);val request=JSONObject().put("identity",id).put("fence",prior.get("fence")).put("debugSessionId","session-a").put("moduleId","module-a").put("namespace","debug/session-a/module-a").put("owner",JSONObject().put("moduleId","debug-controller").put("sessionId",if(x.optBoolean("emojiOwner"))"owner-a\uD83D\uDE00" else "owner-a"));FoundationDebugIdentityRegistry.register(r,request,prior,context.packageName,0);val stage=JSONObject(request.toString()).put("stage","staging/modules-debug-v2-stage-a");FoundationDebugIdentityRegistry.registerStage(r,stage,prior,context.packageName,0);val repair=JSONObject(request.toString()).put("stage",stage.get("stage")).put("journal","journals/debug-v2-repair-a.json").put("target","installed/debug/session-a/module-a/"+"a".repeat(64)).put("quarantine","quarantine/debug-v2-repair-a");FoundationDebugIdentityRegistry.registerRepair(r,repair,prior,context.packageName,0);val link="foundation-debug://session?url=https://example.invalid/a\\/b";val handoff=JSONObject(request.toString()).put("link",link).put("digest",hash(link.toByteArray())).put("expiresAt",9007199254740000L);FoundationDebugIdentityRegistry.registerHandoff(r,handoff,prior,context.packageName,0);r.put("handoffEscrow",JSONObject().put("sourceIdentity",id).put("targetGeneration",3).put("restoreTicket","restore-a").put("eligibleIdentity",JSONObject.NULL).put("debugSessionId",request.get("debugSessionId")).put("moduleId",request.get("moduleId")).put("namespace",request.get("namespace")).put("link",link).put("digest",handoff.get("digest")).put("expiresAt",handoff.get("expiresAt")));v.put("debugRegistry",if(x.optBoolean("missingMapping"))JSONObject.NULL else r);v.put("networkRetirements",if(x.optBoolean("emptyNetwork"))JSONArray()else JSONArray().put("b".repeat(64)).put("a".repeat(64)));v.getJSONArray("receipts").put(JSONObject().put("requestHash","a".repeat(64)).put("receipt",JSONObject().put("operationId","source-op").put("status","committed").put("code","OK").put("state",JSONObject(v.getJSONObject("state").toString())).put("ticket",JSONObject.NULL)));if(x.optBoolean("refreshPending"))v.put("pending",JSONObject().put("kind","refresh").put("ticket","refresh-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("deadline",9007199254740000L));if(x.optBoolean("transitionPending")){val previous=JSONObject(v.getJSONObject("state").toString());previous.getJSONObject("fence").put("generation",2).put("revision",8);v.getJSONObject("state").put("accountId",JSONObject.NULL).put("expiresAt",JSONObject.NULL).put("phase","transitioning").put("cleanupPending",true);v.put("credentials",JSONObject.NULL).put("pending",JSONObject().put("kind","transition").put("ticket","transition-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("cleanupPrevious",previous).put("acknowledged",false).put("intent","restore"))};store.write(v);val src=store.read("boot-a","realm-a","development");old.writeText(src.toString());oldCipher.writeBytes(File(root,"state.enc").readBytes());java.nio.file.Files.setPosixFilePermissions(root.toPath(),java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));describe(src)}
  "typed-witness-forge"->{val helper=typedAttachModel(context,store,base);val getBody=helper.javaClass.getDeclaredMethod("open",ByteArray::class.java).apply{isAccessible=true};val getBytes=helper.javaClass.getDeclaredMethod("bytes",Any::class.java).apply{isAccessible=true};val f=File(root,"session-attach-prepare.enc");val body=getBody.invoke(helper,f.readBytes())as JSONObject;val inner=body.getJSONObject("inner");val kind=x.getString("kind");when(kind){
@@ -320,7 +362,7 @@ fun main(args:Array<String>){
  "gate-source-missing"->File(root,"installation.id").delete()
  "gate-drop-root"->root.deleteRecursively()
  "gate-c-no-p"->{File(root,"candidate-key-intent.enc").delete();File(root,"candidate-key-binding.enc").delete()}
- "enroll-prepare"->{val v=target(sourceState());modify(v,x.optString("change"));publicationModel(context,store,base).prepareFirst(v)}
+ "enroll-prepare"->{val v=target(sourceState());modify(v,x.optString("change"));publicationModel(context,store,base).prepareFirst(v,sourceAuthentication)}
  "enroll-bind"->publicationModel(context,store,base).bindFirst()
  "enroll-publish"->publicationModel(context,store,base).publishOrResume()
  "enroll-status"->{val v=store.persistedPayload();describe(v);out.put("stage",File(root,"candidate-key-composite.enc").exists()).put("ctemp",File(root,".candidate-key-composite.enc.part").exists());out.put("pHash",File(root,"candidate-key-intent.enc").takeIf{it.exists()}?.let{hash(it.readBytes())}?:JSONObject.NULL).put("rHash",File(root,"candidate-key-binding.enc").takeIf{it.exists()}?.let{hash(it.readBytes())}?:JSONObject.NULL)}
@@ -354,6 +396,21 @@ fun main(args:Array<String>){
  if(active.exists())try{val method=store.javaClass.getDeclaredMethod("rawPayload",ByteArray::class.java).apply{isAccessible=true};out.put("nativeState",(method.invoke(store,active.readBytes())as JSONObject).get("state"))}catch(_:Exception){}
  print(out.toString())
 }`,
+  );
+  const additiveSources = [
+    "FoundationSessionStorageLeaseV3.kt",
+    "FoundationSessionAnonymousPolicyV3.kt",
+    "FoundationSessionBusinessReducerV3.kt",
+    "FoundationSessionEmbeddedDomainReducerV3.kt",
+    "FoundationSessionDebugCommandsV3.kt",
+    "FoundationSessionDebugTransitionV3.kt",
+    "FoundationSessionReferenceGraphV3.kt",
+  ].map((n) =>
+    path.join(
+      ROOT,
+      "packages/foundation-native-session/android/src/main/java/org/foundation/session",
+      n,
+    ),
   );
   exec(path.join(jdk, "bin/java"), [
     "-cp",
@@ -399,7 +456,11 @@ fun main(args:Array<String>){
       ROOT,
       "tests/native/mobile-host/test-tools/SessionAttachModels.kt",
     ),
-    path.join(ROOT,"packages/foundation-native-session/android/src/main/java/org/foundation/session/SessionHostConfiguration.kt"),
+    path.join(
+      ROOT,
+      "packages/foundation-native-session/android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
+    ),
+    ...additiveSources,
     ...sources,
   ]);
   const sdk =
@@ -465,6 +526,8 @@ ${store}`,
       "FoundationSessionCandidateEnrollmentPublicationV1.kt",
     ].flatMap((n) => androidNativeCompileSources(native, n)),
     androidNativeSource(native, "FoundationCandidateEnrollmentGateV1.kt"),
+    ...additiveSources,
+    ...sources.filter((p) => path.basename(p) === "UnusedResourceAuthority.kt"),
     sdkSource,
   ]);
 }
