@@ -869,6 +869,11 @@
     {
       "directory": "packages/foundation-native-session",
       "name": "@foundation/native-session",
+      "sizeBudget": {
+        "archiveBytes": 524288,
+        "unpackedBytes": 2097152,
+        "reason": "Reviewed Android/iOS/Harmony native Session source, typed Source2 authentication and controlled Release implementations; 108 explicit members, no tests/build outputs. Measured npm dry-run: 304471 archive / 1500661 unpacked bytes."
+      },
       "nativeOnly": true,
       "nativeFiles": [
         "FoundationNativeSession.podspec",

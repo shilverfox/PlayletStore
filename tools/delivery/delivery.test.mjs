@@ -311,6 +311,42 @@ test("registered native wire types may ship at root without opening a JS or arbi
     );
 });
 
+test("larger native source delivery requires a bounded explicit review and does not enlarge JS budgets", () => {
+  const native = {
+    name: "@foundation/native-example",
+    nativeOnly: true,
+    nativeFiles: ["ios/Native.mm"],
+    manifest: { files: ["ios/Native.mm"] },
+    sizeBudget: {
+      archiveBytes: 512 * 1024,
+      unpackedBytes: 2 * 1024 * 1024,
+      reason: "Reviewed multi-platform source, no generated files",
+    },
+  };
+  const archive = {
+    size: 300000,
+    unpackedSize: 1500000,
+    files: [{ path: "ios/Native.mm" }, { path: "package.json" }],
+  };
+  validatePublishedFiles(native, archive);
+  for (const changed of [
+    { ...native, nativeOnly: false },
+    { ...native, sizeBudget: { ...native.sizeBudget, reason: "" } },
+    {
+      ...native,
+      sizeBudget: { ...native.sizeBudget, archiveBytes: 2 * 1024 * 1024 },
+    },
+    {
+      ...native,
+      sizeBudget: { ...native.sizeBudget, unpackedBytes: 8 * 1024 * 1024 },
+    },
+  ])
+    assert.throws(
+      () => validatePublishedFiles(changed, archive),
+      /Invalid reviewed/,
+    );
+});
+
 test("legacy delivery bridge only rewrites declared imports, not strings, comments or local logic", () => {
   const source =
     'import type { A } from "../../old/src/index.ts";\n// ../../old/src/index.ts\nconst text = "../../old/src/index.ts";\n';

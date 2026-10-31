@@ -124,19 +124,25 @@ export function validatePublishedFiles(item, archive) {
     archiveBytes: 256 * 1024,
     unpackedBytes: 1024 * 1024,
   };
+  const nativeSourceBudget =
+    item.nativeOnly === true &&
+    nativeFiles.length > 0 &&
+    vendorFiles.length === 0;
   if (
     item.sizeBudget &&
     (!Number.isSafeInteger(budget.archiveBytes) ||
       !Number.isSafeInteger(budget.unpackedBytes) ||
       budget.archiveBytes < 1 ||
       budget.unpackedBytes < 1 ||
-      budget.archiveBytes > 32 * 1024 * 1024 ||
-      budget.unpackedBytes > 64 * 1024 * 1024 ||
+      budget.archiveBytes >
+        (nativeSourceBudget ? 1024 * 1024 : 32 * 1024 * 1024) ||
+      budget.unpackedBytes >
+        (nativeSourceBudget ? 4 * 1024 * 1024 : 64 * 1024 * 1024) ||
       typeof budget.reason !== "string" ||
       !budget.reason.trim() ||
-      !vendorFiles.length)
+      (!vendorFiles.length && !nativeSourceBudget))
   )
-    throw Error("Invalid reviewed source-vendor size budget: " + item.name);
+    throw Error("Invalid reviewed publication size budget: " + item.name);
   if (
     archive.size > budget.archiveBytes ||
     archive.unpackedSize > budget.unpackedBytes
