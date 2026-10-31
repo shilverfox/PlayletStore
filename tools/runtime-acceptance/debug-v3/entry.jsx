@@ -1,0 +1,298 @@
+import "react-native-url-polyfill/auto";
+import React, { useEffect, useState } from "react";
+import {
+  AppRegistry,
+  NativeModules,
+  ScrollView,
+  Text,
+  View,
+  Pressable,
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import BootHost from "../../../apps/mobile/src/foundation/BootHostRuntime";
+import { bootstrapHostSession } from "../../../apps/mobile/src/foundation/host-session-bootstrap";
+import { createHostControlServices } from "../../../apps/mobile/src/foundation/host-control-services";
+import DebugHost from "../../../apps/mobile/src/foundation/DebugHost";
+import { HostSiteProvider } from "../../../apps/mobile/src/foundation/HostSiteContext";
+import { useHostServices } from "../../../apps/mobile/src/foundation/HostContext";
+const fixture = __FOUNDATION_DEBUG_QUALIFICATION__;
+const report = {
+  formatVersion: 1,
+  purpose: "isolated-compiled-debug-v3-qualification",
+  appId: fixture.appId,
+  runId: fixture.runId,
+  events: [],
+};
+let tail = Promise.resolve();
+function record(kind, value) {
+  report.events.push({ kind, at: Date.now(), value });
+  report.events = report.events.slice(-100);
+  const bytes = JSON.stringify(report);
+  tail = tail
+    .catch(() => {})
+    .then(async () => {
+      await NativeModules.FoundationFiles.writeTextAtomic(
+        "staging/qualification-debug3-result.json",
+        bytes,
+      );
+    })
+    .catch((error) =>
+      console.log("qualification-record-error", error.code ?? error.message),
+    );
+}
+NativeModules.FoundationBoot.getState().then(
+  (value) => record("initial-native-boot", value),
+  (error) => record("initial-native-boot-error", { code: error.code }),
+);
+function Probes() {
+  const host = useHostServices();
+  const [status, setStatus] = useState("ready");
+  useEffect(() => {
+    const snapshot = host.session?.snapshot();
+    record("host-ready", {
+      profile: host.profile,
+      resourceProtocol: host.session?.resourceProtocol,
+      session: snapshot?.session,
+      configuration: host.configuration
+        ? {
+            status: host.configuration.snapshot?.().status,
+            policy: host.configuration.policy.snapshot(),
+          }
+        : host.configurationError,
+    });
+    if (!fixture.sessionId || !fixture.artifactId || !fixture.entry) return;
+    let closed = false;
+    let active = false;
+    const timer = setInterval(async () => {
+      if (closed || active) return;
+      active = true;
+      try {
+        const resources = host.session?.resources();
+        if (resources?.resourceProtocol === 3) {
+          const current = resources.captureCurrent();
+          const pointer = await NativeModules.FoundationDebug.moduleFileV3({
+            protocolVersion: 3,
+            identity: current.identity,
+            fence: current.fence,
+            moduleLockToken: null,
+            operation: "readText",
+            path: `pointers/debug/${fixture.sessionId}/demo_a/active.json`,
+          });
+          if (pointer) {
+            const value = JSON.parse(pointer);
+            if (
+              value.current === fixture.artifactId &&
+              value.launching === null &&
+              globalThis.demo_a
+            ) {
+              record("module-healthy", {
+                pointer: value,
+                current,
+                remoteIdentity:
+                  globalThis.demo_a?.foundationModuleIdentity ?? "executed",
+              });
+              clearInterval(timer);
+              setStatus("module-healthy");
+            }
+          }
+        }
+      } catch (error) {
+        if (!closed) setStatus("waiting-for-module");
+      } finally {
+        active = false;
+      }
+    }, 750);
+    return () => {
+      closed = true;
+      clearInterval(timer);
+    };
+  }, [host]);
+  const scan = async () => {
+    const request = {
+      moduleId: "debug-host",
+      sessionId: `qualification-scan-${fixture.runId}`,
+      requestId: `scan-${Date.now()}`,
+    };
+    let terminal;
+    const pending = NativeModules.FoundationDebug.scan(request).then(
+      (value) => {
+        terminal = { kind: "decoded", length: value.length };
+      },
+      (error) => {
+        terminal = { kind: "rejected", code: error.code };
+      },
+    );
+    // Queue cancellation in the same JS turn. Scanner is a separate Activity,
+    // so ordinary RN timers pause while the camera owns the foreground.
+    const cancellation = NativeModules.FoundationDebug.cancel(request);
+    const cancelled = await cancellation;
+    await pending;
+    record("scanner-cancel-drained", { cancelled, terminal });
+    setStatus("scanner-cancel-drained");
+  };
+  const duplicate = async () => {
+    const current = host.session.resources().captureCurrent();
+    try {
+      const accepted = NativeModules.FoundationDebug.evaluateScriptV3({
+        protocolVersion: 3,
+        identity: current.identity,
+        fence: current.fence,
+        namespace: `debug/${fixture.sessionId}/demo_a`,
+        debugSessionId: fixture.sessionId,
+        moduleId: "demo_a",
+        artifactId: fixture.artifactId,
+        relativePath: fixture.entry,
+      });
+      record("duplicate-script", { accepted });
+    } catch (error) {
+      record("duplicate-script", {
+        rejected: true,
+        code: error.code ?? error.message,
+      });
+      setStatus("duplicate-script-rejected");
+    }
+  };
+  const retire = async () => {
+    const current = host.session.resources().captureCurrent();
+    const owner = {
+      moduleId: "debug-host",
+      sessionId: `qualification-late-${fixture.runId}`,
+    };
+    const taskId = `late-${Date.now()}`;
+    const request = {
+      ...owner,
+      protocolVersion: 3,
+      current,
+      authentication: "none",
+      requestId: taskId,
+      taskId,
+      url: fixture.slowUrl,
+      headers: {},
+      expectedSize: 16384,
+      maxBytes: 16384,
+    };
+    let terminal;
+    const late = NativeModules.FoundationNetwork.downloadV3(request).then(
+      (value) => {
+        terminal = { kind: "unexpected-success", size: value.size };
+      },
+      (error) => {
+        terminal = { kind: "rejected", code: error.code };
+      },
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    try {
+      await host.session.logout();
+      record("logout", { returned: true });
+    } catch (error) {
+      record("logout", { rejected: true, code: error.code ?? error.message });
+    }
+    await late;
+    record("late-after-retirement", {
+      terminal,
+      session: host.session.snapshot().session,
+    });
+    setStatus("late-retired");
+  };
+  return (
+    <View style={{ gap: 16 }}>
+      <Text>Qualification probes: {status}</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          void scan().catch((e) =>
+            record("probe-error", { code: e.code ?? e.message }),
+          )
+        }
+      >
+        <Text>Probe scanner cancellation</Text>
+      </Pressable>
+      {fixture.sessionId &&
+      fixture.artifactId &&
+      fixture.entry &&
+      fixture.slowUrl ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              void duplicate().catch((e) =>
+                record("probe-error", { code: e.code ?? e.message }),
+              )
+            }
+          >
+            <Text>Probe duplicate native execution</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              void retire().catch((e) =>
+                record("probe-error", { code: e.code ?? e.message }),
+              )
+            }
+          >
+            <Text>Probe identity retirement and late download</Text>
+          </Pressable>
+        </>
+      ) : null}
+    </View>
+  );
+}
+function Root() {
+  return (
+    <SafeAreaProvider>
+      <HostSiteProvider profile="internal-tools">
+        <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
+          <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
+            <Text style={{ fontSize: 20 }}>
+              Debug V3 qualification · {fixture.runId}
+            </Text>
+            <BootHost
+              runtimeId={fixture.runtimeId}
+              onBootstrapFailure={(value) => {
+                record("bootstrap-failure", value);
+                console.log("qualification-bootstrap-failure", value);
+              }}
+              profile="internal-tools"
+              pollConfiguration={false}
+              bootstrapSession={async (options) => {
+                try {
+                  const selected = await bootstrapHostSession(options);
+                  const snapshot = selected.session?.snapshot();
+                  const safe = {
+                    status: snapshot?.status,
+                    error: snapshot?.error,
+                    phase: snapshot?.session?.phase,
+                    cleanupPending: snapshot?.session?.cleanupPending,
+                  };
+                  record("host-bootstrap-return", safe);
+                  console.log("qualification-session-result", safe);
+                  return selected;
+                } catch (error) {
+                  console.log(
+                    "qualification-session-error",
+                    error.code ?? error.message,
+                  );
+                  throw error;
+                }
+              }}
+              createControls={async (options) => {
+                const result = await createHostControlServices(options);
+                console.log(
+                  "qualification-controls",
+                  result.configurationError ?? "configuration-ready",
+                );
+                return result;
+              }}
+            >
+              <DebugHost>
+                <Text>Qualification host ready for a received link</Text>
+              </DebugHost>
+              <Probes />
+            </BootHost>
+          </ScrollView>
+        </SafeAreaView>
+      </HostSiteProvider>
+    </SafeAreaProvider>
+  );
+}
+AppRegistry.registerComponent("Boilerplate", () => Root);
