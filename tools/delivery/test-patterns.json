@@ -170,7 +170,12 @@
     "packages/tooling/module-host-acceptance-lifecycle.test.mjs",
     "packages/tooling/tests/deeplink-native-sources.test.mjs",
     "packages/foundation-native-deeplink/tests/parity.test.mjs",
-    "packages/foundation-native-deeplink/tests/package.test.mjs"
+    "packages/foundation-native-deeplink/tests/package.test.mjs",
+    "packages/foundation-storage/v3.test.ts",
+    "packages/foundation-session/lifecycle-v3.test.ts",
+    "packages/foundation-native-storage/tests/*.test.mjs",
+    "packages/foundation-native-image/tests/harmony-token.test.mjs",
+    "apps/harmony/tooling/production-release-graph.test.cjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",
