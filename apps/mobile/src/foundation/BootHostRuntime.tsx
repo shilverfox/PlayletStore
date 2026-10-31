@@ -24,7 +24,10 @@ import {
   View,
 } from 'react-native';
 
-import { createAppInfoProvider } from '@foundation/app-info';
+import {
+  createAppInfoProvider,
+  readNativeRuntimeCompatibility,
+} from '@foundation/app-info';
 import { createNativeBoot } from '@foundation/boot';
 import { ConnectivityObserver } from '@foundation/connectivity';
 import { initialize, ModuleScope } from '@foundation/core';
@@ -315,6 +318,18 @@ export default function BootHost({
                 }
               ).getCapabilities();
               internalHost = capability.internalHost;
+              const resourceProtocol = (
+                NativeModules.FoundationSession as
+                  | { resourceProtocol?: unknown }
+                  | undefined
+              )?.resourceProtocol;
+              const installed =
+                resourceProtocol === 3
+                  ? await readNativeRuntimeCompatibility(
+                      NativeModules.FoundationAppInfo,
+                      Platform.OS === 'android' ? 'android' : 'ios',
+                    )
+                  : undefined;
               if (acceptance)
                 assertCompiledHostAcceptance(acceptance, {
                   internalHost,
@@ -326,7 +341,9 @@ export default function BootHost({
                 NativeModules.FoundationAppInfo as NativeAppInfoBinding,
                 {
                   capabilities: [...runtimeCapabilities],
-                  runtimeId: acceptance ? acceptance.host.runtimeId : runtimeId,
+                  runtimeId:
+                    installed?.runtimeId ??
+                    (acceptance ? acceptance.host.runtimeId : runtimeId),
                 },
               ).getInfo();
               if (acceptance)
@@ -438,7 +455,14 @@ export default function BootHost({
               session = selected.session;
               sessionRequired = selected.sessionRequired;
             },
-            timeoutMs: 35_000,
+            timeoutMs:
+              (
+                NativeModules.FoundationSession as
+                  | { resourceProtocol?: unknown }
+                  | undefined
+              )?.resourceProtocol === 3
+                ? 180_000
+                : 35_000,
           },
         ],
         scope,

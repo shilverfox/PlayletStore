@@ -13,6 +13,7 @@ export type HostControlTransport = NetworkTransport & {
   dispose(): Promise<void>;
 };
 export type HostControlNetwork = {
+  readonly resourceProtocol: 3;
   create(
     moduleId: 'host-configuration' | 'host-upgrade',
     maxResponseBytes: number,
@@ -28,6 +29,7 @@ export function createHostControlNetwork<Q extends HostQueryClientV3>(options: {
   internalHost: boolean;
 }): HostControlNetwork {
   return {
+    resourceProtocol: 3,
     create(moduleId, maxResponseBytes) {
       const owned = options.resources();
       const runtimes = new Map<string, Promise<NetworkRuntimeV3>>();

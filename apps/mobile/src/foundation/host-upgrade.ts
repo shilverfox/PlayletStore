@@ -20,6 +20,7 @@ import { createNativeSignatureVerifier } from '@foundation/security';
 import { createHostCredentialCache } from './host-credential-cache';
 import { createNativePolicyPersistence } from './native-policy-store';
 import { createUpgradeAdmission } from './upgrade-admission';
+import { selectControlRuntimeId } from './control-runtime-identity';
 
 const RESPONSE_LIMIT = 131_072;
 const HTTP_OK = 200;
@@ -36,7 +37,9 @@ export type HostUpgrade = Awaited<ReturnType<typeof createNativeHostUpgrade>>;
 export async function createNativeHostUpgrade(options: {
   appInfo: AppInfo;
   appStore?: NativeAppStoreBinding;
-  configuration: typeof fixture;
+  configuration: Omit<typeof fixture, 'runtimeIds'> & {
+    runtimeIds?: Readonly<Record<'android' | 'ios', string>>;
+  };
   credentials: (
     signal: AbortSignal,
     get: (url: string, signal: AbortSignal) => Promise<unknown>,
@@ -52,11 +55,13 @@ export async function createNativeHostUpgrade(options: {
 }) {
   const configuration = options.configuration;
   const isAborted = () => options.signal.aborted;
-  if (
-    !configuration.enabled ||
-    configuration.runtimeIds[options.platform] !== options.appInfo.runtimeId
-  )
-    throw new Error('host-upgrade-not-configured');
+  if (!configuration.enabled) throw new Error('host-upgrade-not-configured');
+  selectControlRuntimeId({
+    platform: options.platform,
+    runtimeId: options.appInfo.runtimeId,
+    resourceProtocol: options.controlNetwork?.resourceProtocol,
+    runtimeIds: configuration.runtimeIds,
+  });
   if (isAborted()) throw new Error('host-upgrade-cancelled');
   const catalog = parseCatalog(configuration.catalog);
   const binaryIds = new Set(

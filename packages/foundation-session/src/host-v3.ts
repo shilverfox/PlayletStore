@@ -521,9 +521,9 @@ export async function createHostSessionV3<Q extends HostQueryClientV3>(
     if (options.native.authenticationMode === "anonymous-only") {
       const state = coordinator.snapshot();
       if (
-        state.phase !== "anonymous" ||
         state.accountId !== null ||
-        state.cleanupPending
+        state.expiresAt !== null ||
+        state.phase === "authenticated"
       )
         throw Error("host-session-native-auth-provider-required");
     }

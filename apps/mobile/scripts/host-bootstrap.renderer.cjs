@@ -38,10 +38,13 @@ jest.mock('react-native', () => ({
     },
   },
 }));
-jest.mock('../../../packages/foundation-app-info/src/index.ts', () => ({
-  createAppInfoProvider: () => ({ getInfo: async () => mockInfo }),
+jest.mock('@foundation/app-info', () => ({
+  createAppInfoProvider: jest.fn(() => ({ getInfo: async () => mockInfo })),
+  readNativeRuntimeCompatibility: jest.fn(async () => ({
+    runtimeId: 'android:sha256:' + 'b'.repeat(64),
+  })),
 }));
-jest.mock("@foundation/boot", () => ({
+jest.mock('@foundation/boot', () => ({
   createNativeBoot: () => ({
     attach: async () => ({
       recoveryRequired: false,
@@ -54,7 +57,7 @@ jest.mock("@foundation/boot", () => ({
     },
   }),
 }));
-jest.mock('../../../packages/foundation-connectivity/src/index.ts', () => ({
+jest.mock('@foundation/connectivity', () => ({
   ConnectivityObserver: class {
     async start() {}
     dispose() {}
@@ -265,6 +268,7 @@ async function render(profile, selectedSite) {
   await tick();
 }
 beforeEach(() => {
+  delete require('react-native').NativeModules.FoundationSession;
   jest.clearAllMocks();
   mockTrace = [];
   mockInternal = true;
@@ -275,6 +279,34 @@ beforeEach(() => {
   controls = [];
   mounts = 0;
   tree = undefined;
+});
+test('Source3 bootstrap uses the installed descriptor instead of the internal fixture runtime ID', async () => {
+  require('react-native').NativeModules.FoundationSession = {
+    resourceProtocol: 3,
+  };
+  await render('internal-tools');
+  const {
+    createAppInfoProvider,
+    readNativeRuntimeCompatibility,
+  } = require('@foundation/app-info');
+  expect(readNativeRuntimeCompatibility).toHaveBeenCalledWith(
+    require('react-native').NativeModules.FoundationAppInfo,
+    'android',
+  );
+  expect(createAppInfoProvider).toHaveBeenCalledWith(
+    require('react-native').NativeModules.FoundationAppInfo,
+    expect.objectContaining({ runtimeId: 'android:sha256:' + 'b'.repeat(64) }),
+  );
+});
+test('Source3 native guest policy may recover a negative guest state without removing cleanup', async () => {
+  require('react-native').NativeModules.FoundationSession = {
+    resourceProtocol: 3,
+    authenticationMode: 'anonymous-only',
+  };
+  mockInitial = { ...publicState(null, 1, true), phase: 'blocked' };
+  await render('internal-tools');
+  expect(mockTrace).toContain('session-begin');
+  expect(createNativeHostSession).toHaveBeenCalledTimes(1);
 });
 afterEach(async () => {
   if (tree) await act(async () => tree.unmount());

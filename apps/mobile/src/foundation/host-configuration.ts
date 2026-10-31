@@ -22,6 +22,7 @@ import {
 } from './host-acceptance';
 import { createHostCredentialCache } from './host-credential-cache';
 import { createNativePolicyPersistence } from './native-policy-store';
+import { selectControlRuntimeId } from './control-runtime-identity';
 
 const TOKEN_LIMIT = 16_384;
 const HTTP_OK = 200;
@@ -48,7 +49,8 @@ export type HostConfigurationInput = Readonly<{
   enabled: boolean;
   origin: string;
   publicKeys: Readonly<Record<string, string>>;
-  runtimeIds: Readonly<Record<'android' | 'ios', string>>;
+  /** Legacy Source2 selection. Source3 always uses the installed descriptor. */
+  runtimeIds?: Readonly<Record<'android' | 'ios', string>>;
   scope: { appId: string; channel: string; environment: string };
 }>;
 /** One host client owns configuration IO; pages only observe/use this service. */
@@ -82,11 +84,13 @@ export async function createNativeHostConfiguration(options: {
     security,
     signal,
   } = options;
-  if (
-    !configuration.enabled ||
-    configuration.runtimeIds[platform] !== runtimeId
-  )
-    throw new Error('host-config-not-configured');
+  if (!configuration.enabled) throw new Error('host-config-not-configured');
+  const selectedRuntimeId = selectControlRuntimeId({
+    platform,
+    runtimeId,
+    resourceProtocol: options.controlNetwork?.resourceProtocol,
+    runtimeIds: configuration.runtimeIds,
+  });
   if (acceptance) {
     if (!internalHost) throw new Error('host-config-origin-rejected');
     assertAcceptanceConfiguration(acceptance, configuration);
@@ -172,14 +176,14 @@ export async function createNativeHostConfiguration(options: {
           .enum(['development', 'staging', 'production'])
           .parse(configuration.scope.environment),
         platform,
-        runtimeId: configuration.runtimeIds[platform],
+        runtimeId: selectedRuntimeId,
       },
       signal: signal,
       store,
       transport: async ({ signal }) => {
         const token = await credentials.get(signal);
         const scope = configuration.scope;
-        const route = `/v1/apps/${encodeURIComponent(scope.appId)}/environments/${encodeURIComponent(scope.environment)}/channels/${encodeURIComponent(scope.channel)}/configs/current?platform=${platform}&runtimeId=${encodeURIComponent(configuration.runtimeIds[platform])}`;
+        const route = `/v1/apps/${encodeURIComponent(scope.appId)}/environments/${encodeURIComponent(scope.environment)}/channels/${encodeURIComponent(scope.channel)}/configs/current?platform=${platform}&runtimeId=${encodeURIComponent(selectedRuntimeId)}`;
         return get(`${configuration.origin}${route}`, signal, token);
       },
       trustedKeyIds: Object.keys(configuration.publicKeys),

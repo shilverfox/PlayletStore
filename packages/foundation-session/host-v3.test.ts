@@ -32,8 +32,11 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-function hostFixture(authenticated = false) {
-  const f = fixture(authenticated);
+function hostFixture(
+  authenticated = false,
+  initial?: Parameters<typeof fixture>[1],
+) {
+  const f = fixture(authenticated, initial);
   const queries: Query[] = [];
   let disposed = 0;
   let acknowledgement = 0;
@@ -206,6 +209,23 @@ test("V3 ready notifications permit immediate fresh Current capture, including r
     await new Promise((resolve) => setImmediate(resolve));
   assert.equal(host.snapshot().status, "ready");
   assert.equal(host.resources().identity.accountId, null);
+});
+
+test("guest-only mode recovers pending guest cleanup through actual lifecycle hooks", async (t) => {
+  for (const phase of ["transitioning", "blocked"] as const) {
+    const f = hostFixture(false, { phase, cleanupPending: true });
+    Object.assign(f.options.native, { authenticationMode: "anonymous-only" });
+    const host = await createHostSessionV3(f.options);
+    t.after(() => host.dispose());
+    assert.equal(host.snapshot().status, "ready");
+    assert.equal(host.resources().identity.accountId, null);
+    assert.equal(f.f.trace.includes("begin"), true);
+    assert.equal(f.f.trace.includes("native-ack"), true);
+    assert.equal(f.f.trace.includes("commit"), true);
+    assert(
+      f.f.trace.indexOf("native-ack") > f.f.trace.indexOf("complete-storage"),
+    );
+  }
 });
 
 test("guest-only native mode runs an anonymous host and rejects login before begin", async (t) => {

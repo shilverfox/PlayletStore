@@ -8,7 +8,10 @@ import type {
 } from "../src/fenced-v2.ts";
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-export function fixture(authenticated = false) {
+export function fixture(
+  authenticated = false,
+  initial?: Partial<PublicSessionV2>,
+) {
   let serial = 0,
     attaches = 0,
     querySettled = false;
@@ -32,6 +35,7 @@ export function fixture(authenticated = false) {
     phase: authenticated ? "authenticated" : "anonymous",
     cleanupPending: false,
     expiresAt: credentials?.expiresAt ?? null,
+    ...initial,
   };
   const trace: string[] = [];
   const receipts = new Map<string, unknown>();

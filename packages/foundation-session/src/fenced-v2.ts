@@ -893,6 +893,13 @@ export class FencedSessionCoordinator {
         this.lifecycle &&
         intent === "restore" &&
         !input &&
+        !(
+          this.options.native.authenticationMode === "anonymous-only" &&
+          previous.accountId === null &&
+          previous.expiresAt === null &&
+          begun.cleanupPrevious!.accountId === null &&
+          begun.cleanupPrevious!.expiresAt === null
+        ) &&
         (previous.phase !== "anonymous" ||
           begun.cleanupPrevious!.phase !== "anonymous")
       )

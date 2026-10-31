@@ -45,6 +45,20 @@ export async function bootstrapHostSession(options: {
       ? undefined
       : (state) => {
           if (
+            options.native.session?.resourceProtocol === 3 &&
+            options.native.session?.authenticationMode === 'anonymous-only'
+          ) {
+            if (
+              state.accountId !== null ||
+              state.expiresAt !== null ||
+              state.phase === 'authenticated'
+            )
+              throw new Error('host-session-auth-provider-required');
+            // The real native guest policy additionally checks retained
+            // cleanup/candidate credentials before admitting any producer.
+            return;
+          }
+          if (
             state.phase !== 'anonymous' ||
             state.accountId !== null ||
             state.cleanupPending
