@@ -45,7 +45,9 @@
     "dist/image-cleanup.js",
     "dist/image-cleanup.d.ts",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "dist/lifecycle-v3.js",
+    "dist/lifecycle-v3.d.ts"
   ],
   "engines": {
     "node": ">=24"

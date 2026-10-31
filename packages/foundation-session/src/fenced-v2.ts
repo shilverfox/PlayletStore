@@ -1,3 +1,112 @@
+import {
+  SessionLifecycleDriverV3,
+  claimLifecycleAttachV3,
+  LIFECYCLE_DOMAINS_V3 as lifecycleDomains,
+} from "./lifecycle-v3.ts";
+export const LIFECYCLE_DOMAINS_V3: readonly [
+  "debug",
+  "image",
+  "storage",
+  "network",
+] = lifecycleDomains;
+export type LifecycleDomainV3 = (typeof LIFECYCLE_DOMAINS_V3)[number];
+export type LifecycleEnvironmentV3 = "development" | "staging" | "production";
+export type LifecycleFenceV3 = Readonly<
+  Omit<SessionFence, "environment"> & { environment: LifecycleEnvironmentV3 }
+>;
+export type LifecycleIdentityV3 = Readonly<{
+  installation: string;
+  appId: string;
+  environment: LifecycleEnvironmentV3;
+  accountId: string | null;
+  generation: number;
+}>;
+export type LifecycleCurrentV3 = Readonly<{
+  protocolVersion: 3;
+  identity: LifecycleIdentityV3;
+  fence: LifecycleFenceV3;
+}>;
+export type LifecycleCandidateV3 = Readonly<{
+  protocolVersion: 3;
+  identity: LifecycleIdentityV3;
+  currentFence: LifecycleFenceV3;
+  transitionTicket: string;
+}>;
+export type LifecycleCleanupV3 = Readonly<{
+  protocolVersion: 3;
+  previousIdentity: LifecycleIdentityV3;
+  currentFence: LifecycleFenceV3;
+  cleanupTicket: string;
+}>;
+export type QuerySettlementV3 = Readonly<{
+  realmId: string;
+  cleanupTicket: string;
+  previousIdentity: LifecycleIdentityV3;
+  status: "settled";
+  mode: "old-realm-settled" | "cold-realm-absent";
+}>;
+/** Raw bridge replies stay unknown until the coordinator validates exact keys,
+ * request association and the complete public state. No TS cast grants authority. */
+export interface NativeSessionLifecycleV3 {
+  getLifecycleCapabilitiesV3(input: { protocolVersion: 3 }): Promise<unknown>;
+  ensureLifecycleV3(input: {
+    protocolVersion: 3;
+    operationId: string;
+    fence: SessionFence;
+  }): Promise<unknown>;
+  prepareCandidateV3(
+    input: LifecycleCandidateV3 & {
+      operationId: string;
+      credentials: SessionSecrets | null;
+    },
+  ): Promise<unknown>;
+  acknowledgeCleanupV3(
+    input: LifecycleCleanupV3 & {
+      operationId: string;
+      query: QuerySettlementV3;
+    },
+  ): Promise<unknown>;
+  inspectLifecycleOperationV3(input: {
+    protocolVersion: 3;
+    bootId: string;
+    environment: string;
+    operationId: string;
+  }): Promise<unknown>;
+}
+export interface NativeDomainLifecycleV3 {
+  getLifecycleCapabilitiesV3(input: { protocolVersion: 3 }): Promise<unknown>;
+  admitIdentityV3(input: {
+    protocolVersion: 3;
+    domain: LifecycleDomainV3;
+    target: "candidate";
+    candidate: LifecycleCandidateV3;
+  }): Promise<unknown>;
+  beginIdentityCleanupV3(
+    input: LifecycleCleanupV3 & { domain: LifecycleDomainV3 },
+  ): Promise<unknown>;
+  completeIdentityCleanupV3(
+    input: LifecycleCleanupV3 & { domain: LifecycleDomainV3 },
+  ): Promise<unknown>;
+  inspectRetiredIdentityV3(input: {
+    protocolVersion: 3;
+    domain: LifecycleDomainV3;
+    fence: SessionFence;
+    generation: number;
+  }): Promise<unknown>;
+  compactIdentityMetadataV3(input: {
+    protocolVersion: 3;
+    domain: LifecycleDomainV3;
+    fence: SessionFence;
+  }): Promise<unknown>;
+}
+export type LifecycleV3Options = Readonly<{
+  appId: string;
+  domains: Readonly<Record<LifecycleDomainV3, NativeDomainLifecycleV3>>;
+  /** Host must really cancel/clear/settle its Query heap. A timeout is not a
+   * settlement, and different realm IDs alone do not prove a fresh heap. */
+  settleQuery(context: FencedCleanupContext): Promise<QuerySettlementV3>;
+}>;
+
 import { ModuleScope } from "@foundation/core";
 import {
   ScopedStorage,
@@ -310,6 +419,24 @@ export type FencedSessionOptions = {
   timeoutMs?: number;
   now?: () => number;
 };
+/** Explicit V3 opt-in. The four legacy cleanup hooks/preCommit producers are
+ * replaced by native domain confirmations and candidate-only admission. */
+export type FencedSessionV3Options = Omit<
+  FencedSessionOptions,
+  | "native"
+  | "cleanup"
+  | "cleanupMode"
+  | "requireDurableIdentity"
+  | "preCommitIdentity"
+  | "preCommitAnonymousIdentity"
+> & {
+  native: NativeSessionV2 & NativeSessionLifecycleV3;
+  lifecycleV3: LifecycleV3Options;
+};
+type ResolvedSessionOptions = Omit<FencedSessionOptions, "cleanup"> & {
+  cleanup?: FencedSessionOptions["cleanup"];
+  lifecycleV3?: LifecycleV3Options;
+};
 /** Host-only coordinator. Native capabilities MUST already supply cross-process CAS and durable tombstones. */
 export class FencedSessionCoordinator {
   private state: PublicSessionV2;
@@ -324,17 +451,61 @@ export class FencedSessionCoordinator {
   private listeners = new Set<(state: PublicSessionV2) => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private ids = new Set<string>();
+  private lifecycle: SessionLifecycleDriverV3 | undefined;
   private constructor(
-    privateOptions: FencedSessionOptions & { timeoutMs: number },
+    privateOptions: ResolvedSessionOptions & { timeoutMs: number },
     state: PublicSessionV2,
   ) {
     this.options = privateOptions;
     this.state = state;
     this.scopeValue = this.newScope();
+    this.lifecycle = privateOptions.lifecycleV3
+      ? new SessionLifecycleDriverV3(
+          privateOptions.native as NativeSessionV2 & NativeSessionLifecycleV3,
+          privateOptions.lifecycleV3,
+          privateOptions.timeoutMs,
+          () => this.nextId(),
+          (code) => {
+            if (code === "outcome-unknown") {
+              this.blocked = true;
+              this.cancelLocal();
+            }
+            return error(code);
+          },
+          validatePublicSessionV2,
+        )
+      : undefined;
   }
-  private readonly options: FencedSessionOptions & { timeoutMs: number };
+  private readonly options: ResolvedSessionOptions & { timeoutMs: number };
   static async create(options: FencedSessionOptions) {
-    if (options.requireDurableIdentity && !options.preCommitIdentity)
+    const legacy: ResolvedSessionOptions = { ...options };
+    delete legacy.lifecycleV3;
+    return this.createResolved(legacy);
+  }
+  static async createV3(options: FencedSessionV3Options) {
+    if (!options.lifecycleV3) error("unsupported");
+    for (const name of [
+      "cleanup",
+      "cleanupMode",
+      "requireDurableIdentity",
+      "preCommitIdentity",
+      "preCommitAnonymousIdentity",
+    ])
+      if (Object.hasOwn(options, name)) error("invalid-protocol");
+    return this.createResolved({
+      ...options,
+      lifecycleV3: Object.freeze({
+        ...options.lifecycleV3,
+        domains: Object.freeze({ ...options.lifecycleV3.domains }),
+      }),
+    });
+  }
+  private static async createResolved(options: ResolvedSessionOptions) {
+    if (
+      !options.lifecycleV3 &&
+      options.requireDurableIdentity &&
+      !options.preCommitIdentity
+    )
       error("unsupported");
     id(options.bootId);
     id(options.environment);
@@ -348,8 +519,14 @@ export class FencedSessionCoordinator {
       "inspect",
     ] as const)
       if (typeof options.native?.[name] !== "function") error("unsupported");
-    for (const name of CLEANUP_DOMAINS)
-      if (typeof options.cleanup[name] !== "function") error("unsupported");
+    if (!options.lifecycleV3)
+      for (const name of CLEANUP_DOMAINS)
+        if (typeof options.cleanup?.[name] !== "function") error("unsupported");
+    if (
+      options.lifecycleV3 &&
+      !["development", "staging", "production"].includes(options.environment)
+    )
+      error("invalid-protocol");
     const caps = object(
       await bounded(
         options.native.getCapabilities({ protocolVersion: 2 }),
@@ -369,6 +546,18 @@ export class FencedSessionCoordinator {
       caps.operationReceipts !== true
     )
       error("unsupported");
+    if (options.lifecycleV3) {
+      const preflight = new SessionLifecycleDriverV3(
+        options.native as NativeSessionV2 & NativeSessionLifecycleV3,
+        options.lifecycleV3,
+        timeout,
+        () => error("restore-required"),
+        error,
+        validatePublicSessionV2,
+      );
+      await preflight.negotiate();
+      claimLifecycleAttachV3(options.native, error);
+    }
     const state = validatePublicSessionV2(
       await bounded(
         options.native.attach({
@@ -384,14 +573,21 @@ export class FencedSessionCoordinator {
       state.fence.environment !== options.environment
     )
       error("invalid-protocol");
-    return new FencedSessionCoordinator(
+    const coordinator = new FencedSessionCoordinator(
       { ...options, timeoutMs: timeout },
       state,
     );
+    try {
+      if (coordinator.lifecycle) await coordinator.lifecycle.ensure(state);
+      return coordinator;
+    } catch (failure) {
+      coordinator.dispose();
+      throw failure;
+    }
   }
   private newScope() {
     return new ModuleScope({
-      moduleId: "session-v2",
+      moduleId: this.options.lifecycleV3 ? "session-v3" : "session-v2",
       sessionId: `${this.state.fence.realmId}:${this.state.fence.generation}`,
     });
   }
@@ -443,7 +639,13 @@ export class FencedSessionCoordinator {
   }
   private nextId() {
     const value = id(this.options.operationId());
-    if (this.ids.has(value) || this.ids.size >= 4096) error("invalid-protocol");
+    if (this.ids.has(value)) error("invalid-protocol");
+    if (this.lifecycle) {
+      // Bounded diagnostics, never a permanent UUID history. Unknown outcomes
+      // block this coordinator before another ID can authorize a mutation.
+      if (this.ids.size >= 256)
+        this.ids.delete(this.ids.values().next().value!);
+    } else if (this.ids.size >= 4096) error("invalid-protocol");
     this.ids.add(value);
     return value;
   }
@@ -523,13 +725,18 @@ export class FencedSessionCoordinator {
       accountGeneration: this.state.fence.generation,
       signal: this.scopeValue.signal,
     };
+    if (this.lifecycle) {
+      const next = await this.lifecycle.cleanup(context);
+      this.guard(this.serial);
+      this.setState(next);
+      return;
+    }
+    const cleanup = this.options.cleanup;
+    if (!cleanup) return error("unsupported");
     if (this.options.cleanupMode === "sequential") {
       for (const domain of CLEANUP_DOMAINS) {
         try {
-          await bounded(
-            this.options.cleanup[domain](context),
-            this.options.timeoutMs!,
-          );
+          await bounded(cleanup[domain](context), this.options.timeoutMs!);
         } catch (failure) {
           if (
             failure instanceof SessionV2Error &&
@@ -544,7 +751,7 @@ export class FencedSessionCoordinator {
     }
     const results = await Promise.allSettled(
       CLEANUP_DOMAINS.map((domain) =>
-        bounded(this.options.cleanup[domain](context), this.options.timeoutMs!),
+        bounded(cleanup[domain](context), this.options.timeoutMs!),
       ),
     );
     if (
@@ -562,11 +769,11 @@ export class FencedSessionCoordinator {
     return this.transition("restore");
   }
   async switchAccount(accountId: string, credentials: SessionSecrets) {
-    if (!this.ready) error("restore-required");
+    if (!this.ready && !this.lifecycle) error("restore-required");
     return this.transition("switch", candidate({ accountId, credentials }));
   }
   async logout() {
-    if (!this.ready) error("restore-required");
+    if (!this.ready && !this.lifecycle) error("restore-required");
     return this.transition("logout");
   }
   private async transition(
@@ -599,17 +806,29 @@ export class FencedSessionCoordinator {
       this.scopeValue = this.newScope();
       await this.clean(begun.cleanupPrevious!, ticket!);
       this.guard(serial);
-      await this.execute({
-        kind: "acknowledgeCleanup",
-        fence: this.state.fence,
-        ticket,
-        completed: CLEANUP_DOMAINS,
-      });
+      if (!this.lifecycle)
+        await this.execute({
+          kind: "acknowledgeCleanup",
+          fence: this.state.fence,
+          ticket,
+          completed: CLEANUP_DOMAINS,
+        });
       this.guard(serial);
       if (this.state.cleanupPending || this.state.phase !== "transitioning")
         error("invalid-protocol");
       const input =
         supplied ?? (intent === "restore" ? begun.restoreCandidate : undefined);
+      // A retained/missing reply cannot recreate a transient restore secret.
+      // Explicit V3 login/logout remains available after a known failure, while
+      // an unknown native outcome stays blocked and cannot be retried as logout.
+      if (
+        this.lifecycle &&
+        intent === "restore" &&
+        !input &&
+        (previous.phase !== "anonymous" ||
+          begun.cleanupPrevious!.phase !== "anonymous")
+      )
+        error("restore-required");
       let authorized: SecretCandidate | undefined;
       if (input) {
         const next = await this.scopeValue.run(
@@ -631,7 +850,17 @@ export class FencedSessionCoordinator {
         if (authorized.credentials.expiresAt <= this.now())
           error("authentication-failed");
       }
-      if (authorized && this.options.preCommitIdentity) {
+      if (this.lifecycle) {
+        await this.lifecycle.prepare(
+          this.state,
+          ticket!,
+          authorized?.accountId ?? null,
+          authorized?.credentials ?? null,
+          this.scopeValue.signal,
+        );
+        this.guard(serial);
+      }
+      if (!this.lifecycle && authorized && this.options.preCommitIdentity) {
         const prepare = this.options.preCommitIdentity;
         const accountId = authorized.accountId;
         const fence = { ...this.state.fence };
@@ -641,7 +870,11 @@ export class FencedSessionCoordinator {
         );
         this.guard(serial);
       }
-      if (!authorized && this.options.preCommitAnonymousIdentity) {
+      if (
+        !this.lifecycle &&
+        !authorized &&
+        this.options.preCommitAnonymousIdentity
+      ) {
         const prepare = this.options.preCommitAnonymousIdentity;
         const fence = { ...this.state.fence };
         await this.scopeValue.run((signal) => prepare({ fence, signal }), {
@@ -712,6 +945,22 @@ export class FencedSessionCoordinator {
         ([key, value]) => fence[key as keyof SessionFence] === value,
       )
     );
+  }
+  /** A local dispatch snapshot only. Every native resource operation still
+   * authorizes this full fence against its real Session ledger. */
+  currentV3(): LifecycleCurrentV3 {
+    this.check();
+    if (!this.lifecycle) return error("unsupported");
+    if (
+      !this.ready ||
+      this.busy ||
+      this.state.cleanupPending ||
+      this.scopeValue.signal.aborted ||
+      !["anonymous", "authenticated"].includes(this.state.phase) ||
+      (this.state.expiresAt !== null && this.state.expiresAt <= this.now())
+    )
+      return error("stale-session");
+    return this.lifecycle.current(this.state);
   }
   getAuthorization() {
     if (this.credentials && this.credentials.expiresAt <= this.now()) {

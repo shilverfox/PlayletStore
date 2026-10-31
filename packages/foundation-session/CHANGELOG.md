@@ -1,5 +1,11 @@
 # Changelog
 
+## 开发中（未发布）
+
+- 增加显式 createV3：单次 attach 后 ensure、四域原生清理确认、Query settlement、候选 prepare/admit 与原有 commit。
+- currentV3 返回完整的本地身份/fence 分派快照；unknown 仅查询原操作，不自动重放；缺恢复凭据要求显式重新认证。
+- V2 create 保持原流程。四域实际 Host 接线、旧数据迁移与新版 SDK 封版仍在进行。
+
 ## 0.1.0-next.2
 
 Pin optional NativeSession .1 for the Harmony lock-resource fix; JavaScript behavior and public wire types are unchanged.

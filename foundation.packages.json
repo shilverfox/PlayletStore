@@ -756,7 +756,8 @@
         "src/restoration.ts",
         "src/fenced-v2.ts",
         "src/storage-cleanup.ts",
-        "src/image-cleanup.ts"
+        "src/image-cleanup.ts",
+        "src/lifecycle-v3.ts"
       ],
       "legacyImports": {},
       "versionedDocuments": [

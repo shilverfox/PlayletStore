@@ -1,6 +1,6 @@
 # @foundation/session
 
-Session 状态协调、恢复及原生围栏协议 SDK。完整交付原有五个实现入口，依赖公开 Core、ScopedStorage 和 Image identity 合同。原生 Boot／Session 仍是身份与持久化权威；安装 JS 包不会产生原生能力。
+Session 状态协调、恢复及原生围栏协议 SDK。交付五个公开实现入口，并在 fenced-v2 入口提供显式 V3 协调分支，依赖公开 Core、ScopedStorage 和 Image identity 合同。原生 Boot／Session 仍是身份与持久化权威；安装 JS 包不会产生原生能力。
 
 <!-- foundation-current-packages:start -->
 
@@ -39,14 +39,22 @@ export async function restoreSession(options: FencedSessionOptions) {
 
 未知提交结果只查询原 operation receipt，不重发变更。清理、鉴权、原生状态和取消检查失败时保持原有拒绝／阻塞行为，不能换用 `SessionManager`、single-process 恢复器、普通 KV 或 JS 凭证作为回退。业务鉴权实现、受信 endpoint、QueryClient、DebugController 和原生资源生命周期组合仍由宿主拥有。
 
-`storage-cleanup` 只清理原始 previous identity 的已登记事务，取消的观察者不 ACK；图片适配器使用现有 `@foundation/image/identity` 合同，不伪造平台能力。Android／iOS 现有原生 Session 不随此 JS 包迁出宿主；鸿蒙当前没有原生 Session 围栏服务，其 HTTP HAR 明确返回 `E_SESSION_UNAVAILABLE`。本版本不宣称三端原生等价、schema3 business readiness、实际设备升级或原生 ABI 验收。
+`storage-cleanup` 只清理原始 previous identity 的已登记事务，取消的观察者不 ACK；图片适配器使用现有 `@foundation/image/identity` 合同，不伪造平台能力。Android／iOS 原生 Session 由独立 NativeSession 能力包提供；鸿蒙当前没有原生 Session 围栏服务，其 HTTP HAR 明确返回 `E_SESSION_UNAVAILABLE`。本版本不宣称三端原生等价、schema3 business readiness、实际设备升级或原生 ABI 验收。
 
 包化保留原有类与算法主体、formatVersion1 恢复记录、v2 六字段 fence 与请求／收据、超时 poison、代际取消、刷新合并及清理语义，仅改为公开依赖和 dist／声明交付。不导出 `src` 或 Node／测试实现。
+
+V3 使用 `FencedSessionCoordinator.createV3(options)`，不传旧的 `cleanup`／`preCommitIdentity` 回调。`options.lifecycleV3` 必须提供受信 `appId`、debug／image／storage／network 四个真实原生 lifecycle 绑定，以及执行实际 Query cancel／clear／settled 的 `settleQuery`。它返回准确关联当前 realm、previous identity、cleanup ticket 的 Query 证明；不同 realm ID 或超时不能代替真实堆清理。
+
+V3 在单次既有 attach 后、任何 begin 之前调用 `ensureLifecycleV3`；四域先进入退役，物理清理完成后由原生 `acknowledgeCleanupV3` 读取耐久确认。最终经在线 authProvider 验证的凭据交给原生 `prepareCandidateV3`，四域仅准入 candidate，随后原有 commit 事务完成切换；候选阶段不创建图片、Storage scope 或 Debug 下载。`currentV3()` 提供每次原生分派所需的本地完整身份／fence 快照，原生仍需独立验证其时效。
+
+首次 restore 可使用旧 begin 回复中仅存于内存的 restoreCandidate；历史收据不重发凭据。缺失恢复候选时不默默提交 anonymous，可显式 `switchAccount` 重新认证或 `logout`。V3 变更丢回复只查询原 operationId；查询 missing／not-recorded 代表 unknown，保持阻塞，不自动换 UUID 重发。SDK 只保留 256 个近期 ID 诊断记录，不承诺安装终生 UUID 去重。
+
+`createV3` 只有在原生 Session 与全部域提供完整能力时才能使用。当前四域生产接线、非空旧 Storage 数据迁移及完整设备集成仍在开发；本分支通过 JS 合同测试不代表整套 V3 已验收，也不改变已归档 RC3 SDK。
 
 仓库内回归使用 Node 24：
 
 ```sh
-node --test packages/foundation-session/session.test.ts packages/foundation-session/restoration.test.ts packages/foundation-session/fenced-v2.test.ts
+node --test packages/foundation-session/session.test.ts packages/foundation-session/restoration.test.ts packages/foundation-session/fenced-v2.test.ts packages/foundation-session/lifecycle-v3.test.ts
 ```
 
 这些 JS 合同测试包含受控原生端口；实际原生持久化、系统密钥、安装升级与三端构建须另行验收。
