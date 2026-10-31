@@ -70,7 +70,11 @@ test("real Image resolve rejects production HTTP before creating native request 
     "deviceInfo",
     "http",
     "FoundationImageIdentityLedger",
-    compile("FoundationImage.ets") + ";return FoundationImage;",
+    "const FoundationImageError = FoundationError;\n" +
+      compile("ImageTokenRegistry.ets") +
+      "\n" +
+      compile("FoundationImage.ets") +
+      ";return FoundationImage;",
   )(
     BaseModule,
     error,
@@ -191,7 +195,11 @@ function simulatedProvider() {
     "cacheBudget",
     "cacheTtl",
     "FoundationImageIdentityLedger",
-    compile("FoundationImage.ets") + ";return FoundationImage;",
+    "const FoundationImageError = FoundationError;\n" +
+      compile("ImageTokenRegistry.ets") +
+      "\n" +
+      compile("FoundationImage.ets") +
+      ";return FoundationImage;",
   )(
     BaseModule,
     error,

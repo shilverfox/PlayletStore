@@ -4,6 +4,7 @@ import fs from '@ohos.file.fs';
 import image from '@ohos.multimedia.image';
 import crypto from '@ohos.security.cryptoFramework';
 import util from '@ohos.util';
+import { ImageTokenBinding, ImageTokenRecord, ImageTokenRegistry } from './ImageTokenRegistry';
 import deviceInfo from '@ohos.deviceInfo';
 import { FoundationImageError as FoundationError } from './FoundationImageError';
 import { FoundationImageBuildPolicy, allowImageLoopback } from './FoundationImagePolicy';
@@ -20,6 +21,60 @@ import {
   copyImageIdentity,
   validateImageIdentity
 } from './FoundationImageIdentity';
+interface ImageAccountConfiguration {
+  appId: string;
+  environment: string;
+  accountId: string | null;
+  generation: number;
+}
+interface ControlledRelease extends Owner {
+  token: string;
+}
+interface ControlledClear extends Owner {
+  scope: string;
+  identity?: ImageIdentity;
+}
+interface ControlledCacheResult {
+  cache: string;
+}
+interface ControlledPayload {
+  path?: string;
+  bytes?: ArrayBuffer;
+  cache: string;
+}
+interface ControlledSource {
+  name?: string;
+  handle?: string;
+  kind: string;
+  uri?: string;
+  headers?: Record<string, string>;
+  authorizationIdentity?: string;
+}
+interface ControlledInput extends Token {
+  protocolVersion: number;
+  privacy: string;
+  source: ControlledSource;
+  width: number;
+  height: number;
+  cachePolicy: string;
+  appId: string;
+  environment: string;
+  accountId: string | null;
+  accountGeneration: number;
+  identity?: ImageIdentity;
+}
+interface ControlledResult {
+  token: string;
+  width: number;
+  height: number;
+  cache: string;
+  durationMs: number;
+}
+interface ControlledFlight {
+  input: ControlledInput;
+  cancelled: boolean;
+  client?: http.HttpRequest;
+}
 interface Owner {
   moduleId: string;
   sessionId: string;
@@ -34,6 +89,7 @@ interface Input extends Token {
   identity?: ImageIdentity;
   headers?: Record<string, string>;
   maxBytes?: number;
+  cachePolicy?: string;
 }
 interface Output {
   uri: string;
@@ -72,6 +128,9 @@ export class FoundationImage extends UITurboModule {
   private tasks: Map<string, ImageTask> = new Map();
   private recent: Set<string> = new Set();
   private disposed: boolean = false;
+  private selectedControlledIdentity: ImageIdentity | undefined;
+  private controlledRecent: Set<string> = new Set();
+  private controlled: Map<string, ControlledFlight> = new Map();
   private valid(owner: Owner): boolean {
     return [owner.moduleId, owner.sessionId].every(
       (v: string) =>
@@ -80,7 +139,15 @@ export class FoundationImage extends UITurboModule {
   }
   getConstants(): ImageConstants {
     return {
+      protocolVersion: 1,
       capabilities: {
+        tokenView: true,
+        privateCache: true,
+        privateDiskCache: true,
+        publicDiskCache: true,
+        queryCache: true,
+        clearCache: true,
+        cancelPreload: true,
         durableIdentityCleanup: 2,
         identityCapacity: 256,
         identityDiskBytesPerScope: 67108864
@@ -106,9 +173,12 @@ export class FoundationImage extends UITurboModule {
   async selectIdentity(input: ImageIdentityInput): Promise<ImageIdentityReceipt> {
     return this.withIdentity<ImageIdentityReceipt>(
       async (authority: FoundationImageIdentityAuthority) =>
-        this.identities.exclusive<ImageIdentityReceipt>(authority, async (doc) =>
-          this.identities.select(doc, this.identities.validateInput(input, authority, true))
-        )
+        this.identities.exclusive<ImageIdentityReceipt>(authority, async (doc) => {
+          const id = this.identities.validateInput(input, authority, true);
+          const receipt = await this.identities.select(doc, id);
+          this.selectedControlledIdentity = copyImageIdentity(id);
+          return receipt;
+        })
     );
   }
   async cleanupIdentity(input: ImageIdentityInput): Promise<ImageIdentityReceipt> {
@@ -120,6 +190,18 @@ export class FoundationImage extends UITurboModule {
             doc,
             id,
             () => {
+              ImageTokenRegistry.revoke(
+                (entry: ImageTokenRecord) => entry.identityKey === imageIdentityKey(id)
+              );
+              for (const instance of FoundationImage.instances)
+                for (const flight of instance.controlled.values())
+                  if (
+                    flight.input.identity &&
+                    imageIdentityKey(flight.input.identity) === imageIdentityKey(id)
+                  ) {
+                    flight.cancelled = true;
+                    flight.client?.destroy();
+                  }
               for (const instance of FoundationImage.instances)
                 for (const task of Array.from(instance.tasks.values()))
                   if (
@@ -324,6 +406,7 @@ export class FoundationImage extends UITurboModule {
         accountScope: input.accountScope,
         headers: input.headers,
         maxBytes: input.maxBytes,
+        cachePolicy: input.cachePolicy,
         identity: copyImageIdentity(input.identity)
       };
       await this.publish<void>(input, async () => {});
@@ -352,7 +435,7 @@ export class FoundationImage extends UITurboModule {
         return task;
       })
         .then((task: ImageTask) => {
-          this.load(task, limit, headers)
+          this.loadUriTask(task, limit, headers)
             .then((output: Output) =>
               this.publish<void>(task.input, async () => {
                 if (this.disposed || task.settled)
@@ -368,7 +451,7 @@ export class FoundationImage extends UITurboModule {
         .catch((error: Error) => reject(error));
     });
   }
-  private async load(
+  private async loadUriTask(
     task: ImageTask,
     limit: number,
     headers: Record<string, string>
@@ -395,6 +478,7 @@ export class FoundationImage extends UITurboModule {
     task.path = path;
     const meta = this.metadata(path);
     if (
+      input.cachePolicy !== 'refresh' &&
       fs.accessSync(path) &&
       fs.lstatSync(path).size <= limit &&
       meta &&
@@ -415,6 +499,8 @@ export class FoundationImage extends UITurboModule {
       });
       return output;
     }
+    if (input.cachePolicy === 'cache-only')
+      throw new FoundationError('E_IMAGE_CACHE_MISS', 'Image is not cached');
     const result = await task.client.request(input.url, {
       method: http.RequestMethod.GET,
       header: headers,
@@ -474,9 +560,336 @@ export class FoundationImage extends UITurboModule {
       if (fs.accessSync(temp)) fs.unlinkSync(temp);
     }
   }
+  private controlledInput(input: ControlledInput): Input {
+    if (
+      input.protocolVersion !== 1 ||
+      !this.valid(input) ||
+      !Number.isInteger(input.width) ||
+      !Number.isInteger(input.height) ||
+      input.width < 1 ||
+      input.height < 1 ||
+      input.width > 2048 ||
+      input.height > 2048 ||
+      !['public', 'private'].includes(input.privacy) ||
+      !['default', 'refresh', 'cache-only', 'memory-only'].includes(input.cachePolicy) ||
+      !['remote', 'asset', 'file'].includes(input.source.kind)
+    )
+      throw new FoundationError(
+        'E_IMAGE_REQUEST',
+        'Unsupported or invalid controlled image request'
+      );
+    if (input.source.kind !== 'remote') {
+      if (input.privacy !== 'public')
+        throw new FoundationError('E_IMAGE_SOURCE', 'Local source must be public');
+      if (input.source.kind === 'asset' && !/^[A-Za-z0-9_-]{1,128}$/.test(input.source.name ?? ''))
+        throw new FoundationError('E_IMAGE_ASSET', 'Invalid raw resource name');
+      const handle = input.source.handle ?? '';
+      if (
+        input.source.kind === 'file' &&
+        (!handle.startsWith('staging/') ||
+          handle.length > 1024 ||
+          handle
+            .split('/')
+            .some(
+              (part: string) =>
+                !/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(part) || part === '.' || part === '..'
+            ))
+      )
+        throw new FoundationError('E_IMAGE_FILE', 'Invalid staging handle');
+      return {
+        requestId: input.requestId ?? 'query',
+        moduleId: input.moduleId,
+        sessionId: input.sessionId,
+        url: '',
+        policy: 'public'
+      };
+    }
+    const uri = input.source.uri ?? '';
+    const local = this.allowLoopback && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(uri);
+    if (
+      (!/^https:\/\/[^\s/@]+(?:[/?#]|$)/.test(uri) && !local) ||
+      uri.length > 4096 ||
+      uri.includes('#')
+    )
+      throw new FoundationError('E_IMAGE_URL', 'Invalid image URL');
+    const headers = input.source.headers ?? {};
+    const keys = Object.keys(headers);
+    if (
+      keys.length > 32 ||
+      new Set(keys.map((key: string) => key.toLowerCase())).size !== keys.length
+    )
+      throw new FoundationError('E_IMAGE_HEADERS', 'Invalid headers');
+    for (const key of keys)
+      if (
+        !/^[A-Za-z0-9-]{1,128}$/.test(key) ||
+        typeof headers[key] !== 'string' ||
+        headers[key].length > 8192 ||
+        /[\x00-\x1f\x7f]/.test(headers[key]) ||
+        (input.privacy === 'public' && /^(authorization|cookie|proxy-authorization)$/i.test(key))
+      )
+        throw new FoundationError('E_IMAGE_HEADERS', 'Invalid headers');
+    if (input.privacy === 'public' && input.source.authorizationIdentity)
+      throw new FoundationError('E_IMAGE_PRIVATE_REQUIRED', 'Public authorization forbidden');
+    if (input.privacy === 'private') {
+      const id = input.identity;
+      if (
+        !id ||
+        !input.source.authorizationIdentity ||
+        id.appId !== input.appId ||
+        id.environment !== input.environment ||
+        id.accountId !== input.accountId ||
+        id.generation !== input.accountGeneration
+      )
+        throw new FoundationError('E_IMAGE_IDENTITY_REQUIRED', 'Selected native identity required');
+    }
+    return {
+      requestId: input.requestId ?? 'query',
+      moduleId: input.moduleId,
+      sessionId: input.sessionId,
+      url: input.source.uri ?? '',
+      policy: input.privacy,
+      identity: input.identity,
+      headers: input.source.headers,
+      maxBytes: 8388608,
+      cachePolicy: input.cachePolicy
+    };
+  }
+  async load(input: ControlledInput): Promise<ControlledResult> {
+    FoundationImage.instances.add(this);
+    if (this.disposed) throw new FoundationError('E_DISPOSED', 'Disposed');
+    const descriptor = this.controlledInput(input);
+    if (!/^[A-Za-z0-9._:-]{1,256}$/.test(input.requestId))
+      throw new FoundationError('E_IMAGE_REQUEST', 'Invalid requestId');
+    if (this.controlled.has(input.requestId) || this.controlledRecent.has(input.requestId))
+      throw new FoundationError('E_DUPLICATE', 'Request reused');
+    if (this.controlledRecent.size >= 10000)
+      throw new FoundationError('E_BUSY', 'Image request capacity');
+    if (this.controlled.size >= 4) throw new FoundationError('E_BUSY', 'Active image capacity');
+    this.controlledRecent.add(input.requestId);
+    const flight: ControlledFlight = { input, cancelled: false };
+    this.controlled.set(input.requestId, flight);
+    const started = Date.now();
+    let pixels: image.PixelMap | undefined = undefined;
+    try {
+      const payload = await this.controlledPayload(input, descriptor, flight);
+      if (flight.cancelled || this.disposed) throw new FoundationError('E_CANCELLED', 'Cancelled');
+      const source = payload.path
+        ? image.createImageSource(payload.path)
+        : image.createImageSource(payload.bytes!);
+      try {
+        const info = await source.getImageInfo();
+        if (
+          info.size.width < 1 ||
+          info.size.height < 1 ||
+          info.size.width > 16384 ||
+          info.size.height > 16384 ||
+          info.size.width * info.size.height > 32000000
+        )
+          throw new FoundationError('E_IMAGE_TOO_LARGE', 'Original image too large');
+        const scale = Math.min(
+          1,
+          2048 / info.size.width,
+          2048 / info.size.height,
+          Math.max(input.width / info.size.width, input.height / info.size.height)
+        );
+        pixels = await source.createPixelMap({
+          desiredSize: {
+            width: Math.max(1, Math.round(info.size.width * scale)),
+            height: Math.max(1, Math.round(info.size.height * scale))
+          }
+        });
+      } finally {
+        await source.release();
+      }
+      return await this.publish<ControlledResult>(descriptor, async () => {
+        if (flight.cancelled || this.disposed)
+          throw new FoundationError('E_CANCELLED', 'Cancelled');
+        const binding: ImageTokenBinding = {
+          token: '',
+          moduleId: input.moduleId,
+          sessionId: input.sessionId,
+          appId: input.appId,
+          environment: input.environment,
+          accountId: input.accountId,
+          accountGeneration: input.accountGeneration
+        };
+        const token = ImageTokenRegistry.create({
+          binding,
+          pixels: pixels!,
+          instance: this,
+          rnInstanceId: this.ctx.rnInstance.getId(),
+          privacy: input.privacy,
+          decodedBytes: pixels!.getPixelBytesNumber(),
+          identityKey: input.identity ? imageIdentityKey(input.identity) : ''
+        });
+        pixels = undefined;
+        return {
+          token,
+          width: input.width,
+          height: input.height,
+          cache: payload.cache,
+          durationMs: Date.now() - started
+        };
+      });
+    } finally {
+      this.controlled.delete(input.requestId);
+      flight.client?.destroy();
+      if (pixels) await pixels.release();
+    }
+  }
+  private async controlledPayload(
+    input: ControlledInput,
+    descriptor: Input,
+    flight: ControlledFlight
+  ): Promise<ControlledPayload> {
+    if (input.source.kind === 'asset') {
+      const bytes = await this.ctx.uiAbilityContext.resourceManager.getMediaByName(
+        input.source.name!
+      );
+      if (bytes.byteLength > 8388608)
+        throw new FoundationError('E_IMAGE_TOO_LARGE', 'Asset exceeds budget');
+      return {
+        bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+        cache: 'local'
+      };
+    }
+    if (input.source.kind === 'file') {
+      const root = this.ctx.uiAbilityContext.filesDir + '/foundation';
+      let path = root;
+      const parts = input.source.handle!.split('/');
+      for (let i = -1; i < parts.length; i++) {
+        if (i >= 0) path += '/' + parts[i];
+        const stat = fs.lstatSync(path);
+        if (
+          stat.isSymbolicLink() ||
+          (i < parts.length - 1 && !stat.isDirectory()) ||
+          (i === parts.length - 1 && (!stat.isFile() || stat.size > 8388608))
+        )
+          throw new FoundationError('E_IMAGE_FILE', 'Unsafe staging file');
+      }
+      const file = fs.openSync(path, fs.OpenMode.READ_ONLY | fs.OpenMode.NOFOLLOW);
+      try {
+        const stat = fs.statSync(file.fd);
+        const named = fs.lstatSync(path);
+        if (!stat.isFile() || stat.ino !== named.ino || stat.size < 1 || stat.size > 8388608)
+          throw new FoundationError('E_IMAGE_FILE', 'Staging file changed');
+        const bytes = new ArrayBuffer(stat.size);
+        let offset = 0;
+        while (offset < stat.size) {
+          const piece = new ArrayBuffer(stat.size - offset);
+          const n = fs.readSync(file.fd, piece);
+          if (n <= 0) throw new FoundationError('E_IMAGE_FILE', 'Truncated staging file');
+          new Uint8Array(bytes).set(new Uint8Array(piece, 0, n), offset);
+          offset += n;
+        }
+        return { bytes, cache: 'local' };
+      } finally {
+        fs.closeSync(file);
+      }
+    }
+    if (input.cachePolicy !== 'memory-only') {
+      const output = await this.resolve(descriptor);
+      return { path: output.uri.slice(7), cache: output.cached ? 'disk' : 'network' };
+    }
+    let response: Promise<http.HttpResponse> | undefined;
+    const memoryHeaders: Record<string, string> = descriptor.headers ?? {};
+    await this.publish<void>(descriptor, async () => {
+      if (flight.cancelled || this.disposed) throw new FoundationError('E_CANCELLED', 'Cancelled');
+      flight.client = http.createHttp();
+      response = flight.client.request(descriptor.url, {
+        method: http.RequestMethod.GET,
+        header: memoryHeaders,
+        expectDataType: http.HttpDataType.ARRAY_BUFFER,
+        maxLimit: 8388608,
+        maxRedirects: 0,
+        usingCache: false,
+        connectTimeout: 15000,
+        readTimeout: 30000
+      });
+      response.catch(() => {});
+    });
+    const result = await response!;
+    if (
+      result.responseCode < 200 ||
+      result.responseCode >= 300 ||
+      !(result.result instanceof ArrayBuffer) ||
+      result.result.byteLength > 8388608
+    )
+      throw new FoundationError('E_IMAGE', 'Invalid image response');
+    return { bytes: result.result, cache: 'network' };
+  }
+  async setAccount(input: ImageAccountConfiguration): Promise<void> {
+    if (input.accountId !== null)
+      throw new FoundationError('E_IMAGE_IDENTITY_REQUIRED', 'Use native prepared identity');
+    if (
+      !input.appId ||
+      !input.environment ||
+      !Number.isSafeInteger(input.generation) ||
+      input.generation < 0
+    )
+      throw new FoundationError('E_IMAGE_ACCOUNT', 'Invalid public account configuration');
+  }
+  async clear(input: ControlledClear): Promise<void> {
+    if (!this.valid(input)) throw new FoundationError('E_OWNER', 'Invalid owner');
+    if (input.scope === 'public') {
+      this.clearCacheScope('public');
+      return;
+    }
+    if (input.scope !== 'account' || !this.selectedControlledIdentity)
+      throw new FoundationError('E_IMAGE_IDENTITY_REQUIRED', 'Selected identity required');
+    const id = this.selectedControlledIdentity;
+    const descriptor: Input = {
+      requestId: 'clear',
+      moduleId: input.moduleId,
+      sessionId: input.sessionId,
+      url: '',
+      policy: 'private',
+      identity: id
+    };
+    await this.publish<void>(descriptor, async () =>
+      this.clearCacheScope('identity-' + imageIdentityDigest(imageIdentityKey(id)))
+    );
+  }
+  async release(input: ControlledRelease): Promise<boolean> {
+    if (!this.valid(input)) throw new FoundationError('E_OWNER', 'Invalid owner');
+    return ImageTokenRegistry.release(input.token, input.moduleId, input.sessionId, this);
+  }
+  async query(input: ControlledInput): Promise<ControlledCacheResult> {
+    const descriptor = this.controlledInput(input);
+    if (input.source.kind !== 'remote' || input.cachePolicy === 'memory-only')
+      return { cache: 'none' };
+    return this.publish<ControlledCacheResult>(descriptor, async () => {
+      const headers = descriptor.headers ?? {};
+      const pairs = Object.keys(headers)
+        .sort()
+        .map((key: string) => key.toLowerCase() + ':' + headers[key]);
+      const hash = imageIdentityDigest(JSON.stringify([descriptor.url, pairs]));
+      const path = this.directory(this.scope(descriptor)) + '/' + hash;
+      const meta = this.metadata(path);
+      let cached = false;
+      if (fs.accessSync(path) && meta !== undefined) {
+        const stat = fs.lstatSync(path);
+        cached =
+          stat.isFile() &&
+          !stat.isSymbolicLink() &&
+          stat.size <= 8388608 &&
+          meta.createdAt >= 0 &&
+          meta.createdAt <= Date.now() &&
+          Date.now() - meta.createdAt < cacheTtl(input.privacy === 'private');
+      }
+      return { cache: cached ? 'disk' : 'none' };
+    });
+  }
   async cancel(input: Token): Promise<boolean> {
+    const flight = this.controlled.get(input.requestId);
+    if (flight) {
+      if (flight.input.moduleId !== input.moduleId || flight.input.sessionId !== input.sessionId)
+        throw new FoundationError('E_OWNER', 'Owner mismatch');
+      flight.cancelled = true;
+      flight.client?.destroy();
+    }
     const task = this.tasks.get(input.requestId);
-    if (!task) return false;
+    if (!task) return flight !== undefined;
     if (task.input.moduleId !== input.moduleId || task.input.sessionId !== input.sessionId)
       throw new FoundationError('E_OWNER', 'Owner mismatch');
     if (!this.finish(task)) return false;
@@ -485,13 +898,38 @@ export class FoundationImage extends UITurboModule {
   }
   async cancelScope(owner: Owner): Promise<number> {
     let n = 0;
+    for (const flight of this.controlled.values())
+      if (flight.input.moduleId === owner.moduleId && flight.input.sessionId === owner.sessionId) {
+        flight.cancelled = true;
+        flight.client?.destroy();
+      }
     for (const task of Array.from(this.tasks.values()))
       if (task.input.moduleId === owner.moduleId && task.input.sessionId === owner.sessionId) {
         if (await this.cancel(task.input)) n++;
       }
     return n;
   }
-  private clear(scope: string): void {
+  private clearCacheScope(scope: string): void {
+    ImageTokenRegistry.revoke((entry: ImageTokenRecord) =>
+      scope === 'public'
+        ? entry.privacy === 'public'
+        : entry.identityKey !== '' && scope === 'identity-' + imageIdentityDigest(entry.identityKey)
+    );
+    for (const instance of FoundationImage.instances)
+      for (const flight of instance.controlled.values())
+        if (
+          instance.scope({
+            requestId: flight.input.requestId,
+            moduleId: flight.input.moduleId,
+            sessionId: flight.input.sessionId,
+            policy: flight.input.privacy,
+            url: '',
+            identity: flight.input.identity
+          }) === scope
+        ) {
+          flight.cancelled = true;
+          flight.client?.destroy();
+        }
     for (const instance of FoundationImage.instances)
       for (const task of Array.from(instance.tasks.values()))
         if (instance.scope(task.input) === scope && instance.finish(task))
@@ -523,23 +961,36 @@ export class FoundationImage extends UITurboModule {
   async clearPrivate(accountScope: string): Promise<void> {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(accountScope))
       throw new FoundationError('E_INVALID_REQUEST', 'Invalid account');
-    this.clear('private-' + accountScope);
+    this.clearCacheScope('private-' + accountScope);
   }
   async clearPublic(): Promise<void> {
-    this.clear('public');
+    this.clearCacheScope('public');
   }
   override __onDestroy__(): void {
     this.disposed = true;
+    for (const flight of this.controlled.values()) {
+      flight.cancelled = true;
+      flight.client?.destroy();
+    }
+    ImageTokenRegistry.revoke((entry: ImageTokenRecord) => entry.instance === this);
     FoundationImage.instances.delete(this);
     for (const task of Array.from(this.tasks.values()))
       if (this.finish(task)) task.reject(new FoundationError('E_DISPOSED', 'Disposed'));
   }
 }
 interface IdentityCapabilities {
+  tokenView: boolean;
+  privateCache: boolean;
+  privateDiskCache: boolean;
+  publicDiskCache: boolean;
+  queryCache: boolean;
+  clearCache: boolean;
+  cancelPreload: boolean;
   durableIdentityCleanup: number;
   identityCapacity: number;
   identityDiskBytesPerScope: number;
 }
 interface ImageConstants {
+  protocolVersion: number;
   capabilities: IdentityCapabilities;
 }

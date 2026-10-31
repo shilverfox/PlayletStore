@@ -236,7 +236,13 @@ test("actual Image private task cancelled at cleanup cannot publish or recreate 
       return client;
     },
   };
+  const registry = load(
+    "ImageTokenRegistry.ets",
+    "ImageTokenRegistry",
+    h.ports,
+  );
   const { FoundationImage } = load("FoundationImage.ets", "FoundationImage", {
+    ...registry,
     ...h.ports,
     ...planner,
     ...policy,
