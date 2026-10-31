@@ -9,19 +9,65 @@ import type {
   ManifestValidator,
   HostCompatibility,
   SignedArtifact,
+  Downloader,
 } from "@foundation/module-runtime";
 import { createNativeDownloader } from "@foundation/native-network";
 import type { NativeDownloadBinding } from "@foundation/native-network";
 import type { NetworkOwner } from "@foundation/native-network";
 import type { RuntimeOptions } from "./index.ts";
-export function createNativeReleaseInstaller(options: {
+export type ReleaseDownloadContext = Readonly<{
+  moduleId: string;
+  artifactId: string;
+  file: Readonly<SignedArtifact["manifest"]["files"][number]>;
+  grant: Readonly<{
+    url: string;
+    headers: Readonly<{ Authorization: string }>;
+  }>;
+  signal: AbortSignal;
+}>;
+export type ReleaseFileDownloader = Downloader & { dispose(): Promise<void> };
+export type ReleaseDownloaderFactory = (
+  context: ReleaseDownloadContext,
+) => ReleaseFileDownloader | Promise<ReleaseFileDownloader>;
+export type NativeReleaseInstallerOptions = {
   host: HostCompatibility;
   storage: ModuleStorage;
   verifier: SignatureVerifier;
   validate: ManifestValidator;
-  nativeDownloadBinding: NativeDownloadBinding;
-  owner: () => NetworkOwner;
-}) {
+} & (
+  | {
+      nativeDownloadBinding: NativeDownloadBinding;
+      owner: () => NetworkOwner;
+      createDownloader?: never;
+    }
+  | {
+      /** A controlled native transfer/stage adapter owned by the actual Host.
+       * No legacy transport is used if this factory rejects or is cancelled. */
+      createDownloader: ReleaseDownloaderFactory;
+      nativeDownloadBinding?: never;
+      owner?: never;
+    }
+);
+export function createNativeReleaseInstaller(
+  options: NativeReleaseInstallerOptions,
+) {
+  const controlled = typeof options.createDownloader === "function";
+  if (
+    (Object.hasOwn(options, "createDownloader") && !controlled) ||
+    (controlled &&
+      (options.nativeDownloadBinding !== undefined ||
+        options.owner !== undefined)) ||
+    (!controlled &&
+      (!options.nativeDownloadBinding || typeof options.owner !== "function"))
+  )
+    throw Error("Release downloader configuration invalid");
+  const createDownloader: ReleaseDownloaderFactory = controlled
+    ? options.createDownloader!
+    : ({ grant }) =>
+        createNativeDownloader(options.nativeDownloadBinding!, {
+          owner: options.owner!,
+          headers: () => grant.headers,
+        });
   let disposed = false;
   const active = new Set<AbortController>();
   const pending = new Set<Promise<void>>();
@@ -58,14 +104,38 @@ export function createNativeReleaseInstaller(options: {
             if (!file || file.size !== request.expectedSize)
               throw Error("Download outside signed inventory");
             // Resolve a fresh short-lived grant per file; each native adapter owns only this immutable header snapshot.
+            check();
+            if (controller.signal.aborted)
+              throw Error("Release download cancelled");
             const grant = context.request(file.path);
-            const headers = Object.freeze({ ...grant.headers });
-            const native = createNativeDownloader(
-              options.nativeDownloadBinding,
-              { owner: options.owner, headers: () => headers },
+            const capturedGrant = Object.freeze({
+              url: grant.url,
+              headers: Object.freeze({
+                Authorization: grant.headers.Authorization,
+              }),
+            });
+            const native = await createDownloader(
+              Object.freeze({
+                moduleId: artifact.manifest.moduleId,
+                artifactId: artifact.manifest.artifactId,
+                file: Object.freeze({ ...file }),
+                grant: capturedGrant,
+                signal: controller.signal,
+              }),
             );
+            if (
+              !native ||
+              typeof native.download !== "function" ||
+              typeof native.dispose !== "function"
+            ) {
+              if (typeof native?.dispose === "function") await native.dispose();
+              throw Error("Release downloader capability invalid");
+            }
             try {
-              await native.download({ ...request, url: grant.url });
+              check();
+              if (controller.signal.aborted)
+                throw Error("Release download cancelled");
+              await native.download({ ...request, url: capturedGrant.url });
             } finally {
               await native.dispose();
             }

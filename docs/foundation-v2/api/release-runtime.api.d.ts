@@ -5,10 +5,13 @@ export { validateHealthCommit, type HealthCommit, type HealthCommitAuthority } f
 // health-outbox.d.ts
 import { type Scope } from "./validator.js";
 import { type HealthCommit } from "./health-commit.js";
+import { type FailureCommit } from "@foundation/release-contracts";
 import type { ComboState } from "./index.js";
 export declare const HEALTH_OUTBOX_CAPACITY = 32;
 export declare const COMBO_RECORD_CAPACITY: number;
 export type HealthEvent = {
+    /** Absent in retained healthy-only queues; absence means healthy. */
+    outcome?: "healthy" | "failed";
     launchId: string;
     releaseId: string;
     generation: number;
@@ -37,7 +40,7 @@ export type HealthReporting = {
 };
 export declare function validateReportingContext(value: HealthReporting): void;
 export declare function validateHealthOutbox(state: ComboState, scope?: Scope): void;
-export declare function sameEvent(event: HealthEvent, proof: HealthCommit, platform: string): boolean;
+export declare function sameEvent(event: HealthEvent, proof: HealthCommit | FailureCommit, platform: string): boolean;
 export declare function validateHealthReportAck(value: unknown): asserts value is HealthReportAck;
 /** HTTPS by default; loopback HTTP is an explicit test/internal-host option. */
 export declare function createHttpHealthReporter(options: {
@@ -52,8 +55,10 @@ export declare function createHttpHealthReporter(options: {
 }): NonNullable<HealthReporting["send"]>;
 
 // index.d.ts
+import { type FailureCommit, type FailureCommitAuthority } from "@foundation/release-contracts";
+export { validateFailureCommit, type FailureCommit, type FailureCommitAuthority, } from "@foundation/release-contracts";
 import type { LaunchTicket, PolicyCancellation, PolicyCancellationAuthority } from "@foundation/release-contracts";
-export type { LaunchTicket, PolicyCancellation, PolicyCancellationAuthority } from "@foundation/release-contracts";
+export type { LaunchTicket, PolicyCancellation, PolicyCancellationAuthority, } from "@foundation/release-contracts";
 import { type HealthCommit, type HealthCommitAuthority } from "./health-commit.js";
 export * from "./health-commit.js";
 import { type HealthReporting, type HealthOutbox } from "./health-outbox.js";
@@ -64,6 +69,7 @@ export * from "./validator.js";
 export type ComboState = {
     healthOutbox?: HealthOutbox;
     healthCommit?: HealthCommit | null;
+    failureCommit?: FailureCommit | null;
     policyCancellation?: PolicyCancellation | null;
     schemaVersion: 1;
     revision: number;
@@ -93,6 +99,7 @@ export type RuntimeOptions = {
     /** Accounting recovery only: verify prior signed host/inventory without making it executable in the current host. */
     verifyHistoricalHealth?: (combo: CachedCombo) => Promise<void>;
     healthCommit?: HealthCommitAuthority;
+    failureCommit?: FailureCommitAuthority;
     policyCancellation?: PolicyCancellationAuthority;
     validator: ReleaseValidator;
     storage: ComboStorage;
@@ -137,6 +144,8 @@ export declare class ReleaseRuntime {
     markHealthy(ticket: LaunchTicket, moduleIds: string[]): Promise<void>;
     private healthyState;
     private reconcileHealthCommit;
+    private reconcileFailureCommit;
+    private enqueueFailure;
     private checkHealthCapacity;
     private enqueueHealth;
     /** Explicit retry point; never turns transport/offline failure into failed local health. */
@@ -157,17 +166,42 @@ export declare class ReleaseRuntime {
 }
 
 // native-installer.d.ts
-import type { ModuleStorage, SignatureVerifier, ManifestValidator, HostCompatibility, SignedArtifact } from "@foundation/module-runtime";
+import type { ModuleStorage, SignatureVerifier, ManifestValidator, HostCompatibility, SignedArtifact, Downloader } from "@foundation/module-runtime";
 import type { NativeDownloadBinding } from "@foundation/native-network";
 import type { NetworkOwner } from "@foundation/native-network";
-export declare function createNativeReleaseInstaller(options: {
+export type ReleaseDownloadContext = Readonly<{
+    moduleId: string;
+    artifactId: string;
+    file: Readonly<SignedArtifact["manifest"]["files"][number]>;
+    grant: Readonly<{
+        url: string;
+        headers: Readonly<{
+            Authorization: string;
+        }>;
+    }>;
+    signal: AbortSignal;
+}>;
+export type ReleaseFileDownloader = Downloader & {
+    dispose(): Promise<void>;
+};
+export type ReleaseDownloaderFactory = (context: ReleaseDownloadContext) => ReleaseFileDownloader | Promise<ReleaseFileDownloader>;
+export type NativeReleaseInstallerOptions = {
     host: HostCompatibility;
     storage: ModuleStorage;
     verifier: SignatureVerifier;
     validate: ManifestValidator;
+} & ({
     nativeDownloadBinding: NativeDownloadBinding;
     owner: () => NetworkOwner;
-}): {
+    createDownloader?: never;
+} | {
+    /** A controlled native transfer/stage adapter owned by the actual Host.
+     * No legacy transport is used if this factory rejects or is cancelled. */
+    createDownloader: ReleaseDownloaderFactory;
+    nativeDownloadBinding?: never;
+    owner?: never;
+});
+export declare function createNativeReleaseInstaller(options: NativeReleaseInstallerOptions): {
     installArtifact: (artifact: SignedArtifact, context: {
         signal: AbortSignal;
         request: (path: string) => {

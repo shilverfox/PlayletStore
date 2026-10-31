@@ -15,6 +15,10 @@ import {
   nodeSignatureVerifier,
 } from "../foundation-module-runtime/src/node.ts";
 import { createNativeReleaseInstaller } from "./src/native-installer.ts";
+import type {
+  ReleaseFileDownloader,
+  ReleaseDownloaderFactory,
+} from "./src/native-installer.ts";
 import type { SignedArtifact } from "../foundation-module-runtime/src/index.ts";
 import type { NativeDownloadBinding } from "../foundation-native-network/src/download.ts";
 async function fixture(t: any) {
@@ -232,5 +236,125 @@ test("dispose aborts in-flight native transfer and waits for stage cleanup", asy
   await adapter.dispose();
   await rejected;
   assert.equal(cancelled, 1);
+  assert.equal((await f.storage.listChildren("staging")).length, 0);
+});
+
+test("controlled transfer ports install verified files with isolated grants and no legacy binding", async (t) => {
+  const f = await fixture(t);
+  const { nativeDownloadBinding, owner, ...base } = f.options;
+  const contexts: Parameters<ReleaseDownloaderFactory>[0][] = [];
+  let disposed = 0;
+  const adapter = createNativeReleaseInstaller({
+    ...base,
+    createDownloader: async (context) => {
+      contexts.push(context);
+      assert(Object.isFrozen(context));
+      assert(Object.isFrozen(context.grant.headers));
+      assert(Object.isFrozen(context.file));
+      return {
+        async download(request) {
+          assert.equal(request.url, context.grant.url);
+          const response = await fetch(request.url, {
+            headers: context.grant.headers,
+            signal: request.signal,
+          });
+          assert.equal(response.status, 200);
+          const target = await f.storage.resolve(request.destinationHandle);
+          await fs.mkdir(path.dirname(target), { recursive: true });
+          await fs.writeFile(target, Buffer.from(await response.arrayBuffer()));
+        },
+        async dispose() {
+          disposed++;
+        },
+      };
+    },
+  });
+  t.after(() => adapter.dispose());
+  for (const artifact of f.artifacts) {
+    await adapter.installArtifact(
+      artifact,
+      f.context(artifact.manifest.moduleId),
+    );
+    await adapter.verifyInstalled(artifact);
+  }
+  assert.equal(contexts.length, 2);
+  assert.equal(disposed, 2);
+  assert.notEqual(
+    contexts[0].grant.headers.Authorization,
+    contexts[1].grant.headers.Authorization,
+  );
+  assert.deepEqual(
+    contexts.map((c) => c.file.sha256),
+    f.artifacts.map((a) => a.manifest.files[0].sha256),
+  );
+});
+
+test("controlled factory rejection never retries a legacy download or publishes a stage", async (t) => {
+  const f = await fixture(t);
+  const { nativeDownloadBinding, owner, ...base } = f.options;
+  let calls = 0;
+  const adapter = createNativeReleaseInstaller({
+    ...base,
+    createDownloader: async () => {
+      calls++;
+      throw Error("current-native-owner-rejected");
+    },
+  });
+  await assert.rejects(
+    adapter.installArtifact(f.artifacts[0], f.context("a")),
+    /current-native-owner-rejected/,
+  );
+  assert.equal(calls, 1);
+  assert.equal((await f.storage.listChildren("staging")).length, 0);
+  await assert.rejects(adapter.verifyInstalled(f.artifacts[0]));
+  await adapter.dispose();
+  assert.throws(
+    () =>
+      createNativeReleaseInstaller({
+        ...f.options,
+        createDownloader: async () => {
+          throw Error("unused");
+        },
+      } as never),
+    /configuration invalid/,
+  );
+});
+
+test("dispose waits for a late controlled factory and closes it before any transfer", async (t) => {
+  const f = await fixture(t);
+  const { nativeDownloadBinding, owner, ...base } = f.options;
+  let entered!: () => void, finish!: (value: ReleaseFileDownloader) => void;
+  const started = new Promise<void>((r) => (entered = r));
+  const pending = new Promise<ReleaseFileDownloader>((r) => (finish = r));
+  const adapter = createNativeReleaseInstaller({
+    ...base,
+    createDownloader: () => {
+      entered();
+      return pending;
+    },
+  });
+  const job = adapter.installArtifact(f.artifacts[0], f.context("a"));
+  const rejected = assert.rejects(job, /disposed|cancelled/);
+  await started;
+  let settled = false,
+    downloads = 0,
+    closed = 0;
+  const disposing = adapter.dispose().then(() => {
+    settled = true;
+  });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(settled, false);
+  finish({
+    async download() {
+      downloads++;
+    },
+    async dispose() {
+      closed++;
+    },
+  });
+  await Promise.all([disposing, rejected]);
+  assert.equal(downloads, 0);
+  assert.equal(closed, 1);
+  assert.equal(settled, true);
   assert.equal((await f.storage.listChildren("staging")).length, 0);
 });
