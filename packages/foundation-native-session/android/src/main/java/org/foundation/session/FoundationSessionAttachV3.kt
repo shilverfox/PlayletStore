@@ -428,8 +428,8 @@ private constructor(
       }
 
   /**
-   * Dynamic bindings are deliberately repeated when a single proof reuses its exact immutable WAL
-   * parse. Never memoize current floors, physical assets, existing keys/material or the native
+   * Dynamic bindings are deliberately repeated when an action reuses exact immutable WAL shape
+   * validation. Never memoize current floors, physical assets, existing keys/material or the native
    * preflight across checkpoints.
    */
   private fun recheckDynamicBindings(body: JSONObject): Unit =
@@ -452,39 +452,119 @@ private constructor(
             body.getJSONObject("inner").getJSONArray("floors").getJSONObject(2).get("after"))
       }
 
-  private fun open(raw: ByteArray): JSONObject =
+  /** Only immutable, self-owned validation bytes live for one synchronous action. */
+  private class ShapeMemoEntry(val raw: ByteArray, val canonicalPlain: ByteArray) {
+    fun clear() {
+      raw.fill(0)
+      canonicalPlain.fill(0)
+    }
+  }
+
+  private class ActionShapeMemo(val owner: Thread) {
+    var entry: ShapeMemoEntry? = null
+
+    fun clear() {
+      entry?.clear()
+      entry = null
+    }
+  }
+
+  private val actionShapeMemos = ThreadLocal<ActionShapeMemo>()
+
+  private fun currentShapeMemo(): ActionShapeMemo? =
+      actionShapeMemos.get()?.also { check(it.owner === Thread.currentThread()) }
+
+  private fun <T> withActionShapeMemo(work: () -> T): T {
+    val previous = currentShapeMemo()
+    // A nested authorized action must not retain the outer action's validation bytes.
+    previous?.clear()
+    val memo = ActionShapeMemo(Thread.currentThread())
+    actionShapeMemos.set(memo)
+    try {
+      return work()
+    } finally {
+      memo.clear()
+      if (previous == null) actionShapeMemos.remove() else actionShapeMemos.set(previous)
+    }
+  }
+
+  private fun open(raw: ByteArray): JSONObject = openShaped(raw, null)
+
+  private fun openShaped(raw: ByteArray, shapedPlain: ByteArray?): JSONObject =
       timed(DiagnosticPhase.ATTACH_OPEN) {
-        check(raw.size in 1..actualLimit)
-        val envelope = engine.strictPrivateJSON(raw, actualLimit)
-        exact(envelope, "formatVersion", "transactionId", "cipher")
-        check(uint(envelope.get("formatVersion")) == 1L)
-        val tx = uuid(envelope.get("transactionId"))
-        check(bytes(envelope).contentEquals(raw))
-        val plain =
-            store.candidateEnrollmentCryptExisting(
-                aad(tx), decode(envelope.get("cipher"), actualLimit), false)
-        val body = engine.strictPrivateJSON(plain, actualLimit)
-        check(bytes(body).contentEquals(plain) && body.get("transactionId") == tx)
-        shape(body)
-        return@timed body
+        val memo = currentShapeMemo()
+        var plain: ByteArray? = null
+        try {
+          check(raw.size in 1..actualLimit)
+          val envelope = engine.strictPrivateJSON(raw, actualLimit)
+          exact(envelope, "formatVersion", "transactionId", "cipher")
+          check(uint(envelope.get("formatVersion")) == 1L)
+          val tx = uuid(envelope.get("transactionId"))
+          check(bytes(envelope).contentEquals(raw))
+          // Never reuse decryption, the current key, AAD or an unverified plaintext.
+          val opened =
+              store.candidateEnrollmentCryptExisting(
+                  aad(tx), decode(envelope.get("cipher"), actualLimit), false)
+          plain = opened
+          val body = engine.strictPrivateJSON(opened, actualLimit)
+          check(bytes(body).contentEquals(opened) && body.get("transactionId") == tx)
+          val cached = memo?.entry
+          val exactCached =
+              cached != null &&
+                  raw.contentEquals(cached.raw) &&
+                  opened.contentEquals(cached.canonicalPlain)
+          // shapedPlain is private to seal's immediately preceding full shape check.
+          val exactStaged = memo != null && shapedPlain != null && opened.contentEquals(shapedPlain)
+          if (exactCached || exactStaged) recheckDynamicBindings(body)
+          else {
+            memo?.clear()
+            shape(body)
+          }
+          if (memo != null && !exactCached) {
+            memo.clear()
+            memo.entry = ShapeMemoEntry(raw.copyOf(), opened.copyOf())
+          }
+          body
+        } catch (failure: Throwable) {
+          memo?.clear()
+          throw failure
+        } finally {
+          plain?.fill(0)
+        }
       }
 
   private fun seal(body: JSONObject): ByteArray =
       timed(DiagnosticPhase.ATTACH_SEAL) {
-        shape(body)
-        val raw =
-            bytes(
-                JSONObject()
-                    .put("formatVersion", 1)
-                    .put("transactionId", body.get("transactionId"))
-                    .put(
-                        "cipher",
-                        b64(
-                            store.candidateEnrollmentCryptExisting(
-                                aad(body.getString("transactionId")), bytes(body), true))))
-        if (raw.size > actualLimit) throw Capacity()
-        open(raw)
-        return@timed raw
+        var beforeShape: ByteArray? = null
+        var plain: ByteArray? = null
+        try {
+          val before = bytes(body)
+          beforeShape = before
+          shape(body)
+          val shaped = bytes(body)
+          plain = shaped
+          // Do not bind a concurrently changed caller object to an earlier shape result.
+          check(shaped.contentEquals(before))
+          val raw =
+              bytes(
+                  JSONObject()
+                      .put("formatVersion", 1)
+                      .put("transactionId", body.get("transactionId"))
+                      .put(
+                          "cipher",
+                          b64(
+                              store.candidateEnrollmentCryptExisting(
+                                  aad(body.getString("transactionId")), shaped, true))))
+          if (raw.size > actualLimit) throw Capacity()
+          openShaped(raw, if (currentShapeMemo() != null) shaped else null)
+          raw
+        } catch (failure: Throwable) {
+          currentShapeMemo()?.clear()
+          throw failure
+        } finally {
+          beforeShape?.fill(0)
+          plain?.fill(0)
+        }
       }
 
   private fun names(): List<String> {
@@ -504,22 +584,16 @@ private constructor(
   }
 
   /**
-   * Local to one synchronous read/proof. No authority, current position or OS observation is
-   * cached, and this value never survives a checkpoint.
+   * Local observation only. Each actual read goes through fresh AEAD and a new parsed body; no
+   * mutable body is reused for a later read or checkpoint.
    */
   private data class ReadWithBody(val raw: ByteArray, val body: JSONObject)
 
-  private fun readWithBody(reuse: ReadWithBody? = null): ReadWithBody? {
+  private fun readWithBody(): ReadWithBody? {
     val ns = names()
     val n = ns.singleOrNull() ?: return null
     val raw = files.read(File(root, n), actualLimit) ?: error("Attach disappeared")
-    val body =
-        if (reuse != null && raw.contentEquals(reuse.raw)) {
-          // Only the exact bytes just re-read may reuse pure parsing/reducer
-          // checks. Keep the physical bindings performed by the old open.
-          recheckDynamicBindings(reuse.body)
-          reuse.body
-        } else open(raw)
+    val body = open(raw)
     if (n != actualFormal) check(n == actualTempPrefix + body.getString("transactionId") + ".part")
     return ReadWithBody(raw, body)
   }
@@ -635,7 +709,7 @@ private constructor(
         val h = tag(r)
         try {
           return@timed provider.withFinalRecovery(target(p), h, r.rawHash, final(p, r)) { scope ->
-            timed(DiagnosticPhase.ATTACH_ACTION) { action(scope) }
+            withActionShapeMemo { timed(DiagnosticPhase.ATTACH_ACTION) { action(scope) } }
           }
         } finally {
           h.fill(0)
@@ -691,7 +765,7 @@ private constructor(
         deduct("candidate-key-binding.enc", r.raw())
         val a = store.attachV3Active()
         deduct("state.enc", a)
-        val existing = readWithBody(observed)
+        val existing = readWithBody()
         if (existing != null) {
           check(existing.raw.contentEquals(raw))
           deduct(names().single(), existing.raw)

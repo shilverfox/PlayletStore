@@ -349,3 +349,40 @@ t(
     assert.deepEqual(facts(r.payload), facts(before.payload));
   },
 );
+
+for (const kind of [
+  "isolation",
+  "raw",
+  "key",
+  "floor",
+  "negative",
+  "available",
+  "names",
+  "failure",
+]) {
+  t(
+    `actual action memo ${kind} keeps fresh authority and isolates owned validation bytes`,
+    () => {
+      const f = enrolled();
+      const prepared = run({
+        root: f.root,
+        action: "typed-callers",
+        cut: "witness-renamed",
+        single: true,
+      });
+      assert.equal(prepared.calls[0].code, "E_SESSION");
+      const before = snapshot(f);
+      const result = run({
+        root: f.root,
+        action: "typed-memo",
+        kind,
+        enabled: false,
+      });
+      assert.equal(result.ok, true, JSON.stringify(result));
+      assert.equal(result.memo.actualNativeMethods, true);
+      assert.equal(result.memo.clearedAtActionEnd, true);
+      assert.equal(result.memo.nextActionDoesFullShape, true);
+      assert.deepEqual(snapshot(f), before);
+    },
+  );
+}

@@ -23,8 +23,230 @@ internal fun typedAttachModel(context:Context,store:FoundationSessionStore,base:
   override fun removeExact(f:File,b:ByteArray){check(read(f,b.size)!!.contentEquals(b));Files.delete(f.toPath());guardRoot(root)}
  }
  val inventory=object:FoundationSessionCandidateEnrollmentBudgetV1.Inventory {
-  override fun available()=100L*1024*1024
+  override fun available()=File(base,"test-available-bytes").takeIf{it.exists()}?.readText()?.toLong()?:100L*1024*1024
   override fun scan()=root.walkTopDown().filter{it.isFile}.map{f->check(!Files.isSymbolicLink(f.toPath()));FoundationSessionCandidateEnrollmentBudgetV1.Entry(f.relativeTo(root).invariantSeparatorsPath,f.length(),FoundationRecoverableCommit.hash(f.readBytes()))}.toList()
  }
  return FoundationSessionAttachV3.forNativeTesting(context,store,{v->publicationProviderModel(context,base,v)},io,inventory){ModelAndroidKeyStore.fault(it)}
+}
+
+/** Real private Attach methods under its real provider action; only OS surfaces are models. */
+internal fun testAttachActionMemo(
+    context: Context,
+    store: FoundationSessionStore,
+    base: File,
+    kind: String
+): org.json.JSONObject {
+  val helper = typedAttachModel(context, store, base)
+  val root = store.candidateEnrollmentRootExisting()
+  val witness = File(root, "session-attach-prepare.enc")
+  val raw = witness.readBytes()
+  val open =
+      helper.javaClass.getDeclaredMethod("open", ByteArray::class.java).apply {
+        isAccessible = true
+      }
+  val read = helper.javaClass.getDeclaredMethod("read").apply { isAccessible = true }
+  val encode =
+      helper.javaClass.getDeclaredMethod("bytes", Any::class.java).apply { isAccessible = true }
+  val aad =
+      helper.javaClass.getDeclaredMethod("aad", String::class.java).apply { isAccessible = true }
+  val current = helper.javaClass.getDeclaredMethod("currentShapeMemo").apply { isAccessible = true }
+  val authorized =
+      helper.javaClass
+          .getDeclaredMethod("authorized", kotlin.jvm.functions.Function1::class.java)
+          .apply { isAccessible = true }
+  fun body(b: ByteArray = raw) = open.invoke(helper, b) as org.json.JSONObject
+  fun field(value: Any, name: String) =
+      value.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(value)
+  fun entry(): Any =
+      field(current.invoke(helper) ?: error("No action memo"), "entry")
+          ?: error("No validated bytes")
+  fun shapeCalls(): Long {
+    val local =
+        FoundationSessionStore::class
+            .java
+            .getDeclaredField("timings")
+            .apply { isAccessible = true }
+            .get(null) as ThreadLocal<*>
+    val timing = local.get() ?: error("No existing native diagnostic scope")
+    return (field(timing, "counts") as LongArray)[
+        FoundationSessionStore.DiagnosticPhase.ATTACH_SHAPE.ordinal]
+  }
+  fun reject(work: () -> Unit) {
+    var blocked = false
+    try {
+      work()
+    } catch (_: Throwable) {
+      blocked = true
+    }
+    check(blocked) { "Expected real native rejection" }
+  }
+  fun action(work: (FoundationSessionCandidateKeyProviderV1.ActionScope) -> Unit) {
+    authorized.invoke(helper, work)
+  }
+  val held = mutableListOf<ByteArray>()
+  fun capture() {
+    val e = entry()
+    held.add(field(e, "raw") as ByteArray)
+    held.add(field(e, "canonicalPlain") as ByteArray)
+  }
+  fun keyMutation(alias: String, replaceMaterial: Boolean = false, work: () -> Unit) {
+    val keys = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    val old = keys.getKey(alias, null) ?: error("Missing model key")
+    if (replaceMaterial) {
+      // This is the explicit host SecretKeySpec model, never a device key export.
+      val changed = old.encoded.copyOf()
+      changed[0] = (changed[0].toInt() xor 1).toByte()
+      try {
+        keys.setKeyEntry(alias, javax.crypto.spec.SecretKeySpec(changed, old.algorithm), null, null)
+      } finally {
+        changed.fill(0)
+      }
+    } else keys.deleteEntry(alias)
+    try {
+      work()
+    } finally {
+      keys.setKeyEntry(alias, old, null, null)
+    }
+  }
+  var result = org.json.JSONObject().put("kind", kind)
+  if (kind == "failure") {
+    val marker = IllegalStateException("synthetic action failure")
+    // The real provider deliberately redacts action exceptions to its blocked outcome.
+    reject {
+      action {
+        body()
+        capture()
+        throw marker
+      }
+    }
+  } else
+      action { scope ->
+        check(current.invoke(helper) != null)
+        val first = body()
+        capture()
+        val firstEntry = entry()
+        val calls = shapeCalls()
+        when (kind) {
+          "isolation" -> {
+            check(field(firstEntry, "raw") !== raw)
+            first.put("polluted", true)
+            first.getJSONObject("inner").put("transactionId", "caller-pollution")
+            val second = body()
+            check(
+                second !== first &&
+                    !second.has("polluted") &&
+                    second.getJSONObject("inner").getString("transactionId") != "caller-pollution")
+            check(entry() === firstEntry && shapeCalls() == calls)
+            val observed = java.util.concurrent.atomic.AtomicReference<Any?>("unset")
+            Thread { observed.set(current.invoke(helper)) }
+                .also {
+                  it.start()
+                  it.join()
+                }
+            check(observed.get() == null)
+            result
+                .put("hitSkippedFullShape", true)
+                .put("returnedObjectIsolated", true)
+                .put("threadIsolated", true)
+          }
+          "raw" -> {
+            val envelope = org.json.JSONObject(String(raw, Charsets.UTF_8))
+            val tx = first.getString("transactionId")
+            val clear = encode.invoke(helper, first) as ByteArray
+            val fresh =
+                store.candidateEnrollmentCryptExisting(
+                    aad.invoke(helper, tx) as ByteArray, clear, true)
+            envelope.put("cipher", FoundationNetworkLegacyComposite.encode(fresh))
+            val other = encode.invoke(helper, envelope) as ByteArray
+            check(!other.contentEquals(raw))
+            body(other)
+            check(shapeCalls() == calls + 1)
+            val after = shapeCalls()
+            body(other)
+            check(shapeCalls() == after)
+            val invalid = org.json.JSONObject(first.toString()).put("unknown", true)
+            val cipher =
+                store.candidateEnrollmentCryptExisting(
+                    aad.invoke(helper, tx) as ByteArray,
+                    encode.invoke(helper, invalid) as ByteArray,
+                    true)
+            envelope.put("cipher", FoundationNetworkLegacyComposite.encode(cipher))
+            reject { body(encode.invoke(helper, envelope) as ByteArray) }
+            check(field(current.invoke(helper)!!, "entry") == null)
+            body()
+            result.put("differentRawFullShape", true).put("failedShapeNotMemoized", true)
+          }
+          "key" -> {
+            keyMutation("foundation.session.v2.aes.${context.packageName}", true) {
+              reject { body() }
+            }
+            check(field(current.invoke(helper)!!, "entry") == null)
+            body()
+            result.put("freshKeyRequired", true)
+          }
+          "floor" -> {
+            val keys = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val alias =
+                keys.aliases().asSequence().single {
+                  it.startsWith("foundation.commit.session.${context.packageName}.")
+                }
+            keyMutation(alias) { reject { scope.checkpoint() } }
+            scope.checkpoint()
+            result.put("freshFloorRequired", true)
+          }
+          "negative" -> {
+            val file = File(root, "network-legacy-v3/negative.enc")
+            val original = file.readBytes()
+            val corrupt =
+                original.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
+            file.writeBytes(corrupt)
+            try {
+              reject { body() }
+            } finally {
+              file.writeBytes(original)
+            }
+            body()
+            result.put("freshNegativeAssetRequired", true)
+          }
+          "available" -> {
+            val file = File(base, "test-available-bytes")
+            check(!file.exists())
+            file.writeText("0")
+            try {
+              reject { helper.requiredPeak(raw) }
+            } finally {
+              file.delete()
+            }
+            helper.requiredPeak(raw)
+            result.put("freshAvailableRequired", true)
+          }
+          "names" -> {
+            val renamed = File(root, ".foundation-session-attach-invalid.part")
+            check(!renamed.exists() && witness.renameTo(renamed))
+            try {
+              reject { read.invoke(helper) }
+            } finally {
+              check(renamed.renameTo(witness))
+            }
+            check((read.invoke(helper) as ByteArray).contentEquals(raw))
+            result.put("freshNamesRequired", true)
+          }
+          else -> error("Unknown memo case")
+        }
+        capture()
+      }
+  check(current.invoke(helper) == null && held.all { b -> b.all { it == 0.toByte() } })
+  action {
+    check(field(current.invoke(helper)!!, "entry") == null)
+    val n = shapeCalls()
+    body()
+    check(shapeCalls() == n + 1)
+    capture()
+  }
+  check(current.invoke(helper) == null && held.all { b -> b.all { it == 0.toByte() } })
+  result
+      .put("clearedAtActionEnd", true)
+      .put("nextActionDoesFullShape", true)
+      .put("actualNativeMethods", true)
+  return result
 }
