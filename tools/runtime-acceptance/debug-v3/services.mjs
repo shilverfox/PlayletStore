@@ -1,28 +1,40 @@
 import { isOwnedScopeDirectory } from "./scope.mjs";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import {
-  generateKeyPairSync,
-  randomBytes,
-  sign,
-  createHash,
-} from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { canonicalJson } from "@foundation/module-contracts";
 import { startConfigDiagnostic } from "../../../packages/tooling/config-diagnostic-server.mjs";
 import { createDebugService } from "../../../services/debug-api/service.mjs";
+import {
+  prepareQualificationIssuer,
+  signQualificationArtifact,
+  readQualificationArtifact,
+  qualificationModuleSelection,
+} from "./issuer.mjs";
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
 );
-const directory = fs.realpathSync(process.argv[2]);
+const [phase, rawDirectory, platform, privateDirectory, ...args] =
+  process.argv.slice(2);
+if (
+  !["prepare", "sign", "serve"].includes(phase) ||
+  !rawDirectory ||
+  !privateDirectory ||
+  (phase === "prepare" && args.length !== 0) ||
+  (phase === "sign" && (args.length < 1 || args.length > 2)) ||
+  (phase === "serve" && args.length > 1)
+)
+  throw Error(
+    "Use prepare scope platform private-dir | sign scope platform private-dir actual.apk [moduleIds] | serve scope platform private-dir [moduleIds]; moduleIds defaults demo_a or may be demo_a,demo_b",
+  );
+const directory = fs.realpathSync(rawDirectory);
 if (!isOwnedScopeDirectory(root, directory))
   throw Error("Owned qualification directory required");
-const platform = process.argv[3];
 if (!["android", "ios"].includes(platform))
   throw Error("Explicit platform required");
 const policy = path.join(directory, "policy");
@@ -30,106 +42,75 @@ const pinned = JSON.parse(
   fs.readFileSync(path.join(directory, "pinned-policy.json"), "utf8"),
 );
 const appId = pinned[platform].appId;
-const manifest = JSON.parse(
-  fs.readFileSync(
-    path.join(
-      root,
-      "artifacts/modules",
-      platform,
-      "demo_a/foundation-manifest.json",
+const issuerOptions = { root, directory, privateDirectory, platform };
+if (phase === "prepare") {
+  console.log(
+    JSON.stringify(prepareQualificationIssuer(issuerOptions), null, 2),
+  );
+  process.exit(0);
+}
+if (phase === "sign") {
+  console.log(
+    JSON.stringify(
+      qualificationModuleSelection(args[1]).map((moduleId) =>
+        signQualificationArtifact(
+          issuerOptions,
+          path.resolve(args[0]),
+          moduleId,
+        ),
+      ),
+      null,
+      2,
     ),
-    "utf8",
-  ),
+  );
+  process.exit(0);
+}
+// serve only reads the frozen policies, existing issuer and signed snapshot.
+// Restart never creates a new signing key or rewrites compiled public trust.
+const moduleIds = qualificationModuleSelection(args[0]);
+const snapshots = new Map(
+  moduleIds.map((id) => [id, readQualificationArtifact(issuerOptions, id)]),
 );
-const descriptor = JSON.parse(
-  fs.readFileSync(
-    path.join(
-      directory,
-      fs.existsSync(
-        path.join(directory, "native-runtime-compatibility-final.json"),
-      )
-        ? "native-runtime-compatibility-final.json"
-        : "native-runtime-compatibility.json",
-    ),
-    "utf8",
-  ),
-);
-for (const key of [
-  "platform",
-  "engineId",
-  "bundleFormat",
-  "runtimeId",
-  "basePackageFingerprint",
-])
-  if (manifest[key] !== descriptor[key])
-    throw Error("Actual module/native descriptor mismatch: " + key);
-const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-const publicKey = key.publicKey
-  .export({ type: "spki", format: "der" })
-  .toString("base64");
-const envelope = {
-  manifest,
-  signature: {
-    algorithm: "ecdsa-p256-sha256",
-    keyId: "diagnostic-only",
-    value: sign(
-      "sha256",
-      Buffer.from(canonicalJson(manifest)),
-      key.privateKey,
-    ).toString("base64"),
-  },
-};
-fs.writeFileSync(
-  path.join(directory, "signed-artifact.json"),
-  JSON.stringify(envelope, null, 2) + "\n",
-);
+const primary = snapshots.get("demo_a") ?? snapshots.get(moduleIds[0]);
+const { manifest, descriptor, publicKey } = primary;
+for (const snapshot of snapshots.values())
+  if (canonicalJson(snapshot.descriptor) !== canonicalJson(descriptor))
+    throw Error("Served modules must match one final APK descriptor");
+const envelopeUrl = (moduleId) =>
+  `http://127.0.0.1:9200/artifact/${platform}/${moduleId}`;
+const moduleUrl = (moduleId) =>
+  `http://127.0.0.1:9100/${platform}/${moduleId}/`;
+function immutableOutput(file, bytes) {
+  if (fs.existsSync(file)) {
+    const stat = fs.lstatSync(file);
+    if (
+      !stat.isFile() ||
+      stat.isSymbolicLink() ||
+      stat.uid !== process.getuid() ||
+      stat.nlink !== 1 ||
+      (stat.mode & 0o777) !== 0o600 ||
+      stat.size > 4 * 1024 * 1024
+    )
+      throw Error("Qualification output permissions/shape differ");
+    if (!fs.readFileSync(file).equals(Buffer.from(bytes)))
+      throw Error(
+        "Existing qualification output differs; inspect it, do not overwrite",
+      );
+  } else fs.writeFileSync(file, bytes, { flag: "wx", mode: 0o600 });
+}
 const installation = JSON.parse(
   fs.readFileSync(path.join(policy, "installationFixture.json"), "utf8"),
 );
 installation[platform] = {
+  ...installation[platform],
   host: {
-    platform,
-    engineId: manifest.engineId,
-    bundleFormat: manifest.bundleFormat,
-    runtimeId: manifest.runtimeId,
-    runtimeScope: manifest.runtimeScope,
-    basePackageFingerprint: manifest.basePackageFingerprint,
+    ...installation[platform].host,
+    ...descriptor,
     sdkVersion: "1.0.0",
     sdkCapabilities: [],
     modules: {},
   },
-  publicKey,
-  envelopeUrl: "http://127.0.0.1:9200/artifact/" + platform,
-  baseUrl: "http://127.0.0.1:9100/" + platform + "/demo_a/",
 };
-fs.writeFileSync(
-  path.join(policy, "installationFixture.json"),
-  JSON.stringify(installation, null, 2) + "\n",
-);
-const privateDirectory = fs.mkdtempSync(
-  path.join(os.tmpdir(), "foundation-debug-v3-services-"),
-);
-fs.chmodSync(privateDirectory, 0o700);
-const moduleRoot = path.join(privateDirectory, "compiled-module");
-fs.mkdirSync(moduleRoot);
-for (const file of manifest.files) {
-  const source = path.join(
-    root,
-    "artifacts/modules",
-    platform,
-    "demo_a",
-    file.path,
-  );
-  const bytes = fs.readFileSync(source);
-  if (
-    bytes.length !== file.size ||
-    createHash("sha256").update(bytes).digest("hex") !== file.sha256
-  )
-    throw Error("Frozen module file mismatch");
-  const target = path.join(moduleRoot, file.path);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, bytes, { flag: "wx" });
-}
 
 const requests = [];
 const note = (value) => {
@@ -151,12 +132,17 @@ const artifact = createServer((req, res) => {
     method: req.method,
     path: new URL(req.url, "http://127.0.0.1:9200").pathname,
   });
-  if (req.method !== "GET" || req.url !== "/artifact/" + platform) {
+  const moduleId =
+    req.url === "/artifact/" + platform
+      ? primary.manifest.moduleId
+      : moduleIds.find((id) => req.url === `/artifact/${platform}/${id}`);
+  const selected = moduleId ? snapshots.get(moduleId) : undefined;
+  if (req.method !== "GET" || !selected) {
     res.writeHead(404);
     res.end();
     return;
   }
-  const bytes = Buffer.from(JSON.stringify(envelope));
+  const bytes = Buffer.from(JSON.stringify(selected.envelope));
   res.writeHead(200, {
     "content-type": "application/json",
     "content-length": bytes.length,
@@ -186,13 +172,21 @@ const modules = createServer(async (req, res) => {
       req.method !== "GET" ||
       parts.some(
         (p) =>
-          !/[A-Za-z0-9_][A-Za-z0-9._-]*/.test(p) || p === "." || p === "..",
+          !/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(p) || p === "." || p === "..",
       ) ||
+      parts.length < 3 ||
       parts[0] !== platform ||
-      parts[1] !== "demo_a"
+      !snapshots.has(parts[1])
     )
       throw Error("route");
-    const base = moduleRoot;
+    const selected = snapshots.get(parts[1]);
+    if (
+      !selected.manifest.files.some(
+        (file) => file.path === parts.slice(2).join("/"),
+      )
+    )
+      throw Error("unsigned file");
+    const base = selected.moduleRoot;
     const file = fs.realpathSync(path.join(base, ...parts.slice(2)));
     if (!file.startsWith(base + path.sep)) throw Error("root");
     const stat = fs.statSync(file);
@@ -214,6 +208,7 @@ try {
     directory: path.join(privateDirectory, "config"),
     fixturePath: path.join(policy, "configFixture.json"),
     installations: { [platform]: installation[platform] },
+    readOnlyFixture: true,
   });
   await listen(artifact, 9200);
   await listen(modules, 9100);
@@ -229,57 +224,120 @@ try {
     databasePath: path.join(privateDirectory, "sessions.sqlite"),
   });
   await listen(debug.server, 9300);
-  const response = await fetch("http://127.0.0.1:9300/v1/sessions", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: "Bearer " + adminToken,
-    },
-    body: JSON.stringify({
-      mode: "bundle",
+  const ready = [];
+  for (const moduleId of moduleIds) {
+    const snapshot = snapshots.get(moduleId),
+      manifest = snapshot.manifest;
+    const sessionFile = path.join(directory, `session-${moduleId}.json`);
+    let session;
+    if (fs.existsSync(sessionFile)) {
+      session = JSON.parse(fs.readFileSync(sessionFile, "utf8"));
+      const saved = session.session;
+      if (
+        saved.appId !== appId ||
+        saved.platform !== platform ||
+        saved.runtimeId !== manifest.runtimeId ||
+        saved.moduleId !== moduleId ||
+        saved.artifactManifestUrl !== envelopeUrl(moduleId) ||
+        saved.expiresAt <= Date.now()
+      )
+        throw Error(
+          "Saved qualification session is stale; never replace an unknown/expired session silently",
+        );
+      const url = new URL(session.sessionUrl);
+      if (
+        url.origin !== "http://127.0.0.1:9300" ||
+        url.pathname !== "/v1/sessions/" + saved.sessionId
+      )
+        throw Error("Saved session endpoint mismatch");
+      const response = await fetch(session.sessionUrl, {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (
+        !response.ok ||
+        canonicalJson(await response.json()) !== canonicalJson(saved)
+      )
+        throw Error(
+          "Saved session no longer exists in the private debug database",
+        );
+    } else {
+      const response = await fetch("http://127.0.0.1:9300/v1/sessions", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + adminToken,
+        },
+        body: JSON.stringify({
+          mode: "bundle",
+          appId,
+          platform,
+          runtimeId: manifest.runtimeId,
+          moduleId,
+          sdkVersionRange: "^1.0.0",
+          entryRoute: "App",
+          artifactManifestUrl: envelopeUrl(moduleId),
+          ttlMs: 3600000,
+        }),
+      });
+      if (!response.ok)
+        throw Error("Debug fixture session HTTP " + response.status);
+      session = await response.json();
+      immutableOutput(sessionFile, JSON.stringify(session, null, 2) + "\n");
+    }
+    const qrFile = path.join(directory, `qr-${moduleId}.png`);
+    immutableOutput(qrFile, Buffer.from(session.qrPngBase64, "base64"));
+    const qualificationFile = path.join(
+      directory,
+      `qualification-${moduleId}.json`,
+    );
+    const previous = fs.existsSync(qualificationFile)
+      ? JSON.parse(fs.readFileSync(qualificationFile, "utf8"))
+      : null;
+    const fixture = {
+      formatVersion: 1,
       appId,
       platform,
+      runId: previous?.runId ?? Date.now().toString(36),
+      sessionId: session.session.sessionId,
+      moduleId,
+      artifactId: manifest.artifactId,
+      entry: manifest.entry,
+      slowUrl: "http://127.0.0.1:9100/slow.bin",
       runtimeId: manifest.runtimeId,
-      moduleId: "demo_a",
-      sdkVersionRange: "^1.0.0",
-      entryRoute: "App",
-      artifactManifestUrl: "http://127.0.0.1:9200/artifact/" + platform,
-      ttlMs: 3600000,
-    }),
-  });
-  if (!response.ok)
-    throw Error("Debug fixture session HTTP " + response.status);
-  const session = await response.json();
-  fs.writeFileSync(
-    path.join(directory, "session.json"),
-    JSON.stringify(session, null, 2) + "\n",
-  );
-  fs.writeFileSync(
-    path.join(directory, "qr.png"),
-    Buffer.from(session.qrPngBase64, "base64"),
-  );
-  const fixture = {
-    formatVersion: 1,
-    appId,
-    platform,
-    runId: Date.now().toString(36),
-    sessionId: session.session.sessionId,
-    artifactId: manifest.artifactId,
-    entry: manifest.entry,
-    slowUrl: "http://127.0.0.1:9100/slow.bin",
-    runtimeId: manifest.runtimeId,
-  };
-  fs.writeFileSync(
-    path.join(directory, "qualification.json"),
-    JSON.stringify(fixture, null, 2) + "\n",
-  );
-  fs.writeFileSync(
+    };
+    immutableOutput(qualificationFile, JSON.stringify(fixture, null, 2) + "\n");
+    if (moduleId === primary.manifest.moduleId) {
+      // Retain the existing default-A UI/probe files without erasing prior runs.
+      immutableOutput(
+        path.join(directory, "session.json"),
+        JSON.stringify(session, null, 2) + "\n",
+      );
+      immutableOutput(
+        path.join(directory, "qr.png"),
+        Buffer.from(session.qrPngBase64, "base64"),
+      );
+      immutableOutput(
+        path.join(directory, "qualification.json"),
+        JSON.stringify(fixture, null, 2) + "\n",
+      );
+    }
+    ready.push({
+      ...fixture,
+      envelopeUrl: envelopeUrl(moduleId),
+      baseUrl: moduleUrl(moduleId),
+      sessionFile: path.basename(sessionFile),
+      qrFile: path.basename(qrFile),
+    });
+  }
+  immutableOutput(
     path.join(directory, "services-ready.json"),
     JSON.stringify(
       {
         ready: true,
-        ...fixture,
+        ...ready.find((item) => item.moduleId === primary.manifest.moduleId),
+        modules: ready,
         publicKeySHA256: createHash("sha256").update(publicKey).digest("hex"),
+        artifactPublicSpkiSHA256: primary.binding.artifactPublicSpkiSHA256,
       },
       null,
       2,
@@ -291,7 +349,6 @@ try {
   await debug?.close();
   artifact.close();
   modules.close();
-  fs.rmSync(privateDirectory, { recursive: true, force: true });
   throw error;
 }
 let closing = false;
@@ -304,7 +361,6 @@ const close = async () => {
     new Promise((r) => artifact.close(r)),
     new Promise((r) => modules.close(r)),
   ]);
-  fs.rmSync(privateDirectory, { recursive: true, force: true });
   process.exit(0);
 };
 for (const signal of ["SIGINT", "SIGTERM"])

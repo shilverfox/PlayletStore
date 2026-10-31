@@ -169,6 +169,26 @@ export async function startConfigDiagnostic(options = {}) {
   const publicKey = createPublicKey(signingPrivateKey)
     .export({ type: "spki", format: "der" })
     .toString("base64");
+  if (options.readOnlyFixture) {
+    // V3 qualification freezes these public fields before native compilation.
+    // runtimeIds are historical discovery hints; actual native descriptor targets
+    // are registered below without rewriting the compiled fixture.
+    const compiled = JSON.parse(await readFile(fixturePath, "utf8"));
+    const { runtimeIds: _discoveryHints, ...trust } = compiled;
+    const expected = {
+      enabled: true,
+      scope,
+      audienceId,
+      origin: `http://127.0.0.1:${apiPort}`,
+      provisionUrl: `http://127.0.0.1:${provisionPort}/provision`,
+      publicKeys: { [keyId]: publicKey },
+      declaration: diagnosticDeclaration,
+    };
+    if (canonical(trust) !== canonical(expected))
+      throw Error(
+        "Compiled diagnostic public trust differs from prepared issuer",
+      );
+  }
   const service = await createConfigService({
     dataDirectory: path.join(directory, "data"),
     bootstrapToken,
@@ -307,7 +327,11 @@ export async function startConfigDiagnostic(options = {}) {
       declaration: diagnosticDeclaration,
       runtimeIds,
     };
-    await writeFile(fixturePath, JSON.stringify(publicFixture, null, 2) + "\n");
+    if (!options.readOnlyFixture)
+      await writeFile(
+        fixturePath,
+        JSON.stringify(publicFixture, null, 2) + "\n",
+      );
   } catch (e) {
     await stopListener(provision);
     await service.close();
