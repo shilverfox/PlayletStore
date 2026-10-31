@@ -85,6 +85,7 @@ static BOOL FCG1Artifacts(NSString *root) {
     if ([name hasPrefix:@"candidate-key-"] ||
         [name hasPrefix:@".foundation-candidate-enrollment-"] ||
         [name hasPrefix:@"session-attach-prepare"] || [name hasPrefix:FSAV3TempPrefix] ||
+        [name hasPrefix:@"session-business-prepare"] || [name hasPrefix:FSAV3ActualTemp(YES)] ||
         [name isEqual:@"network-legacy-v3"])
       return YES;
   return NO;
@@ -201,11 +202,12 @@ static FCG1Observation FCG1Observe() {
   BOOL attachArtifact = NO;
   for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:out.root
                                                                            error:nil])
-    if ([name hasPrefix:@"session-attach-prepare"] || [name hasPrefix:FSAV3TempPrefix])
+    if ([name hasPrefix:@"session-attach-prepare"] || [name hasPrefix:FSAV3TempPrefix] ||
+        [name hasPrefix:@"session-business-prepare"] || [name hasPrefix:FSAV3ActualTemp(YES)])
       attachArtifact = YES;
   if (attachArtifact || (latch != NSNull.null && latch[@"final"] != NSNull.null && !raw)) {
     FCG1Require(latch != NSNull.null && latch[@"final"] != NSNull.null && !raw);
-    FSAV3Store ordinary(out.root, key, context);
+    FSAV3Store ordinary(out.root, key, context, FSAV3HasWitness(out.root, YES));
     out.ordinaryAttach = ordinary.inspectReadOnly();
     return out;
   }
@@ -303,7 +305,7 @@ FoundationCandidateEnrollmentRecoverBeforeAttach(NSString *existingRoot) {
     initial = FSP3PartialMigrationTarget(source, @"candidate-enrollment-native-recovery");
   }
   if (o.ordinaryAttach) {
-    FSAV3Store ordinary(o.root, o.key, context);
+    FSAV3Store ordinary(o.root, o.key, context, FSAV3HasWitness(o.root, YES));
     ordinary.recover();
     return FoundationCandidateEnrollmentSchema3BusinessUnavailable;
   }

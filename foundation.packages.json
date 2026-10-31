@@ -951,7 +951,23 @@
         "ios/FoundationSessionPayloadCodecV3.h",
         "ios/FoundationSessionPersistenceV3.h",
         "ios/FoundationSessionPreparedCommitV3.h",
-        "react-native.config.cjs"
+        "react-native.config.cjs",
+        "android/src/main/java/org/foundation/session/SessionAuthentication.kt",
+        "ios/FoundationSessionAuthentication.h",
+        "ios/FoundationSessionAuthentication.m",
+        "ios/FoundationSessionAuthenticationInternal.h",
+        "android/src/main/java/org/foundation/session/FoundationSessionBusinessReducerV3.kt",
+        "ios/FoundationSessionBusinessReducerV3.h",
+        "android/src/main/java/org/foundation/session/FoundationSessionEmbeddedDomainReducerV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionLifecycleServiceV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionReferenceGraphV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionResourceAuthorityV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionStorageLeaseV3.kt",
+        "ios/FoundationSessionEmbeddedDomainReducerV3.h",
+        "ios/FoundationSessionLifecycleServiceV3.h",
+        "ios/FoundationSessionResourceAuthorityV3.h",
+        "ios/FoundationSessionResourceAuthorityV3Internal.h",
+        "ios/FoundationSessionStorageLeaseV3.h"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
@@ -968,7 +984,11 @@
         "harmony/src/main/ets/FoundationSessionPackage.ets",
         "harmony/src/main/ets/SessionProtocol.ets",
         "harmony/src/main/ets/SessionService.ets",
-        "harmony/src/main/cpp/FoundationSessionPackage.h"
+        "harmony/src/main/cpp/FoundationSessionPackage.h",
+        "android/src/main/java/org/foundation/session/SessionAuthentication.kt",
+        "ios/FoundationSessionAuthentication.h",
+        "android/src/main/java/org/foundation/session/FoundationSessionResourceAuthorityV3.kt",
+        "ios/FoundationSessionResourceAuthorityV3.h"
       ],
       "version": "0.1.0-next.1"
     },

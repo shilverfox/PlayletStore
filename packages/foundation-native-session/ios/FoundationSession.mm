@@ -583,6 +583,8 @@ static NSMutableDictionary *FSLoad(NSString *root, NSData **material) {
 }
 // Candidate enrollment native gate implementation uses the original FS helpers.
 #import "FoundationSessionCandidateEnrollmentGateV1.h"
+#import "FoundationSessionResourceAuthorityV3Internal.h"
+#import "FoundationSessionLifecycleServiceV3.h"
 static void FSBump(NSMutableDictionary *state, BOOL generation) {
   NSMutableDictionary *f = state[@"fence"];
   FSRequire([f[@"revision"] unsignedLongLongValue] < FSMax);
@@ -794,6 +796,7 @@ NSDictionary *FoundationSessionDebugFinish(NSDictionary *input, NSDictionary *pl
   NSString *_boot;
   NSString *_environment;
   FSAV3NativeAttempt _schema3AttachAttempt;
+  NSMutableDictionary<NSString *, dispatch_block_t> *_authenticationTasksV3;
 }
 RCT_EXPORT_MODULE(FoundationSession)
 + (BOOL)requiresMainQueueSetup {
@@ -803,6 +806,7 @@ RCT_EXPORT_MODULE(FoundationSession)
   if ((self = [super init])) {
     _queue = dispatch_queue_create("foundation.session.v2", DISPATCH_QUEUE_SERIAL);
     _instanceGate = [NSRecursiveLock new];
+    _authenticationTasksV3 = [NSMutableDictionary new];
   }
   return self;
 }
@@ -817,7 +821,13 @@ RCT_EXPORT_MODULE(FoundationSession)
     FSRequire(!_closed);
     resolve(work());
   } @catch (NSException *exception) {
-    reject(@"E_SESSION_UNAVAILABLE", @"Session operation unavailable", nil);
+    NSString *code = [@[
+      @"E_LIFECYCLE_V3_REQUIRED", @"E_LIFECYCLE_NOT_READY", @"E_OPERATION_UNKNOWN",
+      @"E_AUTHENTICATION_UNAVAILABLE"
+    ] containsObject:exception.reason]
+                         ? exception.reason
+                         : @"E_SESSION_UNAVAILABLE";
+    reject(code, @"Session operation unavailable", nil);
   } @finally {
     [_instanceGate unlock];
   }
@@ -830,6 +840,93 @@ RCT_EXPORT_MODULE(FoundationSession)
   FSRequire(_realm && _boot && [_realm isEqual:state[@"fence"][@"realmId"]] &&
             [_boot isEqual:state[@"fence"][@"bootId"]] &&
             [_environment isEqual:state[@"fence"][@"environment"]]);
+}
+
+- (void)lifecycleOwnerFence:(NSDictionary *)fence {
+  FSLV3Fence(fence);
+  FSRequire(!_closed && _boot && _realm && [fence[@"bootId"] isEqual:_boot] &&
+            [fence[@"realmId"] isEqual:_realm] && [fence[@"environment"] isEqual:_environment]);
+}
+RCT_EXPORT_METHOD(getLifecycleCapabilitiesV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            FSLV3Exact(input, @[ @"protocolVersion" ]);
+            FSLV3Require([input[@"protocolVersion"] isEqual:@3] &&
+                             FSLV3Integer(input[@"protocolVersion"]),
+                         @"E_INVALID_REQUEST");
+            return FSLSV3Capabilities();
+          }];
+}
+RCT_EXPORT_METHOD(ensureLifecycleV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            [self lifecycleOwnerFence:input[@"fence"]];
+            return FSLSV3Ensure(input);
+          }];
+}
+RCT_EXPORT_METHOD(acknowledgeCleanupV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            [self lifecycleOwnerFence:input[@"currentFence"]];
+            return FSLSV3Acknowledge(input);
+          }];
+}
+RCT_EXPORT_METHOD(inspectLifecycleOperationV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            FSRequire([input[@"bootId"] isEqual:self->_boot] &&
+                      [input[@"environment"] isEqual:self->_environment]);
+            return FSLSV3Inspect(input);
+          }];
+}
+RCT_EXPORT_METHOD(prepareCandidateV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  NSString *operation = NSUUID.UUID.UUIDString;
+  __block BOOL completed = NO;
+  @try {
+    [_instanceGate lock];
+    @try {
+      [self lifecycleOwnerFence:input[@"currentFence"]];
+    } @finally {
+      [_instanceGate unlock];
+    }
+    dispatch_block_t cancel = FSLSV3Prepare(input, ^(NSDictionary *reply, NSString *code) {
+      [self->_instanceGate lock];
+      @try {
+        completed = YES;
+        [self->_authenticationTasksV3 removeObjectForKey:operation];
+        if (self->_closed)
+          reject(@"E_DISPOSED", @"Session disposed", nil);
+        else if (code)
+          reject(code, @"Native candidate rejected", nil);
+        else
+          resolve(reply);
+      } @finally {
+        [self->_instanceGate unlock];
+      }
+    });
+    [_instanceGate lock];
+    @try {
+      if (!completed) {
+        if (_closed)
+          cancel();
+        else
+          _authenticationTasksV3[operation] = cancel;
+      }
+    } @finally {
+      [_instanceGate unlock];
+    }
+  } @catch (NSException *exception) {
+    reject(@"E_SESSION_UNAVAILABLE", @"Native candidate rejected", nil);
+  }
 }
 RCT_EXPORT_METHOD(getCapabilities : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
@@ -858,9 +955,17 @@ RCT_EXPORT_METHOD(attach : (NSDictionary *)input resolver : (RCTPromiseResolveBl
               withSessionGate:input[@"bootId"]
                          work:^id {
                            return FSLocked(^id(NSString *root) {
-                             FSRequire(!FCG1AttachNativeInstance(root, input[@"bootId"],
-                                                                 input[@"environment"],
-                                                                 self->_schema3AttachAttempt));
+                             if (FCG1AttachNativeInstance(root, input[@"bootId"],
+                                                          input[@"environment"],
+                                                          self->_schema3AttachAttempt)) {
+                               FCG1Observation observation = FCG1Observe();
+                               NSDictionary *value = FSAV3Payload(
+                                   FSKeychainRead(FSHash(observation.key)), observation.key);
+                               self->_realm = value[@"fence"][@"realmId"];
+                               self->_boot = input[@"bootId"];
+                               self->_environment = input[@"environment"];
+                               return FSBV3Public(value);
+                             }
                              FSRequire(FoundationCandidateEnrollmentRecoverBeforeAttach(root) ==
                                        FoundationCandidateEnrollmentLegacyV2);
                              NSData *key;
@@ -930,6 +1035,19 @@ RCT_EXPORT_METHOD(inspect : (NSDictionary *)input resolver : (RCTPromiseResolveB
                 withSessionGate:self->_boot
                            work:^id {
                              return FSLocked(^id(NSString *root) {
+                               FCG1Observation observation = FCG1Observe();
+                               if (observation.enabled && observation.enrollment) {
+                                 FSCK1BuildContext context = FCG1Build();
+                                 context.installation = FSHash(observation.key);
+                                 FSAV3Store owner(root, observation.key, context, YES);
+                                 owner.recover();
+                                 NSDictionary *value = FSAV3Payload(
+                                     FSKeychainRead(context.installation), observation.key);
+                                 [self owner:value];
+                                 id receipt = value[@"receipts"][input[@"operationId"]][@"receipt"];
+                                 FSLV3Require(receipt != nil, @"E_OPERATION_UNKNOWN");
+                                 return receipt;
+                               }
                                NSData *key;
                                NSMutableDictionary *state = FSLoad(root, &key);
                                [self owner:state];
@@ -942,6 +1060,57 @@ RCT_EXPORT_METHOD(inspect : (NSDictionary *)input resolver : (RCTPromiseResolveB
 }
 RCT_EXPORT_METHOD(execute : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if ([input[@"kind"] isEqual:@"commitRefresh"]) {
+    @try {
+      [self protocol:input
+                keys:@[
+                  @"protocolVersion", @"kind", @"operationId", @"fence", @"ticket", @"credentials"
+                ]];
+      [self lifecycleOwnerFence:input[@"fence"]];
+      BOOL managed = [[FoundationBootLedger
+          withSessionGate:input[@"fence"][@"bootId"]
+                     work:^id {
+                       return FSLocked(^id(NSString *) {
+                         FCG1Observation observation = FCG1Observe();
+                         return @(observation.enabled && observation.enrollment);
+                       });
+                     }] boolValue];
+      if (managed) {
+        NSString *operation = NSUUID.UUID.UUIDString;
+        __block BOOL completed = NO;
+        dispatch_block_t cancel = FSLSV3Refresh(input, ^(NSDictionary *reply, NSString *code) {
+          [self->_instanceGate lock];
+          @try {
+            completed = YES;
+            [self->_authenticationTasksV3 removeObjectForKey:operation];
+            if (self->_closed)
+              reject(@"E_DISPOSED", @"Session disposed", nil);
+            else if (code)
+              reject(code, @"Native refresh rejected", nil);
+            else
+              resolve(reply);
+          } @finally {
+            [self->_instanceGate unlock];
+          }
+        });
+        [_instanceGate lock];
+        @try {
+          if (!completed) {
+            if (_closed)
+              cancel();
+            else
+              _authenticationTasksV3[operation] = cancel;
+          }
+        } @finally {
+          [_instanceGate unlock];
+        }
+        return;
+      }
+    } @catch (NSException *) {
+      reject(@"E_SESSION_UNAVAILABLE", @"Native refresh rejected", nil);
+      return;
+    }
+  }
   [self
       result:resolve
       reject:reject
@@ -966,6 +1135,25 @@ RCT_EXPORT_METHOD(execute : (NSDictionary *)input resolver : (RCTPromiseResolveB
               withSessionGate:self->_boot
                          work:^id {
                            return FSLocked(^id(NSString *root) {
+                             FCG1Observation observation = FCG1Observe();
+                             if (observation.enabled && observation.enrollment) {
+                               FSCK1BuildContext context = FCG1Build();
+                               context.installation = FSHash(observation.key);
+                               FSAV3Store owner(root, observation.key, context, YES);
+                               owner.recover();
+                               NSDictionary *actual = FSAV3Payload(
+                                   FSKeychainRead(context.installation), observation.key);
+                               [self owner:actual];
+                               if ([@[ @"begin", @"fail" ] containsObject:kind])
+                                 return owner.commitNegative(input);
+                               if ([kind isEqual:@"commit"])
+                                 return owner.commitCandidate(input);
+                               if ([kind isEqual:@"beginRefresh"])
+                                 return owner.refresh(input);
+                               FSLV3Require(NO, [kind isEqual:@"acknowledgeCleanup"]
+                                                    ? @"E_LIFECYCLE_V3_REQUIRED"
+                                                    : @"E_LIFECYCLE_NOT_READY");
+                             }
                              NSData *key;
                              NSMutableDictionary *state = FSLoad(root, &key);
                              [self owner:state];
@@ -1157,6 +1345,10 @@ RCT_EXPORT_METHOD(execute : (NSDictionary *)input resolver : (RCTPromiseResolveB
   [_instanceGate lock];
   @try {
     _closed = YES;
+    NSArray *cancellations = [_authenticationTasksV3.allValues copy];
+    [_authenticationTasksV3 removeAllObjects];
+    for (dispatch_block_t cancel in cancellations)
+      cancel();
   } @finally {
     [_instanceGate unlock];
   }

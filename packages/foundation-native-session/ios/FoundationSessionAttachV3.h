@@ -1,5 +1,6 @@
 #pragma once
 #import "FoundationSessionCandidateEnrollmentPublicationV1.h"
+#import "FoundationSessionBusinessReducerV3.h"
 
 // Native-private typed ordinary attach plan. Include after the original FS*
 // helpers. No bridge, automatic enrollment, arbitrary JSON writer or readiness.
@@ -7,16 +8,35 @@ static NSString *const FSAV3Purpose = @"session-schema3-attach-v1";
 static NSString *const FSAV3File = @"session-attach-prepare.enc";
 static NSString *const FSAV3TempPrefix = @".foundation-session-attach-";
 static const NSUInteger FSAV3Limit = 2097152, FSAV3MetadataLimit = 16384;
+static NSString *FSAV3ActualPurpose(BOOL business) {
+  return business ? @"session-schema3-business-v1" : FSAV3Purpose;
+}
+static NSString *FSAV3ActualFile(BOOL business) {
+  return business ? @"session-business-prepare.enc" : FSAV3File;
+}
+static NSString *FSAV3ActualTemp(BOOL business) {
+  return business ? @".foundation-session-business-" : FSAV3TempPrefix;
+}
+static NSUInteger FSAV3BodyLimit(BOOL business) {
+  return business ? 4194304 : FSAV3Limit;
+}
+static BOOL FSAV3HasWitness(NSString *root, BOOL business) {
+  for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:nil])
+    if ([name hasPrefix:business ? @"session-business-prepare" : @"session-attach-prepare"] ||
+        [name hasPrefix:FSAV3ActualTemp(business)])
+      return YES;
+  return NO;
+}
 static void FSAV3Require(BOOL ok) {
   if (!ok)
     @throw [NSException exceptionWithName:@"FoundationSessionAttachV3"
                                    reason:@"E_SESSION_UNAVAILABLE"
                                  userInfo:nil];
 }
-static NSData *FSAV3AAD(NSString *app, NSString *installation, NSString *tx) {
+static NSData *FSAV3AAD(NSString *app, NSString *installation, NSString *tx, BOOL business = NO) {
   FSAV3Require(FSCK1Id(app) && FSCK1Hex(installation) && FSCK1UUID(tx));
-  return [[NSString stringWithFormat:@"%@\n%@\n%@\nsession\n%@", FSAV3Purpose, app, installation,
-                                     tx] dataUsingEncoding:NSUTF8StringEncoding];
+  return [[NSString stringWithFormat:@"%@\n%@\n%@\nsession\n%@", FSAV3ActualPurpose(business), app,
+                                     installation, tx] dataUsingEncoding:NSUTF8StringEncoding];
 }
 static NSDictionary *FSAV3Payload(NSData *cipher, NSData *key) {
   FSAV3Require(cipher.length > 0 && cipher.length <= FSLimit && key.length == 32);
@@ -47,19 +67,22 @@ static NSData *FSAV3InnerEnvelope(FMCConfig &c, NSDictionary *plan) {
       },
       FMCJournalLimit);
 }
-static void FSAV3Shape(NSDictionary *value, NSString *root, NSData *key) {
+static void FSAV3Shape(NSDictionary *value, NSString *root, NSData *key, BOOL business = NO) {
   NSUInteger nodes = 0;
   FNCValidateNumbers(value, 0, &nodes);
-  FSCK1Exact(value, @[
+  NSMutableArray *fields = [@[
     @"formatVersion", @"purpose", @"appId", @"installation", @"transactionId", @"beforeFence",
     @"beforeRefresh", @"immutableFactsDigest", @"sourceFloors", @"inner"
-  ]);
+  ] mutableCopy];
+  if (business)
+    [fields addObjectsFromArray:@[ @"sourceCipher", @"request" ]];
+  FSCK1Exact(value, fields);
   NSString *app = NSBundle.mainBundle.bundleIdentifier, *installation = FSHash(key),
            *tx = value[@"transactionId"];
   FSAV3Require(key.length == 32 && FSCK1UInt(value[@"formatVersion"]) == 1 &&
-               [value[@"purpose"] isEqual:FSAV3Purpose] && [value[@"appId"] isEqual:app] &&
-               [value[@"installation"] isEqual:installation] && FSCK1UUID(tx) &&
-               FSCK1Hex(value[@"immutableFactsDigest"]));
+               [value[@"purpose"] isEqual:FSAV3ActualPurpose(business)] &&
+               [value[@"appId"] isEqual:app] && [value[@"installation"] isEqual:installation] &&
+               FSCK1UUID(tx) && FSCK1Hex(value[@"immutableFactsDigest"]));
   NSDictionary *before = value[@"beforeFence"];
   FSLV3Fence(before);
   FSAV3Require([before[@"installation"] isEqual:installation] &&
@@ -103,30 +126,48 @@ static void FSAV3Shape(NSDictionary *value, NSString *root, NSData *key) {
           isEqual:@{@"version" : before[@"revision"], @"digest" : inner[@"beforeCipherHash"]}]);
   NSData *candidate = FNCBase64(inner[@"candidateCipher"], FSLimit);
   NSDictionary *target = FSAV3Payload(candidate, key), *after = target[@"fence"];
-  for (NSString *k in @[ @"installation", @"environment", @"generation" ])
-    FSAV3Require([before[k] isEqual:after[k]]);
-  FSAV3Require(FSCK1UInt(after[@"revision"]) == FSCK1UInt(before[@"revision"]) + 1 &&
-               ![before[@"bootId"] isEqual:after[@"bootId"]] &&
-               ![before[@"realmId"] isEqual:after[@"realmId"]] &&
-               target[@"refresh"] == NSNull.null &&
-               [FSAV3Facts(target, app, installation) isEqual:value[@"immutableFactsDigest"]]);
-  if (refresh != NSNull.null)
-    FSAV3Require([target[@"phase"] isEqual:@"authenticated"] && target[@"pending"] == NSNull.null);
+  if (!business) {
+    for (NSString *k in @[ @"installation", @"environment", @"generation" ])
+      FSAV3Require([before[k] isEqual:after[k]]);
+    FSAV3Require(FSCK1UInt(after[@"revision"]) == FSCK1UInt(before[@"revision"]) + 1 &&
+                 ![before[@"bootId"] isEqual:after[@"bootId"]] &&
+                 ![before[@"realmId"] isEqual:after[@"realmId"]] &&
+                 target[@"refresh"] == NSNull.null &&
+                 [FSAV3Facts(target, app, installation) isEqual:value[@"immutableFactsDigest"]]);
+    if (refresh != NSNull.null)
+      FSAV3Require([target[@"phase"] isEqual:@"authenticated"] &&
+                   target[@"pending"] == NSNull.null);
+  } else {
+    NSData *sourceCipher = FNCBase64(value[@"sourceCipher"], FSLimit);
+    FSAV3Require([FSHash(sourceCipher) isEqual:inner[@"beforeCipherHash"]]);
+    NSDictionary *original = FSAV3Payload(sourceCipher, key);
+    FSAV3Require([original[@"fence"] isEqual:before] &&
+                 [FSAV3Facts(original, app, installation) isEqual:value[@"immutableFactsDigest"]]);
+    NSDictionary *reduced =
+        FSBV3ApplyBusiness(original, value[@"request"], app, installation, ^NSString * {
+          return target[@"pending"][@"ticket"];
+        });
+    FSAV3Require([reduced[@"changed"] boolValue] && [reduced[@"payload"] isEqual:target]);
+  }
   c.validateCandidate(candidate, rows);
   NSMutableDictionary *metadata = FSP3Clone(value);
   [metadata[@"inner"] removeObjectForKey:@"candidateCipher"];
-  FSCE1Canonical(metadata, FSAV3MetadataLimit);
+  if (business) {
+    [metadata removeObjectForKey:@"sourceCipher"];
+    [metadata[@"request"] removeObjectForKey:@"head"];
+  }
+  FSCE1Canonical(metadata, business ? 65536 : FSAV3MetadataLimit);
 }
-static NSData *FSAV3Seal(NSDictionary *value, NSString *root, NSData *key) {
-  NSData *plain = FSCE1Canonical(value, FSAV3Limit);
-  NSDictionary *body = FSCE1Parse(plain, FSAV3Limit);
-  FSAV3Shape(body, root, key);
+static NSData *FSAV3Seal(NSDictionary *value, NSString *root, NSData *key, BOOL business = NO) {
+  NSData *plain = FSCE1Canonical(value, FSAV3BodyLimit(business));
+  NSDictionary *body = FSCE1Parse(plain, FSAV3BodyLimit(business));
+  FSAV3Shape(body, root, key, business);
   NSError *e = nil;
-  NSData *cipher =
-      [FSSessionCrypto seal:plain
-                        key:key
-                        aad:FSAV3AAD(body[@"appId"], body[@"installation"], body[@"transactionId"])
-                      error:&e];
+  NSData *cipher = [FSSessionCrypto
+       seal:plain
+        key:key
+        aad:FSAV3AAD(body[@"appId"], body[@"installation"], body[@"transactionId"], business)
+      error:&e];
   FSAV3Require(cipher && e == nil);
   return FSCE1Canonical(
       @{
@@ -134,22 +175,22 @@ static NSData *FSAV3Seal(NSDictionary *value, NSString *root, NSData *key) {
         @"transactionId" : body[@"transactionId"],
         @"cipher" : [cipher base64EncodedStringWithOptions:0]
       },
-      FSAV3Limit);
+      FSAV3BodyLimit(business));
 }
-static NSDictionary *FSAV3Open(NSData *raw, NSString *root, NSData *key) {
-  NSDictionary *envelope = FSCE1Parse(raw, FSAV3Limit);
+static NSDictionary *FSAV3Open(NSData *raw, NSString *root, NSData *key, BOOL business = NO) {
+  NSDictionary *envelope = FSCE1Parse(raw, FSAV3BodyLimit(business));
   FSCK1Exact(envelope, @[ @"formatVersion", @"transactionId", @"cipher" ]);
   FSAV3Require(FSCK1UInt(envelope[@"formatVersion"]) == 1 && FSCK1UUID(envelope[@"transactionId"]));
   NSError *e = nil;
-  NSData *plain = [FSSessionCrypto
-       open:FNCBase64(envelope[@"cipher"], FSAV3Limit)
-        key:key
-        aad:FSAV3AAD(NSBundle.mainBundle.bundleIdentifier, FSHash(key), envelope[@"transactionId"])
-      error:&e];
+  NSData *plain = [FSSessionCrypto open:FNCBase64(envelope[@"cipher"], FSAV3BodyLimit(business))
+                                    key:key
+                                    aad:FSAV3AAD(NSBundle.mainBundle.bundleIdentifier, FSHash(key),
+                                                 envelope[@"transactionId"], business)
+                                  error:&e];
   FSAV3Require(plain && e == nil);
-  NSDictionary *body = FSCE1Parse(plain, FSAV3Limit);
+  NSDictionary *body = FSCE1Parse(plain, FSAV3BodyLimit(business));
   FSAV3Require([body[@"transactionId"] isEqual:envelope[@"transactionId"]]);
-  FSAV3Shape(body, root, key);
+  FSAV3Shape(body, root, key, business);
   return body;
 }
 static NSDictionary *FSAV3Build(NSString *root, NSData *key, NSString *nativeBoot,
@@ -229,9 +270,9 @@ static NSDictionary *FSAV3Build(NSString *root, NSData *key, NSString *nativeBoo
 
 // A read-only vector verifier; no recovery, GC or stable-only precondition.
 // The argument must be the already authenticated durable witness, not JS JSON.
-static void FSAV3Position(NSDictionary *body, NSString *root, NSData *key) {
-  body = FSCE1Parse(FSCE1Canonical(body, FSAV3Limit), FSAV3Limit);
-  FSAV3Shape(body, root, key);
+static void FSAV3Position(NSDictionary *body, NSString *root, NSData *key, BOOL business = NO) {
+  body = FSCE1Parse(FSCE1Canonical(body, FSAV3BodyLimit(business)), FSAV3BodyLimit(business));
+  FSAV3Shape(body, root, key, business);
   FSP3Store store(root, key);
   FMCConfig c = store.configForEnrollmentStableSuccessor();
   NSDictionary *inner = body[@"inner"];
@@ -262,6 +303,7 @@ static void FSAV3Cut(NSString *phase) {
 // Caller owns Boot -> Session; final authority is a separate provider action.
 class FSAV3Files {
   NSString *root;
+  BOOL business;
   NSData *key;
   struct stat parent, assetParent;
   NSString *path(NSString *name) {
@@ -289,13 +331,14 @@ class FSAV3Files {
     FSAV3Require(names != nil);
     NSMutableArray *out = [NSMutableArray new];
     for (NSString *name in names) {
-      if ([name hasPrefix:@"session-attach-prepare"])
-        FSAV3Require([name isEqual:FSAV3File]);
-      if ([name hasPrefix:FSAV3TempPrefix]) {
-        FSAV3Require([name hasSuffix:@".part"] && name.length == FSAV3TempPrefix.length + 36 + 5);
-        NSString *tx = [name substringWithRange:NSMakeRange(FSAV3TempPrefix.length, 36)];
+      if ([name hasPrefix:business ? @"session-business-prepare" : @"session-attach-prepare"])
+        FSAV3Require([name isEqual:FSAV3ActualFile(business)]);
+      if ([name hasPrefix:FSAV3ActualTemp(business)]) {
+        FSAV3Require([name hasSuffix:@".part"] &&
+                     name.length == FSAV3ActualTemp(business).length + 36 + 5);
+        NSString *tx = [name substringWithRange:NSMakeRange(FSAV3ActualTemp(business).length, 36)];
         FSAV3Require(FSCK1UUID(tx));
-        FNCRead(path(name), FSAV3Limit);
+        FNCRead(path(name), FSAV3BodyLimit(business));
         [out addObject:name];
         FSAV3Require(out.count == 1);
       }
@@ -334,7 +377,7 @@ class FSAV3Files {
     @try {
       FSAV3Require(fstat(fd, &before) == 0 && S_ISREG(before.st_mode) &&
                    before.st_uid == geteuid() && before.st_nlink == 1 && !(before.st_mode & 0077) &&
-                   [FNCRead(file, FSAV3Limit) isEqual:raw]);
+                   [FNCRead(file, FSAV3BodyLimit(business)) isEqual:raw]);
       FSAV3Require(syncFD(phase, fd) == 0);
     } @finally {
       FSAV3Require(close(fd) == 0);
@@ -342,13 +385,13 @@ class FSAV3Files {
     check();
     FSAV3Require(lstat(file.fileSystemRepresentation, &after) == 0 &&
                  before.st_dev == after.st_dev && before.st_ino == after.st_ino &&
-                 [FNCRead(file, FSAV3Limit) isEqual:raw]);
+                 [FNCRead(file, FSAV3BodyLimit(business)) isEqual:raw]);
     FSAV3Cut(phase);
   }
 
 public:
-  FSAV3Files(NSString *existingRoot, NSData *existingKey)
-      : root([existingRoot copy]), key([existingKey copy]) {
+  FSAV3Files(NSString *existingRoot, NSData *existingKey, BOOL businessMode = NO)
+      : root([existingRoot copy]), business(businessMode), key([existingKey copy]) {
     FMCCheckDirectory(root, NO);
     FSAV3Require(key.length == 32 && lstat(root.fileSystemRepresentation, &parent) == 0 &&
                  S_ISDIR(parent.st_mode) && parent.st_uid == geteuid() &&
@@ -362,22 +405,25 @@ public:
   }
   NSData *read() {
     check();
-    NSData *formal = FNCRead(path(FSAV3File), FSAV3Limit);
+    NSData *formal = FNCRead(path(FSAV3ActualFile(business)), FSAV3BodyLimit(business));
     NSArray *pending = temps();
     FSAV3Require(!(formal && pending.count));
-    NSData *raw = formal ? formal : pending.count ? FNCRead(path(pending[0]), FSAV3Limit) : nil;
+    NSData *raw = formal          ? formal
+                  : pending.count ? FNCRead(path(pending[0]), FSAV3BodyLimit(business))
+                                  : nil;
     if (raw) {
-      NSDictionary *body = FSAV3Open(raw, root, key);
+      NSDictionary *body = FSAV3Open(raw, root, key, business);
       if (pending.count)
-        FSAV3Require([pending[0] isEqual:[NSString stringWithFormat:@"%@%@.part", FSAV3TempPrefix,
-                                                                    body[@"transactionId"]]]);
+        FSAV3Require(
+            [pending[0] isEqual:[NSString stringWithFormat:@"%@%@.part", FSAV3ActualTemp(business),
+                                                           body[@"transactionId"]]]);
     }
     return raw;
   }
   uint64_t requiredPeak(NSData *input) {
     NSData *raw = [input copy];
-    NSDictionary *body = FSAV3Open(raw, root, key);
-    FSAV3Position(body, root, key);
+    NSDictionary *body = FSAV3Open(raw, root, key, business);
+    FSAV3Position(body, root, key, business);
     uint64_t other = FNCFileBytes(root, 0);
     NSMutableSet *deduct = [NSMutableSet new];
     auto admit = [&](NSString *file, NSData *bytes) {
@@ -394,10 +440,10 @@ public:
     NSData *existing = read();
     if (existing)
       FSAV3Require([existing isEqual:raw]);
-    NSData *formal = FNCRead(path(FSAV3File), FSAV3Limit);
-    admit(path(FSAV3File), formal);
+    NSData *formal = FNCRead(path(FSAV3ActualFile(business)), FSAV3BodyLimit(business));
+    admit(path(FSAV3ActualFile(business)), formal);
     for (NSString *temp in temps()) {
-      NSData *v = FNCRead(path(temp), FSAV3Limit);
+      NSData *v = FNCRead(path(temp), FSAV3BodyLimit(business));
       FSAV3Require([v isEqual:raw]);
       admit(path(temp), v);
     }
@@ -438,15 +484,15 @@ public:
   }
   void persistExact(NSData *input) {
     NSData *raw = [input copy];
-    NSDictionary *body = FSAV3Open(raw, root, key);
+    NSDictionary *body = FSAV3Open(raw, root, key, business);
     FSAV3Require(requiredPeak(raw) <= FNCDiskLimit);
     NSString *tmp =
-        [NSString stringWithFormat:@"%@%@.part", FSAV3TempPrefix, body[@"transactionId"]];
+        [NSString stringWithFormat:@"%@%@.part", FSAV3ActualTemp(business), body[@"transactionId"]];
     NSData *existing = read();
     if (existing)
       FSAV3Require([existing isEqual:raw]);
-    if (FNCRead(path(FSAV3File), FSAV3Limit)) {
-      syncFile(FSAV3File, raw, @"witness-formal-file-fsync");
+    if (FNCRead(path(FSAV3ActualFile(business)), FSAV3BodyLimit(business))) {
+      syncFile(FSAV3ActualFile(business), raw, @"witness-formal-file-fsync");
       syncRoot(@"witness-formal-directory-fsync");
       return;
     }
@@ -478,12 +524,13 @@ public:
       syncFile(tmp, raw, @"witness-temp-file-fsync");
     syncRoot(@"witness-temp-directory-fsync");
     check();
-    FSAV3Require([FNCRead(path(tmp), FSAV3Limit) isEqual:raw]);
+    FSAV3Require([FNCRead(path(tmp), FSAV3BodyLimit(business)) isEqual:raw]);
     int renamed;
 #ifdef FOUNDATION_SESSION_ATTACH_V3_TEST_RENAME
-    renamed = FOUNDATION_SESSION_ATTACH_V3_TEST_RENAME(path(tmp), path(FSAV3File));
+    renamed = FOUNDATION_SESSION_ATTACH_V3_TEST_RENAME(path(tmp), path(FSAV3ActualFile(business)));
 #else
-    renamed = rename(path(tmp).fileSystemRepresentation, path(FSAV3File).fileSystemRepresentation);
+    renamed = rename(path(tmp).fileSystemRepresentation,
+                     path(FSAV3ActualFile(business)).fileSystemRepresentation);
 #endif
     FSAV3Require(renamed == 0);
     FSAV3Cut(@"witness-rename");
@@ -495,8 +542,8 @@ public:
   // default FMCRecover/temp-GC; unrelated ordinary temps are never removed.
   void collectExact(NSData *input) {
     NSData *raw = [input copy];
-    NSDictionary *body = FSAV3Open(raw, root, key);
-    FSAV3Position(body, root, key);
+    NSDictionary *body = FSAV3Open(raw, root, key, business);
+    FSAV3Position(body, root, key, business);
     FSP3Store store(root, key);
     FMCConfig c = store.configForEnrollmentStableSuccessor();
     FSAV3Require([c.readActive() isEqual:FNCBase64(body[@"inner"][@"candidateCipher"], FSLimit)]);
@@ -512,12 +559,13 @@ public:
     syncRoot(@"attach-inner-gc-directory-fsync");
     NSArray *pending = temps();
     FSAV3Require(pending.count == 0);
-    NSData *formal = FNCRead(path(FSAV3File), FSAV3Limit);
+    NSData *formal = FNCRead(path(FSAV3ActualFile(business)), FSAV3BodyLimit(business));
     if (formal) {
       FSAV3Require([formal isEqual:raw]);
       check();
-      FSAV3Require([FNCRead(path(FSAV3File), FSAV3Limit) isEqual:raw]);
-      FSAV3Require(unlink(path(FSAV3File).fileSystemRepresentation) == 0);
+      FSAV3Require(
+          [FNCRead(path(FSAV3ActualFile(business)), FSAV3BodyLimit(business)) isEqual:raw]);
+      FSAV3Require(unlink(path(FSAV3ActualFile(business)).fileSystemRepresentation) == 0);
       FSAV3Cut(@"attach-witness-unlinked");
     }
     syncRoot(@"attach-witness-gc-directory-fsync");
@@ -623,11 +671,13 @@ public:
 class FSAV3Store {
   NSString *root, *app, *installation;
   NSData *key;
+  BOOL business;
   FSCE1Sidecars sidecars;
   FSP3Store store;
   FSAV3Files files;
   FSCK1Provider provider;
   void origin(NSDictionary *latch, NSDictionary *target, NSData *tag, NSDictionary *body) {
+    FSAV3Require(!FSAV3HasWitness(root, !business));
     NSDictionary *maps = sidecars.formalBindingMappings(), *p = maps[@"intent"],
                  *r = maps[@"binding"];
     FSAV3Require([latch isEqual:FSAV3FinalLatch(maps, app, installation)] &&
@@ -657,7 +707,7 @@ class FSAV3Store {
         FSAV3Require([source isEqual:initial] &&
                      [body[@"inner"][@"beforeCipherHash"]
                          isEqual:latch[@"final"][@"sessionCandidateCipherHash"]]);
-      FSAV3Position(body, root, key);
+      FSAV3Position(body, root, key, business);
     } else {
       FSAV3Require(!FMCRead(FMCJournalPath(c), FMCJournalLimit));
       c.validateStable(c.readActive());
@@ -674,11 +724,12 @@ class FSAV3Store {
   }
 
 public:
-  FSAV3Store(NSString *existingRoot, NSData *existingKey, FSCK1BuildContext trustedBuild)
+  FSAV3Store(NSString *existingRoot, NSData *existingKey, FSCK1BuildContext trustedBuild,
+             BOOL businessMode = NO)
       : root([existingRoot copy]), app([NSBundle.mainBundle.bundleIdentifier copy]),
-        installation(FSHash(existingKey)), key([existingKey copy]),
+        installation(FSHash(existingKey)), key([existingKey copy]), business(businessMode),
         sidecars(existingRoot, existingKey), store(existingRoot, existingKey),
-        files(existingRoot, existingKey), provider(trustedBuild) {
+        files(existingRoot, existingKey, businessMode), provider(trustedBuild) {
     FSAV3Require([trustedBuild.appId isEqual:app] &&
                  [trustedBuild.installation isEqual:installation]);
   }
@@ -686,7 +737,7 @@ public:
   // recovery/GC or stable-only read before legitimate pending vectors are known.
   BOOL inspectReadOnly() {
     NSData *raw = files.read();
-    NSDictionary *body = raw ? FSAV3Open(raw, root, key) : nil;
+    NSDictionary *body = raw ? FSAV3Open(raw, root, key, business) : nil;
     NSDictionary *latch = expected(), *t = target();
     NSData *h = tag();
     provider.verifyBoundPossession(t, h, latch, ^(NSDictionary *v, NSDictionary *p, NSData *mac) {
@@ -696,7 +747,277 @@ public:
     });
     return raw != nil;
   }
+  NSString *storageLease(NSDictionary *binding, NSDictionary *fence) {
+    FSAV3Require(business && !files.read());
+    return provider.storageLeaseCommitment(
+        binding, target(), tag(), expected(), ^(NSDictionary *v, NSDictionary *p, NSData *mac) {
+          origin(v, p, mac, nil);
+          NSDictionary *value = FSAV3Payload(FSKeychainRead(installation), key);
+          NSMutableDictionary *life = FSLV3Copy(value[@"lifecycle"]);
+          life[@"migration"] = NSNull.null;
+          FSLV3Current(
+              FSBV3Public(value), life,
+              @{@"protocolVersion" : @3,
+                @"identity" : binding[@"identity"],
+                @"fence" : fence},
+              app, installation, FSNow(),
+              @{@"lifecycleBytes" : @65536}, value[@"pending"]);
+          FSAV3Require([fence[@"bootId"] isEqual:binding[@"bootId"]] &&
+                       [fence[@"realmId"] isEqual:binding[@"realmId"]] &&
+                       [[NSSet setWithArray:[life[@"enrollment"] allKeys]]
+                           isEqual:[NSSet setWithArray:FSLV3Domains()]]);
+        });
+  }
+  NSDictionary *commitBusiness(NSDictionary * (^buildRequest)(NSDictionary *)) {
+    FSAV3Require(business);
+    recover();
+    __block NSDictionary *reply = nil, *prepared = nil;
+    NSDictionary *latch = expected(), *t = target();
+    NSData *h = tag();
+    provider.withFinalSessionSuccessor(
+        latch, t, h,
+        ^(NSDictionary *v, NSDictionary *p, NSData *mac) {
+          origin(v, p, mac, nil);
+        },
+        ^id {
+          FSAV3Require(!files.read());
+          FMCConfig c = store.configForEnrollmentStableSuccessor();
+          NSData *beforeRaw = c.readActive();
+          c.validateStable(beforeRaw);
+          NSDictionary *before = FSAV3Payload(beforeRaw, key);
+          NSDictionary *request = buildRequest(before);
+          NSDictionary *result =
+              FSBV3ApplyBusiness(before, request, app, installation, ^NSString * {
+                return NSUUID.UUID.UUIDString;
+              });
+          reply = result[@"reply"];
+          if (![result[@"changed"] boolValue])
+            return @YES;
+          NSDictionary *next = result[@"payload"];
+          NSData *plain = FSC3Encode(next, app, installation);
+          NSError *error = nil;
+          NSData *candidate = [FSSessionCrypto seal:plain
+                                                key:key
+                                                aad:FSAAD(installation)
+                                              error:&error];
+          FSAV3Require(candidate && !error && candidate.length <= FSLimit);
+          NSDictionary *prior = FSCommitFloor(installation);
+          FSAV3Require(prior && FSCK1UInt(prior[@"version"]) < FSMax);
+          NSString *tx = NSUUID.UUID.UUIDString.lowercaseString;
+          NSDictionary *inner = @{
+            @"formatVersion" : @1,
+            @"transactionId" : tx,
+            @"domain" : @"session",
+            @"appId" : app,
+            @"installation" : installation,
+            @"beforeCipherHash" : FSHash(beforeRaw),
+            @"candidateHash" : FSHash(candidate),
+            @"candidateCipher" : [candidate base64EncodedStringWithOptions:0],
+            @"floors" : @[
+              @{
+                @"name" : @"session-protected",
+                @"before" : FMCBinding(prior),
+                @"after" : @{
+                  @"version" : @(FSCK1UInt(prior[@"version"]) + 1),
+                  @"digest" : FSHash(candidate)
+                }
+              },
+              @{
+                @"name" : @"session-file-anchor",
+                @"before" :
+                    @{@"version" : before[@"fence"][@"revision"], @"digest" : FSHash(beforeRaw)},
+                @"after" :
+                    @{@"version" : next[@"fence"][@"revision"], @"digest" : FSHash(candidate)}
+              }
+            ]
+          };
+          NSDictionary *body = @{
+            @"formatVersion" : @1,
+            @"purpose" : FSAV3ActualPurpose(YES),
+            @"appId" : app,
+            @"installation" : installation,
+            @"transactionId" : tx,
+            @"beforeFence" : before[@"fence"],
+            @"beforeRefresh" : before[@"refresh"],
+            @"immutableFactsDigest" : FSAV3Facts(before, app, installation),
+            @"sourceFloors" : @{
+              @"platform" : @"ios",
+              @"sessionProtected" : prior,
+              @"sessionFileAnchor" :
+                  FSParse(FSRead([root stringByAppendingPathComponent:@"anchor.json"]))
+            },
+            @"inner" : inner,
+            @"sourceCipher" : [beforeRaw base64EncodedStringWithOptions:0],
+            @"request" : FSP3Clone(request)
+          };
+          NSData *raw = FSAV3Seal(body, root, key, YES);
+          FSAV3Require(files.requiredPeak(raw) <= FNCDiskLimit);
+          prepared = body;
+          files.persistExact(raw);
+          return @YES;
+        },
+        ^(NSDictionary *v, NSDictionary *p, NSData *mac) {
+          origin(v, p, mac, prepared);
+        });
+    recover();
+    FSAV3Require(reply != nil);
+    return reply;
+  }
+
+  NSDictionary *commitNegative(NSDictionary *request) {
+    FSAV3Require([@[ @"begin", @"fail" ] containsObject:request[@"kind"]]);
+    return commitBusiness(^NSDictionary *(NSDictionary *) {
+      return request;
+    });
+  }
+  NSDictionary *commitLifecycle(NSString *kind, NSDictionary *request) {
+    FSAV3Require(
+        [@[ @"native-acknowledge-cleanup", @"native-ensure-lifecycle" ] containsObject:kind]);
+    return commitBusiness(^NSDictionary *(NSDictionary *) {
+      return @{@"kind" : kind, @"request" : FSLV3Copy(request)};
+    });
+  }
+  NSDictionary *refresh(NSDictionary *request) {
+    FSAV3Require([@[ @"beginRefresh", @"commitRefresh" ] containsObject:request[@"kind"]]);
+    return commitBusiness(^NSDictionary *(NSDictionary *) {
+      return @{
+        @"kind" : @"native-refresh",
+        @"request" : FSLV3Copy(request),
+        @"ticket" : [request[@"kind"] isEqual:@"beginRefresh"] ? NSUUID.UUID.UUIDString
+                                                               : request[@"ticket"],
+        @"verifiedAt" : @(FSNow()),
+        @"monotonicAt" : @(FSMonotonic())
+      };
+    });
+  }
+  NSDictionary *commitEmbeddedDomain(NSString *domain, NSDictionary *command, NSString *kind,
+                                     NSDictionary *identity, NSDictionary *fence,
+                                     NSString *ticket) {
+    return commitBusiness(^NSDictionary *(NSDictionary *source) {
+      uint64_t now = FSNow();
+      return @{
+        @"kind" : @"native-embedded-domain-command",
+        @"domain" : domain,
+        @"command" : FSLV3Copy(command),
+        @"admittedAt" : @(now),
+        @"context" : @{
+          @"kind" : kind,
+          @"identity" : FSLV3Copy(identity),
+          @"fence" : FSLV3Copy(fence),
+          @"ticket" : ticket ?: NSNull.null
+        }
+      };
+    });
+  }
+  NSDictionary *retainedReply(NSDictionary *request, BOOL lifecycle) {
+    FSAV3Require(!inspectReadOnly());
+    NSDictionary *value = FSAV3Payload(FSKeychainRead(installation), key);
+    return lifecycle ? FSBV3RetainedReply(value, request)
+                     : FSBV3RetainedLegacyReply(value, request);
+  }
+  NSDictionary *commitCandidate(NSDictionary *request) {
+    NSDictionary *cached = retainedReply(request, NO);
+    if (cached)
+      return cached;
+    NSDictionary *source = FSAV3Payload(FSKeychainRead(installation), key),
+                 *fence = source[@"fence"];
+    NSDictionary *identity = @{
+      @"installation" : installation,
+      @"appId" : app,
+      @"environment" : fence[@"environment"],
+      @"generation" : fence[@"generation"],
+      @"accountId" : request[@"accountId"]
+    };
+    NSDictionary *credential = @{
+      @"identity" : identity,
+      @"transitionTicket" : request[@"ticket"],
+      @"credentials" : request[@"credentials"]
+    };
+    NSData *commitment = provider.credentialCommitment(
+        credential, target(), tag(), expected(),
+        ^(NSDictionary *v, NSDictionary *p, NSData *mac) {
+          origin(v, p, mac, nil);
+        },
+        ^(NSDictionary *, NSDictionary *) {
+          FSLV3Require([fence isEqual:request[@"fence"]], @"E_STALE_FENCE");
+          NSMutableDictionary *life = FSLV3Copy(source[@"lifecycle"]);
+          life[@"migration"] = NSNull.null;
+          FSLV3Candidate(
+              FSBV3Public(source), source[@"pending"], life,
+              @{
+                @"protocolVersion" : @3,
+                @"identity" : identity,
+                @"currentFence" : fence,
+                @"transitionTicket" : request[@"ticket"]
+              },
+              app, installation,
+              @{@"lifecycleBytes" : @65536});
+        });
+    NSMutableString *digest = [NSMutableString new];
+    const uint8_t *bytes = (const uint8_t *)commitment.bytes;
+    for (NSUInteger i = 0; i < commitment.length; i++)
+      [digest appendFormat:@"%02x", bytes[i]];
+    return commitBusiness(^NSDictionary *(NSDictionary *) {
+      return @{
+        @"kind" : @"native-commit-candidate",
+        @"request" : FSLV3Copy(request),
+        @"credentialCommitment" : digest,
+        @"verifiedAt" : @(FSNow())
+      };
+    });
+  }
+  NSDictionary *prepareCandidate(NSDictionary *request) {
+    FSAV3Require(business);
+    NSDictionary *credential = @{
+      @"identity" : request[@"identity"],
+      @"transitionTicket" : request[@"transitionTicket"],
+      @"credentials" : request[@"credentials"]
+    };
+    NSData *commitment = provider.credentialCommitment(
+        credential, target(), tag(), expected(),
+        ^(NSDictionary *v, NSDictionary *p, NSData *mac) {
+          origin(v, p, mac, nil);
+        },
+        ^(NSDictionary *, NSDictionary *) {
+          NSDictionary *value = FSAV3Payload(FSKeychainRead(installation), key);
+          NSMutableDictionary *life = FSLV3Copy(value[@"lifecycle"]);
+          life[@"migration"] = NSNull.null;
+          NSMutableDictionary *context = FSLV3Copy(request);
+          [context removeObjectsForKeys:@[ @"operationId", @"credentials" ]];
+          FSLV3CandidateContext(
+              FSBV3Public(value), value[@"pending"], life, context, app, installation,
+              @{@"lifecycleBytes" : @65536});
+        });
+    NSMutableString *digest = [NSMutableString new];
+    const uint8_t *bytes = (const uint8_t *)commitment.bytes;
+    for (NSUInteger i = 0; i < commitment.length; i++)
+      [digest appendFormat:@"%02x", bytes[i]];
+    return commitBusiness(^NSDictionary *(NSDictionary *) {
+      return @{
+        @"kind" : @"native-prepare-candidate",
+        @"request" : FSLV3Copy(request),
+        @"credentialCommitment" : digest,
+        @"verifiedAt" : @(FSNow())
+      };
+    });
+  }
+  void commitEnrollment(NSString *domain, NSDictionary *head) {
+    commitBusiness(^NSDictionary *(NSDictionary *before) {
+      return FSBV3EnrollmentFact(before, domain, head, app, installation);
+    });
+  }
+  void commitDomainFact(NSString *kind, NSString *domain, NSDictionary *head,
+                        NSDictionary *identity, NSDictionary *fence, NSString *ticket,
+                        NSString *basis = nil) {
+    FSAV3Require([@[ @"native-admission", @"native-cleanup-confirmation" ] containsObject:kind]);
+    commitBusiness(^NSDictionary *(NSDictionary *before) {
+      return FSBV3DomainFact(before, kind, domain, head, identity, fence, ticket, basis, app,
+                             installation);
+    });
+  }
+
   NSData *buildNoWrite(NSString *nativeBoot, NSString *nativeRealm) {
+    FSAV3Require(!business);
     FSAV3Require(!files.read());
     NSDictionary *latch = expected(), *t = target();
     NSData *h = tag();
@@ -707,7 +1028,7 @@ public:
         },
         ^id {
           NSDictionary *body = FSAV3Build(root, key, nativeBoot, nativeRealm);
-          NSData *raw = FSAV3Seal(body, root, key);
+          NSData *raw = FSAV3Seal(body, root, key, business);
           FSAV3Require(files.requiredPeak(raw) <= FNCDiskLimit);
           return raw;
         },
@@ -719,7 +1040,7 @@ public:
     // First callers may choose to build/retain a native attempt, but cannot
     // supply their own before/after facts, private digest or ciphertext.
     NSData *raw = buildNoWrite(nativeBoot, nativeRealm);
-    NSDictionary *body = FSAV3Open(raw, root, key), *latch = expected(), *t = target();
+    NSDictionary *body = FSAV3Open(raw, root, key, business), *latch = expected(), *t = target();
     NSData *h = tag();
     provider.withFinalSessionSuccessor(
         latch, t, h,
@@ -727,7 +1048,7 @@ public:
           origin(v, p, mac, nil);
         },
         ^id {
-          FSAV3Position(body, root, key);
+          FSAV3Position(body, root, key, business);
           files.persistExact(raw);
           return @YES;
         },
@@ -758,7 +1079,7 @@ public:
     FSAV3Require([attempt.app isEqual:app] && [attempt.installation isEqual:installation]);
     if (!attempt.transactionId) {
       NSData *built = buildNoWrite(attempt.boot, attempt.realm);
-      NSDictionary *body = FSAV3Open(built, root, key), *inner = body[@"inner"];
+      NSDictionary *body = FSAV3Open(built, root, key, business), *inner = body[@"inner"];
       attempt.raw = [built copy];
       attempt.beforeFence = [body[@"beforeFence"] copy];
       attempt.targetFence =
@@ -795,7 +1116,7 @@ public:
             origin(v, p, mac, nil);
           },
           ^id {
-            FSAV3Position(body, root, key);
+            FSAV3Position(body, root, key, business);
             files.persistExact(attempt.raw);
             return @YES;
           },
@@ -814,7 +1135,7 @@ public:
   }
   void recover() {
     NSData *raw = files.read();
-    NSDictionary *body = raw ? FSAV3Open(raw, root, key) : nil;
+    NSDictionary *body = raw ? FSAV3Open(raw, root, key, business) : nil;
     NSDictionary *latch = expected(), *t = target();
     NSData *h = tag();
     provider.withFinalSessionSuccessor(
@@ -835,18 +1156,19 @@ public:
           NSData *existingInner = FMCRead(FMCJournalPath(c), FMCJournalLimit);
           if (after && !existingInner) {
             c.validateStable(c.readActive());
-            FSAV3Position(body, root, key);
+            FSAV3Position(body, root, key, business);
           } else {
             FSAV3Require(files.requiredPeak(raw) <= FNCDiskLimit);
             FSCR1CommitPreparedRetaining(c, inner, ^(NSDictionary *plan) {
-              FSAV3Require([files.read() isEqual:raw] && [FSAV3Open(raw, root, key) isEqual:body] &&
+              FSAV3Require([files.read() isEqual:raw] &&
+                           [FSAV3Open(raw, root, key, business) isEqual:body] &&
                            [plan isEqual:inner]);
               origin(latch, t, h, body);
               FSAV3Require(files.requiredPeak(raw) <= FNCDiskLimit);
             });
           }
           FSAV3Cut(@"attach-retained-verified");
-          FSAV3Position(body, root, key);
+          FSAV3Position(body, root, key, business);
           c.validateStable(c.readActive());
           files.collectExact(raw);
           return @YES;

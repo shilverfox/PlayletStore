@@ -1386,7 +1386,7 @@ internal object FoundationSessionNetwork {
 class FoundationSessionModule(private val context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context) {
   private val store = FoundationSessionStore(context)
-  private val realm = UUID.randomUUID().toString()
+  private var realm = UUID.randomUUID().toString()
   private var closed = false
   private var attachedBoot: String? = null
   private val schema3Attempt = FoundationSessionAttachV3.NativeAttempt()
@@ -1423,8 +1423,16 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
         promise.resolve(Arguments.makeNativeMap(encode(work()) as Map<String, Any?>))
       } catch (_: FoundationCandidateEnrollmentGateV1.BusinessUnavailable) {
         promise.reject("E_SESSION_UNAVAILABLE", "Session v3 business capability unavailable")
-      } catch (_: Exception) {
-        promise.reject("E_SESSION", "Native session operation rejected")
+      } catch (error: Exception) {
+        val code =
+            when (error.message) {
+              "E_LIFECYCLE_V3_REQUIRED" -> "E_LIFECYCLE_V3_REQUIRED"
+              "E_LIFECYCLE_NOT_READY" -> "E_LIFECYCLE_NOT_READY"
+              "E_OPERATION_UNKNOWN" -> "E_OPERATION_UNKNOWN"
+              "E_AUTHENTICATION_UNAVAILABLE" -> "E_AUTHENTICATION_UNAVAILABLE"
+              else -> "E_SESSION"
+            }
+        promise.reject(code, "Native session operation rejected")
       }
     }
   }
@@ -1491,6 +1499,88 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
     v.put("credentials", JSONObject.NULL)
   }
 
+  private val lifecycleV3 by lazy { FoundationSessionLifecycleServiceV3(context) }
+  private val authenticationTasksV3 =
+      mutableSetOf<java.util.concurrent.CompletableFuture<JSONObject>>()
+
+  private fun lifecycleInput(raw: ReadableMap): JSONObject =
+      JSONObject(raw.toHashMap()).also {
+        require(it.get("protocolVersion") is Number && it.getDouble("protocolVersion") == 3.0)
+      }
+
+  private fun lifecycleOwned(request: JSONObject, key: String): JSONObject {
+    val f = request.getJSONObject(key)
+    check(
+        attachedBoot != null &&
+            attachedBoot == f.getString("bootId") &&
+            realm == f.getString("realmId")) {
+          "E_STALE_FENCE"
+        }
+    return request
+  }
+
+  @ReactMethod
+  fun getLifecycleCapabilitiesV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        val request = lifecycleInput(raw)
+        exact(request, setOf("protocolVersion"))
+        lifecycleV3.capabilities()
+      }
+
+  @ReactMethod
+  fun ensureLifecycleV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        lifecycleV3.ensure(lifecycleOwned(lifecycleInput(raw), "fence"))
+      }
+
+  @ReactMethod
+  fun acknowledgeCleanupV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        lifecycleV3.acknowledge(lifecycleOwned(lifecycleInput(raw), "currentFence"))
+      }
+
+  @ReactMethod
+  fun inspectLifecycleOperationV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        val request = lifecycleInput(raw)
+        check(attachedBoot == request.getString("bootId")) { "E_STALE_FENCE" }
+        lifecycleV3.inspect(request)
+      }
+
+  @ReactMethod
+  fun prepareCandidateV3(raw: ReadableMap, promise: Promise) {
+    val task =
+        try {
+          synchronized(this) {
+            check(!closed)
+            lifecycleV3.prepare(lifecycleOwned(lifecycleInput(raw), "currentFence"))
+          }
+        } catch (_: Exception) {
+          promise.reject("E_SESSION", "Native candidate rejected")
+          return
+        }
+    synchronized(this) {
+      if (closed) task.cancel(false) else authenticationTasksV3.add(task)
+    }
+    task.whenComplete { result, error ->
+      synchronized(this) {
+        authenticationTasksV3.remove(task)
+        if (closed || task.isCancelled) promise.reject("E_DISPOSED", "Session disposed")
+        else if (error != null) {
+          val cause = error.cause ?: error
+          val code =
+              when (cause.message) {
+                "E_AUTHENTICATION_UNAVAILABLE" -> "E_AUTHENTICATION_UNAVAILABLE"
+                "E_AUTHENTICATION_REJECTED" -> "E_AUTHENTICATION_REJECTED"
+                "E_STALE_FENCE" -> "E_STALE_FENCE"
+                else -> "E_SESSION"
+              }
+          promise.reject(code, "Native candidate rejected")
+        } else promise.resolve(Arguments.makeNativeMap(encode(result) as Map<String, Any?>))
+      }
+    }
+  }
+
   @ReactMethod
   fun getCapabilities(raw: ReadableMap, promise: Promise) =
       perform(promise) {
@@ -1516,8 +1606,14 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
           require(attachedBoot == null) { "Already attached" }
           if (FoundationCandidateEnrollmentGateV1.recoverBeforeAttach(
               context, store, schema3Attempt, boot, env) !=
-              FoundationCandidateEnrollmentGateV1.Route.LegacyV2)
-              throw FoundationCandidateEnrollmentGateV1.BusinessUnavailable()
+              FoundationCandidateEnrollmentGateV1.Route.LegacyV2) {
+            val owner = FoundationSessionAttachV3.forBusiness(context, store)
+            check(!owner.inspectReadOnly()) { "E_RECOVERY_REQUIRED" }
+            val value = store.attachV3Payload(store.attachV3Active())
+            realm = value.getJSONObject("state").getJSONObject("fence").getString("realmId")
+            attachedBoot = boot
+            return@gate clone(state(value))
+          }
           val v = store.read(boot, realm, env)
           val f = fence(v)
           if (f.getString("bootId") == boot) {
@@ -1548,6 +1644,20 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
         store.id(operation)
         gate(boot) {
           require(attachedBoot == boot)
+          if (FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)) {
+            val owner = FoundationSessionAttachV3.forBusiness(context, store)
+            owner.recoverPendingExact()
+            val actual = store.attachV3Payload(store.attachV3Active())
+            check(fence(actual).getString("realmId") == realm) { "E_STALE_FENCE" }
+            val records = actual.getJSONArray("receipts")
+            var found: JSONObject? = null
+            for (index in 0 until records.length()) if (records
+                .getJSONObject(index)
+                .getJSONObject("receipt")
+                .getString("operationId") == operation)
+                found = clone(records.getJSONObject(index).getJSONObject("receipt"))
+            return@gate found ?: error("E_OPERATION_UNKNOWN")
+          }
           val v = store.read(boot, realm, env)
           require(fence(v).getString("realmId") == realm)
           val records = v.getJSONArray("receipts")
@@ -1562,7 +1672,53 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
       }
 
   @ReactMethod
-  fun execute(raw: ReadableMap, promise: Promise) =
+  fun execute(raw: ReadableMap, promise: Promise) {
+    try {
+      val request = input(raw)
+      if (request.optString("kind") == "commitRefresh") {
+        val f = request.getJSONObject("fence")
+        val managed =
+            synchronized(this) {
+              gate(f.getString("bootId")) {
+                check(attachedBoot == f.getString("bootId") && realm == f.getString("realmId")) {
+                  "E_STALE_FENCE"
+                }
+                FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)
+              }
+            }
+        if (managed) {
+          exact(
+              request,
+              setOf("protocolVersion", "kind", "operationId", "fence", "ticket", "credentials"))
+          val task = lifecycleV3.refresh(request)
+          synchronized(this) { if (closed) task.cancel(false) else authenticationTasksV3.add(task) }
+          task.whenComplete { result, error ->
+            synchronized(this) {
+              authenticationTasksV3.remove(task)
+              if (closed || task.isCancelled) promise.reject("E_DISPOSED", "Session disposed")
+              else if (error != null) {
+                val code =
+                    when ((error.cause ?: error).message) {
+                      "E_AUTHENTICATION_UNAVAILABLE" -> "E_AUTHENTICATION_UNAVAILABLE"
+                      "E_AUTHENTICATION_REJECTED" -> "E_AUTHENTICATION_REJECTED"
+                      "E_STALE_FENCE" -> "E_STALE_FENCE"
+                      else -> "E_SESSION"
+                    }
+                promise.reject(code, "Native refresh rejected")
+              } else promise.resolve(Arguments.makeNativeMap(encode(result) as Map<String, Any?>))
+            }
+          }
+          return
+        }
+      }
+    } catch (_: Exception) {
+      promise.reject("E_SESSION", "Native session operation rejected")
+      return
+    }
+    executeSync(raw, promise)
+  }
+
+  private fun executeSync(raw: ReadableMap, promise: Promise) =
       perform(promise) {
         val x = input(raw)
         val kind = x.getString("kind")
@@ -1592,6 +1748,20 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
         val hash = digest(x)
         gate(boot) {
           require(attachedBoot == boot)
+          if (FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)) {
+            val owner = FoundationSessionAttachV3.forBusiness(context, store)
+            owner.recoverPendingExact()
+            val actual = store.attachV3Payload(store.attachV3Active())
+            check(fence(actual).getString("realmId") == realm) { "E_STALE_FENCE" }
+            return@gate when (kind) {
+              "begin",
+              "fail" -> owner.commitNegative(x)
+              "commit" -> owner.commitCandidate(x)
+              "beginRefresh" -> owner.refresh(x)
+              "acknowledgeCleanup" -> error("E_LIFECYCLE_V3_REQUIRED")
+              else -> error("E_LIFECYCLE_NOT_READY")
+            }
+          }
           val v = store.read(boot, realm, env)
           require(fence(v).getString("realmId") == realm)
           val records = v.getJSONArray("receipts")
@@ -1786,6 +1956,8 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
   @Synchronized
   override fun invalidate() {
     closed = true
+    for (task in authenticationTasksV3.toList()) task.cancel(false)
+    authenticationTasksV3.clear()
     super.invalidate()
   }
 }
