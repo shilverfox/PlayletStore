@@ -67,7 +67,10 @@ launch with a new ticket until reconciliation completes. Harmony does not yet
 provide these three new methods.
 
 The native-only `withReleaseLaunchGate` checks the actual pending launch,
-current boot and deadline under the existing Boot lock. It is for native
+current boot and deadline under the existing Boot lock. After health confirmation,
+only that same current-boot healthy launch may continue loading lazy chunks.
+A newer pending launch takes precedence; historical, cancelled and failed
+launches do not regain admission. It is for native
 admission before an inner Session check; callers must not reenter Boot or
 perform IO/script evaluation while holding that gate.
 

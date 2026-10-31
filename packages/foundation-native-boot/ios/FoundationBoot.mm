@@ -674,10 +674,21 @@ static NSDictionary *BootRecoveryPresentation(NSDictionary *snapshot, BOOL retry
                 [scopeKey isKindOfClass:NSString.class] && scopeKey.length == 64 &&
                 BootInteger(generation, 9007199254740991ULL) && generation.longLongValue > 0);
     NSDictionary *p = state[@"releasePending"];
-    BootRequire([p isKindOfClass:NSDictionary.class] && [p[@"scopeKey"] isEqual:scopeKey] &&
-                [p[@"releaseId"] isEqual:releaseId] && [p[@"launchId"] isEqual:launchId] &&
-                [p[@"generation"] isEqual:generation] &&
-                NSProcessInfo.processInfo.systemUptime <= [p[@"deadlineUptime"] doubleValue]);
+    if ([p isKindOfClass:NSDictionary.class]) {
+      BootRequire([p[@"scopeKey"] isEqual:scopeKey] && [p[@"releaseId"] isEqual:releaseId] &&
+                  [p[@"launchId"] isEqual:launchId] && [p[@"generation"] isEqual:generation] &&
+                  NSProcessInfo.processInfo.systemUptime <= [p[@"deadlineUptime"] doubleValue]);
+    } else {
+      // Current native healthy fact authorizes later lazy chunks, not history.
+      NSDictionary *h = state[@"healthCommit"];
+      BootRequire(state[@"policyCancellation"] == NSNull.null &&
+                  (!state[@"failureCommit"] || state[@"failureCommit"] == NSNull.null) &&
+                  [h isKindOfClass:NSDictionary.class] && [h[@"kind"] isEqual:@"healthy"] &&
+                  [h[@"bootId"] isEqual:bootId] && [h[@"scopeKey"] isEqual:scopeKey] &&
+                  [h[@"releaseId"] isEqual:releaseId] && [h[@"id"] isEqual:launchId] &&
+                  [h[@"generation"] isEqual:generation] &&
+                  [@[ @"pending", @"acknowledged" ] containsObject:h[@"status"]]);
+    }
     return work();
   });
 }

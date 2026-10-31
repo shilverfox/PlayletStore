@@ -463,15 +463,32 @@ object FoundationBootLedger {
             state.getInt("hostFailures") < THRESHOLD &&
                 scopeKey.matches(Regex("[a-f0-9]{64}")) &&
                 generation in 1..9007199254740991L)
-        val p = state.getJSONObject("releasePending")
-        require(
-            p.getString("scopeKey") == scopeKey &&
-                p.getString("releaseId") == releaseId &&
-                p.getString("launchId") == launchId &&
-                p.getLong("generation") == generation &&
-                android.os.SystemClock.elapsedRealtime() <= p.getLong("deadlineElapsedMs")) {
-              "E_RELEASE_LAUNCH_CLOSED"
-            }
+        if (!state.isNull("releasePending")) {
+          val p = state.getJSONObject("releasePending")
+          require(
+              p.getString("scopeKey") == scopeKey &&
+                  p.getString("releaseId") == releaseId &&
+                  p.getString("launchId") == launchId &&
+                  p.getLong("generation") == generation &&
+                  android.os.SystemClock.elapsedRealtime() <= p.getLong("deadlineElapsedMs")) {
+                "E_RELEASE_LAUNCH_CLOSED"
+              }
+        } else {
+          // A still-owned healthy module may request lazy chunks after its
+          // startup deadline. Historical outcomes and replaced launches cannot.
+          require(state.isNull("policyCancellation") && state.isNull("failureCommit"))
+          val h = state.getJSONObject("healthCommit")
+          require(
+              h.getString("kind") == "healthy" &&
+                  h.getString("bootId") == bootId &&
+                  h.getString("scopeKey") == scopeKey &&
+                  h.getString("releaseId") == releaseId &&
+                  h.getString("id") == launchId &&
+                  h.getLong("generation") == generation &&
+                  h.getString("status") in setOf("pending", "acknowledged")) {
+                "E_RELEASE_LAUNCH_CLOSED"
+              }
+        }
         work()
       }
 

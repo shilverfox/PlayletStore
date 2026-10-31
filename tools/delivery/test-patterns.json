@@ -88,6 +88,7 @@
     "packages/foundation-session/fenced-v2.test.ts",
     "packages/foundation-session/delivery-contract.test.ts",
     "packages/foundation-native-boot/tests/mobile-preservation.test.mjs",
+    "packages/foundation-native-boot/tests/release-execution-gate.test.mjs",
     "apps/harmony/tooling/native-boot-library.test.cjs",
     "packages/foundation-release-contracts/contracts.test.ts",
     "packages/foundation-boot/boot.test.ts",
