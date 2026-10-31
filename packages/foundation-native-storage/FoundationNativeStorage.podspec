@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.source = { :git => s.homepage, :tag => s.version.to_s }
   s.platforms = { :ios => '15.1' }
   s.swift_version = '5.0'
-  s.source_files = 'ios/**/*.{h,swift}'
+  s.source_files = 'ios/**/*.{h,m,mm,swift}'
   s.public_header_files = 'ios/*.h'
   s.frameworks = 'Foundation', 'CryptoKit', 'Security'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20' }

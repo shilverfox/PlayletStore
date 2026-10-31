@@ -91,7 +91,7 @@ class FoundationRecoverableCommit(
   private val journalLimit = (maxCandidate.toLong() * 4 / 3 + 65536).toInt()
 
   init {
-    check(domain in setOf("session", "image"))
+    check(domain in setOf("session", "image", "storage"))
     check(names.isNotEmpty() && names.last() == "commit" && names.distinct() == names)
     check(maxCandidate in 1..1048576)
   }

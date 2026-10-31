@@ -25,7 +25,19 @@
     "android/consumer-rules.pro",
     "android/src/main/java/org/foundation/storage/FoundationFileTransactions.kt",
     "android/src/main/cpp/CMakeLists.txt",
-    "android/src/main/cpp/FoundationFileTransactions.cpp"
+    "android/src/main/cpp/FoundationFileTransactions.cpp",
+    "android/src/main/java/org/foundation/storage/ResourceSessionAuthorityV3.kt",
+    "ios/ResourceSessionAuthorityV3.h",
+    "ios/ResourceSessionAuthorityV3.m",
+    "android/src/main/java/org/foundation/storage/FoundationResourceJsonV3.kt",
+    "android/src/main/java/org/foundation/storage/FoundationStorageDomainHeadV3.kt",
+    "android/src/main/java/org/foundation/storage/FoundationStorageLegacyBarrierV3.kt",
+    "android/src/main/java/org/foundation/storage/FoundationStorageLifecycleOwnerV3.kt",
+    "android/src/main/java/org/foundation/storage/FoundationStorageManagedLockV3.kt",
+    "android/src/main/java/org/foundation/storage/FoundationStorageProtectedSlotV3.kt",
+    "android/src/main/java/org/foundation/storage/FoundationStorageScopeV3.kt",
+    "ios/FoundationResourceJsonV3.h",
+    "ios/FoundationResourceJsonV3.mm"
   ],
   "engines": {
     "node": ">=24"
