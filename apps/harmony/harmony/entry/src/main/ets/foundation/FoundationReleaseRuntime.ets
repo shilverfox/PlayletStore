@@ -313,7 +313,11 @@ export class FoundationReleaseRuntime extends UITurboModule {
     if (!HARMONY_RELEASE_EXECUTION_READY) throw new Error('E_RELEASE_REMAINING_GATES');
     const config = JSON.parse(this.raw('harmony-release-config.json')) as ReleaseConfig;
     if (
+      !config ||
       !config.enabled ||
+      !config.host ||
+      !config.releasePublicKeys ||
+      !config.artifactPublicKeys ||
       !/^harmony:sha256:[a-f0-9]{64}$/.test(config.host.runtimeId) ||
       !/^[a-f0-9]{64}$/.test(config.host.basePackageFingerprint) ||
       Object.keys(config.releasePublicKeys).length < 1 ||

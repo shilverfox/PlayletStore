@@ -18,7 +18,7 @@ function ets(name,names,bindings){
  }
  return load(path.join(native,name+'.ets'),names,bindings);
 }
-const plan=ets('HarmonyReleasePlan',['releaseCanonical','HARMONY_RELEASE_EXECUTION_READY','selectReleaseCombo','validateReleaseTicket']);
+const plan=ets('HarmonyReleasePlan',['releaseCanonical','releasePath','validateReleaseLayout','HARMONY_RELEASE_EXECUTION_READY','selectReleaseCombo','validateReleaseTicket']);
 const util={generateRandomUUID:()=>crypto.randomUUID(),TextEncoder:class{encodeInto(s){return new TextEncoder().encode(s);}},TextDecoder:class{constructor(e,o){this.decoder=new TextDecoder(e,{...o,ignoreBOM:!o?.ignoreBOM});}decodeWithStream(b){return this.decoder.decode(b);}decodeToString(b){return this.decoder.decode(b);}},Base64Helper:class{encodeToStringSync(b){return Buffer.from(b).toString('base64');}decodeSync(s){return new Uint8Array(Buffer.from(s,'base64'));}}};
 class UITurboModule{constructor(ctx){this.ctx=ctx;}}
 class FoundationError extends Error{constructor(code,message){super(message);this.code=code;}}
@@ -139,12 +139,284 @@ test('policy same-revision equivocation, wall rollback, deleted floor and failed
 test('caller mutation during asynchronous signature verification cannot alter the accepted signed payload',async t=>{
  const p=policyFixture(t),gate=deferred(),verify=p.nativeCrypto.verify;p.nativeCrypto.verify=async v=>{await gate.promise;return verify(v);};const candidate=p.signed(),work=p.admission.accept(candidate);candidate.payload.config.disabledModules=['module-a'];gate.resolve();await work;assert.equal(await p.admission.admit(['module-a']),'admitted');
 });
-test('production Runtime rejects actual generic-sealed combo before any native execution or release begin',async t=>{
- const p=platform(t);const Runtime=ets('FoundationReleaseRuntime',['FoundationReleaseRuntime'],{...plan,UITurboModule,util,HarmonyReleaseRealm:{record(){throw Error('must not reach fake owner');}}}).FoundationReleaseRuntime;
- let reads=0,runs=0,begins=0;const runtime=new Runtime({uiAbilityContext:{resourceManager:{getRawFileContentSync(){reads++;return new TextEncoder().encode('{"enabled":true}');}}},rnInstance:{runJSBundle(){runs++;},getTurboModule(){begins++;}}});
- // Even a genuine generic MAC is not the missing independent native spec/artifact authority.
- const Seal=ets('HuksStateSeal',['HuksStateSeal'],p.bindings).HuksStateSeal;const seal=new Seal(p.bundle);const forged={state:{launching:{id:'guess'},records:{unsigned:true}}};forged.seal=await seal.seal(p.scope,JSON.stringify(forged.state));assert(await seal.verifySeal(p.scope,JSON.stringify(forged.state),forged.seal));
- await assert.rejects(runtime.claimRealm(),/REMAINING_GATES/);await assert.rejects(runtime.bindAndExecute({scopeKey:p.scope,ticket:{id:'guess'}}),/REMAINING_GATES/);assert.deepEqual({reads,runs,begins},{reads:0,runs:0,begins:0});
+// A configured ready Runtime uses the REAL owner + signature verifier. The
+// filesystem/HUKS and Boot observations remain explicit host-native ports.
+async function sealedReadyRuntime(t) {
+  const p = platform(t),
+    f = require("./release-content-fixture.cjs")(plan),
+    L = lifecycle(),
+    R = realms(L),
+    context = ownerContext();
+  const active = foreground(L, context),
+    events = [],
+    boot = { bootId: "boot", recoveryRequired: false, blockedReleaseIds: [] };
+  const counts = {
+    rawReads: 0,
+    envelopeReads: 0,
+    sealChecks: 0,
+    signatureChecks: 0,
+    lockAcquires: 0,
+    lockReleases: 0,
+    remoteRuns: 0,
+    begins: 0,
+    writes: 0,
+  };
+  const Seal = ets(
+      "HuksStateSeal",
+      ["HuksStateSeal"],
+      p.bindings,
+    ).HuksStateSeal,
+    seal = new Seal(p.bundle),
+    Credential = ets(
+      "HuksCredentialStore",
+      ["HuksCredentialStore"],
+      p.bindings,
+    ).HuksCredentialStore,
+    credential = new Credential(p.directory);
+  const scope = f.input().scopeKey,
+    integrity = await f.nativeCrypto.sha256(
+      plan.releaseCanonical({
+        domain: "harmony-release-combo-v1",
+        scope: f.config.scope,
+      }),
+    );
+  await credential.write(
+    "harmony-release-enroll-v1",
+    scope,
+    plan.releaseCanonical({
+      schemaVersion: 1,
+      scopeKey: scope,
+      installationId: p.installation,
+    }),
+  );
+  let envelope;
+  const security = {
+    ...f.nativeCrypto,
+    verify: async (input) => {
+      counts.signatureChecks++;
+      return f.nativeCrypto.verify(input);
+    },
+    verifySeal: async (s, payload, tag) => {
+      counts.sealChecks++;
+      return seal.verifySeal(s, payload, tag);
+    },
+    read: (namespace, key) => credential.read(namespace, key),
+    write: async () => {
+      counts.writes++;
+      throw Error("must not publish a start fact");
+    },
+  };
+  const files = {
+    acquireModuleLock: async () => {
+      counts.lockAcquires++;
+      return "explicit-native-lock-port";
+    },
+    releaseModuleLock: async () => {
+      counts.lockReleases++;
+    },
+    readText: async (name) => {
+      counts.envelopeReads++;
+      assert.equal(name, "pointers/release-combos/" + scope + ".json");
+      return plan.releaseCanonical(envelope);
+    },
+    target: () => {
+      throw Error("must not read/evaluate an unadmitted artifact");
+    },
+  };
+  const native = instance(42, events, boot),
+    get = {
+      FoundationBoot: {
+        getState: async () => ({ ...boot }),
+        beginReleaseScoped: async () => {
+          counts.begins++;
+          throw Error("must not begin unadmitted release");
+        },
+      },
+      FoundationFiles: files,
+      FoundationSecurity: security,
+      FoundationAppInfo: {
+        getInfo: async () => ({ installationId: p.installation }),
+      },
+    };
+  native.getTurboModule = (name) => {
+    assert(name in get, "Unexpected native capability " + name);
+    return get[name];
+  };
+  native.runJSBundle = async (provider) => {
+    if (provider?.url === "release/base.bundle.js") events.push("base");
+    else {
+      counts.remoteRuns++;
+      throw Error("must not run remote code");
+    }
+  };
+  const owner = new R.HarmonyReleaseRealm(
+    {
+      uiAbilityContext: context,
+      destroyAndUnregisterRNInstance: async () => {},
+    },
+    () => {},
+  );
+  await owner.start(async () => native);
+  t.after(() => owner.close());
+  const verify = ets(
+    "HarmonyReleaseSignedContent",
+    ["verifySignedReleaseContent"],
+    plan,
+  ).verifySignedReleaseContent;
+  const Runtime = ets(
+    "FoundationReleaseRuntime",
+    ["FoundationReleaseRuntime"],
+    {
+      ...plan,
+      UITurboModule,
+      util,
+      HarmonyReleaseRealm: R.HarmonyReleaseRealm,
+      verifySignedReleaseContent: verify,
+      deviceInfo: { sdkApiVersion: 23 },
+    },
+  ).FoundationReleaseRuntime;
+  const runtime = new Runtime({
+    uiAbilityContext: {
+      resourceManager: {
+        getRawFileContentSync(name) {
+          counts.rawReads++;
+          return new TextEncoder().encode(
+            JSON.stringify(
+              name === "harmony-release-config.json" ? f.config : f.layout,
+            ),
+          );
+        },
+      },
+    },
+    rnInstance: native,
+  });
+  const claim = await runtime.claimRealm(),
+    input = f.input(claim.realmId);
+  async function reseal() {
+    envelope = f.envelope(input);
+    envelope.seal = await seal.seal(
+      integrity,
+      plan.releaseCanonical(envelope.state),
+    );
+    assert.equal(
+      await seal.verifySeal(
+        integrity,
+        plan.releaseCanonical(envelope.state),
+        envelope.seal,
+      ),
+      true,
+    );
+  }
+  await reseal();
+  return {
+    ...f,
+    runtime,
+    input,
+    counts,
+    boot,
+    events,
+    reseal,
+    getEnvelope: () => envelope,
+  };
+}
+test("ready production Runtime rejects generic-sealed release/artifact tampering and stale Boot through real independent authority", async (t) => {
+  for (const kind of [
+    "release-signature",
+    "artifact-signature",
+    "blocked-boot",
+  ])
+    await t.test(kind, async (t) => {
+      const f = await sealedReadyRuntime(t);
+      // A legal, genuinely signed control proves the fixture reaches actual native
+      // content verification. Read-only authority is not an execution/health grant.
+      assert.deepEqual(await f.runtime.authority(f.input), f.combo);
+      const verified = f.counts.signatureChecks;
+      assert(verified >= 3);
+      if (kind === "release-signature")
+        f.combo.releaseSignature.value = Buffer.alloc(64, 1).toString("base64");
+      else if (kind === "artifact-signature")
+        f.combo.artifacts[0].signature.value = Buffer.alloc(64, 2).toString(
+          "base64",
+        );
+      else f.boot.blockedReleaseIds = [f.combo.releaseId];
+      // The generic API can mint a valid local MAC over the tampered state. It
+      // cannot mint either independent P256 signature or clear native Boot state.
+      await f.reseal();
+      const reads = f.counts.envelopeReads,
+        seals = f.counts.sealChecks;
+      await assert.rejects(
+        f.runtime.bindAndExecute(f.input),
+        kind === "blocked-boot"
+          ? /E_STALE_BOOT/
+          : kind === "release-signature"
+            ? /E_SIGNED_CONTENT_RELEASE_SIGNATURE/
+            : /E_SIGNED_CONTENT_ARTIFACT_SIGNATURE/,
+      );
+      if (kind !== "blocked-boot") {
+        assert(f.counts.envelopeReads > reads);
+        assert(f.counts.sealChecks > seals);
+        assert(f.counts.signatureChecks > verified);
+      }
+      assert.deepEqual(
+        {
+          remote: f.counts.remoteRuns,
+          begin: f.counts.begins,
+          startFacts: f.counts.writes,
+        },
+        { remote: 0, begin: 0, startFacts: 0 },
+      );
+      assert.equal(f.counts.lockAcquires, f.counts.lockReleases);
+      assert.deepEqual(f.events, ["base"]);
+    });
+});
+test("enabled malformed native Runtime config rejects explicitly before owner/native side effects", async () => {
+  const Runtime = ets(
+    "FoundationReleaseRuntime",
+    ["FoundationReleaseRuntime"],
+    {
+      ...plan,
+      UITurboModule,
+      util,
+      HarmonyReleaseRealm: {
+        record() {
+          throw Error("must not enter owner");
+        },
+      },
+    },
+  ).FoundationReleaseRuntime;
+  for (const config of [
+    null,
+    { enabled: true },
+    { enabled: true, host: null },
+    {
+      enabled: true,
+      host: {
+        runtimeId: "harmony:sha256:" + "a".repeat(64),
+        basePackageFingerprint: "b".repeat(64),
+      },
+    },
+  ]) {
+    let native = 0;
+    const runtime = new Runtime({
+      uiAbilityContext: {
+        resourceManager: {
+          getRawFileContentSync: () =>
+            new TextEncoder().encode(JSON.stringify(config)),
+        },
+      },
+      rnInstance: {
+        getTurboModule() {
+          native++;
+          throw Error("must not access native capability");
+        },
+        runJSBundle() {
+          native++;
+        },
+      },
+    });
+    await assert.rejects(runtime.claimRealm(), /^Error: E_RELEASE_DISABLED$/);
+    assert.equal(native, 0);
+  }
 });
 test('a new page-controller object waits global old physical close, rather than reviving or racing the singleton',async()=>{
  const L=lifecycle(),R=realms(L),ctx=ownerContext();foreground(L,ctx);const events=[],old=instance(1,events),next=instance(2,events),drain=deferred(),destroyed=[],errors=[];let freshCreates=0;
