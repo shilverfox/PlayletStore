@@ -33,7 +33,7 @@ object FoundationResourceJsonV3 {
   }
 
   fun bytes(value: Any, limit: Int = 1048576): ByteArray {
-    val encoded = utf8(canonical(value))
+    val encoded = utf8(canonical(value, limit))
     require(encoded.isNotEmpty() && encoded.size <= limit) { "E_RESOURCE_JSON_BUDGET" }
     return encoded
   }
@@ -95,56 +95,169 @@ object FoundationResourceJsonV3 {
     return value
   }
 
-  fun canonical(value: Any?): String =
+  fun canonical(value: Any?): String = canonical(value, 1048576)
+
+  fun canonical(value: Any?, limit: Int): String = Writer(limit).write(value)
+
+  /** Fixed cross-platform quoting with the same output budget as the writer. */
+  fun quote(value: String): String = Writer(1048576).quoted(value)
+
+  private class Writer(private val limit: Int) {
+    private val output = StringBuilder(minOf(limit.coerceAtLeast(0), 4096))
+    private val active = java.util.IdentityHashMap<Any, Boolean>()
+    private var byteCount = 0
+    private var nodes = 0
+
+    init {
+      require(limit in 1..4194304) { "E_RESOURCE_JSON_BUDGET" }
+    }
+
+    private fun append(char: Char, bytes: Int = 1) {
+      require(byteCount.toLong() + bytes <= limit.toLong()) { "E_RESOURCE_JSON_BUDGET" }
+      byteCount += bytes
+      output.append(char)
+    }
+
+    private fun ascii(text: String) {
+      require(byteCount.toLong() + text.length <= limit.toLong()) { "E_RESOURCE_JSON_BUDGET" }
+      byteCount += text.length
+      output.append(text)
+    }
+
+    private fun string(text: String) {
+      append('"')
+      var index = 0
+      while (index < text.length) {
+        val char = text[index++]
+        when (char.code) {
+          34 -> {
+            append('\\')
+            append('"')
+          }
+          92 -> {
+            append('\\')
+            append('\\')
+          }
+          8 -> {
+            append('\\')
+            append('b')
+          }
+          12 -> {
+            append('\\')
+            append('f')
+          }
+          10 -> {
+            append('\\')
+            append('n')
+          }
+          13 -> {
+            append('\\')
+            append('r')
+          }
+          9 -> {
+            append('\\')
+            append('t')
+          }
+          else ->
+              when {
+                char.code < 32 -> {
+                  append('\\')
+                  append('u')
+                  ascii(char.code.toString(16).padStart(4, '0'))
+                }
+                char.isHighSurrogate() -> {
+                  require(index < text.length && text[index].isLowSurrogate()) {
+                    "E_RESOURCE_JSON_UNICODE"
+                  }
+                  // Account for the complete code point before appending either half.
+                  require(byteCount.toLong() + 4 <= limit.toLong()) { "E_RESOURCE_JSON_BUDGET" }
+                  output.append(char).append(text[index++])
+                  byteCount += 4
+                }
+                char.isLowSurrogate() -> error("E_RESOURCE_JSON_UNICODE")
+                else -> append(char, if (char.code < 128) 1 else if (char.code < 2048) 2 else 3)
+              }
+        }
+      }
+      append('"')
+    }
+
+    private fun number(value: Number) {
+      val decimal = BigDecimal(value.toString())
+      require(decimal.toDouble().isFinite()) { "E_RESOURCE_NUMBER" }
+      if (decimal.signum() == 0) {
+        append('0')
+        return
+      }
+      val normalized = decimal.stripTrailingZeros()
+      val precision = normalized.precision().toLong()
+      val scale = normalized.scale().toLong()
+      val digits =
+          when {
+            scale <= 0 -> precision - scale
+            precision > scale -> precision + 1
+            else -> scale + 2
+          } + if (normalized.signum() < 0) 1 else 0
+      // Never expand an exponent (including native-created BigDecimal) before
+      // proving that its actual plain form fits. All arithmetic is wide.
+      require(digits <= limit.toLong() - byteCount) { "E_RESOURCE_JSON_BUDGET" }
+      ascii(normalized.toPlainString())
+    }
+
+    private fun value(value: Any?, depth: Int) {
+      require(depth <= 64 && ++nodes <= 131072) { "E_RESOURCE_JSON_COMPLEXITY" }
       when (value) {
         null,
-        JSONObject.NULL -> "null"
-        is JSONObject ->
-            value.keys().asSequence().toList().sorted().joinToString(",", "{", "}") {
-              quote(it) + ":" + canonical(value.get(it))
+        JSONObject.NULL -> ascii("null")
+        is String -> string(value)
+        is Boolean -> ascii(value.toString())
+        is Number -> number(value)
+        is JSONObject -> {
+          require(value.length() <= 131072 && active.put(value, true) == null) {
+            "E_RESOURCE_JSON_COMPLEXITY"
+          }
+          try {
+            append('{')
+            val keys = value.keys().asSequence().toList().sorted()
+            for ((index, key) in keys.withIndex()) {
+              if (index != 0) append(',')
+              string(key)
+              append(':')
+              value(value.get(key), depth + 1)
             }
-        is JSONArray ->
-            (0 until value.length()).joinToString(",", "[", "]") { canonical(value.get(it)) }
-        is String -> quote(value)
-        is Boolean -> value.toString()
-        is Number -> {
-          val decimal = BigDecimal(value.toString())
-          require(decimal.toDouble().isFinite()) { "E_RESOURCE_NUMBER" }
-          if (decimal.signum() == 0) "0" else decimal.stripTrailingZeros().toPlainString()
+            append('}')
+          } finally {
+            active.remove(value)
+          }
+        }
+        is JSONArray -> {
+          require(value.length() <= 131072 && active.put(value, true) == null) {
+            "E_RESOURCE_JSON_COMPLEXITY"
+          }
+          try {
+            append('[')
+            for (index in 0 until value.length()) {
+              if (index != 0) append(',')
+              value(value.get(index), depth + 1)
+            }
+            append(']')
+          } finally {
+            active.remove(value)
+          }
         }
         else -> error("E_RESOURCE_JSON_TYPE")
       }
-
-  /** Fixed cross-platform quoting, independent of Android/json.org releases. */
-  fun quote(value: String): String {
-    val output = StringBuilder().append('"')
-    var index = 0
-    while (index < value.length) {
-      val char = value[index++]
-      when (char.code) {
-        34 -> output.append('\\').append('"')
-        92 -> output.append('\\').append('\\')
-        8 -> output.append('\\').append('b')
-        12 -> output.append('\\').append('f')
-        10 -> output.append('\\').append('n')
-        13 -> output.append('\\').append('r')
-        9 -> output.append('\\').append('t')
-        else ->
-            when {
-              char.code < 32 ->
-                  output.append('\\').append('u').append(char.code.toString(16).padStart(4, '0'))
-              char.isHighSurrogate() -> {
-                require(index < value.length && value[index].isLowSurrogate()) {
-                  "E_RESOURCE_JSON_UNICODE"
-                }
-                output.append(char).append(value[index++])
-              }
-              char.isLowSurrogate() -> error("E_RESOURCE_JSON_UNICODE")
-              else -> output.append(char)
-            }
-      }
     }
-    return output.append('"').toString()
+
+    fun write(value: Any?): String {
+      value(value, 0)
+      return output.toString()
+    }
+
+    fun quoted(value: String): String {
+      string(value)
+      return output.toString()
+    }
   }
 
   private class Reader(private val text: String) {

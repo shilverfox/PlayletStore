@@ -166,6 +166,14 @@ class FoundationStorageLifecycleOwnerV3(
         authority.withCurrent(identity, fence) { scope ->
           checkScope(scope, ResourceAuthorizationKindV3.CURRENT, identity, fence)
           val head = read(base, identity.installation, true) ?: error("E_STORAGE_LOST_HEAD")
+          val legacy = head.getJSONArray("legacy")
+          require(
+              (0 until legacy.length()).none {
+                FoundationResourceJsonV3.identity(
+                    legacy.getJSONObject(it).getJSONObject("identity")) == identity
+              }) {
+                "E_STORAGE_LEGACY_CLEANUP_REQUIRED"
+              }
           require(identity.generation > coverage(head, scope).getLong("retiredThrough")) {
             "E_STORAGE_RETIRED"
           }
