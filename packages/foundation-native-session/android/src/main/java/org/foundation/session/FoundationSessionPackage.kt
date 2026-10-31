@@ -74,6 +74,77 @@ internal class FoundationSessionStore(private val context: Context) {
 
     private val timings = ThreadLocal<Timing>()
 
+    // Pure schema3 decoding only. One bounded memo belongs to one actually held
+    // Store OS-lock work boundary; it carries no floor, key or authority result.
+    private class PayloadMemo(
+        val appId: String,
+        val rootPath: String,
+        private val lock: java.nio.channels.FileLock
+    ) {
+      private class Entry(
+          val appId: String,
+          val installation: String,
+          val plain: ByteArray,
+          val snapshot: JSONObject
+      )
+
+      private val owner = Thread.currentThread()
+      private var live = true
+      private val entries = ArrayList<Entry>(2)
+
+      fun matches(app: String, root: String): Boolean =
+          live &&
+              Thread.currentThread() === owner &&
+              lock.isValid &&
+              appId == app &&
+              rootPath == root
+
+      fun find(app: String, installation: String, plain: ByteArray): JSONObject? {
+        val index = entries.indexOfFirst {
+          it.appId == app && it.installation == installation && it.plain.contentEquals(plain)
+        }
+        if (index < 0) return null
+        val entry = entries.removeAt(index)
+        entries.add(entry)
+        return copyObject(entry.snapshot)
+      }
+
+      fun remember(app: String, installation: String, plain: ByteArray, value: JSONObject) {
+        // The validated value is adopted privately, never returned to a caller.
+        if (entries.size == 2) entries.removeAt(0).plain.fill(0)
+        entries.add(Entry(app, installation, plain.copyOf(), value))
+      }
+
+      fun close() {
+        live = false
+        entries.forEach { it.plain.fill(0) }
+        entries.clear()
+      }
+    }
+
+    private val payloadMemos = ThreadLocal<PayloadMemo>()
+
+    // Preserve the strict codec's Long/Boolean/NULL semantics. A string roundtrip
+    // through JSONObject would change small Longs into Ints on some platforms.
+    private fun copyValue(value: Any): Any =
+        when (value) {
+          JSONObject.NULL -> JSONObject.NULL
+          is JSONObject -> copyObject(value)
+          is JSONArray ->
+              JSONArray().also { copy ->
+                for (i in 0 until value.length()) copy.put(copyValue(value.get(i)))
+              }
+          is Long,
+          is Boolean,
+          is String -> value
+          else -> error("Unexpected strict schema3 value")
+        }
+
+    private fun copyObject(value: JSONObject): JSONObject =
+        JSONObject().also { copy ->
+          value.keys().forEach { name -> copy.put(name, copyValue(value.get(name))) }
+        }
+
     internal fun <T> timed(phase: DiagnosticPhase, work: () -> T): T {
       if (!runCatching { FoundationSessionHost.configuration().internalHost }.getOrDefault(false))
           return work()
@@ -196,7 +267,19 @@ internal class FoundationSessionStore(private val context: Context) {
               Thread.sleep(10)
             }
           }
-          held.use { work() }
+          held.use { actual ->
+            val previous = payloadMemos.get()
+            val memo = PayloadMemo(context.packageName, root.absolutePath, checkNotNull(actual))
+            payloadMemos.set(memo)
+            try {
+              work()
+            } finally {
+              // Only our plaintext copies are zeroed. Caller bytes and returned
+              // JSON are independent; immutable JVM strings are merely released.
+              memo.close()
+              if (previous == null) payloadMemos.remove() else payloadMemos.set(previous)
+            }
+          }
         }
       }
 
@@ -248,24 +331,46 @@ internal class FoundationSessionStore(private val context: Context) {
   private fun rawPayload(raw: ByteArray): JSONObject =
       timed(DiagnosticPhase.RAW_PAYLOAD) {
         require(raw.size in 29..LIMIT)
+        // Never reuse decryption, AAD, key/material discovery or root checks.
         val plain = timed(DiagnosticPhase.RAW_DECRYPT) { crypt(raw, false) }
-        val probe =
-            timed(DiagnosticPhase.RAW_STRICT) { composite().strictPrivateJSON(plain, LIMIT) }
-        val value =
-            timed(DiagnosticPhase.RAW_SCHEMA_VALIDATE) {
-              when (probe.getInt("schema")) {
-                2 -> probe.also { validate(it, false, false) }
-                3 ->
-                    FoundationSessionPayloadCodecV3.decode(
-                        plain, context.packageName, installation())
-                else -> error("Unknown Session schema")
+        try {
+          val parser = composite()
+          val nativeInstallation = installation()
+          val memo =
+              payloadMemos.get()?.takeIf {
+                it.matches(context.packageName, root.absolutePath)
               }
-            }
-        require(
-            value.getJSONObject("state").getJSONObject("fence").getString("installation") ==
-                installation())
-        environment(value.getJSONObject("state").getJSONObject("fence").getString("environment"))
-        value
+          val cached = memo?.find(context.packageName, nativeInstallation, plain)
+          val value =
+              cached
+                  ?: run {
+                    val probe =
+                        timed(DiagnosticPhase.RAW_STRICT) {
+                          parser.strictPrivateJSON(plain, LIMIT)
+                        }
+                    timed(DiagnosticPhase.RAW_SCHEMA_VALIDATE) {
+                      when (probe.getInt("schema")) {
+                        2 -> probe.also { validate(it, false, false) }
+                        3 ->
+                            FoundationSessionPayloadCodecV3.decode(
+                                plain, context.packageName, installation())
+                        else -> error("Unknown Session schema")
+                      }
+                    }
+                  }
+          val currentInstallation = installation()
+          require(
+              value.getJSONObject("state").getJSONObject("fence").getString("installation") ==
+                  currentInstallation)
+          environment(value.getJSONObject("state").getJSONObject("fence").getString("environment"))
+          if (cached == null && memo != null && value.getInt("schema") == 3) {
+            memo.remember(context.packageName, currentInstallation, plain, value)
+            return@timed copyObject(value)
+          }
+          value
+        } finally {
+          plain.fill(0)
+        }
       }
 
   private fun decode(raw: ByteArray, verify: Boolean = true): JSONObject {

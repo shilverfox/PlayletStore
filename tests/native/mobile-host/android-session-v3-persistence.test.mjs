@@ -177,7 +177,7 @@ ${slot.slice(slot.indexOf("    fun checkDirectory(file:"), slot.indexOf("    fun
   file(
     "TimingLog.kt",
     `package android.util
-object Log {fun e(tag:String,message:String):Int=0;fun d(tag:String,message:String):Int=0}`,
+object Log {val messages=java.util.Collections.synchronizedList(mutableListOf<String>());fun e(tag:String,message:String):Int=0;fun d(tag:String,message:String):Int{messages.add(message);return 0}}`,
   );
   const source = readFileSync(
     androidNativeSource(native, "FoundationSessionPackage.kt"),
@@ -208,8 +208,9 @@ import org.json.JSONObject
 import org.json.JSONArray
 object BuildConfig {const val FOUNDATION_INTERNAL_HOST=true;const val FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED=false}
 // The primitive harness never composes V3 owners/auth providers; this is only
-// the immutable internalHost flag consumed by Store diagnostics.
-object FoundationSessionHost {data class Configuration(val internalHost:Boolean=true);fun configuration()=Configuration()}
+// the host flag consumed by Store diagnostics/environment. Its mutable fault
+// port tests that a memo cannot bypass the real environment check.
+object FoundationSessionHost {var internalHost=true;data class Configuration(val internalHost:Boolean);fun configuration()=Configuration(internalHost)}
 ` +
       disabledCandidateGateKotlin +
       store +
@@ -248,9 +249,84 @@ fun main(args:Array<String>){
   else->if(kind.isNotEmpty())error("unknown mutation")
  }}
  fun describe(v:JSONObject){out.put("schema",v.getInt("schema")).put("state",v.get("state"));if(v.getInt("schema")==3){val p=policy(v);val src=sourceState();out.put("publicPreserved",p.same(v.get("state"),src.get("state"))).put("secretPreserved",p.same(v.get("credentials"),src.get("credentials"))).put("receiptsPreserved",p.same(v.get("receipts"),src.get("receipts"))).put("heads",JSONObject().put("debug",v.getJSONObject("debugHead").get("revision")).put("network",v.getJSONObject("networkHead").get("revision")));saved.writeText(v.toString())}}
- fun action(work:()->Unit){if(x.getString("action")=="storage-source-guard")work()else store.locked{work()}}
+ fun action(work:()->Unit){if(x.getString("action")=="storage-source-guard"||x.getString("action").startsWith("memo-"))work()else store.locked{work()}}
  try{action{when(x.getString("action")){
  "init"->{val v=store.read("boot-a","realm-a","development");v.getJSONObject("state").getJSONObject("fence").put("generation",3).put("revision",9);if(x.optBoolean("auth",true)){v.getJSONObject("state").put("phase","authenticated").put("accountId","account-a").put("expiresAt",9007199254740000L);v.put("credentials",JSONObject().put("accessToken","synthetic-not-secret").put("refreshToken","synthetic-refresh").put("expiresAt",9007199254740000L))};val r=FoundationDebugIdentityRegistry.newRegistry();val prior=JSONObject(v.getJSONObject("state").toString());prior.getJSONObject("fence").put("generation",2);val id=JSONObject().put("installation",prior.getJSONObject("fence").get("installation")).put("appId",context.packageName).put("environment","development").put("accountId",prior.get("accountId")).put("generation",2);FoundationDebugIdentityRegistry.prepare(r,id,prior.getJSONObject("fence"),prior,null,context.packageName,0);val request=JSONObject().put("identity",id).put("fence",prior.get("fence")).put("debugSessionId","session-a").put("moduleId","module-a").put("namespace","debug/session-a/module-a").put("owner",JSONObject().put("moduleId","debug-controller").put("sessionId",if(x.optBoolean("emojiOwner"))"owner-a\uD83D\uDE00" else "owner-a"));FoundationDebugIdentityRegistry.register(r,request,prior,context.packageName,0);val stage=JSONObject(request.toString()).put("stage","staging/modules-debug-v2-stage-a");FoundationDebugIdentityRegistry.registerStage(r,stage,prior,context.packageName,0);val repair=JSONObject(request.toString()).put("stage",stage.get("stage")).put("journal","journals/debug-v2-repair-a.json").put("target","installed/debug/session-a/module-a/"+"a".repeat(64)).put("quarantine","quarantine/debug-v2-repair-a");FoundationDebugIdentityRegistry.registerRepair(r,repair,prior,context.packageName,0);val link="foundation-debug://session?url=https://example.invalid/a\\/b";val handoff=JSONObject(request.toString()).put("link",link).put("digest",hash(link.toByteArray())).put("expiresAt",9007199254740000L);FoundationDebugIdentityRegistry.registerHandoff(r,handoff,prior,context.packageName,0);r.put("handoffEscrow",JSONObject().put("sourceIdentity",id).put("targetGeneration",3).put("restoreTicket","restore-a").put("eligibleIdentity",JSONObject.NULL).put("debugSessionId",request.get("debugSessionId")).put("moduleId",request.get("moduleId")).put("namespace",request.get("namespace")).put("link",link).put("digest",handoff.get("digest")).put("expiresAt",handoff.get("expiresAt")));v.put("debugRegistry",if(x.optBoolean("missingMapping"))JSONObject.NULL else r);v.put("networkRetirements",if(x.optBoolean("emptyNetwork"))JSONArray()else JSONArray().put("b".repeat(64)).put("a".repeat(64)));v.getJSONArray("receipts").put(JSONObject().put("requestHash","a".repeat(64)).put("receipt",JSONObject().put("operationId","source-op").put("status","committed").put("code","OK").put("state",JSONObject(v.getJSONObject("state").toString())).put("ticket",JSONObject.NULL)));if(x.optBoolean("refreshPending"))v.put("pending",JSONObject().put("kind","refresh").put("ticket","refresh-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("deadline",9007199254740000L));if(x.optBoolean("transitionPending")){val previous=JSONObject(v.getJSONObject("state").toString());previous.getJSONObject("fence").put("generation",2).put("revision",8);v.getJSONObject("state").put("accountId",JSONObject.NULL).put("expiresAt",JSONObject.NULL).put("phase","transitioning").put("cleanupPending",true);v.put("credentials",JSONObject.NULL).put("pending",JSONObject().put("kind","transition").put("ticket","transition-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("cleanupPrevious",previous).put("acknowledged",false).put("intent","restore"))};store.write(v);val src=store.read("boot-a","realm-a","development");old.writeText(src.toString());oldCipher.writeBytes(File(root,"state.enc").readBytes());describe(src)}
+ // This invokes the actual private pure decoder; it grants no producer/current
+ // authority. AES/GCM, composite construction, full codec and OS FileLock are real;
+ // only Android KeyStore/host policy surfaces above are explicit host models.
+ "memo-probe"->{
+   val kind=x.getString("kind")
+   val cipher=File(root,"state.enc").readBytes()
+   val before=cipher.copyOf()
+   val rawMethod=store.javaClass.getDeclaredMethod("rawPayload",ByteArray::class.java).apply{isAccessible=true}
+   val cryptMethod=store.javaClass.getDeclaredMethod("crypt",ByteArray::class.java,java.lang.Boolean.TYPE,String::class.java).apply{isAccessible=true}
+   fun raw(s:FoundationSessionStore=store,bytes:ByteArray=cipher):JSONObject=rawMethod.invoke(s,bytes) as JSONObject
+   fun seal(bytes:ByteArray)=cryptMethod.invoke(store,bytes,true,"state") as ByteArray
+   fun refused(work:()->Unit){var failed=false;try{work()}catch(e:Exception){failed=true};check(failed){"expected real native refusal"}}
+   val reports=JSONArray()
+   fun report(work:()->Unit){android.util.Log.messages.clear();work();reports.put(JSONArray(android.util.Log.messages.toList()))}
+   when(kind){
+     "repeat"->report{store.locked{
+       val first=raw()
+       val original=first.toString()
+       check(first.get("schema") is Long)
+       check(first.getJSONObject("state").getJSONObject("fence").get("revision") is Long)
+       check(first.getJSONObject("state").get("cleanupPending") is Boolean)
+       first.getJSONObject("state").getJSONObject("fence").put("revision",-1)
+       first.getJSONObject("state").put("cleanupPending",true)
+       first.getJSONArray("lifecycleReceipts").put(JSONObject().put("injected",true))
+       first.getJSONObject("lifecycle").put("candidateAuthorization",JSONObject().put("injected",true))
+       val next=raw(FoundationSessionStore(context))
+       check(next.toString()==original)
+       check(next.getJSONObject("lifecycle").get("candidateAuthorization")===JSONObject.NULL)
+       check(next.getJSONArray("lifecycleReceipts").length()==0)
+       raw()
+     }}
+     "bytes-lru"->{
+       val plain=cryptMethod.invoke(store,cipher,false,"state") as ByteArray
+       val a=seal(plain);val b=seal(plain+byteArrayOf(10));val c=seal(plain+byteArrayOf(32))
+       plain.fill(0)
+       report{store.locked{for(bytes in listOf(a,b,a,c,a,b))raw(bytes=bytes)}}
+     }
+     "schema2"->report{store.locked{raw();raw()}}
+     "operation"->{report{store.locked{raw();raw()}};report{store.locked{raw();raw()}};report{raw();raw()}}
+     "exception"->{report{try{store.locked{raw();error("synthetic-work-failure")}}catch(e:IllegalStateException){check(e.message=="synthetic-work-failure")}};report{store.locked{raw();raw()}}}
+     "thread"->report{store.locked{
+       raw();var failure:Throwable?=null
+       val t=Thread{try{raw();raw()}catch(e:Throwable){failure=e}}
+       t.start();t.join();failure?.let{throw it};raw()
+     }}
+     "installation"->report{store.locked{
+       raw();val marker=File(root,"installation.id");val original=marker.readBytes()
+       try{marker.writeText("12345678-1234-1234-1234-123456789abc");refused{raw()}}finally{marker.writeBytes(original)}
+       raw()
+     }}
+     "key"->report{store.locked{
+       raw();val keys=KeyStore.getInstance("AndroidKeyStore").apply{load(null)};val alias="foundation.session.v2.aes."+context.packageName
+       val original=keys.getKey(alias,null)
+       try{keys.deleteEntry(alias);refused{raw()}}finally{keys.setKeyEntry(alias,original,null,null)}
+       raw()
+     }}
+     "environment"->report{store.locked{
+       raw();try{FoundationSessionHost.internalHost=false;refused{raw()}}finally{FoundationSessionHost.internalHost=true};raw()
+     }}
+     "root"->report{store.locked{
+       raw();val otherContext=Context(File(base,"other-no-backup").apply{mkdirs()});val otherRoot=File(otherContext.noBackupFilesDir,"foundation-session-v2").apply{mkdirs()}
+       File(otherRoot,"installation.id").writeBytes(File(root,"installation.id").readBytes())
+       raw(FoundationSessionStore(otherContext));raw()
+     }}
+     "invalid"->{
+       val plain=cryptMethod.invoke(store,cipher,false,"state") as ByteArray
+       val duplicate=seal(("{\"schema\":3,"+String(plain,Charsets.UTF_8).drop(1)).toByteArray())
+       plain.fill(0)
+       report{store.locked{raw();refused{raw(bytes=duplicate)};refused{raw(bytes=duplicate)};raw()}}
+     }
+     else->error("unknown memo case")
+   }
+   check(cipher.contentEquals(before))
+   out.put("timings",reports).put("callerCipherUnchanged",true)
+ }
  "migrate"->{store.persistedPayload();val v=target(sourceState());modify(v,x.optString("change"));out.put("status",store.controlledMigrationV3(v).name);describe(store.persistedPayload())}
  "storage-source-guard"->{
    val throwClassifier=x.optBoolean("throwClassifier");var classified=false;var calls=0
@@ -712,4 +788,73 @@ t(
       assert.deepEqual(r.heads, { debug: 0, network: 0 });
     }
   },
+);
+
+// Counts come only from the production timed() diagnostics around the actual
+// decrypted/strict/full-codec paths, not a parallel parser or synthetic counter.
+function phaseCounts(messages) {
+  const result = {};
+  for (const message of messages) {
+    for (const match of message.matchAll(/(?:\[|,)(RAW_[A-Z_]+):(\d+)\//g))
+      result[match[1]] = (result[match[1]] ?? 0) + Number(match[2]);
+  }
+  return result;
+}
+function memoProbe(kind, expected, schema2 = false) {
+  const f = schema2 ? fixture() : migrated().f;
+  const r = run({ root: f.root, action: "memo-probe", kind });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.callerCipherUnchanged, true);
+  if (expected)
+    assert.deepEqual(
+      r.timings.map(phaseCounts),
+      expected.map(([decrypt, strict, validate]) => ({
+        RAW_PAYLOAD: decrypt,
+        RAW_DECRYPT: decrypt,
+        ...(strict ? { RAW_STRICT: strict } : {}),
+        ...(validate ? { RAW_SCHEMA_VALIDATE: validate } : {}),
+      })),
+    );
+}
+t(
+  "schema3 memo decrypts each time and returns independent strict Long/Boolean/NULL/object/array values",
+  () => memoProbe("repeat", [[3, 1, 1]]),
+);
+t("schema3 memo keys exact plaintext bytes with two-entry LRU", () =>
+  memoProbe("bytes-lru", [[6, 4, 4]]),
+);
+t("schema2 decoding is never memoized", () =>
+  memoProbe("schema2", [[2, 2, 2]], true),
+);
+t("schema3 memo ends at each OS lock boundary and is absent outside it", () =>
+  memoProbe("operation", [
+    [2, 1, 1],
+    [2, 1, 1],
+    [2, 2, 2],
+  ]),
+);
+t("schema3 memo is destroyed on work exception before the next operation", () =>
+  memoProbe("exception", [
+    [1, 1, 1],
+    [2, 1, 1],
+  ]),
+);
+t("schema3 memo is not shared with another thread", () =>
+  memoProbe("thread", [[4, 3, 3]]),
+);
+t("schema3 memo still requires fresh installation AAD", () =>
+  memoProbe("installation", [[3, 1, 1]]),
+);
+t("schema3 memo still requires the actual key on every call", () =>
+  memoProbe("key", [[3, 1, 1]]),
+);
+t("schema3 memo still enforces current compiled environment", () =>
+  memoProbe("environment", null),
+);
+t("schema3 memo does not cross a different actual Store root", () =>
+  memoProbe("root", [[3, 2, 2]]),
+);
+t(
+  "schema3 memo cannot hide duplicate-key plaintext or cache invalid parses",
+  () => memoProbe("invalid", [[4, 3, 1]]),
 );
