@@ -6,4 +6,6 @@
 npm install --save-exact @foundation/module-runtime@0.1.0-next.0
 ```
 
-公开子入口：., ./native-storage, ./portable-validator, ./repair-transactions, ./repack-local, ./host-declarations, ./host-acceptance, ./node。升级保持原记录、签名与安装身份。当前新增交付与集成按用户要求暂未执行测试。
+公开子入口：., ./native-storage, ./portable-validator, ./repair-transactions, ./repack-local, ./host-declarations, ./host-acceptance, ./node。升级保持原记录、签名与安装身份。开发分支的新增能力尚未封入新发布版本；共享运行时、原生编译与设备资格分别验收。
+
+开发中入口 `native-script-router` 的 `getNativeScriptRegistry(ScriptManager.shared)` 为 Debug／Release 共用一个真实 Re.Pack load hook。Re.Pack 的该 hook 采用首次返回即结束的语义，各功能不能分别对未知 URL 调用默认 loader。通过 `set(url, { owner, run })` 登记真实原生执行器，生命周期结束调用 `releaseOwner(owner)`；另一 owner 不能覆盖仍存活的 URL。未登记的受控 Debug／Release 文件拒绝默认执行，普通脚本保留默认 loader。跨 SDK 实例也复用同一 manager 的注册器。该路由不授予原生权限，执行器仍须检查 Current、签名文件和实际启动／资源生命周期。

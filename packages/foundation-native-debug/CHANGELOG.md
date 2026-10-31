@@ -1,5 +1,9 @@
 # Changelog
 
+## 开发中（未发布）
+
+- DevTools 与 Release 改为使用公共 ModuleRuntime 原生脚本路由，真实 native evaluator 不再被另一独立 load hook 的默认路径截断。
+
 ## 0.1.0-next.0
 
 - Initial explicit public ESM and declaration delivery of the existing product implementation.
