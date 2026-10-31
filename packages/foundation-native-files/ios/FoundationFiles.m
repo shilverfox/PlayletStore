@@ -1,4 +1,6 @@
 #import "FoundationFiles.h"
+#import "FoundationDebugModuleFilesGuardV3Internal.h"
+#import "FoundationModuleLockLeaseV3Internal.h"
 #import "FoundationFilesHostConfiguration.h"
 #if __has_include(<FoundationNativeStorage/FoundationStorageLegacyBarrierV3.h>)
 #import <FoundationNativeStorage/FoundationStorageLegacyBarrierV3.h>
@@ -52,7 +54,12 @@ RCT_EXPORT_MODULE(FoundationFiles)
   [url setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
   return root;
 }
+- (NSString *)target:(NSString *)path mutating:(BOOL)mutating {
+  FoundationDebugModuleFilesCheckRawV3(path, mutating);
+  return [self target:path];
+}
 - (NSString *)target:(NSString *)path {
+  FoundationDebugModuleFilesCheckRawV3(path, NO);
   FoundationStorageLegacyCheckAccessV3(path);
   if (![path isKindOfClass:NSString.class] || path.length == 0)
     @throw [NSException exceptionWithName:@"file" reason:@"Invalid path" userInfo:nil];
@@ -96,7 +103,7 @@ RCT_REMAP_METHOD(mkdir, mkdir : (NSString *)path resolver : (RCTPromiseResolveBl
           @throw [NSException exceptionWithName:@"file"
                                          reason:@"Only staging directories can be created"
                                        userInfo:nil];
-        NSString *file = [self target:path];
+        NSString *file = [self target:path mutating:YES];
         NSFileManager *fm = [NSFileManager defaultManager];
         NSError *error = nil;
         if ([fm fileExistsAtPath:file])
@@ -110,7 +117,7 @@ RCT_REMAP_METHOD(mkdir, mkdir : (NSString *)path resolver : (RCTPromiseResolveBl
           reject(@"file", error.localizedDescription, error);
           return;
         }
-        [self target:path];
+        [self target:path mutating:YES];
         if (mkdir(file.fileSystemRepresentation, 0700) != 0) {
           reject(@"file", @"Directory creation failed", nil);
           return;
@@ -200,7 +207,7 @@ RCT_REMAP_METHOD(writeTextAtomic,
         NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
         if (!data || data.length > 1048576)
           @throw [NSException exceptionWithName:@"file" reason:@"Text limit" userInfo:nil];
-        NSString *to = [self target:path];
+        NSString *to = [self target:path mutating:YES];
         NSFileManager *fm = [NSFileManager defaultManager];
         NSError *error = nil;
         if (![fm createDirectoryAtPath:to.stringByDeletingLastPathComponent
@@ -210,7 +217,7 @@ RCT_REMAP_METHOD(writeTextAtomic,
           reject(@"file", error.localizedDescription, error);
           return;
         }
-        [self target:path];
+        [self target:path mutating:YES];
         NSString *temporary = [to stringByAppendingFormat:@".%@.tmp", NSUUID.UUID.UUIDString];
         int fd = open(temporary.fileSystemRepresentation, O_WRONLY | O_CREAT | O_EXCL, 0600);
         if (fd < 0)
@@ -264,8 +271,8 @@ RCT_REMAP_METHOD(moveDirectory, moveDirectory : (NSString *)source destination :
           @throw [NSException exceptionWithName:@"file"
                                          reason:@"Invalid installation move"
                                        userInfo:nil];
-        NSString *from = [self target:source];
-        NSString *to = [self target:destination];
+        NSString *from = [self target:source mutating:YES];
+        NSString *to = [self target:destination mutating:YES];
         NSFileManager *fm = [NSFileManager defaultManager];
         BOOL directory = NO;
         if (![fm fileExistsAtPath:from isDirectory:&directory] || !directory)
@@ -278,7 +285,7 @@ RCT_REMAP_METHOD(moveDirectory, moveDirectory : (NSString *)source destination :
           reject(@"file", error.localizedDescription, error);
           return;
         }
-        [self target:destination];
+        [self target:destination mutating:YES];
         if (renamex_np(from.fileSystemRepresentation, to.fileSystemRepresentation, RENAME_EXCL) !=
             0)
           @throw [NSException exceptionWithName:@"file"
@@ -306,7 +313,7 @@ RCT_REMAP_METHOD(removeTree, removeTree : (NSString *)path resolver : (RCTPromis
           @throw [NSException exceptionWithName:@"file"
                                          reason:@"Protected tree removal forbidden"
                                        userInfo:nil];
-        NSString *directory = [self target:path];
+        NSString *directory = [self target:path mutating:YES];
         NSFileManager *fm = [NSFileManager defaultManager];
         if (![fm fileExistsAtPath:directory]) {
           resolve(nil);
@@ -352,6 +359,8 @@ RCT_REMAP_METHOD(listChildren, listChildren : (NSString *)path resolver : (RCTPr
         }
         NSMutableArray *entries = [NSMutableArray new];
         for (NSString *name in names) {
+          if (FoundationDebugModuleFilesHiddenRawV3([path stringByAppendingPathComponent:name]))
+            continue;
           NSString *file = [self target:[path stringByAppendingPathComponent:name]];
           NSDictionary *attrs = [fm attributesOfItemAtPath:file error:&error];
           if (!attrs) {
@@ -387,11 +396,11 @@ RCT_REMAP_METHOD(clearDebugNamespace,
           @throw [NSException exceptionWithName:@"file"
                                          reason:@"Invalid debug namespace"
                                        userInfo:nil];
-        [self target:namespaceValue];
+        [self target:namespaceValue mutating:YES];
         NSFileManager *fm = NSFileManager.defaultManager;
         for (NSString *prefix in @[ @"installed", @"pointers" ]) {
           NSString *relative = [prefix stringByAppendingPathComponent:namespaceValue];
-          NSString *directory = [self target:relative];
+          NSString *directory = [self target:relative mutating:YES];
           if ([fm fileExistsAtPath:directory]) {
             NSDirectoryEnumerator *enumerator = [fm enumeratorAtPath:directory];
             NSString *entry;
@@ -483,6 +492,7 @@ RCT_REMAP_METHOD(acquireModuleLock,
               @throw [NSException exceptionWithName:@"file"
                                              reason:@"Files provider closed"
                                            userInfo:nil];
+            FoundationModuleLockRegisterV3(token, name, file, fd);
             self.locks[token] = @(fd);
             transferred = YES;
           }
@@ -519,10 +529,12 @@ RCT_REMAP_METHOD(releaseModuleLock,
         reject(@"E_LOCK", @"Unknown lock token", nil);
         return;
       }
-      int fd = value.intValue;
-      flock(fd, LOCK_UN);
-      close(fd);
-      resolve(nil);
+      FoundationModuleLockRevokeV3(token, ^(NSException *error) {
+        if (error)
+          reject(@"E_LOCK", @"Module lock release failed", nil);
+        else
+          resolve(nil);
+      });
     });
   } @catch (NSException *error) {
     [self fail:reject exception:error];
@@ -531,10 +543,11 @@ RCT_REMAP_METHOD(releaseModuleLock,
 - (void)invalidate {
   @synchronized(self) {
     self.lockClosed = YES;
-    for (NSNumber *value in self.locks.allValues) {
-      int fd = value.intValue;
-      flock(fd, LOCK_UN);
-      close(fd);
+    for (NSString *token in self.locks.allKeys) {
+      @try {
+        FoundationModuleLockRevokeV3(token, nil);
+      } @catch (NSException *error) {
+      }
     }
     [self.locks removeAllObjects];
   }
@@ -552,13 +565,13 @@ RCT_REMAP_METHOD(writeBase64,
           @throw [NSException exceptionWithName:@"file"
                                          reason:@"Invalid or oversized data"
                                        userInfo:nil];
-        NSString *file = [self target:path];
+        NSString *file = [self target:path mutating:YES];
         NSFileManager *fm = [NSFileManager defaultManager];
         [fm createDirectoryAtPath:[file stringByDeletingLastPathComponent]
             withIntermediateDirectories:YES
                              attributes:nil
                                   error:nil];
-        [self target:path];
+        [self target:path mutating:YES];
         NSError *error = nil;
         if (![data writeToFile:file options:NSDataWritingWithoutOverwriting error:&error]) {
           reject(@"file", error.localizedDescription, error);
@@ -605,7 +618,7 @@ RCT_REMAP_METHOD(remove, remove : (NSString *)path resolver : (RCTPromiseResolve
   @try {
     FoundationStorageWithLegacyTransactionV3(^{
       @try {
-        NSString *file = [self target:path];
+        NSString *file = [self target:path mutating:YES];
         BOOL directory = NO;
         NSFileManager *fm = [NSFileManager defaultManager];
         if ([fm fileExistsAtPath:file isDirectory:&directory]) {
@@ -634,13 +647,13 @@ RCT_REMAP_METHOD(commit,
   @try {
     FoundationStorageWithLegacyTransactionV3(^{
       @try {
-        NSString *from = [self target:temp];
-        NSString *to = [self target:destination];
+        NSString *from = [self target:temp mutating:YES];
+        NSString *to = [self target:destination mutating:YES];
         [[NSFileManager defaultManager] createDirectoryAtPath:[to stringByDeletingLastPathComponent]
                                   withIntermediateDirectories:YES
                                                    attributes:nil
                                                         error:nil];
-        [self target:destination];
+        [self target:destination mutating:YES];
         if (rename(from.fileSystemRepresentation, to.fileSystemRepresentation) != 0) {
           reject(@"file", @"Atomic rename failed", nil);
           return;
@@ -689,6 +702,11 @@ RCT_REMAP_METHOD(list, list : (NSString *)prefix resolver : (RCTPromiseResolveBl
         NSDirectoryEnumerator *entries = [fm enumeratorAtPath:start];
         NSString *relative;
         while ((relative = [entries nextObject])) {
+          if (FoundationDebugModuleFilesHiddenRawV3(
+                  [prefix stringByAppendingPathComponent:relative])) {
+            [entries skipDescendants];
+            continue;
+          }
           NSString *file = [self target:[prefix stringByAppendingPathComponent:relative]];
           NSDictionary *attrs = [fm attributesOfItemAtPath:file error:nil];
           if ([attrs[NSFileType] isEqual:NSFileTypeRegular])

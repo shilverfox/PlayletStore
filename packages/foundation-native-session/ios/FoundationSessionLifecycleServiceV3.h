@@ -19,6 +19,7 @@ static id FSLSV3Locked(NSDictionary *fence, id (^work)(FSAV3Store *, NSDictionar
                      FSLV3Require(!owner.inspectReadOnly(), @"E_RECOVERY_REQUIRED");
                      NSDictionary *value =
                          FSAV3Payload(FSKeychainRead(context.installation), observation.key);
+                     FoundationSessionAssertAnonymousSourceV3(value);
                      for (NSString *key in
                           @[ @"installation", @"bootId", @"realmId", @"environment" ])
                        FSLV3Require([value[@"fence"][key] isEqual:fence[key]], @"E_STALE_FENCE");
@@ -29,32 +30,12 @@ static id FSLSV3Locked(NSDictionary *fence, id (^work)(FSAV3Store *, NSDictionar
                  }];
 }
 static NSArray<id<FoundationResourceDomainOwnerV3>> *FSLSV3Owners(void) {
-  static NSArray<id<FoundationResourceDomainOwnerV3>> *frozenOwners;
-  @synchronized(FoundationSessionResourceAuthorityV3.class) {
-    if (frozenOwners)
-      return frozenOwners;
-    FoundationSessionDomainOwnersFactoryV3 factory =
-        FoundationSessionRequiredHostConfiguration().domainOwners;
-    FSLV3Require(factory != nil, @"E_LIFECYCLE_OWNERS_UNAVAILABLE");
-    NSArray *owners = [factory([FoundationSessionResourceAuthorityV3 new]) copy];
-    NSMutableSet *domains = [NSMutableSet new];
-    FSLV3Require([owners isKindOfClass:NSArray.class] && owners.count == 4,
-                 @"E_LIFECYCLE_OWNERS_INVALID");
-    for (id<FoundationResourceDomainOwnerV3> owner in owners) {
-      FSLV3Require([owner conformsToProtocol:@protocol(FoundationResourceDomainOwnerV3)] &&
-                       ![domains containsObject:owner.domain],
-                   @"E_LIFECYCLE_OWNERS_INVALID");
-      [domains addObject:owner.domain];
-    }
-    FSLV3Require([domains isEqual:[NSSet setWithArray:FSLV3Domains()]],
-                 @"E_LIFECYCLE_OWNERS_INVALID");
-    frozenOwners = owners;
-    return frozenOwners;
-  }
+  return FoundationSessionRequiredDomainOwnersV3();
 }
 static NSDictionary *FSLSV3Capabilities(void) {
   FoundationSessionHostConfiguration *host = FoundationSessionRequiredHostConfiguration();
-  FSLV3Require(host.moduleAuthorizer != nil && host.authenticationProvider != nil &&
+  FSLV3Require(host.moduleAuthorizer != nil &&
+                   (host.authenticationProvider != nil || host.anonymousOnly) &&
                    FCG1Build().configurationEnabled,
                @"E_LIFECYCLE_NOT_READY");
   FSLSV3Owners();

@@ -17,6 +17,7 @@ typedef NSArray<id<FoundationResourceDomainOwnerV3>> *_Nonnull (
 typedef void (^FoundationSessionInstalledModuleAuthorizerV3)(NSString *moduleId);
 
 @interface FoundationSessionHostConfiguration : NSObject
+@property(nonatomic, readonly) BOOL anonymousOnly;
 @property(nonatomic, strong, readonly) id<FoundationSessionModuleStoragePort> moduleStorage;
 @property(nonatomic, strong, readonly, nullable) id<FoundationSessionAuthenticationProvider>
     authenticationProvider;
@@ -39,13 +40,21 @@ typedef void (^FoundationSessionInstalledModuleAuthorizerV3)(NSString *moduleId)
                    (nullable id<FoundationSessionAuthenticationProvider>)authenticationProvider
                      moduleAuthorizer:
                          (nullable FoundationSessionInstalledModuleAuthorizerV3)moduleAuthorizer
+                         domainOwners:(nullable FoundationSessionDomainOwnersFactoryV3)domainOwners;
+- (instancetype)initWithModuleStorage:(id<FoundationSessionModuleStoragePort>)moduleStorage
+               authenticationProvider:
+                   (nullable id<FoundationSessionAuthenticationProvider>)authenticationProvider
+                     moduleAuthorizer:
+                         (nullable FoundationSessionInstalledModuleAuthorizerV3)moduleAuthorizer
                          domainOwners:(nullable FoundationSessionDomainOwnersFactoryV3)domainOwners
-    NS_DESIGNATED_INITIALIZER;
+                        anonymousOnly:(BOOL)anonymousOnly NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
 // Configure once before Boot's first preflight. No bridge method or JS setter.
 // Reusing the same object is idempotent; replacement is always rejected.
+FOUNDATION_EXPORT NSArray<id<FoundationResourceDomainOwnerV3>> *
+FoundationSessionInitializeResourceOwnersV3(void);
 FOUNDATION_EXPORT BOOL
 FoundationSessionConfigureHost(FoundationSessionHostConfiguration *configuration);
 NS_ASSUME_NONNULL_END

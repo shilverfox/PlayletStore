@@ -42,7 +42,7 @@ static NSDictionary *ProbeFence(FoundationResourceFenceV3 *f) {
 @implementation ControlPolicy
 - (BOOL)allowsModuleId:(NSString *)module url:(NSURL *)url {
   return [module isEqual:@"probe"] && [url.host isEqual:@"127.0.0.1"] &&
-         [url.path isEqual:@"/control"];
+         ([url.path isEqual:@"/control"] || [url.path isEqual:@"/provision"]);
 }
 @end
 @interface NetworkAuthority
@@ -395,7 +395,10 @@ static void Report(NSDictionary *input) {
         [controlReply[@"bodyText"] isEqual:@"authorized"] &&
             a.nativeCredentialReads == credentialReads,
         @"compiled control audience forwards external credential without reading native Session token");
-    NSMutableDictionary *denied = [control mutableCopy];
+    NSMutableDictionary *provision=[control mutableCopy];provision[@"requestId"]=NSUUID.UUID.UUIDString.lowercaseString;provision[@"taskId"]=provision[@"requestId"];provision[@"url"]=[base stringByAppendingString:@"/provision"];provision[@"headers"]=@{};
+  NSDictionary *provisioned=Await(^(RCTPromiseResolveBlock r,RCTPromiseRejectBlock e){[network requestV3:provision resolver:r rejecter:e];});
+  NSCAssert([provisioned[@"bodyText"] isEqual:@"authorized"] && a.nativeCredentialReads==credentialReads,@"compiled provisioning path permits no external token without reading Session credentials");
+  NSMutableDictionary *denied = [control mutableCopy];
     denied[@"requestId"] = NSUUID.UUID.UUIDString.lowercaseString;
     denied[@"taskId"] = denied[@"requestId"];
     denied[@"url"] = [base stringByAppendingString:@"/plain"];
@@ -445,6 +448,12 @@ static void Report(NSDictionary *input) {
                                   work:^id(NSInputStream *input,
                                            FoundationNetworkTransferInfoV3 *info) {
                                     NSMutableData *bytes = [NSMutableData new];
+      dispatch_semaphore_t held=dispatch_semaphore_create(0),readDone=dispatch_semaphore_create(0),released=dispatch_semaphore_create(0);__block BOOL readWasLockFree=NO;
+      dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{@synchronized(owner){dispatch_semaphore_signal(held);readWasLockFree=dispatch_semaphore_wait(readDone,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC))==0;}dispatch_semaphore_signal(released);});
+      NSCAssert(dispatch_semaphore_wait(held,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC))==0,@"resource monitor held by independent thread");
+      uint8_t first;NSCAssert([input read:&first maxLength:1]==1,@"borrowed read succeeds while resource monitor is held");[bytes appendBytes:&first length:1];dispatch_semaphore_signal(readDone);
+      NSCAssert(dispatch_semaphore_wait(released,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC))==0 && readWasLockFree,@"per-read revoke check never acquires Network resource monitor");
+
                                     uint8_t b[8192];
                                     NSInteger n;
                                     while ((n = [input read:b maxLength:sizeof(b)]) > 0)
@@ -618,6 +627,8 @@ static void Report(NSDictionary *input) {
       @"bridgeStub" : @YES,
       @"pickerHumanInteractionVerified" : @NO,
       @"hostControlAudienceChecked" : @YES,
+      @"borrowedReadResourceLockFree" : @YES,
+      @"unauthenticatedControlProvisioning" : @YES,
       @"actualPickerCallbackCopyAndUpload" : @YES,
       @"pickerCancellationLateReplyRejected" : @YES
     });

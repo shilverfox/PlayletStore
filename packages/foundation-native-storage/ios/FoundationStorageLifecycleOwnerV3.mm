@@ -3,6 +3,18 @@
 #import "FoundationStorageScopeV3.h"
 #import "FoundationStorageLegacyManifestV3.h"
 
+static BOOL (^FSTV3LegacySourceGuard)(void);
+BOOL FoundationStorageConfigureLegacySourceGuardV3(BOOL (^guard)(void)) {
+  if (!guard)
+    return NO;
+  @synchronized(FoundationStorageLifecycleOwnerV3.class) {
+    if (FSTV3LegacySourceGuard)
+      return FSTV3LegacySourceGuard == guard;
+    FSTV3LegacySourceGuard = [guard copy];
+    return YES;
+  }
+}
+
 void FoundationStorageWithLegacyTransactionV3(dispatch_block_t work) {
   FSTV3Require(work != nil);
   FSTV3Locked(^id(NSString *) {
@@ -13,13 +25,28 @@ void FoundationStorageWithLegacyTransactionV3(dispatch_block_t work) {
 void FoundationStorageLegacyCheckAccessV3(NSString *path) {
   FSTV3Require([path isKindOfClass:NSString.class], @"E_STORAGE_INPUT");
   BOOL protectedPath = NO;
+  NSString *reservedPath = path.lowercaseString;
   for (NSString *prefix in @[ @"pointers/storage", @"pointers/storage-accounts" ])
-    if ([path isEqual:prefix] || [path hasPrefix:[prefix stringByAppendingString:@"/"]])
+    if ([reservedPath isEqual:prefix] ||
+        [reservedPath hasPrefix:[prefix stringByAppendingString:@"/"]])
       protectedPath = YES;
   if (!protectedPath)
     return;
   NSString *base = NSThread.currentThread.threadDictionary[@"foundation.storage.v3.lock"];
   FSTV3Require(base != nil, @"E_STORAGE_LEGACY_LOCK_REQUIRED");
+  BOOL (^guard)(void);
+  @synchronized(FoundationStorageLifecycleOwnerV3.class) {
+    guard = FSTV3LegacySourceGuard;
+  }
+  if (guard) {
+    BOOL managed = YES;
+    @try {
+      managed = guard();
+    } @catch (NSException *) {
+      managed = YES;
+    }
+    FSTV3Require(!managed, @"E_STORAGE_V3_REQUIRED");
+  }
   FSTV3Require(!FSTV3Present(base), @"E_STORAGE_V3_REQUIRED");
 }
 static BOOL FSTV3EqualIdentity(FoundationResourceIdentityV3 *a, FoundationResourceIdentityV3 *b) {

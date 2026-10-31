@@ -327,7 +327,7 @@ RCT_EXPORT_MODULE(FoundationNetwork)
       if ([lower isEqual:@"authorization"])
         authorizationCount++;
     }
-    FNN3Require(external ? authorizationCount == 1 : authorizationCount == 0, @"E_INVALID_REQUEST");
+    FNN3Require(external ? authorizationCount <= 1 : authorizationCount == 0, @"E_INVALID_REQUEST");
   }
   return value;
 }

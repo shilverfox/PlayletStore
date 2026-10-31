@@ -19,6 +19,11 @@ import java.io.File
 fun main(args:Array<String>) {
  val f=JSONObject(File(args[0]).readText());val app=f.getString("appId");val installation=f.getString("installation")
  val reducer=FoundationSessionBusinessReducerV3(app,installation){"native-ticket"}
+ val guest=JSONObject().put("state",JSONObject().put("accountId",JSONObject.NULL)).put("credentials",JSONObject.NULL).put("pending",JSONObject.NULL).put("lifecycle",JSONObject().put("candidates",org.json.JSONArray()).put("candidateAuthorization",JSONObject.NULL))
+ FoundationSessionAnonymousPolicyV3.requireSource(guest)
+ val anonymousCandidate=JSONObject(guest.toString());anonymousCandidate.getJSONObject("lifecycle").put("candidateAuthorization",JSONObject().put("identity",JSONObject().put("accountId",JSONObject.NULL)));FoundationSessionAnonymousPolicyV3.requireSource(anonymousCandidate)
+ for(kind in 0 until 5){val old=JSONObject(guest.toString());when(kind){0->old.getJSONObject("state").put("accountId","existing-account");1->old.put("credentials",JSONObject().put("accessToken","preserved"));2->old.put("pending",JSONObject().put("kind","transition").put("cleanupPrevious",JSONObject().put("accountId","existing-account")));3->old.put("pending",JSONObject().put("kind","refresh"));else->old.getJSONObject("lifecycle").put("candidateAuthorization",JSONObject().put("identity",JSONObject().put("accountId","existing-account")))};val before=old.toString();var rejected=false;try{FoundationSessionAnonymousPolicyV3.requireSource(old)}catch(e:IllegalStateException){rejected=e.message=="E_AUTHENTICATION_PROVIDER_REQUIRED"};check(rejected && old.toString()==before)}
+
  var value=JSONObject(f.getJSONArray("cases").getJSONObject(0).getJSONObject("android").toString())
  val fence=value.getJSONObject("state").getJSONObject("fence")
  var latest:JSONObject?=null
@@ -71,6 +76,124 @@ fun main(args:Array<String>) {
  val refreshFact=JSONObject().put("kind","native-refresh").put("request",refreshCommit).put("ticket","refresh-ticket").put("verifiedAt",200).put("monotonicAt",501)
  val refreshed=reducer.refresh(value,refreshFact);value=refreshed.payload
  check(value.isNull("pending") && value.getJSONObject("credentials").getString("accessToken")=="refreshed/token" && !refreshed.reply.toString().contains("refreshed/token") && !reducer.refresh(value,refreshFact).changed)
+ // Fixed native facts exercise the actual full-codec handoff reducer cycle.
+ val hr=FoundationSessionBusinessReducerV3(app,installation){"restore-ticket"}
+ fun json(v:JSONObject)=JSONObject(v.toString())
+ fun id(v:JSONObject):JSONObject {
+   val st=v.getJSONObject("state");val ff=st.getJSONObject("fence")
+   return JSONObject().put("installation",installation).put("appId",app)
+     .put("environment",ff.get("environment")).put("accountId",st.get("accountId"))
+     .put("generation",ff.get("generation"))
+ }
+ fun debug(v:JSONObject,c:JSONObject,k:String,i:JSONObject,ff:JSONObject,t:String?,at:Long):JSONObject =
+   hr.embeddedDomainFact(v,JSONObject().put("kind","native-embedded-domain-command")
+     .put("domain","debug").put("command",c).put("admittedAt",at)
+     .put("context",JSONObject().put("kind",k).put("identity",i).put("fence",ff)
+       .put("ticket",t ?: JSONObject.NULL))).payload
+ val externalTemplate=json(value.getJSONObject("debugHead"))
+ fun domainHead(v:JSONObject,d:String):JSONObject {
+   if(d in setOf("debug","network"))return json(v.getJSONObject(d+"Head"))
+   val en=v.getJSONObject("lifecycle").getJSONObject("enrollment").getJSONObject(d)
+   return json(externalTemplate).put("domain",d)
+     .put("live",org.json.JSONArray()).put("legacy",org.json.JSONArray())
+     .put("environments",JSONObject().put(en.getString("environment"),JSONObject()
+       .put("coverageId",en.get("coverageId")).put("startGeneration",en.get("startGeneration"))
+       .put("retiredThrough",en.getLong("startGeneration")-1)))
+     .put("references",if(d=="image")JSONObject().put("selection",JSONObject.NULL) else JSONObject())
+ }
+ val oldIdentity=id(value);val oldFence=json(value.getJSONObject("state").getJSONObject("fence"))
+ val link="foundation-debug://session?url=https%3A%2F%2Fexample.invalid%2Fsession"
+ val linkDigest=java.security.MessageDigest.getInstance("SHA-256").digest(link.toByteArray())
+   .joinToString(""){"%02x".format(it)}
+ val hand=JSONObject().put("kind","debug-handoff").put("debugSessionId","debug-session")
+   .put("moduleId","demo_a").put("namespace","debug/debug-session/demo_a")
+   .put("owner",JSONObject().put("moduleId","debug-host").put("sessionId","host-old"))
+   .put("link",link).put("digest",linkDigest).put("expiresAt",3000)
+ val seeded=debug(value,hand,"current",oldIdentity,oldFence,null,1000)
+ fun beginHandoff(intent:String,at:Long):JSONObject {
+   val request=JSONObject().put("protocolVersion",2).put("kind","begin")
+     .put("operationId","handoff-begin").put("fence",oldFence)
+     .put("intent",intent).put("nextEnvironment",oldFence.get("environment"))
+   return hr.negativeTransitionFact(seeded,JSONObject().put("kind","native-negative-transition")
+     .put("request",request).put("admittedAt",at)).payload
+ }
+ for((intent,at) in listOf("switch" to 1200L,"logout" to 1200L,"restore" to 0L,"restore" to 4000L))
+   check(beginHandoff(intent,at).getJSONObject("debugHead").getJSONObject("references").isNull("handoffEscrow"))
+ var hv=beginHandoff("restore",1200)
+ check(!hv.getJSONObject("debugHead").getJSONObject("references").isNull("handoffEscrow"))
+ val fail=JSONObject().put("protocolVersion",2).put("kind","fail").put("operationId","handoff-fail")
+   .put("fence",hv.getJSONObject("state").getJSONObject("fence"))
+   .put("ticket","restore-ticket").put("reason","authentication")
+ check(hr.negativeTransitionFact(hv,JSONObject().put("kind","native-negative-transition")
+   .put("request",fail).put("admittedAt",1250)).payload.getJSONObject("debugHead")
+   .getJSONObject("references").isNull("handoffEscrow"))
+ val cleanupFence=json(hv.getJSONObject("state").getJSONObject("fence"))
+ hv=debug(hv,JSONObject().put("kind","retire"),"cleanup",oldIdentity,cleanupFence,"restore-ticket",1300)
+ hv=debug(hv,JSONObject().put("kind","debug-clear-retired")
+   .put("expectedRevision",hv.getJSONObject("debugHead").get("revision")),
+   "cleanup",oldIdentity,cleanupFence,"restore-ticket",1301)
+ hv=debug(hv,JSONObject().put("kind","finish"),"cleanup",oldIdentity,cleanupFence,"restore-ticket",1302)
+ check(hv.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getString("status")=="completed")
+ check(hv.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0)
+   .getJSONObject("payload").getJSONArray("sessions").length()==1)
+ for(d in listOf("debug","image","storage","network"))
+   hv=hr.applyDomainFact(hv,hr.domainFact(hv,"native-cleanup-confirmation",d,domainHead(hv,d),
+     oldIdentity,cleanupFence,"restore-ticket",if(d=="debug")"physical" else "covered-empty")).payload
+ val ha=JSONObject().put("protocolVersion",3).put("operationId","handoff-ack")
+   .put("previousIdentity",oldIdentity).put("currentFence",cleanupFence).put("cleanupTicket","restore-ticket")
+   .put("query",JSONObject().put("realmId",cleanupFence.get("realmId"))
+     .put("cleanupTicket","restore-ticket").put("previousIdentity",oldIdentity)
+     .put("status","settled").put("mode","old-realm-settled"))
+ hv=hr.acknowledgeCleanup(hv,ha).payload
+ val ready=json(hv.getJSONObject("state").getJSONObject("fence"))
+ fun preparedHandoff(account:String):Pair<JSONObject,JSONObject> {
+   val target=json(oldIdentity).put("generation",ready.get("generation")).put("accountId",account)
+   val p=JSONObject().put("protocolVersion",3).put("operationId","handoff-prepare")
+     .put("identity",target).put("currentFence",ready).put("transitionTicket","restore-ticket")
+     .put("credentials",credentials)
+   val next=hr.prepareCandidate(hv,JSONObject().put("kind","native-prepare-candidate")
+     .put("request",p).put("credentialCommitment","b".repeat(64)).put("verifiedAt",1400)).payload
+   return next to target
+ }
+ val (wrongAccount,wrongTarget)=preparedHandoff("wrong-account")
+ check(debug(wrongAccount,JSONObject().put("kind","admit"),"candidate",wrongTarget,ready,
+   "restore-ticket",1500).getJSONObject("debugHead").getJSONObject("references").isNull("handoffEscrow"))
+ val (prepared,restoreTarget)=preparedHandoff(oldIdentity.getString("accountId"))
+ check(debug(prepared,JSONObject().put("kind","admit"),"candidate",restoreTarget,ready,
+   "restore-ticket",4000).getJSONObject("debugHead").getJSONObject("references").isNull("handoffEscrow"))
+ var wrongTicket=false
+ try{debug(prepared,JSONObject().put("kind","admit"),"candidate",restoreTarget,ready,"wrong-ticket",1500)}
+ catch(_:Exception){wrongTicket=true};check(wrongTicket)
+ hv=debug(prepared,JSONObject().put("kind","admit"),"candidate",restoreTarget,ready,"restore-ticket",1500)
+ check(hv.getJSONObject("debugHead").getJSONArray("live").length()==1)
+ for(d in listOf("debug","image","storage","network"))
+   hv=hr.applyDomainFact(hv,hr.domainFact(hv,"native-admission",d,domainHead(hv,d),restoreTarget,
+     ready,"restore-ticket")).payload
+ val hc=JSONObject().put("protocolVersion",2).put("kind","commit").put("operationId","handoff-commit")
+   .put("fence",ready).put("ticket","restore-ticket").put("accountId",oldIdentity.get("accountId"))
+   .put("credentials",credentials)
+ hv=hr.commitCandidate(hv,JSONObject().put("kind","native-commit-candidate").put("request",hc)
+   .put("credentialCommitment","b".repeat(64)).put("verifiedAt",1600)).payload
+ check(!hv.getJSONObject("debugHead").getJSONObject("references").isNull("handoffEscrow"))
+ // A completed escrow source still owns its exact namespace until consume.
+ for((sid,mid) in listOf("debug-session" to "demo_a","DEBUG-SESSION" to "DEMO_A")) {
+   val before=hv.toString();var aliasRejected=false
+   try{debug(hv,JSONObject().put("kind","debug-session").put("debugSessionId",sid)
+     .put("moduleId",mid).put("namespace","debug/$sid/$mid")
+     .put("owner",JSONObject().put("moduleId","debug-host").put("sessionId","host-alias")),
+     "current",restoreTarget,hv.getJSONObject("state").getJSONObject("fence"),null,1699)}
+   catch(_:Exception){aliasRejected=true}
+   check(aliasRejected && hv.toString()==before)
+ }
+ hv=debug(hv,JSONObject().put("kind","debug-consume-handoff")
+   .put("owner",JSONObject().put("moduleId","debug-host").put("sessionId","host-new")),
+   "current",restoreTarget,hv.getJSONObject("state").getJSONObject("fence"),null,1700)
+ check(hv.getJSONObject("debugHead").getJSONObject("references").isNull("handoffEscrow"))
+ val handoffRows=hv.getJSONObject("debugHead").getJSONArray("live")
+ check(handoffRows.length()==2 && handoffRows.getJSONObject(0).getJSONObject("payload")
+   .getJSONArray("sessions").length()==0 && handoffRows.getJSONObject(1).getJSONObject("payload")
+   .getJSONArray("sessions").length()==1)
+
  var providerCalls=0
  val candidate=SessionUnverifiedAuthenticationCandidate("account-a","opaque-token",9007199254740000L,null)
  val request=SessionAuthenticationRequest(app,installation,"development","boot-a","realm-a",1,1,"auth-op","auth-ticket","switch","account-a",candidate)
@@ -80,7 +203,12 @@ fun main(args:Array<String>) {
  print(JSONObject().put("iterations",600).put("retained",value.getJSONArray("lifecycleReceipts").length()).put("unknownAfterGC",true).put("historicalReplay",true).put("crossRequestRejected",true).put("incompleteACKRejected",true).put("providerOneShot",true).put("fullBusinessCycle",true).put("refreshCycle",true).toString())
 }`;
 const objc=String.raw`#import "FoundationSessionBusinessReducerV3.h"
+#import "FoundationSessionAnonymousPolicyV3.h"
 int main(int argc,char **argv){@autoreleasepool{
+ NSDictionary *guest=@{@"accountId":NSNull.null,@"credentials":NSNull.null,@"pending":NSNull.null,@"lifecycle":@{@"candidates":@[],@"candidateAuthorization":NSNull.null}};FoundationSessionRequireAnonymousSourceV3(guest);
+ NSMutableDictionary *anonymousCandidate=FSLV3Copy(guest);anonymousCandidate[@"lifecycle"][@"candidateAuthorization"]=@{@"identity":@{@"accountId":NSNull.null}};FoundationSessionRequireAnonymousSourceV3(anonymousCandidate);
+ for(int kind=0;kind<5;kind++){NSMutableDictionary *old=FSLV3Copy(guest);switch(kind){case 0:old[@"accountId"]=@"existing-account";break;case 1:old[@"credentials"]=@{@"accessToken":@"preserved"};break;case 2:old[@"pending"]=@{@"kind":@"transition",@"cleanupPrevious":@{@"accountId":@"existing-account"}};break;case 3:old[@"pending"]=@{@"kind":@"refresh"};break;default:old[@"lifecycle"][@"candidateAuthorization"]=@{@"identity":@{@"accountId":@"existing-account"}};break;}NSData *before=FSC3JSON(old);BOOL rejected=NO;@try{FoundationSessionRequireAnonymousSourceV3(old);}@catch(NSException *e){rejected=[e.reason isEqual:@"E_AUTHENTICATION_PROVIDER_REQUIRED"];}FSLV3Require(rejected && [before isEqual:FSC3JSON(old)],@"TEST_GUEST_PRESERVES_OLD_AUTH");}
+
  NSDictionary *f=[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(argv[1])] options:NSJSONReadingMutableContainers error:nil];NSString *app=f[@"appId"],*installation=f[@"installation"];
  NSMutableDictionary *value=FSLV3Copy(f[@"cases"][0][@"ios"]);NSDictionary *fence=FSLV3Copy(value[@"fence"]);NSDictionary *latest=nil;
  for(int n=0;n<600;n++){@autoreleasepool{NSDictionary *request=@{@"protocolVersion":@3,@"operationId":[NSString stringWithFormat:@"ensure-%d",n],@"fence":fence};NSDictionary *result=FSBV3Ensure(value,request,app,installation);FSLV3Require([result[@"reply"][@"status"] isEqual:@"ready"],@"TEST");value=FSLV3Copy(result[@"payload"]);latest=request;}}
@@ -124,6 +252,103 @@ int main(int argc,char **argv){@autoreleasepool{
  NSDictionary *refreshed=FSBV3Refresh(value,refreshFact,app,installation);value=FSLV3Copy(refreshed[@"payload"]);
  FSLV3Require(value[@"refresh"]==NSNull.null && [value[@"credentials"][@"accessToken"] isEqual:@"refreshed/token"] &&
    ![[[NSString alloc] initWithData:FSC3JSON(refreshed[@"reply"]) encoding:NSUTF8StringEncoding] containsString:@"refreshed/token"] && ![FSBV3Refresh(value,refreshFact,app,installation)[@"changed"] boolValue],@"TEST");
+ // Same full-codec metadata cycle as Android, with the flat iOS payload shape.
+ NSDictionary *(^nativeDebug)(NSDictionary *,NSDictionary *,NSString *,NSDictionary *,NSDictionary *,NSString *,uint64_t)=
+ ^NSDictionary *(NSDictionary *v,NSDictionary *command,NSString *kind,NSDictionary *identity,NSDictionary *fence,NSString *ticket,uint64_t at){
+  return FSLV3Copy(FSBV3EmbeddedDomainFact(v,@{@"kind":@"native-embedded-domain-command",@"domain":@"debug",
+   @"command":command,@"admittedAt":@(at),@"context":@{@"kind":kind,@"identity":identity,
+   @"fence":fence,@"ticket":ticket ?: NSNull.null}},app,installation)[@"payload"]);
+ };
+ NSDictionary *externalTemplate=FSLV3Copy(value[@"debugHead"]);
+ NSDictionary *(^handoffHead)(NSDictionary *,NSString *)=^NSDictionary *(NSDictionary *v,NSString *d){
+  if([@[@"debug",@"network"] containsObject:d])return FSLV3Copy(v[[d stringByAppendingString:@"Head"]]);
+  NSDictionary *en=v[@"lifecycle"][@"enrollment"][d];NSMutableDictionary *h=FSLV3Copy(externalTemplate);
+  h[@"domain"]=d;h[@"live"]=@[];h[@"legacy"]=@[];
+  h[@"environments"]=@{en[@"environment"]:@{@"coverageId":en[@"coverageId"],
+    @"startGeneration":en[@"startGeneration"],@"retiredThrough":@([en[@"startGeneration"] longLongValue]-1)}};
+  h[@"references"]=[d isEqual:@"image"]?@{@"selection":NSNull.null}:@{};return h;
+ };
+ NSDictionary *oldIdentity=FSLV3StateIdentity(FSBV3Public(value),app),*oldFence=FSLV3Copy(value[@"fence"]);
+ NSString *link=@"foundation-debug://session?url=https%3A%2F%2Fexample.invalid%2Fsession";
+ NSData *linkBytes=[link dataUsingEncoding:NSUTF8StringEncoding];uint8_t linkHash[32];
+ CC_SHA256(linkBytes.bytes,(CC_LONG)linkBytes.length,linkHash);NSMutableString *linkDigest=[NSMutableString new];
+ for(int i=0;i<32;i++)[linkDigest appendFormat:@"%02x",linkHash[i]];
+ NSDictionary *hand=@{@"kind":@"debug-handoff",@"debugSessionId":@"debug-session",@"moduleId":@"demo_a",
+   @"namespace":@"debug/debug-session/demo_a",@"owner":@{@"moduleId":@"debug-host",@"sessionId":@"host-old"},
+   @"link":link,@"digest":linkDigest,@"expiresAt":@3000};
+ NSDictionary *seeded=nativeDebug(value,hand,@"current",oldIdentity,oldFence,nil,1000);
+ NSDictionary *(^beginHandoff)(NSString *,uint64_t)=^NSDictionary *(NSString *intent,uint64_t at){
+  NSDictionary *request=@{@"protocolVersion":@2,@"kind":@"begin",@"operationId":@"handoff-begin",
+   @"fence":oldFence,@"intent":intent,@"nextEnvironment":oldFence[@"environment"]};
+  return FSLV3Copy(FSBV3ApplyBusiness(seeded,@{@"kind":@"native-negative-transition",@"request":request,
+   @"admittedAt":@(at)},app,installation,^NSString *{return @"restore-ticket";})[@"payload"]);
+ };
+ for(NSDictionary *negative in @[@{@"intent":@"switch",@"at":@1200},@{@"intent":@"logout",@"at":@1200},
+   @{@"intent":@"restore",@"at":@0},@{@"intent":@"restore",@"at":@4000}])
+  FSLV3Require(beginHandoff(negative[@"intent"],[negative[@"at"] unsignedLongLongValue])
+   [@"debugHead"][@"references"][@"handoffEscrow"]==NSNull.null,@"TEST_HANDOFF_NEGATIVE_BEGIN");
+ NSMutableDictionary *hv=FSLV3Copy(beginHandoff(@"restore",1200));
+ FSLV3Require(hv[@"debugHead"][@"references"][@"handoffEscrow"]!=NSNull.null,@"TEST_HANDOFF_ESCROW");
+ NSDictionary *fail=@{@"protocolVersion":@2,@"kind":@"fail",@"operationId":@"handoff-fail",
+   @"fence":hv[@"fence"],@"ticket":@"restore-ticket",@"reason":@"authentication"};
+ FSLV3Require(FSBV3ApplyBusiness(hv,@{@"kind":@"native-negative-transition",@"request":fail,@"admittedAt":@1250},
+   app,installation,^NSString *{return @"unused";})[@"payload"][@"debugHead"][@"references"][@"handoffEscrow"]
+   ==NSNull.null,@"TEST_HANDOFF_FAIL");
+ NSDictionary *cleanupFence=FSLV3Copy(hv[@"fence"]);
+ hv=FSLV3Copy(nativeDebug(hv,@{@"kind":@"retire"},@"cleanup",oldIdentity,cleanupFence,@"restore-ticket",1300));
+ hv=FSLV3Copy(nativeDebug(hv,@{@"kind":@"debug-clear-retired",@"expectedRevision":hv[@"debugHead"][@"revision"]},
+   @"cleanup",oldIdentity,cleanupFence,@"restore-ticket",1301));
+ hv=FSLV3Copy(nativeDebug(hv,@{@"kind":@"finish"},@"cleanup",oldIdentity,cleanupFence,@"restore-ticket",1302));
+ FSLV3Require([hv[@"debugHead"][@"live"][0][@"status"] isEqual:@"completed"] &&
+   [hv[@"debugHead"][@"live"][0][@"payload"][@"sessions"] count]==1,@"TEST_HANDOFF_STUB");
+ for(NSString *d in FSLV3Domains())hv=FSLV3Copy(FSBV3ApplyDomainFact(hv,FSBV3DomainFact(hv,
+   @"native-cleanup-confirmation",d,handoffHead(hv,d),oldIdentity,cleanupFence,@"restore-ticket",
+   [d isEqual:@"debug"]?@"physical":@"covered-empty",app,installation),app,installation)[@"payload"]);
+ NSDictionary *ha=@{@"protocolVersion":@3,@"operationId":@"handoff-ack",@"previousIdentity":oldIdentity,
+   @"currentFence":cleanupFence,@"cleanupTicket":@"restore-ticket",@"query":@{@"realmId":cleanupFence[@"realmId"],
+   @"cleanupTicket":@"restore-ticket",@"previousIdentity":oldIdentity,@"status":@"settled",@"mode":@"old-realm-settled"}};
+ hv=FSLV3Copy(FSBV3Acknowledge(hv,ha,app,installation)[@"payload"]);
+ NSDictionary *ready=FSLV3Copy(hv[@"fence"]),*acked=FSLV3Copy(hv);
+ NSDictionary *(^preparedHandoff)(NSString *)=^NSDictionary *(NSString *account){
+  NSMutableDictionary *target=FSLV3Copy(oldIdentity);target[@"generation"]=ready[@"generation"];target[@"accountId"]=account;
+  NSDictionary *p=@{@"protocolVersion":@3,@"operationId":@"handoff-prepare",@"identity":target,
+   @"currentFence":ready,@"transitionTicket":@"restore-ticket",@"credentials":credentials};
+  NSDictionary *next=FSBV3Prepare(acked,@{@"kind":@"native-prepare-candidate",@"request":p,
+   @"credentialCommitment":[@"" stringByPaddingToLength:64 withString:@"b" startingAtIndex:0],
+   @"verifiedAt":@1400},app,installation)[@"payload"];return @{@"value":next,@"target":target};
+ };
+ NSDictionary *wrong=preparedHandoff(@"wrong-account");
+ FSLV3Require(nativeDebug(wrong[@"value"],@{@"kind":@"admit"},@"candidate",wrong[@"target"],ready,
+   @"restore-ticket",1500)[@"debugHead"][@"references"][@"handoffEscrow"]==NSNull.null,@"TEST_HANDOFF_ACCOUNT");
+ NSDictionary *prepared=preparedHandoff(oldIdentity[@"accountId"]),*restoreTarget=prepared[@"target"];
+ FSLV3Require(nativeDebug(prepared[@"value"],@{@"kind":@"admit"},@"candidate",restoreTarget,ready,
+   @"restore-ticket",4000)[@"debugHead"][@"references"][@"handoffEscrow"]==NSNull.null,@"TEST_HANDOFF_EXPIRY");
+ BOOL wrongTicket=NO;@try{nativeDebug(prepared[@"value"],@{@"kind":@"admit"},@"candidate",restoreTarget,
+   ready,@"wrong-ticket",1500);}@catch(NSException *e){wrongTicket=YES;}FSLV3Require(wrongTicket,@"TEST_HANDOFF_TICKET");
+ hv=FSLV3Copy(nativeDebug(prepared[@"value"],@{@"kind":@"admit"},@"candidate",restoreTarget,ready,@"restore-ticket",1500));
+ FSLV3Require([hv[@"debugHead"][@"live"] count]==1,@"TEST_NO_CANDIDATE_PRODUCER");
+ for(NSString *d in FSLV3Domains())hv=FSLV3Copy(FSBV3ApplyDomainFact(hv,FSBV3DomainFact(hv,@"native-admission",
+   d,handoffHead(hv,d),restoreTarget,ready,@"restore-ticket",nil,app,installation),app,installation)[@"payload"]);
+ NSDictionary *hc=@{@"protocolVersion":@2,@"kind":@"commit",@"operationId":@"handoff-commit",@"fence":ready,
+   @"ticket":@"restore-ticket",@"accountId":oldIdentity[@"accountId"],@"credentials":credentials};
+ hv=FSLV3Copy(FSBV3CommitCandidate(hv,@{@"kind":@"native-commit-candidate",@"request":hc,
+   @"credentialCommitment":[@"" stringByPaddingToLength:64 withString:@"b" startingAtIndex:0],
+   @"verifiedAt":@1600},app,installation)[@"payload"]);
+ FSLV3Require(hv[@"debugHead"][@"references"][@"handoffEscrow"]!=NSNull.null,@"TEST_HANDOFF_COMMIT");
+ for(NSArray *pair in @[@[@"debug-session",@"demo_a"],@[@"DEBUG-SESSION",@"DEMO_A"]]) {
+  NSData *before=FSC3JSON(hv);BOOL refused=NO;
+  @try{nativeDebug(hv,@{@"kind":@"debug-session",@"debugSessionId":pair[0],@"moduleId":pair[1],
+   @"namespace":[NSString stringWithFormat:@"debug/%@/%@",pair[0],pair[1]],
+   @"owner":@{@"moduleId":@"debug-host",@"sessionId":@"host-alias"}},@"current",restoreTarget,hv[@"fence"],nil,1699);}
+  @catch(NSException *){refused=YES;}
+  FSLV3Require(refused && [before isEqual:FSC3JSON(hv)],@"TEST_COMPLETED_STUB_NAMESPACE_ALIAS");
+ }
+ hv=FSLV3Copy(nativeDebug(hv,@{@"kind":@"debug-consume-handoff",@"owner":@{@"moduleId":@"debug-host",
+   @"sessionId":@"host-new"}},@"current",restoreTarget,hv[@"fence"],nil,1700));
+ FSLV3Require(hv[@"debugHead"][@"references"][@"handoffEscrow"]==NSNull.null &&
+   [hv[@"debugHead"][@"live"] count]==2 && [hv[@"debugHead"][@"live"][0][@"payload"][@"sessions"] count]==0 &&
+   [hv[@"debugHead"][@"live"][1][@"payload"][@"sessions"] count]==1,@"TEST_HANDOFF_CONSUMED");
+
  NSData *out=FSC3JSON(@{@"iterations":@600,@"retained":@([value[@"lifecycleReceipts"] count]),@"unknownAfterGC":@YES,@"historicalReplay":@YES,@"crossRequestRejected":@YES,@"incompleteACKRejected":@YES,@"fullBusinessCycle":@YES,@"refreshCycle":@YES});fwrite(out.bytes,1,out.length,stdout);return 0;}}
 `;
 test('production A/I business reducers retain bounded history, preserve replay and refuse invented cleanup ACK',{skip:!enabled},()=>{
@@ -132,7 +357,7 @@ test('production A/I business reducers retain bounded history, preserve replay a
  const json=jar(path.join(cache,'org.json/json/20180813'));assert.ok(jars.every(Boolean)&&json);
  const session=path.join(root,'packages/foundation-native-session/android/src/main/java/org/foundation/session');
  const storage=path.join(root,'packages/foundation-native-storage/android/src/main/java/org/foundation/storage');
- const files=['FoundationSessionBusinessReducerV3.kt','FoundationSessionEmbeddedDomainReducerV3.kt','FoundationSessionPayloadCodecV3.kt','FoundationSessionLifecyclePolicyV3.kt','FoundationSessionCandidateCommitmentV3.kt','FoundationSessionPersistenceV3.kt','FoundationDebugIdentityRegistry.kt','FoundationSessionReferenceGraphV3.kt','SessionAuthentication.kt'].map(p=>path.join(session,p));
+ const files=['FoundationSessionBusinessReducerV3.kt','FoundationSessionEmbeddedDomainReducerV3.kt','FoundationSessionDebugCommandsV3.kt','FoundationSessionPayloadCodecV3.kt','FoundationSessionLifecyclePolicyV3.kt','FoundationSessionCandidateCommitmentV3.kt','FoundationSessionPersistenceV3.kt','FoundationDebugIdentityRegistry.kt','FoundationSessionReferenceGraphV3.kt','SessionAuthentication.kt','FoundationSessionAnonymousPolicyV3.kt','FoundationSessionDebugTransitionV3.kt'].map(p=>path.join(session,p));
  files.push(...['CommitContracts.kt','ResourceSessionAuthorityV3.kt','FoundationResourceJsonV3.kt'].map(p=>path.join(storage,p)),path.join(root,'packages/foundation-native-http/android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt'));
  const runner=path.join(work,'BusinessRunner.kt');writeFileSync(runner,kt);const classes=path.join(work,'classes');const cp=[jars[1],jars.at(-1),json].join(':');const java='/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home/bin/java';
  run(java,['-cp',jars.join(':'),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-classpath',cp,'-d',classes,...files,runner]);

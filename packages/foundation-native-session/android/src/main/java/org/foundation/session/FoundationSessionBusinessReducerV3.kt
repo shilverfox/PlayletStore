@@ -397,7 +397,18 @@ internal class FoundationSessionBusinessReducerV3(
     return Result(value, JSONObject(), true)
   }
 
-  fun negativeTransition(source: JSONObject, request: JSONObject): Result {
+  fun negativeTransitionFact(source: JSONObject, fact: JSONObject): Result {
+    requireNative(
+        objectKeys(fact) == setOf("kind", "request", "admittedAt") &&
+            fact.getString("kind") == "native-negative-transition")
+    return negativeTransition(source, fact.getJSONObject("request"), uint(fact.get("admittedAt")))
+  }
+
+  fun negativeTransition(
+      source: JSONObject,
+      request: JSONObject,
+      admittedAt: Long? = null
+  ): Result {
     FoundationSessionPayloadCodecV3.validate(source, app, installation)
     val kind = request.getString("kind")
     requireNative(kind in setOf("begin", "fail"))
@@ -507,6 +518,8 @@ internal class FoundationSessionBusinessReducerV3(
                 .put("requestHash", requestHash)
                 .put("receipt", receipt)
                 .put("cleanupPrevious", previous))
+    if (admittedAt != null) FoundationSessionDebugTransitionV3.apply(value, kind, admittedAt)
+    FoundationSessionPersistenceV3(app, installation).recomputeTargetDigests(value)
     FoundationSessionPayloadCodecV3.validate(value, app, installation)
     return Result(
         value, JSONObject().put("receipt", copy(receipt)).put("cleanupPrevious", previous), true)
@@ -835,6 +848,8 @@ internal class FoundationSessionBusinessReducerV3(
     value
         .getJSONArray("receipts")
         .put(JSONObject().put("requestHash", requestHash).put("receipt", receipt))
+    FoundationSessionDebugTransitionV3.apply(value, "commit", uint(fact.get("verifiedAt")))
+    FoundationSessionPersistenceV3(app, installation).recomputeTargetDigests(value)
     FoundationSessionPayloadCodecV3.validate(value, app, installation)
     return Result(value, JSONObject().put("receipt", copy(receipt)), true)
   }
@@ -1021,6 +1036,7 @@ internal class FoundationSessionBusinessReducerV3(
         .put(
             "enrollment", life.getJSONObject("enrollment").optJSONObject(domain) ?: JSONObject.NULL)
         .put("retainedPins", pins)
+        .put("admittedAt", admittedAt)
   }
 
   fun embeddedDomainFact(source: JSONObject, fact: JSONObject): Result {

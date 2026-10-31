@@ -2,6 +2,7 @@
 #import "FoundationSessionPayloadCodecV3.h"
 #import "FoundationSessionCandidateCommitmentV3.h"
 #import "FoundationSessionEmbeddedDomainReducerV3.h"
+#import "FoundationSessionDebugTransitionV3.h"
 
 // Native-private business transitions. The owner supplies authenticated payloads
 // under actual Boot/Session locks and commits through its ordinary durable WAL.
@@ -87,10 +88,12 @@ static NSDictionary *FSBV3RetainedLegacyReply(NSDictionary *source, NSDictionary
     FSLV3Require(![other[@"operationId"] isEqual:operation], @"E_CANDIDATE_MISMATCH");
   return nil;
 }
+static void FSBV3MigrationDigests(NSMutableDictionary *value);
 static NSDictionary *FSBV3NegativeTransition(NSDictionary *source, NSDictionary *request,
                                              NSString *app, NSString *installation,
                                              NSString * (^requestCommitment)(NSDictionary *),
-                                             NSString * (^allocateTicket)(void)) {
+                                             NSString * (^allocateTicket)(void),
+                                             NSNumber *admittedAt = nil) {
   FSC3Validate(source, app, installation);
   NSString *kind = request[@"kind"];
   FSLV3Require([@[ @"begin", @"fail" ] containsObject:kind], @"E_INVALID_REQUEST");
@@ -181,6 +184,9 @@ static NSDictionary *FSBV3NegativeTransition(NSDictionary *source, NSDictionary 
   value[@"receipts"][operation] =
       @{@"requestHash" : hash, @"receipt" : receipt, @"cleanupPrevious" : previous};
   [value[@"order"] addObject:operation];
+  if (admittedAt)
+    FSDTV3Apply(value, kind, [admittedAt unsignedLongLongValue]);
+  FSBV3MigrationDigests(value);
   FSC3Validate(value, app, installation);
   return @{
     @"payload" : value,
@@ -713,6 +719,8 @@ static NSDictionary *FSBV3CommitCandidate(NSDictionary *source, NSDictionary *fa
   FSBV3TrimReceipts(value);
   value[@"receipts"][operation] = @{@"requestHash" : hash, @"receipt" : receipt};
   [value[@"order"] addObject:operation];
+  FSDTV3Apply(value, @"commit", [fact[@"verifiedAt"] unsignedLongLongValue]);
+  FSBV3MigrationDigests(value);
   FSC3Validate(value, app, installation);
   return @{@"payload" : value, @"reply" : @{@"receipt" : receipt}, @"changed" : @YES};
 }
@@ -805,7 +813,8 @@ static NSDictionary *FSBV3EmbeddedContext(NSDictionary *source, NSString *domain
     @"ticket" : ticket ?: NSNull.null,
     @"producerClosedThrough" : life[@"producerClosedThrough"],
     @"enrollment" : life[@"enrollment"][domain] ?: NSNull.null,
-    @"retainedPins" : FSBV3PinJSON(source, target, app)
+    @"retainedPins" : FSBV3PinJSON(source, target, app),
+    @"admittedAt" : @(admittedAt)
   };
 }
 static NSDictionary *FSBV3EmbeddedDomainFact(NSDictionary *source, NSDictionary *fact,
@@ -928,6 +937,17 @@ static NSDictionary *FSBV3Refresh(NSDictionary *source, NSDictionary *fact, NSSt
 static NSDictionary *FSBV3ApplyBusiness(NSDictionary *source, NSDictionary *request, NSString *app,
                                         NSString *installation, NSString * (^ticket)(void)) {
   NSString *kind = request[@"kind"];
+  if ([kind isEqual:@"native-negative-transition"]) {
+    FSLV3Exact(request, @[ @"kind", @"request", @"admittedAt" ]);
+    FSLV3Require(FSLV3Integer(request[@"admittedAt"]), @"E_INVALID_REQUEST");
+    return FSBV3NegativeTransition(
+        source, request[@"request"], app, installation,
+        ^NSString *(NSDictionary *r) {
+          return FSBV3LegacyRequestHash(r);
+        },
+        ticket, request[@"admittedAt"]);
+  }
+
   if ([kind isEqual:@"native-refresh"])
     return FSBV3Refresh(source, request, app, installation);
   if ([kind isEqual:@"native-embedded-domain-command"])

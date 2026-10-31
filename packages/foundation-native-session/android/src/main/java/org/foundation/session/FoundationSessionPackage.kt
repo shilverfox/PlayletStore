@@ -798,10 +798,30 @@ internal class FoundationSessionStore(private val context: Context) {
         .getString("environment")
   }
 
+  /** Authenticated existing source discriminator only; never recovers or mints. */
+  fun usesSchema3ReadOnly(): Boolean {
+    val active = FoundationNetworkLegacyFiles.read(file("state.enc"), LIMIT)
+    if (active == null) {
+      require(!file("installation.id").exists() && !hasKey()) { "E_SESSION_UNAVAILABLE" }
+      return false
+    }
+    requireExistingV3Material()
+    val schema3 = rawPayload(active).getInt("schema") == 3
+    val enrolled = FoundationCandidateEnrollmentGateV1.hasSchema3(context, this)
+    return schema3 || enrolled
+  }
+
   fun attachV3Active(): ByteArray {
     requireExistingV3Material()
     return FoundationNetworkLegacyFiles.read(file("state.enc"), LIMIT)
         ?: error("Attach source missing")
+  }
+
+  fun attachV3NetworkLegacyRetired(value: JSONObject, identity: JSONObject): Boolean {
+    val ref = policyV3().reference(value) ?: error("E_SESSION_UNAVAILABLE")
+    val legacy = physicalAsset(ref).getJSONArray("keys")
+    val key = FoundationDebugIdentityRegistry.key(identity)
+    return (0 until legacy.length()).any { legacy.getString(it) == key }
   }
 
   fun attachV3Payload(raw: ByteArray): JSONObject =
@@ -1386,12 +1406,28 @@ internal object FoundationSessionNetwork {
 class FoundationSessionModule(private val context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context) {
   private val store = FoundationSessionStore(context)
-  private var realm = UUID.randomUUID().toString()
-  private var closed = false
-  private var attachedBoot: String? = null
+  @Volatile private var realm = UUID.randomUUID().toString()
+  @Volatile private var closed = false
+  @Volatile private var attachedBoot: String? = null
   private val schema3Attempt = FoundationSessionAttachV3.NativeAttempt()
 
   override fun getName() = "FoundationSession"
+
+  override fun getConstants(): Map<String, Any> =
+      mapOf(
+          "resourceProtocol" to
+              if (FoundationSessionHost.configuration().candidateKeyProviderEnabled) 3 else 2,
+          "authenticationMode" to
+              FoundationSessionHost.configuration().let {
+                if (it.anonymousOnly) "anonymous-only"
+                else if (it.authenticationProvider != null) "trusted-provider" else "unconfigured"
+              })
+
+  internal fun checkDebugCallerFenceV3(fence: org.foundation.storage.ResourceFenceV3) {
+    check(!closed && attachedBoot == fence.bootId && realm == fence.realmId) {
+      "E_DEBUG_CALLER_REALM"
+    }
+  }
 
   private fun clone(v: JSONObject) = JSONObject(v.toString())
 

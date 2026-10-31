@@ -67,7 +67,7 @@ export function spawnSync(program, args, options) {
           (s) =>
             s.includes("FoundationSessionHost.configuration()") ||
             s.includes("FoundationSessionHost.configure("),
-        )
+        ) && !texts.some(s=>s.includes("object FoundationSessionHost {"))
       ) {
         const configuration = path.join(
           root,

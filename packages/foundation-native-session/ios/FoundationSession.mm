@@ -585,6 +585,7 @@ static NSMutableDictionary *FSLoad(NSString *root, NSData **material) {
 #import "FoundationSessionCandidateEnrollmentGateV1.h"
 #import "FoundationSessionResourceAuthorityV3Internal.h"
 #import "FoundationSessionLifecycleServiceV3.h"
+#import "FoundationSessionDebugDomainV3.h"
 static void FSBump(NSMutableDictionary *state, BOOL generation) {
   NSMutableDictionary *f = state[@"fence"];
   FSRequire([f[@"revision"] unsignedLongLongValue] < FSMax);
@@ -707,8 +708,65 @@ static void FSDebugLegacyKeychain(void) {
   FDCheck(status == errSecItemNotFound, status == errSecSuccess ? @"E_DEBUG_MIGRATION_REQUIRED"
                                                                 : @"E_DEBUG_IDENTITY_UNAVAILABLE");
 }
+BOOL FoundationSessionDebugUsesV3(void) {
+  NSString *boot = [FoundationBootLedger snapshot][@"bootId"];
+  return [[FoundationBootLedger
+      withSessionGate:boot
+                 work:^id {
+                   return FSLocked(^id(NSString *root) {
+                     FCG1Observation observation = FCG1Observe();
+                     if (observation.enrollment)
+                       return @YES;
+                     NSData *key =
+                         FSRead([root stringByAppendingPathComponent:@"installation.secret"]);
+                     if (!key) {
+                       FSRequire(
+                           !FSRead([root stringByAppendingPathComponent:@"anchor.json"]) &&
+                           !FSRead([root stringByAppendingPathComponent:@"bootstrap.marker"]) &&
+                           !FSRead([root stringByAppendingPathComponent:@"commit-v3.marker"]) &&
+                           !FMCRead([root stringByAppendingPathComponent:@"metadata-prepare.enc"],
+                                    FMCJournalLimit));
+                       return @NO;
+                     }
+                     FSRequire(key.length == 32);
+                     NSString *installation = FSHash(key);
+                     NSData *cipher = FSKeychainRead(installation);
+                     FSRequire(cipher && cipher.length <= FSLimit);
+                     NSData *plain = [FSSessionCrypto open:cipher
+                                                       key:key
+                                                       aad:FSAAD(installation)
+                                                     error:nil];
+                     FSRequire(plain != nil);
+                     NSDictionary *value = FSParse(plain);
+                     if ([value[@"formatVersion"] isEqual:@3]) {
+                       FSC3Decode(plain, NSBundle.mainBundle.bundleIdentifier, installation);
+                       return @YES;
+                     }
+                     FSCheckState(value);
+                     return @NO;
+                   });
+                 }] boolValue];
+}
+FoundationSessionDebugTaskV3 *
+FoundationSessionDebugAdmitHostTaskV3(NSString *module, NSString *session,
+                                      dispatch_block_t cancelAndDrain) {
+  if (!FoundationSessionDebugUsesV3())
+    return nil;
+  id domain = FoundationSessionRequiredDomainOwnerV3(@"debug");
+  FSRequire([domain isKindOfClass:FoundationSessionDebugDomainV3.class]);
+  return [(FoundationSessionDebugDomainV3 *)domain admitHostModule:module
+                                                         sessionId:session
+                                                    cancelAndDrain:cancelAndDrain];
+}
 NSDictionary *FoundationSessionDebugCommand(NSString *op, NSDictionary *input, BOOL internal,
                                             id (^capture)(NSArray *owners)) {
+  if (FoundationSessionDebugUsesV3()) {
+    id domain = FoundationSessionRequiredDomainOwnerV3(@"debug");
+    FSRequire([domain isKindOfClass:FoundationSessionDebugDomainV3.class]);
+    NSDictionary *receipt = [(FoundationSessionDebugDomainV3 *)domain operateMethod:op input:input];
+    return @{@"receipt" : receipt, @"owners" : @[], @"captured" : NSNull.null};
+  }
+
   __block BOOL inventoryHeld = NO;
   id (^perform)(void) = ^id {
     return FSDebugLocked(^id(NSString *root, NSData *key, NSMutableDictionary *state) {
@@ -757,6 +815,22 @@ NSDictionary *FoundationSessionDebugCommand(NSString *op, NSDictionary *input, B
 }
 // Only local main-thread Debug map cancellation runs here; it never enters Network or waits on module lock.
 BOOL FoundationSessionDebugWithOwners(NSDictionary *input, void (^work)(NSArray *owners)) {
+  if (FoundationSessionDebugUsesV3()) {
+    id domain = FoundationSessionRequiredDomainOwnerV3(@"debug");
+    FSRequire([domain isKindOfClass:FoundationSessionDebugDomainV3.class]);
+    return [[(FoundationSessionDebugDomainV3 *)domain
+        withCleanupPlan:input
+                   work:^id(NSDictionary *record) {
+                     NSMutableArray *owners = [NSMutableArray new];
+                     for (NSDictionary *session in record[@"sessions"])
+                       if (![owners containsObject:session[@"owner"]])
+                         [owners addObject:session[@"owner"]];
+                     if (owners.count)
+                       work(owners);
+                     return @(owners.count > 0);
+                   }] boolValue];
+  }
+
   return [FSDebugLocked(^id(NSString *root, NSData *key, NSMutableDictionary *state) {
     NSDictionary *plan = FDPlan(state, input, NSBundle.mainBundle.bundleIdentifier);
     if ([plan[@"status"] isEqual:@"completed"])
@@ -771,6 +845,12 @@ BOOL FoundationSessionDebugWithOwners(NSDictionary *input, void (^work)(NSArray 
   }) boolValue];
 }
 NSDictionary *FoundationSessionDebugPlan(NSDictionary *input) {
+  if (FoundationSessionDebugUsesV3()) {
+    id domain = FoundationSessionRequiredDomainOwnerV3(@"debug");
+    FSRequire([domain isKindOfClass:FoundationSessionDebugDomainV3.class]);
+    return [(FoundationSessionDebugDomainV3 *)domain cleanupPlan:input];
+  }
+
   return FSDebugLocked(^id(NSString *root, NSData *key, NSMutableDictionary *state) {
     NSMutableDictionary *plan =
         [FDPlan(state, input, NSBundle.mainBundle.bundleIdentifier) mutableCopy];
@@ -780,6 +860,13 @@ NSDictionary *FoundationSessionDebugPlan(NSDictionary *input) {
   });
 }
 NSDictionary *FoundationSessionDebugFinish(NSDictionary *input, NSDictionary *plan) {
+  if (FoundationSessionDebugUsesV3()) {
+    id domain = FoundationSessionRequiredDomainOwnerV3(@"debug");
+    FSRequire([domain isKindOfClass:FoundationSessionDebugDomainV3.class]);
+    return [(FoundationSessionDebugDomainV3 *)domain operateMethod:@"completeIdentityCleanup"
+                                                             input:input];
+  }
+
   return FSDebugLocked(^id(NSString *root, NSData *key, NSMutableDictionary *state) {
     NSData *before = FDJSON(state[@"debugRegistry"]);
     NSDictionary *receipt = FDFinish(state, input, plan, NSBundle.mainBundle.bundleIdentifier);
@@ -801,6 +888,25 @@ NSDictionary *FoundationSessionDebugFinish(NSDictionary *input, NSDictionary *pl
 RCT_EXPORT_MODULE(FoundationSession)
 + (BOOL)requiresMainQueueSetup {
   return NO;
+}
+- (NSDictionary *)constantsToExport {
+  FoundationSessionHostConfiguration *host = FoundationSessionRequiredHostConfiguration();
+  return @{
+    @"resourceProtocol" : FoundationCandidateEnrollmentGateEnabled() ? @3 : @2,
+    @"authenticationMode" : host.anonymousOnly ? @"anonymous-only"
+    : host.authenticationProvider              ? @"trusted-provider"
+                                               : @"unconfigured"
+  };
+}
+
+- (void)foundationDebugCheckCallerBoot:(NSString *)boot realm:(NSString *)realm {
+  [_instanceGate lock];
+  @try {
+    FSLV3Require(!_closed && [_boot isEqual:boot] && [_realm isEqual:realm],
+                 @"E_DEBUG_CALLER_REALM");
+  } @finally {
+    [_instanceGate unlock];
+  }
 }
 - (instancetype)init {
   if ((self = [super init])) {
@@ -1354,3 +1460,8 @@ RCT_EXPORT_METHOD(execute : (NSDictionary *)input resolver : (RCTPromiseResolveB
   }
 }
 @end
+
+void FoundationSessionDebugCheckCallerRealm(id module, NSString *boot, NSString *realm) {
+  FSLV3Require([module isKindOfClass:FoundationSession.class], @"E_DEBUG_CALLER_REALM");
+  [(FoundationSession *)module foundationDebugCheckCallerBoot:boot realm:realm];
+}

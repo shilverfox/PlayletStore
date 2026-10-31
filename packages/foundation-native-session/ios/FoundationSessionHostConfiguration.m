@@ -1,4 +1,5 @@
 #import "FoundationSessionHostInternal.h"
+#import "FoundationSessionAnonymousPolicyV3.h"
 
 static FoundationSessionHostConfiguration *SessionConfiguration;
 static BOOL SessionConfigurationUsed;
@@ -33,6 +34,20 @@ static void SessionConfigurationRequire(BOOL ok) {
                    (id<FoundationSessionAuthenticationProvider>)authenticationProvider
                      moduleAuthorizer:(FoundationSessionInstalledModuleAuthorizerV3)moduleAuthorizer
                          domainOwners:(FoundationSessionDomainOwnersFactoryV3)domainOwners {
+  return [self initWithModuleStorage:moduleStorage
+              authenticationProvider:authenticationProvider
+                    moduleAuthorizer:moduleAuthorizer
+                        domainOwners:domainOwners
+                       anonymousOnly:NO];
+}
+- (instancetype)initWithModuleStorage:(id<FoundationSessionModuleStoragePort>)moduleStorage
+               authenticationProvider:
+                   (id<FoundationSessionAuthenticationProvider>)authenticationProvider
+                     moduleAuthorizer:(FoundationSessionInstalledModuleAuthorizerV3)moduleAuthorizer
+                         domainOwners:(FoundationSessionDomainOwnersFactoryV3)domainOwners
+                        anonymousOnly:(BOOL)anonymousOnly {
+  SessionConfigurationRequire(!anonymousOnly || authenticationProvider == nil);
+
   SessionConfigurationRequire(
       authenticationProvider == nil ||
       [authenticationProvider respondsToSelector:@selector(authenticateRequest:completion:)]);
@@ -40,6 +55,7 @@ static void SessionConfigurationRequire(BOOL ok) {
       moduleStorage != nil && [moduleStorage respondsToSelector:@selector(withExclusiveLock:)] &&
       [moduleStorage respondsToSelector:@selector(validateDebugInventory:)]);
   if ((self = [super init])) {
+    _anonymousOnly = anonymousOnly;
     _moduleStorage = moduleStorage;
     _authenticationProvider = authenticationProvider;
     _moduleAuthorizer = [moduleAuthorizer copy];
@@ -112,4 +128,51 @@ id FoundationSessionWithModuleStorageLock(id (^work)(void)) {
 }
 void FoundationSessionValidateModuleInventory(id registry) {
   [FoundationSessionRequiredHostConfiguration().moduleStorage validateDebugInventory:registry];
+}
+
+NSArray<id<FoundationResourceDomainOwnerV3>> *FoundationSessionRequiredDomainOwnersV3(void) {
+  static NSArray<id<FoundationResourceDomainOwnerV3>> *owners;
+  static BOOL constructing = NO;
+  @synchronized(FoundationSessionHostConfiguration.class) {
+    if (owners)
+      return owners;
+    SessionConfigurationRequire(!constructing);
+    FoundationSessionDomainOwnersFactoryV3 factory =
+        FoundationSessionRequiredHostConfiguration().domainOwners;
+    SessionConfigurationRequire(factory != nil);
+    constructing = YES;
+    @try {
+      NSArray *values = [factory([FoundationSessionResourceAuthorityV3 new]) copy];
+      SessionConfigurationRequire([values isKindOfClass:NSArray.class] && values.count == 4);
+      NSMutableSet *domains = [NSMutableSet new];
+      for (id<FoundationResourceDomainOwnerV3> value in values) {
+        SessionConfigurationRequire(
+            [value conformsToProtocol:@protocol(FoundationResourceDomainOwnerV3)] &&
+            value.domain != nil && ![domains containsObject:value.domain]);
+        [domains addObject:value.domain];
+      }
+      SessionConfigurationRequire(
+          [domains isEqual:[NSSet setWithArray:@[ @"debug", @"image", @"storage", @"network" ]]]);
+      owners = values;
+      return owners;
+    } @finally {
+      constructing = NO;
+    }
+  }
+}
+id<FoundationResourceDomainOwnerV3> FoundationSessionRequiredDomainOwnerV3(NSString *domain) {
+  for (id<FoundationResourceDomainOwnerV3> owner in FoundationSessionRequiredDomainOwnersV3())
+    if ([owner.domain isEqual:domain])
+      return owner;
+  SessionConfigurationRequire(NO);
+  return nil;
+}
+
+NSArray<id<FoundationResourceDomainOwnerV3>> *FoundationSessionInitializeResourceOwnersV3(void) {
+  return FoundationSessionRequiredDomainOwnersV3();
+}
+void FoundationSessionAssertAnonymousSourceV3(NSDictionary *value) {
+  if (!FoundationSessionRequiredHostConfiguration().anonymousOnly)
+    return;
+  FoundationSessionRequireAnonymousSourceV3(value);
 }

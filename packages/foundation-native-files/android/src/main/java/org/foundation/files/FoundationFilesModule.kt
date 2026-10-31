@@ -37,7 +37,8 @@ constructor(
 
   override fun getName() = "FoundationFiles"
 
-  private fun target(path: String): File {
+  private fun target(path: String, mutating: Boolean = false): File {
+    FoundationDebugModuleFilesGuardV3.check(path, mutating)
     FoundationStorageLegacyBarrierV3.checkAccess(path)
     require(!FoundationCommitAndroidFiles.isSymbolicLink(root)) { "Symlink root forbidden" }
     require(
@@ -352,9 +353,9 @@ constructor(
         require(value.length <= 1398104) { "Small-file limit" }
         val bytes = Base64.decode(value, Base64.NO_WRAP)
         require(bytes.size <= 1048576) { "Small-file limit" }
-        val file = target(path)
+        val file = target(path, true)
         file.parentFile?.mkdirs()
-        target(path)
+        target(path, true)
         require(file.createNewFile()) { "File already exists" }
         try {
           file.outputStream().use { stream ->
@@ -379,7 +380,7 @@ constructor(
   @ReactMethod
   fun remove(path: String, promise: Promise) =
       perform(promise) {
-        val file = target(path)
+        val file = target(path, true)
         require(!file.isDirectory) { "Directory removal forbidden" }
         if (file.exists()) require(file.delete()) { "Remove failed" }
         null
@@ -388,10 +389,10 @@ constructor(
   @ReactMethod
   fun commit(temp: String, destination: String, promise: Promise) =
       perform(promise) {
-        val from = target(temp)
-        val to = target(destination)
+        val from = target(temp, true)
+        val to = target(destination, true)
         to.parentFile?.mkdirs()
-        target(destination)
+        target(destination, true)
         FoundationCommitAndroidFiles.replace(from, to)
         null
       }
@@ -412,9 +413,9 @@ constructor(
   fun mkdir(path: String, promise: Promise) =
       perform(promise) {
         require(path.startsWith("staging/")) { "Only staging directories can be created" }
-        val file = target(path)
+        val file = target(path, true)
         file.parentFile?.mkdirs()
-        target(path)
+        target(path, true)
         require(file.mkdir()) { "Directory already exists or creation failed" }
         null
       }
@@ -455,11 +456,11 @@ constructor(
             }
         val bytes = text.toByteArray(Charsets.UTF_8)
         require(bytes.size <= 1048576) { "Text limit" }
-        val to = target(path)
+        val to = target(path, true)
         to.parentFile?.mkdirs()
-        target(path)
+        target(path, true)
         val tempPath = path + "." + UUID.randomUUID().toString() + ".tmp"
-        val temp = target(tempPath)
+        val temp = target(tempPath, true)
         require(temp.createNewFile()) { "Temporary file conflict" }
         try {
           FileOutputStream(temp).use { stream ->
@@ -483,13 +484,13 @@ constructor(
                 (source.startsWith("quarantine/") && destination.startsWith("installed/"))) {
               "Invalid installation move"
             }
-        val from = target(source)
-        val to = target(destination)
+        val from = target(source, true)
+        val to = target(destination, true)
         require(from.isDirectory && !to.exists()) {
           "Missing stage or immutable destination exists"
         }
         to.parentFile?.mkdirs()
-        target(destination)
+        target(destination, true)
         FoundationFileTransactions.moveNoReplace(from.absolutePath, to.absolutePath)
         syncDirectory(to.parentFile!!)
         syncDirectory(from.parentFile!!)
@@ -505,7 +506,7 @@ constructor(
                 path.matches(Regex("journals/[A-Za-z0-9][A-Za-z0-9._-]*\\.json"))) {
               "Protected tree removal forbidden"
             }
-        val directory = target(path)
+        val directory = target(path, true)
         if (directory.exists()) {
           if (path.startsWith("journals/")) {
             require(directory.isFile && directory.delete()) { "Journal removal failed" }
@@ -532,6 +533,9 @@ constructor(
               directory.listFiles() ?: throw IllegalStateException("Cannot list directory")
           require(entries.size <= 10000) { "Directory inventory limit" }
           entries.forEach { entry ->
+            if (FoundationDebugModuleFilesGuardV3.hidden(
+                entry.relativeTo(root).invariantSeparatorsPath))
+                return@forEach
             target(entry.relativeTo(root).invariantSeparatorsPath)
             result.pushMap(
                 Arguments.createMap().apply {
@@ -604,6 +608,8 @@ constructor(
           val acquiredLock = acquired ?: throw IllegalStateException("Module lock missing")
           synchronized(locks) {
             check(!closed.get()) { "Files provider closed" }
+            FoundationModuleLockLeaseV3.register(
+                reactApplicationContext, token, name, lockFile, openedFile, acquiredLock)
             locks[token] = HeldLock(openedFile, acquiredLock)
             transferred = true
           }
@@ -627,18 +633,25 @@ constructor(
   }
 
   @ReactMethod
-  fun releaseModuleLock(token: String, promise: Promise) =
-      perform(promise) {
-        val held =
-            synchronized(locks) { locks.remove(token) }
-                ?: throw IllegalArgumentException("Unknown lock token")
+  fun releaseModuleLock(token: String, promise: Promise) {
+    try {
+      queue.execute {
         try {
-          held.lock.release()
-        } finally {
-          held.file.close()
+          FoundationStorageLegacyBarrierV3.withTransaction(reactApplicationContext) {
+            synchronized(locks) { locks.remove(token) } ?: error("Unknown lock token")
+            FoundationModuleLockLeaseV3.revoke(token) { error ->
+              if (error == null) promise.resolve(null)
+              else promise.reject("E_LOCK", "Module lock release failed", error)
+            }
+          }
+        } catch (error: Exception) {
+          promise.reject("E_LOCK", "Module lock release failed", error)
         }
-        null
       }
+    } catch (error: Exception) {
+      promise.reject("E_LOCK", "Files provider closed", error)
+    }
+  }
 
   @ReactMethod
   fun list(prefix: String, promise: Promise) =
@@ -647,16 +660,25 @@ constructor(
         val records = Arguments.createArray()
         if (start.exists()) {
           require(start.isDirectory) { "Not a directory" }
-          start.walkTopDown().forEach { file ->
-            target(file.relativeTo(root).invariantSeparatorsPath)
-            require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) { "Symlink forbidden" }
-            if (file.isFile)
-                records.pushMap(
-                    Arguments.createMap().apply {
-                      putString("path", file.relativeTo(root).invariantSeparatorsPath)
-                      putDouble("size", file.length().toDouble())
-                    })
-          }
+          start
+              .walkTopDown()
+              .onEnter {
+                !FoundationDebugModuleFilesGuardV3.hidden(
+                    it.relativeTo(root).invariantSeparatorsPath)
+              }
+              .forEach { file ->
+                if (FoundationDebugModuleFilesGuardV3.hidden(
+                    file.relativeTo(root).invariantSeparatorsPath))
+                    return@forEach
+                target(file.relativeTo(root).invariantSeparatorsPath)
+                require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) { "Symlink forbidden" }
+                if (file.isFile)
+                    records.pushMap(
+                        Arguments.createMap().apply {
+                          putString("path", file.relativeTo(root).invariantSeparatorsPath)
+                          putDouble("size", file.length().toDouble())
+                        })
+              }
         }
         records
       }
@@ -666,12 +688,9 @@ constructor(
     lockQueue.shutdownNow()
     queue.shutdown()
     synchronized(locks) {
-      locks.values.forEach { held ->
+      locks.keys.forEach { token ->
         try {
-          held.lock.release()
-        } catch (_: Exception) {}
-        try {
-          held.file.close()
+          FoundationModuleLockLeaseV3.revoke(token)
         } catch (_: Exception) {}
       }
       locks.clear()

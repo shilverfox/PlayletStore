@@ -47,15 +47,18 @@ internal object FoundationSessionEmbeddedDomainReducerV3 {
   }
 
   fun apply(head: JSONObject, command: JSONObject, context: JSONObject): JSONObject {
-    exact(
-        context,
-        "kind",
-        "identity",
-        "fence",
-        "ticket",
-        "producerClosedThrough",
-        "enrollment",
-        "retainedPins")
+    val contextKeys =
+        setOf(
+            "kind",
+            "identity",
+            "fence",
+            "ticket",
+            "producerClosedThrough",
+            "enrollment",
+            "retainedPins")
+    requireNative(
+        context.keys().asSequence().toSet() in setOf(contextKeys, contextKeys + "admittedAt"))
+    if (context.has("admittedAt")) uint(context.get("admittedAt"))
     val scopeKind = context.getString("kind")
     requireNative(
         scopeKind in setOf("enrollment", "current", "candidate", "cleanup", "observation"))
@@ -157,7 +160,15 @@ internal object FoundationSessionEmbeddedDomainReducerV3 {
       "admit" -> {
         exact(command, "kind")
         assertScope("candidate")
-        preparedRow()
+        val c = coverage()
+        requireNative(
+            generation >= c.getLong("startGeneration") &&
+                generation > c.getLong("retiredThrough") &&
+                generation > closed,
+            "E_RESOURCE_RETIRED")
+        row()?.let { requireNative(it.getString("status") == "prepared", "E_RESOURCE_RETIRED") }
+        // Candidate binds metadata only, and cannot create a producer row.
+        if (domain == "debug") FoundationSessionDebugCommandsV3.admit(result, context)
       }
       "register" -> {
         exact(command, "kind")
@@ -178,15 +189,9 @@ internal object FoundationSessionEmbeddedDomainReducerV3 {
         val old = row()
         if (old != null && old.getString("status") != "completed") {
           requireNative(old.getString("status") == "retiring", "E_CLEANUP_REQUIRED")
-          if (domain == "debug") {
-            requireNative(
-                old.getJSONObject("payload").getJSONArray("sessions").length() == 0,
-                "E_CLEANUP_REQUIRED")
-            val escrow = result.getJSONObject("references").optJSONObject("handoffEscrow")
-            requireNative(
-                escrow == null || !same(escrow.getJSONObject("sourceIdentity"), identity),
-                "E_CLEANUP_REQUIRED")
-          }
+          if (domain == "debug")
+              requireNative(
+                  FoundationSessionDebugCommandsV3.canFinish(result, old), "E_CLEANUP_REQUIRED")
           old.put("status", "completed")
         }
       }
@@ -216,7 +221,24 @@ internal object FoundationSessionEmbeddedDomainReducerV3 {
         }
         c.put("retiredThrough", floor)
       }
-      else -> reject()
+      else -> {
+        requireNative(domain == "debug" && command.getString("kind").startsWith("debug-"))
+        val target =
+            if (command.getString("kind") in
+                setOf("debug-session", "debug-handoff", "debug-consume-handoff")) {
+              assertScope("current")
+              preparedRow()
+            } else row() ?: reject("E_DEBUG_OWNER")
+        if (scopeKind == "current") {
+          val c = coverage()
+          requireNative(
+              generation >= c.getLong("startGeneration") &&
+                  generation > c.getLong("retiredThrough") &&
+                  generation > closed,
+              "E_RESOURCE_RETIRED")
+        } else assertScope("cleanup")
+        FoundationSessionDebugCommandsV3.apply(result, command, context, target)
+      }
     }
     if (!same(before, result)) {
       val revision = uint(before.get("revision"))

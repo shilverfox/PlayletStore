@@ -34,6 +34,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path == "/control"
             else "Bearer isolated-fixture-secret"
         )
+        if self.path == "/provision":
+            expected = None
         if self.headers.get("Authorization") != expected:
             self.send_error(401)
             return

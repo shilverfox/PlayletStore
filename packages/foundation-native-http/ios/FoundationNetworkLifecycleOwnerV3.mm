@@ -2,6 +2,7 @@
 #import <FoundationNativeStorage/FoundationRecoverableMetadataCommit.h>
 #import <Security/Security.h>
 #include <sys/file.h>
+#include <atomic>
 void FNN3Require(BOOL ok, NSString *code) {
   if (!ok)
     @throw [NSException exceptionWithName:@"FoundationNetworkV3" reason:code userInfo:nil];
@@ -132,16 +133,24 @@ static NSDictionary *FNN3ModeQuery(void) {
 @end
 @implementation FNN3Shared
 @end
-@interface FNN3Grant : NSObject
+@interface FNN3Grant : NSObject {
+  std::atomic<bool> _revokedFlag;
+}
 @property FoundationResourceIdentityV3 *identity;
 @property FoundationResourceFenceV3 *fence;
 @property NSString *module;
 @property NSString *path;
 @property uint64_t size;
 @property NSString *digestHex;
-@property BOOL revoked;
+@property(nonatomic) BOOL revoked;
 @end
 @implementation FNN3Grant
+- (BOOL)revoked {
+  return _revokedFlag.load(std::memory_order_acquire);
+}
+- (void)setRevoked:(BOOL)value {
+  _revokedFlag.store(value, std::memory_order_release);
+}
 @end
 @interface FNN3Input : NSInputStream
 @property int fd;
@@ -154,11 +163,9 @@ static NSDictionary *FNN3ModeQuery(void) {
 - (void)open {
 }
 - (NSInteger)read:(uint8_t *)buffer maxLength:(NSUInteger)length {
-  @synchronized(_owner) {
-    if (_closed || _grant.revoked) {
-      errno = ECANCELED;
-      return -1;
-    }
+  if (_closed || _grant.revoked) {
+    errno = ECANCELED;
+    return -1;
   }
   ssize_t n;
   do {
@@ -197,6 +204,9 @@ static NSDictionary *FNN3ModeQuery(void) {
   [self close];
 }
 @end
+@interface FoundationNetworkLifecycleOwnerV3 ()
+@property(atomic, copy) NSSet<FoundationResourceIdentityV3 *> *revokedSnapshot;
+@end
 @implementation FoundationNetworkLifecycleOwnerV3 {
   id<FoundationNetworkSessionProviderV3> _provider;
   NSHashTable<id<FoundationNetworkRuntimeV3>> *_runtimes;
@@ -233,6 +243,7 @@ static NSDictionary *FNN3ModeQuery(void) {
     _handles = [NSMutableDictionary new];
     _reservations = [NSMutableDictionary new];
     _revoked = [NSMutableSet new];
+    self.revokedSnapshot = [NSSet set];
   }
   return self;
 }
@@ -970,6 +981,7 @@ static NSDictionary *FNN3ModeQuery(void) {
                   if (begin) {
                     head = [self command:@"retire" scope:scope extra:nil];
                     [self->_revoked addObject:identity];
+                    self.revokedSnapshot = self->_revoked;
                     for (NSString *key in self->_handles.allKeys) {
                       FNN3Grant *grant = self->_handles[key];
                       if ([grant.identity isEqual:identity]) {
@@ -1117,6 +1129,7 @@ static NSDictionary *FNN3ModeQuery(void) {
                if ([old.environment isEqual:scope.identity.environment] &&
                    (int64_t)old.generation <= through && ![pins containsObject:old])
                  [self->_revoked removeObject:old];
+             self.revokedSnapshot = self->_revoked;
              return @{
                @"status" : through < scope.producerClosedThrough ? @"deferred" : @"completed",
                @"coverageId" : slot[@"coverageId"],
@@ -1160,9 +1173,7 @@ static NSDictionary *FNN3ModeQuery(void) {
           CC_SHA256_Init(&digest);
           uint8_t bytes[65536];
           while (YES) {
-            @synchronized(self) {
-              FNN3Require(![self->_revoked containsObject:identity], @"E_IDENTITY_RETIRED");
-            }
+            FNN3Require(![self.revokedSnapshot containsObject:identity], @"E_IDENTITY_RETIRED");
             NSInteger n = [input read:bytes maxLength:sizeof(bytes)];
             FNN3Require(n >= 0, @"E_NETWORK_V3_IO");
             if (n == 0)

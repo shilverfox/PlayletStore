@@ -1,4 +1,5 @@
 #pragma once
+#import "FoundationSessionHostInternal.h"
 #import "FoundationSessionCandidateEnrollmentPublicationV1.h"
 #import "FoundationSessionBusinessReducerV3.h"
 
@@ -872,6 +873,7 @@ public:
       return cached;
     __block NSDictionary *restoreCandidate = nil;
     NSDictionary *reply = commitBusiness(^NSDictionary *(NSDictionary *source) {
+      FoundationSessionAssertAnonymousSourceV3(source);
       // Only the original successful begin reply may contain this old V2
       // candidate. It is excluded from the typed plan, receipt and recovery.
       if ([request[@"kind"] isEqual:@"begin"] && [request[@"intent"] isEqual:@"restore"] &&
@@ -880,7 +882,11 @@ public:
           @"accountId" : source[@"accountId"],
           @"credentials" : FSLV3Copy(source[@"credentials"])
         };
-      return request;
+      return @{
+        @"kind" : @"native-negative-transition",
+        @"request" : FSLV3Copy(request),
+        @"admittedAt" : @((uint64_t)(NSDate.date.timeIntervalSince1970 * 1000))
+      };
     });
     NSMutableDictionary *result = FSLV3Copy(reply);
     if (restoreCandidate)
@@ -895,6 +901,8 @@ public:
     });
   }
   NSDictionary *refresh(NSDictionary *request) {
+    FSLV3Require(!FoundationSessionRequiredHostConfiguration().anonymousOnly,
+                 @"E_AUTHENTICATION_PROVIDER_REQUIRED");
     FSAV3Require([@[ @"beginRefresh", @"commitRefresh" ] containsObject:request[@"kind"]]);
     return commitBusiness(^NSDictionary *(NSDictionary *) {
       return @{
@@ -933,6 +941,9 @@ public:
                      : FSBV3RetainedLegacyReply(value, request);
   }
   NSDictionary *commitCandidate(NSDictionary *request) {
+    FSLV3Require(!FoundationSessionRequiredHostConfiguration().anonymousOnly ||
+                     request[@"accountId"] == NSNull.null,
+                 @"E_AUTHENTICATION_PROVIDER_REQUIRED");
     NSDictionary *cached = retainedReply(request, NO);
     if (cached)
       return cached;
@@ -984,6 +995,9 @@ public:
     });
   }
   NSDictionary *prepareCandidate(NSDictionary *request) {
+    FSLV3Require(!FoundationSessionRequiredHostConfiguration().anonymousOnly ||
+                     request[@"credentials"] == NSNull.null,
+                 @"E_AUTHENTICATION_PROVIDER_REQUIRED");
     FSAV3Require(business);
     NSDictionary *credential = @{
       @"identity" : request[@"identity"],

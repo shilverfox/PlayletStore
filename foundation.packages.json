@@ -314,7 +314,18 @@
         "harmony/src/main/ets/FilesBuildPolicy.ets",
         "harmony/src/main/ets/FoundationFileError.ets",
         "harmony/src/main/ets/FoundationFiles.ets",
-        "harmony/src/main/ets/FoundationFilesPackage.ets"
+        "harmony/src/main/ets/FoundationFilesPackage.ets",
+        "android/src/main/java/org/foundation/files/FoundationDebugModuleFilesGuardV3.kt",
+        "android/src/main/java/org/foundation/files/FoundationDebugModuleStoreV3.kt",
+        "android/src/main/java/org/foundation/files/FoundationModuleLockLeaseV3.kt",
+        "ios/FoundationDebugModuleFilesGuardV3.h",
+        "ios/FoundationDebugModuleFilesGuardV3.m",
+        "ios/FoundationDebugModuleFilesGuardV3Internal.h",
+        "ios/FoundationDebugModuleStoreV3.h",
+        "ios/FoundationDebugModuleStoreV3.m",
+        "ios/FoundationModuleLockLeaseV3.h",
+        "ios/FoundationModuleLockLeaseV3.m",
+        "ios/FoundationModuleLockLeaseV3Internal.h"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/files/FilesHostConfiguration.kt",
@@ -326,7 +337,13 @@
         "harmony/src/main/ets/FilesBuildPolicy.ets",
         "harmony/src/main/ets/FoundationFileError.ets",
         "harmony/src/main/ets/FoundationFiles.ets",
-        "harmony/src/main/ets/FoundationFilesPackage.ets"
+        "harmony/src/main/ets/FoundationFilesPackage.ets",
+        "android/src/main/java/org/foundation/files/FoundationDebugModuleFilesGuardV3.kt",
+        "android/src/main/java/org/foundation/files/FoundationDebugModuleStoreV3.kt",
+        "android/src/main/java/org/foundation/files/FoundationModuleLockLeaseV3.kt",
+        "ios/FoundationDebugModuleFilesGuardV3.h",
+        "ios/FoundationDebugModuleStoreV3.h",
+        "ios/FoundationModuleLockLeaseV3.h"
       ]
     },
     {
@@ -926,7 +943,23 @@
         "ios/FoundationSessionLifecycleServiceV3.h",
         "ios/FoundationSessionResourceAuthorityV3.h",
         "ios/FoundationSessionResourceAuthorityV3Internal.h",
-        "ios/FoundationSessionStorageLeaseV3.h"
+        "ios/FoundationSessionStorageLeaseV3.h",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugCommandsV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugDomainV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugFilesV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugNativeV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugTaskV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugTransitionV3.kt",
+        "ios/FoundationSessionDebugCommandsV3.h",
+        "ios/FoundationSessionDebugDomainV3.h",
+        "ios/FoundationSessionDebugDomainV3.mm",
+        "ios/FoundationSessionDebugFilesV3.h",
+        "ios/FoundationSessionDebugTaskV3.h",
+        "ios/FoundationSessionDebugTaskV3.mm",
+        "ios/FoundationSessionDebugTaskV3Internal.h",
+        "ios/FoundationSessionDebugTransitionV3.h",
+        "android/src/main/java/org/foundation/session/FoundationSessionAnonymousPolicyV3.kt",
+        "ios/FoundationSessionAnonymousPolicyV3.h"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
@@ -947,7 +980,12 @@
         "android/src/main/java/org/foundation/session/SessionAuthentication.kt",
         "ios/FoundationSessionAuthentication.h",
         "android/src/main/java/org/foundation/session/FoundationSessionResourceAuthorityV3.kt",
-        "ios/FoundationSessionResourceAuthorityV3.h"
+        "ios/FoundationSessionResourceAuthorityV3.h",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugDomainV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugNativeV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionDebugTaskV3.kt",
+        "ios/FoundationSessionDebugDomainV3.h",
+        "ios/FoundationSessionDebugTaskV3.h"
       ],
       "version": "0.1.0-next.1"
     },

@@ -1,13 +1,19 @@
 #pragma once
 #import "FoundationSessionLifecyclePolicyV3.h"
+#import "FoundationSessionDebugCommandsV3.h"
 
 // Pure fixed commands. Session reconstructs the native scope from the protected
 // source and commits this deterministic delta through its ordinary typed WAL.
 static NSDictionary *FSERV3Apply(NSDictionary *head, NSDictionary *command, NSDictionary *context) {
-  FSLV3Exact(context, @[
+  NSMutableArray *contextKeys = [@[
     @"kind", @"identity", @"fence", @"ticket", @"producerClosedThrough", @"enrollment",
     @"retainedPins"
-  ]);
+  ] mutableCopy];
+  if (context[@"admittedAt"]) {
+    FSLV3Require(FSLV3Integer(context[@"admittedAt"]), @"E_INVALID_REQUEST");
+    [contextKeys addObject:@"admittedAt"];
+  }
+  FSLV3Exact(context, contextKeys);
   NSString *kind = context[@"kind"];
   FSLV3Require([@[ @"enrollment", @"current", @"candidate", @"cleanup", @"observation" ]
                    containsObject:kind],
@@ -102,7 +108,16 @@ static NSDictionary *FSERV3Apply(NSDictionary *head, NSDictionary *command, NSDi
   } else if ([operation isEqual:@"admit"]) {
     FSLV3Exact(command, @[ @"kind" ]);
     scope(@[ @"candidate" ]);
-    preparedRow();
+    NSMutableDictionary *c = coverage();
+    FSLV3Require(generation >= [c[@"startGeneration"] longLongValue] &&
+                     generation > [c[@"retiredThrough"] longLongValue] && generation > closed,
+                 @"E_RESOURCE_RETIRED");
+    NSMutableDictionary *old = row();
+    if (old)
+      FSLV3Require([old[@"status"] isEqual:@"prepared"], @"E_RESOURCE_RETIRED");
+    // Candidate admission attests coverage; it never creates a producer row.
+    if ([domain isEqual:@"debug"])
+      FSDCV3Admit(result, context);
   } else if ([operation isEqual:@"register"]) {
     FSLV3Exact(command, @[ @"kind" ]);
     scope(@[ @"current" ]);
@@ -121,12 +136,8 @@ static NSDictionary *FSERV3Apply(NSDictionary *head, NSDictionary *command, NSDi
     NSMutableDictionary *old = row();
     if (old && ![old[@"status"] isEqual:@"completed"]) {
       FSLV3Require([old[@"status"] isEqual:@"retiring"], @"E_CLEANUP_REQUIRED");
-      if ([domain isEqual:@"debug"]) {
-        FSLV3Require([old[@"payload"][@"sessions"] count] == 0, @"E_CLEANUP_REQUIRED");
-        id escrow = result[@"references"][@"handoffEscrow"];
-        FSLV3Require(escrow == NSNull.null || ![escrow[@"sourceIdentity"] isEqual:identity],
-                     @"E_CLEANUP_REQUIRED");
-      }
+      if ([domain isEqual:@"debug"])
+        FSLV3Require(FSDCV3CanFinish(result, old), @"E_CLEANUP_REQUIRED");
       old[@"status"] = @"completed";
     }
   } else if ([operation isEqual:@"compact"]) {
@@ -153,8 +164,27 @@ static NSDictionary *FSERV3Apply(NSDictionary *head, NSDictionary *command, NSDi
       result[collection] = kept;
     }
     c[@"retiredThrough"] = @(floor);
-  } else
-    FSLV3Require(NO, @"E_INVALID_REQUEST");
+  } else {
+    FSLV3Require([domain isEqual:@"debug"] && [operation hasPrefix:@"debug-"],
+                 @"E_INVALID_REQUEST");
+    NSMutableDictionary *target = nil;
+    if ([@[ @"debug-session", @"debug-handoff", @"debug-consume-handoff" ]
+            containsObject:operation]) {
+      scope(@[ @"current" ]);
+      target = preparedRow();
+    } else {
+      target = row();
+      FSLV3Require(target != nil, @"E_DEBUG_OWNER");
+    }
+    if ([kind isEqual:@"current"]) {
+      NSDictionary *c = coverage();
+      FSLV3Require(generation >= [c[@"startGeneration"] longLongValue] &&
+                       generation > [c[@"retiredThrough"] longLongValue] && generation > closed,
+                   @"E_RESOURCE_RETIRED");
+    } else
+      scope(@[ @"cleanup" ]);
+    FSDCV3Apply(result, command, context, target);
+  }
   if (![head isEqual:result]) {
     FSLV3Require(FSLV3Integer(head[@"revision"]) &&
                      [head[@"revision"] longLongValue] < 9007199254740991LL,

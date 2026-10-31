@@ -32,7 +32,18 @@
     "harmony/src/main/ets/FilesBuildPolicy.ets",
     "harmony/src/main/ets/FoundationFileError.ets",
     "harmony/src/main/ets/FoundationFiles.ets",
-    "harmony/src/main/ets/FoundationFilesPackage.ets"
+    "harmony/src/main/ets/FoundationFilesPackage.ets",
+    "android/src/main/java/org/foundation/files/FoundationDebugModuleFilesGuardV3.kt",
+    "android/src/main/java/org/foundation/files/FoundationDebugModuleStoreV3.kt",
+    "android/src/main/java/org/foundation/files/FoundationModuleLockLeaseV3.kt",
+    "ios/FoundationDebugModuleFilesGuardV3.h",
+    "ios/FoundationDebugModuleFilesGuardV3.m",
+    "ios/FoundationDebugModuleFilesGuardV3Internal.h",
+    "ios/FoundationDebugModuleStoreV3.h",
+    "ios/FoundationDebugModuleStoreV3.m",
+    "ios/FoundationModuleLockLeaseV3.h",
+    "ios/FoundationModuleLockLeaseV3.m",
+    "ios/FoundationModuleLockLeaseV3Internal.h"
   ],
   "dependencies": {
     "@foundation/native-storage": "0.1.0-next.1"

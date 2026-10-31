@@ -69,12 +69,15 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
 @end
 @implementation FoundationSessionResourceAuthorityV3
 - (id)authorized:(FoundationResourceAuthorizationKindV3)kind
-        identity:(FoundationResourceIdentityV3 *)requested
-           fence:(FoundationResourceFenceV3 *)fence
-          ticket:(NSString *)ticket
-            work:(FoundationResourceWorkV3)work {
+          identity:(FoundationResourceIdentityV3 *)requested
+             fence:(FoundationResourceFenceV3 *)fence
+            ticket:(NSString *)ticket
+     networkModule:(NSString *)networkModule
+    authentication:(NSString *)authentication
+              work:(id (^)(FoundationResourceSessionScopeV3 *, NSString *))work {
+  NSString *nativeBoot = fence ? fence.bootId : [FoundationBootLedger snapshot][@"bootId"];
   return [FoundationBootLedger
-      withSessionGate:fence.bootId
+      withSessionGate:nativeBoot
                  work:^id {
                    return FSLocked(^id(NSString *root) {
                      FCG1Observation observation = FCG1Observe();
@@ -87,7 +90,28 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                      FSLV3Require(!owner.inspectReadOnly(), @"E_RECOVERY_REQUIRED");
                      NSDictionary *value =
                          FSAV3Payload(FSKeychainRead(context.installation), observation.key);
-                     NSDictionary *state = FSBV3Public(value), *currentFence = FSRV3Fence(fence);
+                     FoundationSessionAssertAnonymousSourceV3(value);
+                     NSDictionary *actualFence = value[@"fence"];
+                     FoundationResourceFenceV3 *effectiveFence =
+                         fence
+                             ?: [[FoundationResourceFenceV3 alloc]
+                                    initWithInstallation:actualFence[@"installation"]
+                                                  bootId:actualFence[@"bootId"]
+                                                 realmId:actualFence[@"realmId"]
+                                             environment:actualFence[@"environment"]
+                                              generation:[actualFence[@"generation"]
+                                                             unsignedLongLongValue]
+                                                revision:[actualFence[@"revision"]
+                                                             unsignedLongLongValue]];
+                     FSLV3Require([effectiveFence.bootId isEqual:nativeBoot], @"E_STALE_FENCE");
+                     NSString *effectiveTicket = ticket;
+                     if (kind == FoundationResourceAuthorizationCleanupV3 && fence == nil &&
+                         ticket == nil) {
+                       FSLV3Require(value[@"pending"] != NSNull.null, @"E_CLEANUP_REQUIRED");
+                       effectiveTicket = value[@"pending"][@"ticket"];
+                     }
+                     NSDictionary *state = FSBV3Public(value),
+                                  *currentFence = FSRV3Fence(effectiveFence);
                      NSString *app = NSBundle.mainBundle.bundleIdentifier;
                      FoundationResourceIdentityV3 *target =
                          requested ?: FSRV3NativeIdentity(FSLV3StateIdentity(state, app));
@@ -122,7 +146,7 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                              @"protocolVersion" : @3,
                              @"identity" : identity,
                              @"currentFence" : currentFence,
-                             @"transitionTicket" : ticket
+                             @"transitionTicket" : effectiveTicket
                            },
                            app, context.installation, budget);
                      } else {
@@ -133,7 +157,7 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                              @"protocolVersion" : @3,
                              @"previousIdentity" : identity,
                              @"currentFence" : currentFence,
-                             @"cleanupTicket" : ticket
+                             @"cleanupTicket" : effectiveTicket
                            },
                            app, context.installation, budget);
                      }
@@ -172,7 +196,7 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                        NSDictionary *result = live->commitEmbeddedDomain(
                            domain,
                            FSCE1Parse([command dataUsingEncoding:NSUTF8StringEncoding], 1048576),
-                           scopeKind, identity, currentFence, ticket);
+                           scopeKind, identity, currentFence, effectiveTicket);
                        return [[NSString alloc] initWithData:FSC3JSON(result)
                                                     encoding:NSUTF8StringEncoding];
                      };
@@ -189,7 +213,7 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                        live->commitDomainFact(
                            @"native-admission", domain,
                            FSCE1Parse([head dataUsingEncoding:NSUTF8StringEncoding], 1048576),
-                           identity, currentFence, ticket);
+                           identity, currentFence, effectiveTicket);
                      };
                      publication.cleanup = ^(NSString *domain, NSString *head, NSString *basis) {
                        FSLV3Require(kind == FoundationResourceAuthorizationCleanupV3,
@@ -197,36 +221,36 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                        live->commitDomainFact(
                            @"native-cleanup-confirmation", domain,
                            FSCE1Parse([head dataUsingEncoding:NSUTF8StringEncoding], 1048576),
-                           identity, currentFence, ticket, basis);
+                           identity, currentFence, effectiveTicket, basis);
                      };
-                     publication.cached =
-                         ^FoundationResourceNativeConfirmationV3 *(NSString *domain) {
-                           FSLV3Require(kind == FoundationResourceAuthorizationCleanupV3 &&
-                                            [FSLV3Domains() containsObject:domain],
-                                        @"E_RESOURCE_AUTHORITY_KIND");
-                           FSLV3Require(!live->inspectReadOnly(), @"E_RECOVERY_REQUIRED");
-                           NSDictionary *actual =
-                               FSAV3Payload(FSKeychainRead(context.installation), observation.key);
-                           FSBV3LinkedDomain(actual, @"native-cleanup-confirmation", identity,
-                                             currentFence, ticket, app, context.installation);
-                           id confirmation = actual[@"lifecycle"][@"cleanupConfirmation"];
-                           if (confirmation == NSNull.null)
-                             return nil;
-                           FSLV3Require([confirmation[@"ticket"] isEqual:ticket] &&
-                                            [confirmation[@"previous"] isEqual:identity],
-                                        @"E_CANDIDATE_MISMATCH");
-                           NSDictionary *row = confirmation[@"domains"][domain];
-                           return row ? [[FoundationResourceNativeConfirmationV3 alloc]
-                                            initWithCoverageId:row[@"coverageId"]
-                                                  headRevision:[row[@"headRevision"]
-                                                                   unsignedLongLongValue]
-                                                         basis:row[@"basis"]]
-                                      : nil;
-                         };
+                     publication.cached = ^FoundationResourceNativeConfirmationV3 *(
+                         NSString *domain) {
+                       FSLV3Require(kind == FoundationResourceAuthorizationCleanupV3 &&
+                                        [FSLV3Domains() containsObject:domain],
+                                    @"E_RESOURCE_AUTHORITY_KIND");
+                       FSLV3Require(!live->inspectReadOnly(), @"E_RECOVERY_REQUIRED");
+                       NSDictionary *actual =
+                           FSAV3Payload(FSKeychainRead(context.installation), observation.key);
+                       FSBV3LinkedDomain(actual, @"native-cleanup-confirmation", identity,
+                                         currentFence, effectiveTicket, app, context.installation);
+                       id confirmation = actual[@"lifecycle"][@"cleanupConfirmation"];
+                       if (confirmation == NSNull.null)
+                         return nil;
+                       FSLV3Require([confirmation[@"ticket"] isEqual:effectiveTicket] &&
+                                        [confirmation[@"previous"] isEqual:identity],
+                                    @"E_CANDIDATE_MISMATCH");
+                       NSDictionary *row = confirmation[@"domains"][domain];
+                       return row ? [[FoundationResourceNativeConfirmationV3 alloc]
+                                        initWithCoverageId:row[@"coverageId"]
+                                              headRevision:[row[@"headRevision"]
+                                                               unsignedLongLongValue]
+                                                     basis:row[@"basis"]]
+                                  : nil;
+                     };
                      return [FoundationResourceSessionScopeV3 runAuthorizedWithKind:kind
                          identity:target
-                         fence:fence
-                         ticket:ticket
+                         fence:effectiveFence
+                         ticket:effectiveTicket
                          producerClosedThrough:[life[@"producerClosedThrough"] longLongValue]
                          enrollments:enrollments
                          moduleAuthorizer:^(NSString *module) {
@@ -238,8 +262,8 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                          leaseMinter:^NSString *(FoundationStorageLeaseBindingV3 *binding) {
                            FSLV3Require(kind == FoundationResourceAuthorizationCurrentV3 &&
                                             [FSRV3Identity(binding.identity) isEqual:identity] &&
-                                            [binding.bootId isEqual:fence.bootId] &&
-                                            [binding.realmId isEqual:fence.realmId],
+                                            [binding.bootId isEqual:effectiveFence.bootId] &&
+                                            [binding.realmId isEqual:effectiveFence.realmId],
                                         @"E_STALE_FENCE");
                            return live->storageLease(
                                @{
@@ -255,9 +279,152 @@ static NSArray *FSRV3Pins(NSDictionary *value, FoundationResourceIdentityV3 *tar
                          }
                          publication:publication
                          retainedPins:FSRV3Pins(value, target, app)
-                         work:work];
+                         work:^id(FoundationResourceSessionScopeV3 *scope) {
+                           NSString *authorization = nil;
+                           if (networkModule) {
+                             FSLV3Require(kind == FoundationResourceAuthorizationCurrentV3 &&
+                                              [@[ @"native-session", @"none" ]
+                                                  containsObject:authentication],
+                                          @"E_INVALID_REQUEST");
+                             [scope requireCurrentProducerForDomain:@"network"
+                                                           moduleId:networkModule];
+                             FSP3Store native(root, observation.key);
+                             FSLV3Require(!native.legacyNetworkKeyRetired(
+                                              value, FNIdentityKey(FSRV3Identity(target))),
+                                          @"E_IDENTITY_RETIRED");
+                             if ([authentication isEqual:@"native-session"]) {
+                               FSLV3Require(
+                                   !FoundationSessionRequiredHostConfiguration().anonymousOnly,
+                                   @"E_AUTHENTICATION_PROVIDER_REQUIRED");
+                               NSDictionary *credentials = value[@"credentials"];
+                               FSLV3Require(
+                                   [value[@"phase"] isEqual:@"authenticated"] &&
+                                       target.accountId != nil && (id)credentials != NSNull.null &&
+                                       [credentials[@"expiresAt"] unsignedLongLongValue] > FSNow(),
+                                   @"E_AUTH_REQUIRED");
+                               authorization =
+                                   [@"Bearer " stringByAppendingString:credentials[@"accessToken"]];
+                             }
+                           }
+                           return work(scope, authorization);
+                         }];
                    });
                  }];
+}
+- (id)authorized:(FoundationResourceAuthorizationKindV3)kind
+        identity:(FoundationResourceIdentityV3 *)identity
+           fence:(FoundationResourceFenceV3 *)fence
+          ticket:(NSString *)ticket
+            work:(FoundationResourceWorkV3)work {
+  return [self authorized:kind
+                 identity:identity
+                    fence:fence
+                   ticket:ticket
+            networkModule:nil
+           authentication:nil
+                     work:^id(FoundationResourceSessionScopeV3 *scope, NSString *) {
+                       return work(scope);
+                     }];
+}
+- (id)withDebugCleanupIdentity:(FoundationResourceIdentityV3 *)identity
+                          work:(FoundationResourceWorkV3)work {
+  return [self authorized:FoundationResourceAuthorizationCleanupV3
+                 identity:identity
+                    fence:nil
+                   ticket:nil
+            networkModule:nil
+           authentication:nil
+                     work:^id(FoundationResourceSessionScopeV3 *scope, NSString *) {
+                       return work(scope);
+                     }];
+}
+- (id)withCurrentDebugHostModule:(NSString *)module work:(FoundationResourceWorkV3)work {
+  return [self authorized:FoundationResourceAuthorizationCurrentV3
+                 identity:nil
+                    fence:nil
+                   ticket:nil
+            networkModule:nil
+           authentication:nil
+                     work:^id(FoundationResourceSessionScopeV3 *scope, NSString *authorization) {
+                       [scope requireCurrentProducerForDomain:@"debug" moduleId:module];
+                       return work(scope);
+                     }];
+}
+- (id)withCurrentDebugOwnerModule:(NSString *)module
+                        sessionId:(NSString *)sessionId
+                             work:(FoundationResourceWorkV3)work {
+  return [self authorized:FoundationResourceAuthorizationCurrentV3
+                 identity:nil
+                    fence:nil
+                   ticket:nil
+            networkModule:nil
+           authentication:nil
+                     work:^id(FoundationResourceSessionScopeV3 *scope, NSString *) {
+                       [scope requireCurrentProducerForDomain:@"debug" moduleId:module];
+                       NSString *json = [scope readEmbeddedDomainHeadForDomain:@"debug"];
+                       NSDictionary *head =
+                           FSCE1Parse([json dataUsingEncoding:NSUTF8StringEncoding], 1048576);
+                       NSMutableArray *matches = [NSMutableArray new];
+                       for (NSDictionary *row in head[@"live"])
+                         if ([row[@"status"] isEqual:@"prepared"] &&
+                             [row[@"identity"] isEqual:FSRV3Identity(scope.identity)])
+                           for (NSDictionary *session in row[@"payload"][@"sessions"])
+                             if ([session[@"owner"][@"moduleId"] isEqual:module] &&
+                                 [session[@"owner"][@"sessionId"] isEqual:sessionId])
+                               [matches addObject:session];
+                       FSLV3Require(matches.count == 1, @"E_DEBUG_OWNER_UNAVAILABLE");
+                       NSDictionary *session = matches[0];
+                       NSString *realm = session[@"executionRealmId"] == NSNull.null
+                                             ? session[@"creatorRealmId"]
+                                             : session[@"executionRealmId"];
+                       FSLV3Require([realm isEqual:scope.fence.realmId], @"E_STALE_FENCE");
+                       return work(scope);
+                     }];
+}
+- (NSString *)inspectNetworkHeadForInstallation:(NSString *)installation {
+  return [self inspectEmbeddedHeadForInstallation:installation domain:@"network"];
+}
+- (NSString *)inspectDebugHeadForInstallation:(NSString *)installation {
+  return [self inspectEmbeddedHeadForInstallation:installation domain:@"debug"];
+}
+- (NSString *)inspectEmbeddedHeadForInstallation:(NSString *)installation
+                                          domain:(NSString *)domain {
+  FSLV3Require([@[ @"debug", @"network" ] containsObject:domain], @"E_INVALID_REQUEST");
+  FSLV3Require(FSLV3Id(installation), @"E_INVALID_REQUEST");
+  NSString *boot = [FoundationBootLedger snapshot][@"bootId"];
+  return [FoundationBootLedger
+      withSessionGate:boot
+                 work:^id {
+                   return FSLocked(^id(NSString *root) {
+                     FCG1Observation observation = FCG1Observe();
+                     FSLV3Require(observation.enabled && observation.enrollment &&
+                                      observation.key != nil,
+                                  @"E_SESSION_UNAVAILABLE");
+                     FSCK1BuildContext context = FCG1Build();
+                     context.installation = FSHash(observation.key);
+                     FSAV3Store owner(root, observation.key, context, YES);
+                     FSLV3Require(!owner.inspectReadOnly(), @"E_RECOVERY_REQUIRED");
+                     FSLV3Require([context.installation isEqual:installation], @"E_STALE_FENCE");
+                     NSDictionary *payload =
+                         FSAV3Payload(FSKeychainRead(installation), observation.key);
+                     return [[NSString alloc]
+                         initWithData:FSC3JSON(payload[[domain stringByAppendingString:@"Head"]])
+                             encoding:NSUTF8StringEncoding];
+                   });
+                 }];
+}
+- (id)withCurrentNetworkIdentity:(FoundationResourceIdentityV3 *)identity
+                           fence:(FoundationResourceFenceV3 *)fence
+                        moduleId:(NSString *)module
+                  authentication:(NSString *)authentication
+                            work:(id (^)(FoundationResourceSessionScopeV3 *, NSString *))work {
+  return [self authorized:FoundationResourceAuthorizationCurrentV3
+                 identity:identity
+                    fence:fence
+                   ticket:nil
+            networkModule:module
+           authentication:authentication
+                     work:work];
 }
 - (id)withObservationFence:(FoundationResourceFenceV3 *)fence work:(FoundationResourceWorkV3)work {
   return [self authorized:FoundationResourceAuthorizationObservationV3

@@ -466,6 +466,9 @@ class FSP3Store {
   }
 
 public:
+  BOOL legacyNetworkKeyRetired(NSDictionary *payload, NSString *identityKey) {
+    return [assetFor(payload, nil, nil)[@"keys"] containsObject:identityKey];
+  }
   FSP3Store(NSString *nativeRoot, NSData *existingInstallationKey)
       : root([nativeRoot copy]), installation(FSHash(existingInstallationKey)),
         key([existingInstallationKey copy]) {

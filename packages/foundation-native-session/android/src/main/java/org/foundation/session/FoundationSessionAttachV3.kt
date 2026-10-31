@@ -393,6 +393,7 @@ private constructor(
           }
       val reduced =
           when (request.optString("kind")) {
+            "native-negative-transition" -> reducer.negativeTransitionFact(original, request)
             "native-embedded-domain-command" -> reducer.embeddedDomainFact(original, request)
             "native-refresh" -> reducer.refresh(original, request)
             "native-commit-candidate" -> reducer.commitCandidate(original, request)
@@ -864,6 +865,7 @@ private constructor(
     }
     var restoreCandidate: JSONObject? = null
     val reply = commitBusiness { source ->
+      FoundationSessionHost.assertAnonymousSource(source)
       // Preserve the existing first-response V2 contract only. This value is
       // never part of a reducer result, prepared witness or durable receipt.
       val state = source.getJSONObject("state")
@@ -876,7 +878,10 @@ private constructor(
                 .put("accountId", state.getString("accountId"))
                 .put("credentials", clone(source.getJSONObject("credentials")))
       }
-      clone(request)
+      JSONObject()
+          .put("kind", "native-negative-transition")
+          .put("request", clone(request))
+          .put("admittedAt", System.currentTimeMillis())
     }
     restoreCandidate?.let { reply.put("restoreCandidate", it) }
     return reply
@@ -909,6 +914,9 @@ private constructor(
   }
 
   fun refresh(request: JSONObject): JSONObject {
+    check(!FoundationSessionHost.configuration().anonymousOnly) {
+      "E_AUTHENTICATION_PROVIDER_REQUIRED"
+    }
     check(request.getString("kind") in setOf("beginRefresh", "commitRefresh"))
     return commitBusiness {
       JSONObject()
@@ -932,6 +940,9 @@ private constructor(
   }
 
   fun commitCandidate(request: JSONObject): JSONObject {
+    check(!FoundationSessionHost.configuration().anonymousOnly || request.isNull("accountId")) {
+      "E_AUTHENTICATION_PROVIDER_REQUIRED"
+    }
     retainedReply(request, false)?.let {
       return it
     }
@@ -1063,6 +1074,7 @@ private constructor(
       val reducer = FoundationSessionBusinessReducerV3(app, installation)
       val reduced =
           when (request.optString("kind")) {
+            "native-negative-transition" -> reducer.negativeTransitionFact(before, request)
             "native-embedded-domain-command" -> reducer.embeddedDomainFact(before, request)
             "native-refresh" -> reducer.refresh(before, request)
             "native-commit-candidate" -> reducer.commitCandidate(before, request)

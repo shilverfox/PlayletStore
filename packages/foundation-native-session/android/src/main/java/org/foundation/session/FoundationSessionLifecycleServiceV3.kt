@@ -58,6 +58,7 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
           owner.recoverPendingExact()
           check(!owner.inspectReadOnly()) { "E_RECOVERY_REQUIRED" }
           val payload = store.attachV3Payload(store.attachV3Active())
+          FoundationSessionHost.assertAnonymousSource(payload)
           val actual = payload.getJSONObject("state").getJSONObject("fence")
           check(
               listOf("installation", "bootId", "realmId", "environment").all {
@@ -70,18 +71,7 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
         }
       }
 
-  private val frozenOwners: List<ResourceDomainOwnerV3> by lazy {
-    val factory =
-        FoundationSessionHost.configuration().domainOwners
-            ?: error("E_LIFECYCLE_OWNERS_UNAVAILABLE")
-    val result = factory(authority).toList()
-    check(result.size == 4 && result.map { it.domain }.toSet() == RESOURCE_DOMAINS_V3) {
-      "E_LIFECYCLE_OWNERS_INVALID"
-    }
-    result
-  }
-
-  private fun owners() = frozenOwners
+  private fun owners() = FoundationSessionHost.domainOwners(context)
 
   fun capabilities(): JSONObject {
     val host = FoundationSessionHost.configuration()
@@ -90,7 +80,7 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
             host.candidateKeyProviderEnabled &&
             host.candidateKeySigningPolicyHash.matches(Regex("[a-f0-9]{64}")) &&
             host.moduleAuthorizer != null &&
-            host.authenticationProvider != null) {
+            (host.authenticationProvider != null || host.anonymousOnly)) {
           "E_LIFECYCLE_NOT_READY"
         }
     owners() // Native frozen exact-four registry, never JS booleans.
@@ -157,6 +147,9 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
         }
     val target = request.getJSONObject("identity")
     val credentials = request.optJSONObject("credentials")
+    check(credentials == null || !FoundationSessionHost.configuration().anonymousOnly) {
+      "E_AUTHENTICATION_PROVIDER_REQUIRED"
+    }
     val candidate = credentials?.let {
       SessionUnverifiedAuthenticationCandidate(
           target.getString("accountId"),
@@ -201,6 +194,9 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
   }
 
   fun refresh(request: JSONObject): CompletableFuture<JSONObject> {
+    check(!FoundationSessionHost.configuration().anonymousOnly) {
+      "E_AUTHENTICATION_PROVIDER_REQUIRED"
+    }
     val f = request.getJSONObject("fence")
     val cached = locked(f, false) { owner, _ -> owner.retainedReply(request, false) }
     if (cached != null) return CompletableFuture.completedFuture(cached)
