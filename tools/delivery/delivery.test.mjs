@@ -111,6 +111,34 @@ test("native-only delivery requires registered API sources and cannot advertise 
     /must not advertise a JavaScript entry/,
   );
   delete metadata.exports["."];
+  item.nativeTypeExports = { "./bridge": "bridge.d.ts" };
+  item.nativeFiles.push("bridge.d.ts");
+  item.nativeApiFiles.push("bridge.d.ts");
+  metadata.files = ["bridge.d.ts"];
+  metadata.exports["./bridge"] = { types: "./bridge.d.ts" };
+  save();
+  assert.equal(
+    readCatalog(base).packages[0].nativeTypeExports["./bridge"],
+    "bridge.d.ts",
+  );
+  metadata.exports["./bridge"].default = "./bridge.js";
+  save();
+  assert.throws(
+    () => readCatalog(base),
+    /must not advertise a JavaScript entry/,
+  );
+  delete metadata.exports["./bridge"].default;
+  item.nativeTypeExports["./bridge"] = "../bridge.d.ts";
+  save();
+  assert.throws(() => readCatalog(base), /Unregistered native type export/);
+  item.nativeTypeExports["./bridge"] = "bridge.d.ts";
+  metadata.files = [];
+  save();
+  assert.throws(() => readCatalog(base), /Unregistered native type export/);
+  delete metadata.exports["./bridge"];
+  delete item.nativeTypeExports;
+  item.nativeFiles.pop();
+  item.nativeApiFiles.pop();
   item.nativeApiFiles = ["../host/Capability.h"];
   save();
   assert.throws(() => readCatalog(base), /Unregistered native API/);

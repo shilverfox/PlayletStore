@@ -32,13 +32,33 @@ export function readCatalog(base = root) {
     )
       throw Error("Package identity/release mismatch: " + item.name);
     if (item.nativeOnly === true) {
+      const nativeExports = { "./package.json": "./package.json" };
+      const typeExports = item.nativeTypeExports ?? {};
+      if (
+        !typeExports ||
+        typeof typeExports !== "object" ||
+        Array.isArray(typeExports)
+      )
+        throw Error("Invalid native type exports: " + item.name);
+      for (const [subpath, file] of Object.entries(typeExports)) {
+        if (
+          !/^\.\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(subpath) ||
+          subpath === "./package.json" ||
+          typeof file !== "string" ||
+          !/^[A-Za-z0-9][A-Za-z0-9._-]*\.d\.ts$/.test(file) ||
+          !(item.nativeFiles ?? []).includes(file) ||
+          !(item.nativeApiFiles ?? []).includes(file) ||
+          !(manifest.files ?? []).includes(file)
+        )
+          throw Error("Unregistered native type export: " + item.name);
+        nativeExports[subpath] = { types: "./" + file };
+      }
       if (
         item.entry !== undefined ||
         manifest.main ||
         manifest.types ||
         manifest.bin ||
-        JSON.stringify(manifest.exports) !==
-          JSON.stringify({ "./package.json": "./package.json" })
+        JSON.stringify(manifest.exports) !== JSON.stringify(nativeExports)
       )
         throw Error(
           "Native-only package must not advertise a JavaScript entry: " +
