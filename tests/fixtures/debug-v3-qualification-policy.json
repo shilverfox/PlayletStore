@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "purpose": "development-only-first-enrollment-policy-pinned-before-build",
+  "android": {
+    "formatVersion": 1,
+    "protocolVersion": 1,
+    "platform": "android-debug-emulator",
+    "appId": "org.foundation.debug.v3qualification.r1",
+    "signingCertificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c"
+  },
+  "ios": {
+    "formatVersion": 1,
+    "protocolVersion": 1,
+    "platform": "ios-simulator",
+    "appId": "com.playlet.foundation.debugqualification.r1",
+    "appIdentifierPrefix": "LOCALTEST.",
+    "accessGroup": "LOCALTEST.com.playlet.foundation.debugqualification.r1",
+    "teamIdentifier": null
+  }
+}
