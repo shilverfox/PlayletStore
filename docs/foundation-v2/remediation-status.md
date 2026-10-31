@@ -2,7 +2,7 @@
 
 更新：2026-10-31。本页只记录当前状态和缺口，不按开发批次追加。**项目尚未完成，新开发版本尚未封版。** 已归档交付仍为 RC3 的 41 个公开包；开发工作区新增能力不能用该归档的测试结论替代。归档坐标见 [BOM](BOM.md)，历史执行范围见[测试报告](testing-report.md)与[发布前续验](release-acceptance-20261026.md)。
 
-当前功能检查点：共享 Session V3 协调器 `62e1aa7`、Storage V3 适配器 `fcb510d`、双端原生 Image V3 `9692ead`、鸿蒙受控图片 `e9793ea`、鸿蒙原生发布健康与可配置准入 `e36a02b`。双端 Storage V3／旧数据接管提交于 `2c82098`／`77ba992`；双端 Network V3 与 JS 传输提交于 `a02d7db`／`519d400`／`4db607e`，受保护 Debug owner 关联修复为 `103a6d8`。共享 Host 内核及实际 JS 消费为 `b832d30`，安装包运行时身份读取为 `01ffc8b`，Production 构建身份生成工具为 `354d213`。Debug、原生 Host 组合、生成器原生接线及完整 Production 多 bundle 链仍在收口。这些是实现检查点，不是完整新 SDK 的发布结论。
+当前源码检查点：双端 Storage／Image／Network 和共享 Session／Host 已提交；Debug 原生域、受控文件及 guest／早期 Storage 保护为 `4aef847`，四域原生宿主与公共验签库为 `cdd5006`，Production Federation 初始化为 `5f6118d`。安装包运行时身份读取为 `01ffc8b`，构建身份生成工具为 `354d213`。鸿蒙受控图片及原生发布健康分别为 `e9793ea`／`e36a02b`。这些是实现检查点，不是完整新 SDK 的发布结论。外仓生成器、可移植构建身份工具、Debug V3 实际运行及完整 Production OTA 仍在收口。
 
 ## 当前交付维护约束
 
@@ -33,15 +33,15 @@
 
 以下需要开发或集成闭环，不能归为“只差真机／正式签名”。
 
-| 缺口                             | 当前行为                                                                                                                                         | 完成条件                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Harmony 正式 release 执行        | 原生 Image/Text/render、健康提交／ACK／outbox、真实 Production 消费者已提交；独立模拟器保留数据冷启动通过，能力常量已启用，默认业务配置 disabled | 真实业务签名／服务／受控账号与物理设备验收；不能将独立测试签名资格扩大为正式分发            |
-| Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                   | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                            |
-| NativeSession candidate／schema3 | 双端业务 reducer、可信认证 provider、类型化 WAL、清理确认／候选提交／刷新与有界回执已落地；仍有完整恢复与共享消费缺口                            | 完成冷恢复凭据链、四域真实 producer、SDK／Host 接线，以及完整故障与迁移验收                 |
-| Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                     | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝 |
-| Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例               | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复               |
-| Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及原生同步脚本执行已接入工作区，实际编译通过                                 | 实际 RN 模块运行／健康、身份切换与取消、完整 handoff 及冷恢复；完成后冻结提交               |
-| Production OTA 资格              | 已增加真实构建输入 profile、固定 binary descriptor 生成与安装包只读 SDK；Host 消费原生身份，多 bundle 初始化和原生组合仍在集成                   | 完整加载、兼容准入、组合健康、回退与正式分发资格；build-inputs 身份不能冒充 ABI／设备资格   |
+| 缺口                             | 当前行为                                                                                                                                         | 完成条件                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Harmony 正式 release 执行        | 原生 Image/Text/render、健康提交／ACK／outbox、真实 Production 消费者已提交；独立模拟器保留数据冷启动通过，能力常量已启用，默认业务配置 disabled | 真实业务签名／服务／受控账号与物理设备验收；不能将独立测试签名资格扩大为正式分发                                        |
+| Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                   | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                                                        |
+| NativeSession candidate／schema3 | 双端业务 reducer、可信认证 provider、类型化 WAL、清理确认／候选提交／刷新与有界回执已落地；仍有完整恢复与共享消费缺口                            | 完成冷恢复凭据链、四域真实 producer、SDK／Host 接线，以及完整故障与迁移验收                                             |
+| Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                     | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝                             |
+| Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例               | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复                                           |
+| Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及同步脚本执行和消费者已提交，双端原生编译通过                               | 独立 V3 App 实启发现早期 React Refresh 与首次 attach 问题，正在修复；完整执行／健康、身份切换、取消及冷恢复待验         |
+| Production OTA 资格              | 已有真实构建输入 profile、固定 descriptor 和只读 SDK；两端 bundle 已实际初始化 Federation／单一 Core，原生 App 编译链接通过                      | 生产入口实际消费 release controller、2／3 资源端口、完整下载加载／组合健康／回退及正式分发；JS bootstrap 不代替这些资格 |
 
 这里的 schema3 指原生 Session 业务状态；module-only candidate／健康回退已有独立合同，不能混为同一能力。
 
