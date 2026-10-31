@@ -10,6 +10,7 @@ const templates = fileURLToPath(new URL("./templates/", import.meta.url));
 const allowed = new Set([
   "destination",
   "devtools",
+  "release-runtime",
   "name",
   "application-id",
   "package",
@@ -200,6 +201,7 @@ export function generate(options) {
     });
   if (
     options.devtools !== undefined ||
+    options["release-runtime"] !== undefined ||
     options["foundation-base-url"] ||
     options["foundation-environment"] ||
     options["foundation-native-policy-directory"] ||

@@ -1,5 +1,9 @@
 import fs from "node:fs";
 import { readDevtoolsPolicy, applyDevtools } from "./devtools-templates.mjs";
+import {
+  readReleaseRuntimeMode,
+  applyReleaseRuntime,
+} from "./release-templates.mjs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { applyFoundationHarmony } from "./foundation-harmony-templates.mjs";
@@ -553,6 +557,12 @@ export function generateFoundation({
     (platform) => platform === "android" || platform === "ios",
   );
   const nativePolicy = readFoundationNativePolicy(options, identity, platforms);
+  const releaseRuntime = readReleaseRuntimeMode(
+    options,
+    platforms,
+    nativePolicy,
+    bundler,
+  );
   const devtools = readDevtoolsPolicy(
     options,
     identity,
@@ -588,6 +598,9 @@ export function generateFoundation({
     );
   const requiredPackages = {
     ...fixedPackages,
+    ...(releaseRuntime
+      ? { "@foundation/release-runtime": "0.1.0-next.0" }
+      : {}),
     ...(devtools
       ? {
           "@foundation/native-debug": "0.1.0-next.0",
@@ -897,6 +910,12 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
       bundler,
     });
   applyDevtools(files, { name, identity, platforms, devtools });
+  applyReleaseRuntime(files, {
+    name,
+    identity,
+    platforms,
+    enabled: releaseRuntime,
+  });
   fs.mkdirSync(destination);
   try {
     for (const [relative, content] of files) {

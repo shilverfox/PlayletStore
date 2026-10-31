@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add explicit `--release-runtime true` for reviewed mobile V3 + Federation: initialize public Release native owners on the same authority/network, enable Boot failure journal before startup and generate only a thin public native-io-v3 binding. Business policy, credentials and full OTA qualification remain explicit consumer work.
+
 - Generate mobile public Resource Host V3 composition, strict binary protocol selection, real site configuration slots and pinned QueryClient dependency. Preserve explicit V2 and the independent Harmony profile; V3 failures never fall back.
 - Compose the four public native owners and SDK Debug physical/lifecycle ports before Boot/RN. Add explicit reviewed platform signing-policy directory inputs while preserving the Candidate-disabled V2 default and existing keys/data.
 - Generate portable public runtime-identity Gradle/Xcode hooks from actual build settings. Use task-backed Android assets and a merged-byte packaging gate; descriptor scope remains build-inputs, without ABI/device qualification.

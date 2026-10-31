@@ -66,7 +66,9 @@
     "templates/foundation/devtools/FoundationDevtoolsAdapter-debug.kt",
     "templates/foundation/devtools/FoundationDevtoolsAdapter-release.kt",
     "templates/foundation/devtools/FoundationDevtoolsAdapter.inc",
-    "templates/foundation/devtools/index.devtools.js"
+    "templates/foundation/devtools/index.devtools.js",
+    "release-templates.mjs",
+    "templates/foundation/release-native.ts"
   ],
   "engines": {
     "node": ">=24 <25"
