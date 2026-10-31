@@ -458,7 +458,9 @@ export function produceRuntimeIdentity({
     for (const directory of [
       "dist",
       "src",
-      platform === "android" ? "android/src" : "ios",
+      ...(platform === "android"
+        ? ["android/src", "android/scanner/src"]
+        : ["ios"]),
     ]) {
       const p = path.join(pkg.root, directory);
       if (fs.existsSync(p)) Object.assign(maps, c.inventory(p));
@@ -477,6 +479,8 @@ export function produceRuntimeIdentity({
       for (const file of [
         "android/build.gradle",
         "android/consumer-rules.pro",
+        "android/scanner/build.gradle",
+        "android/scanner/consumer-rules.pro",
       ]) {
         const p = path.join(pkg.root, file);
         if (fs.existsSync(p))

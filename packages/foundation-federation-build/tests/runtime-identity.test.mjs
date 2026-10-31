@@ -303,3 +303,31 @@ test("candidate policies share original iOS exact canonical hash and reject unkn
   ])
     assert.throws(() => candidateSigningPolicyHash(p));
 });
+
+test("independent Android scanner implementation and Gradle are actual SDK identity inputs", () =>
+  using((f) => {
+    const first = f.run();
+    f.write(
+      "node_modules/@foundation/sdk/android/scanner/src/main/Scanner.kt",
+      "class Scanner {}\n",
+    );
+    const source = f.run();
+    assert.notEqual(source.descriptor.runtimeId, first.descriptor.runtimeId);
+    assert.notEqual(
+      source.descriptor.basePackageFingerprint,
+      first.descriptor.basePackageFingerprint,
+    );
+    f.write(
+      "node_modules/@foundation/sdk/android/scanner/build.gradle",
+      "apply plugin: 'com.android.library'\n",
+    );
+    assert.notEqual(
+      f.run().descriptor.basePackageFingerprint,
+      source.descriptor.basePackageFingerprint,
+    );
+    f.write(
+      "node_modules/@foundation/sdk/android/scanner/src/main/Scanner.kt",
+      "class ChangedScanner {}\n",
+    );
+    assert.notEqual(f.run().descriptor.runtimeId, source.descriptor.runtimeId);
+  }));
