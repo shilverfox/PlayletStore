@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-permissions",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Independent Android, iOS and Harmony camera permission bridge with native UI ownership and trusted availability configuration",
   "license": "UNLICENSED",
   "exports": {
@@ -36,7 +36,7 @@
   ],
   "peerDependencies": {
     "react-native": "0.84.0 || 0.84.1",
-    "@foundation/native-lifecycle": "0.1.0-next.0"
+    "@foundation/native-lifecycle": "0.1.0-next.1"
   },
   "peerDependenciesMeta": {
     "react-native": {

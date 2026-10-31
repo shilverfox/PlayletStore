@@ -3,7 +3,7 @@
 <!-- foundation-current-packages:start -->
 
 ```sh
-npm install --save-exact @foundation/release-contracts@0.1.0-next.0
+npm install --save-exact @foundation/release-contracts@0.1.0-next.1
 ```
 
 <!-- foundation-current-packages:end -->

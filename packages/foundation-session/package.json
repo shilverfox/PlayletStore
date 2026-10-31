@@ -1,6 +1,6 @@
 {
   "name": "@foundation/session",
-  "version": "0.1.0-next.2",
+  "version": "0.1.0-next.3",
   "description": "Session coordinators, native fenced session protocol and durable identity cleanup adapters",
   "type": "module",
   "license": "UNLICENSED",
@@ -65,13 +65,13 @@
   },
   "dependencies": {
     "@foundation/core": "0.1.0-next.0",
-    "@foundation/scoped-storage": "0.1.0-next.0",
-    "@foundation/image": "0.1.0-next.1",
+    "@foundation/scoped-storage": "0.1.0-next.1",
+    "@foundation/image": "0.1.0-next.2",
     "@foundation/network": "0.1.0-next.0",
-    "@foundation/native-network": "0.1.0-next.1"
+    "@foundation/native-network": "0.1.0-next.2"
   },
   "peerDependencies": {
-    "@foundation/native-session": "0.1.0-next.1"
+    "@foundation/native-session": "0.1.0-next.2"
   },
   "peerDependenciesMeta": {
     "@foundation/native-session": {

@@ -1,6 +1,6 @@
 {
   "name": "@foundation/connectivity",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "description": "Connectivity snapshots and observation with independent Android, iOS and Harmony bindings",
   "type": "module",
   "license": "UNLICENSED",

@@ -4,7 +4,7 @@
 
 <!-- foundation-current-packages:start -->
 
-当前原生包：`@foundation/native-boot@0.1.0-next.1`。
+当前原生包：`@foundation/native-boot@0.1.0-next.2`。
 
 OHPM 依赖：`@foundation/native-security@0.1.0-next.3`。
 

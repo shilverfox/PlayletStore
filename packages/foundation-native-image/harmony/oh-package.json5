@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-image",
-  "version": "0.1.0-next.2",
+  "version": "0.1.0-next.3",
   "description": "Native identity-fenced URI images with durable identity cleanup",
   "license": "UNLICENSED",
   "main": "Index.ets",

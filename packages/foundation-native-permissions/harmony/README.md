@@ -2,10 +2,10 @@
 
 <!-- foundation-current-packages:start -->
 
-`@foundation/native-permissions@0.1.0-next.0` owns one `FoundationPermissions` implementation and one physical `FoundationPermissionBroker`. The HAR requires `@foundation/native-lifecycle@0.1.0-next.0`. It imports no application, Boot, Debug UI, ZXing, HTTP or host-service implementation.
+`@foundation/native-permissions@0.1.0-next.1` owns one `FoundationPermissions` implementation and one physical `FoundationPermissionBroker`. The HAR requires `@foundation/native-lifecycle@0.1.0-next.1`. It imports no application, Boot, Debug UI, ZXing, HTTP or host-service implementation.
 
 ```sh
-npm install @foundation/native-permissions@0.1.0-next.0 @foundation/native-lifecycle@0.1.0-next.0
+npm install @foundation/native-permissions@0.1.0-next.1 @foundation/native-lifecycle@0.1.0-next.1
 ```
 
 <!-- foundation-current-packages:end -->

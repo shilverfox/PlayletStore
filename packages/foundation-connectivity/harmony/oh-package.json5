@@ -1,6 +1,6 @@
 {
   "name": "@foundation/connectivity",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Foundation network-state RNOH capability",
   "license": "UNLICENSED",
   "main": "Index.ets",

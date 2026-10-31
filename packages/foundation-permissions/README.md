@@ -5,7 +5,7 @@ The existing camera / QR scan facade as a versioned ESM package with declaration
 <!-- foundation-current-packages:start -->
 
 ```sh
-npm install --save-exact @foundation/permissions@0.1.0-next.0 @foundation/native-permissions@0.1.0-next.0
+npm install --save-exact @foundation/permissions@0.1.0-next.1 @foundation/native-permissions@0.1.0-next.1
 ```
 
 The native peer is optional for pure JS tests and adapter consumers. A real application must link the matching native bridge and follow its Android / iOS / Harmony initialization guide. Installing the JS package alone does not register a bridge or grant camera access.

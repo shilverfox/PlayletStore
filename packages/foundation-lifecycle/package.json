@@ -1,6 +1,6 @@
 {
   "name": "@foundation/lifecycle",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Lifecycle observation and scoped resource release coordinator",
   "type": "module",
   "license": "UNLICENSED",
@@ -23,7 +23,7 @@
     "@foundation/core": "0.1.0-next.0"
   },
   "peerDependencies": {
-    "@foundation/native-lifecycle": "0.1.0-next.0"
+    "@foundation/native-lifecycle": "0.1.0-next.1"
   },
   "peerDependenciesMeta": {
     "@foundation/native-lifecycle": {

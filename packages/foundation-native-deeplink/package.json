@@ -96,8 +96,8 @@
     "react-native.config.cjs"
   ],
   "dependencies": {
-    "@foundation/native-session": "0.1.0-next.1",
-    "@foundation/native-storage": "0.1.0-next.1"
+    "@foundation/native-session": "0.1.0-next.2",
+    "@foundation/native-storage": "0.1.0-next.2"
   },
   "engines": {
     "node": ">=24"

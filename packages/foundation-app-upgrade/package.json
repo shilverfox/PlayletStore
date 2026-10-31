@@ -1,6 +1,6 @@
 {
   "name": "@foundation/app-upgrade",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Signed host upgrade policy, guarded module admission, native distribution adapter and React Native guidance",
   "license": "UNLICENSED",
   "type": "module",
@@ -53,7 +53,7 @@
   "peerDependencies": {
     "react": "19.2.3",
     "react-native": "0.84.0 || 0.84.1",
-    "@foundation/native-app-store": "0.1.0-next.0"
+    "@foundation/native-app-store": "0.1.0-next.1"
   },
   "peerDependenciesMeta": {
     "react": {

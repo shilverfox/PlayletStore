@@ -2,7 +2,7 @@
 
 <!-- foundation-current-packages:start -->
 
-Install `@foundation/native-permissions@0.1.0-next.0` for the complete native
+Install `@foundation/native-permissions@0.1.0-next.1` for the complete native
 camera/QR permission bridge. This native-only package has no JavaScript root
 entry. Its native implementation must be rebuilt into the application.
 

@@ -2,7 +2,7 @@
 
 <!-- foundation-current-packages:start -->
 
-Install `@foundation/native-permissions@0.1.0-next.0`. Standard RN CLI
+Install `@foundation/native-permissions@0.1.0-next.1`. Standard RN CLI
 autolinking consumes `FoundationNativePermissions.podspec` from the installed
 package. Its default subspec is **Production**, which exposes the complete
 bridge's unavailable behavior without compiling camera source or declaring an

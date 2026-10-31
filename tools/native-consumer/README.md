@@ -1,16 +1,16 @@
 # Independent native consumer
 
-This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.11`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
+This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.12`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
 
 Use Node 24. Install the exact generator version from your self-hosted registry (credentials belong in your npm configuration):
 
 ```sh
-npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.11 --registry https://packages.your-company.example/
+npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.12 --registry https://packages.your-company.example/
 npx --no-install foundation-native-consumer \
   --destination /absolute/outside-repository/ConsumerA \
   --name ConsumerA \
   --application-id org.example.consumera \
-  --package 0.1.0-next.1 \
+  --package 0.1.0-next.2 \
   --registry https://packages.your-company.example/
 ```
 
@@ -23,12 +23,12 @@ node tools/native-consumer/generate.mjs \
   --destination /absolute/outside-repository/ConsumerA \
   --name ConsumerA \
   --application-id org.example.consumera \
-  --package /absolute/foundation-connectivity-0.1.0-next.1.tgz
+  --package /absolute/foundation-connectivity-0.1.0-next.2.tgz
 ```
 
-Repeat with `ConsumerB` and `org.example.consumerb`. The destination parent must already exist. Existing output, relative destinations, unsafe identifiers, workspace destinations (including through a symlink), dependency ranges, and embedded registry credentials are rejected. The generator writes an exact tarball dependency, never a workspace/source link. To consume a self-hosted npm registry instead, set `--package 0.1.0-next.1 --registry https://packages.your-company.example/`; configure credentials separately using npm.
+Repeat with `ConsumerB` and `org.example.consumerb`. The destination parent must already exist. Existing output, relative destinations, unsafe identifiers, workspace destinations (including through a symlink), dependency ranges, and embedded registry credentials are rejected. The generator writes an exact tarball dependency, never a workspace/source link. To consume a self-hosted npm registry instead, set `--package 0.1.0-next.2 --registry https://packages.your-company.example/`; configure credentials separately using npm.
 
-The default platforms are Android and iOS (RN 0.84.0); `--platforms android` or `--platforms ios` selects one. Harmony uses an independent profile with RN 0.84.1 and RNOH 0.84.4; generate it in a separate directory using `--platforms harmony --rnoh-har /absolute/react_native_openharmony.har --connectivity-har /absolute/foundation-connectivity-0.1.0-next.0.har`. Mixing Harmony and Android/iOS in a single dependency tree is rejected. Supply the same application identity in the independent profiles. Run `npm run bundle:harmony` before building the HAP; see generated `harmony/README.md` for the native tool commands. Template presence is not runtime support evidence. Outputs include application identity, a small state display and observation cleanup, stock RN initialization, Metro/Babel settings, Android Gradle sources, and a real iOS Xcode project and Podfile. There is no copied Core, Files, HostContext, Boot, session or diagnostics implementation. Connectivity is installed as a package and discovered through autolinking.
+The default platforms are Android and iOS (RN 0.84.0); `--platforms android` or `--platforms ios` selects one. Harmony uses an independent profile with RN 0.84.1 and RNOH 0.84.4; generate it in a separate directory using `--platforms harmony --rnoh-har /absolute/react_native_openharmony.har --connectivity-har /absolute/foundation-connectivity-0.1.0-next.1.har`. Mixing Harmony and Android/iOS in a single dependency tree is rejected. Supply the same application identity in the independent profiles. Run `npm run bundle:harmony` before building the HAP; see generated `harmony/README.md` for the native tool commands. Template presence is not runtime support evidence. Outputs include application identity, a small state display and observation cleanup, stock RN initialization, Metro/Babel settings, Android Gradle sources, and a real iOS Xcode project and Podfile. There is no copied Core, Files, HostContext, Boot, session or diagnostics implementation. Connectivity is installed as a package and discovered through autolinking.
 
 Native prerequisites and commands are in the generated README. Android deliberately uses a separately installed **Gradle 9.0.0** rather than copying a binary wrapper; use the existing shared `~/.gradle` distribution if present. JDK 17+, Android SDK/build tools 36 and the requested NDK must be installed. iOS requires Xcode, CocoaPods and signing configuration for devices; XcodeGen is not required. Use Xcode's default DerivedData for these independent projects and remove temporary outputs after acceptance. No release signing or deployment is performed by this tool.
 
@@ -38,7 +38,7 @@ Run these verification commands from the Foundation source repository; the insta
 
 ```sh
 node --test tests/consumers/native-consumer/generate.test.mjs tests/consumers/native-consumer/installed-cli.test.mjs tests/consumers/native-consumer/ios-scene-wiring.test.mjs
-node tests/consumers/native-consumer/verify-installed.mjs /absolute/foundation-connectivity-0.1.0-next.1.tgz
+node tests/consumers/native-consumer/verify-installed.mjs /absolute/foundation-connectivity-0.1.0-next.2.tgz
 ```
 
 The first command checks generation, two identities, package boundaries and safe refusal. It also packs the generator, installs the actual archive offline with no workspace links, and executes the installed npm bin to create Android/iOS and Harmony profiles for both identities. This verifies generation only; the Harmony HAR arguments in that test are explicit fixtures, never build/runtime evidence. Temporary installs are deleted in `finally`. The second creates two external consumers, actually installs the provided archive into a **separate JS-contract profile**, checks the installed declaration files with TypeScript, and runs a mock bridge contract test. On macOS it also parses the generated Xcode project as a plist. It removes its temporary directories on completion.
@@ -91,9 +91,9 @@ npx --no-install foundation-native-consumer \
   --destination /absolute/outside-repository/FederationA \
   --name FederationA \
   --application-id org.example.federationa \
-  --package 0.1.0-next.1 \
+  --package 0.1.0-next.2 \
   --bundler federation \
-  --federation-package 0.1.0-next.0 \
+  --federation-package 0.1.0-next.1 \
   --core-package 0.1.0-next.0 \
   --registry https://packages.your-company.example/
 ```
@@ -130,7 +130,7 @@ fresh process. Generation, installed JS builds, Node-container execution and
 actual native/RN runtime acceptance are distinct evidence scopes. No native or
 OS support is inferred from template presence or mock tests.
 
-## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.11)
+## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.12)
 
 Select `--base foundation` to generate a minimal native host for the complete public native Session owner and its Boot/HTTP dependencies. Omitting this flag keeps the Connectivity example. This mode defaults to Metro. Android/iOS can add `--bundler federation` to the same Boot/Session/HTTP base; Harmony retains its separate Metro/RNOH toolchain.
 
@@ -178,9 +178,9 @@ foundation-native-consumer \
   --platforms harmony \
   --foundation-packages-dir /absolute/packages \
   --rnoh-har /absolute/react_native_openharmony.har \
-  --boot-har /absolute/native-boot-0.1.0-next.1.har \
-  --session-har /absolute/native-session-0.1.0-next.1.har \
-  --http-har /absolute/native-http-0.1.0-next.1.har \
+  --boot-har /absolute/native-boot-0.1.0-next.2.har \
+  --session-har /absolute/native-session-0.1.0-next.2.har \
+  --http-har /absolute/native-http-0.1.0-next.2.har \
   --security-har /absolute/native-security-0.1.0-next.3.har \
   --files-har /absolute/native-files-0.1.0-next.0.har \
   --destination /absolute/outside-foundation/FoundationHarmony
@@ -234,7 +234,7 @@ foundation-native-consumer \
   --destination /absolute/outside-foundation/FoundationModules
 ```
 
-Use `--registry https://npm.example.com` instead of the archive directory for exact public registry coordinates. Foundation mode selects `@foundation/federation-build@0.1.0-next.0` and `@foundation/core@0.1.0-next.0` itself; do not supply the default Connectivity profile's `--federation-package` / `--core-package` overrides. Archive mode requires those actual tarballs and follows the complete declared Foundation dependency closure. The build package is installed as a development dependency and Core as a runtime dependency. The existing peer versions remain Repack `5.4.2`, SWC helpers `0.5.23`, enhanced/rspack Federation `2.9.1` and Rspack `2.2.6`.
+Use `--registry https://npm.example.com` instead of the archive directory for exact public registry coordinates. Foundation mode selects `@foundation/federation-build@0.1.0-next.1` and `@foundation/core@0.1.0-next.0` itself; do not supply the default Connectivity profile's `--federation-package` / `--core-package` overrides. Archive mode requires those actual tarballs and follows the complete declared Foundation dependency closure. The build package is installed as a development dependency and Core as a runtime dependency. The existing peer versions remain Repack `5.4.2`, SWC helpers `0.5.23`, enhanced/rspack Federation `2.9.1` and Rspack `2.2.6`.
 
 The normal `applyFederationFiles` glue selects the public factory and native Repack CLI, while the Foundation Android registration overrides are preserved. Boot, Session, HTTP, Security and Files are still registered once. iOS retains normal CocoaPods discovery. The Foundation App stays mounted as the host child and reports actual native state. Its successful Boot/Session attach, native host-ready confirmation and usable Session phase enable the remote button; unsupported, blocked, transitioning or cleanup-pending state does not. The load handler checks local readiness before importing the runtime loader and again before `loadRemote`, and requests no remote prefetch.
 

@@ -1,6 +1,6 @@
 {
   "name": "@foundation/permissions",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Native-backed camera QR permission status, requests, owned cancellation and settings SDK",
   "type": "module",
   "license": "UNLICENSED",
@@ -20,7 +20,7 @@
     "CHANGELOG.md"
   ],
   "peerDependencies": {
-    "@foundation/native-permissions": "0.1.0-next.0"
+    "@foundation/native-permissions": "0.1.0-next.1"
   },
   "peerDependenciesMeta": {
     "@foundation/native-permissions": {

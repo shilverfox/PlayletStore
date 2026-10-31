@@ -2,7 +2,7 @@
 
 <!-- foundation-current-packages:start -->
 
-Native identity: `@foundation/native-app-store@0.1.0-next.0`.
+Native identity: `@foundation/native-app-store@0.1.0-next.1`.
 
 <!-- foundation-current-packages:end -->
 

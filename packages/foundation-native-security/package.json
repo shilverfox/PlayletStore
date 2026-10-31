@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-security",
-  "version": "0.1.0-next.3",
+  "version": "0.1.0-next.4",
   "description": "Complete native secure storage, signatures, digest, inspection and state integrity capability for Android, iOS and Harmony",
   "license": "UNLICENSED",
   "exports": {
@@ -34,11 +34,11 @@
     "harmony/src/main/ets/HuksStateSeal.ets"
   ],
   "dependencies": {
-    "@foundation/native-storage": "0.1.0-next.1"
+    "@foundation/native-storage": "0.1.0-next.2"
   },
   "peerDependencies": {
     "react-native": "0.84.0 || 0.84.1",
-    "@foundation/native-files": "0.1.0-next.0"
+    "@foundation/native-files": "0.1.0-next.1"
   },
   "peerDependenciesMeta": {
     "react-native": {

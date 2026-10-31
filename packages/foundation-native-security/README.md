@@ -2,7 +2,7 @@
 
 <!-- foundation-current-packages:start -->
 
-`@foundation/native-security@0.1.0-next.3` provides the existing native `FoundationSecurity` capability
+`@foundation/native-security@0.1.0-next.4` provides the existing native `FoundationSecurity` capability
 for Android, iOS and Harmony: secure read/write/delete, P-256 signature verify,
 SHA-256, controlled file inspection and HMAC state seal/verify. Android/iOS also
 retain the host-facing once-per-module `claimReleaseRealm`; Harmony has its own

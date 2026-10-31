@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-http",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "description": "Independent native HTTP, file transfers and trusted Session fence integration",
   "license": "UNLICENSED",
   "exports": {
@@ -68,7 +68,7 @@
     "ios/FoundationNetworkReleaseProviderV3.m"
   ],
   "dependencies": {
-    "@foundation/native-storage": "0.1.0-next.1"
+    "@foundation/native-storage": "0.1.0-next.2"
   },
   "peerDependencies": {
     "react-native": "0.84.0 || 0.84.1"

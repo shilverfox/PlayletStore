@@ -2,10 +2,10 @@
 
 <!-- foundation-current-packages:start -->
 
-`@foundation/native-boot@0.1.0-next.1` provides the native Boot ledger, recovery
+`@foundation/native-boot@0.1.0-next.2` provides the native Boot ledger, recovery
 and all eleven existing release health/cancellation bridge methods.
-Its explicit npm source dependencies are `@foundation/native-storage@0.1.0-next.1`
-and `@foundation/native-security@0.1.0-next.3`.
+Its explicit npm source dependencies are `@foundation/native-storage@0.1.0-next.2`
+and `@foundation/native-security@0.1.0-next.4`.
 
 <!-- foundation-current-packages:end -->
 

@@ -1,6 +1,6 @@
 {
   "name": "@foundation/debug",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Debug session link validation and trusted module controller",
   "type": "module",
   "license": "UNLICENSED",
@@ -42,6 +42,6 @@
   },
   "dependencies": {
     "@foundation/core": "0.1.0-next.0",
-    "@foundation/module-runtime": "0.1.0-next.0"
+    "@foundation/module-runtime": "0.1.0-next.1"
   }
 }

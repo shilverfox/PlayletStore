@@ -12,7 +12,7 @@
 
 ## 依赖与接入边界
 
-本候选精确依赖 `@foundation/native-session@0.1.0-next.1` 和 `@foundation/native-storage@0.1.0-next.1`。Android Gradle 依赖对应的 Session/Storage 项目；iOS Pod 依赖 `FoundationNativeStorage = 0.1.0-next.1`。
+本候选精确依赖 `@foundation/native-session@0.1.0-next.2` 和 `@foundation/native-storage@0.1.0-next.2`。Android Gradle 依赖对应的 Session/Storage 项目；iOS Pod 依赖 `FoundationNativeStorage = 0.1.0-next.2`。
 
 主 App 的 settings.gradle/app 依赖与 Podfile 显式引用本库，iOS App 导入公开模块。Android autolinking 为 null；独立消费者需显式接 Gradle 项目，或使用包含本库的 Foundation 薄壳生成器。不要再将核心源码加入 App 的 Xcode Sources。
 

@@ -1,6 +1,6 @@
 {
   "name": "@foundation/image",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "description": "Scoped image loading, native bindings and React component with explicit platform capabilities",
   "type": "module",
   "license": "UNLICENSED",
@@ -45,7 +45,7 @@
   "peerDependencies": {
     "react": "19.2.3",
     "react-native": "0.84.0 || 0.84.1",
-    "@foundation/native-image": "0.1.0-next.2"
+    "@foundation/native-image": "0.1.0-next.3"
   },
   "peerDependenciesMeta": {
     "react": {

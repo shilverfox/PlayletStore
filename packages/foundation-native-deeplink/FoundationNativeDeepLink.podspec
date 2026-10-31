@@ -39,7 +39,7 @@ Pod::Spec.new do |s|
     'ios/FoundationSessionDeepLinkFloorV1.h',
   ]
   s.frameworks = 'Foundation', 'CryptoKit', 'Security', 'LocalAuthentication'
-  s.dependency 'FoundationNativeStorage', '0.1.0-next.1'
+  s.dependency 'FoundationNativeStorage', '0.1.0-next.2'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     # Pods imports Foundation through its prefix before per-file feature macros.

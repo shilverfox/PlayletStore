@@ -4,14 +4,14 @@
 
 <!-- foundation-current-packages:start -->
 
-当前坐标：`@foundation/app-upgrade@0.1.0-next.0`。精确依赖 `@foundation/config@0.1.0-next.0`，共用其唯一的 scope、规范编码和声明校验实现，不在此包复制配置校验器。
+当前坐标：`@foundation/app-upgrade@0.1.0-next.1`。精确依赖 `@foundation/config@0.1.0-next.0`，共用其唯一的 scope、规范编码和声明校验实现，不在此包复制配置校验器。
 
 ```sh
-npm install @foundation/app-upgrade@0.1.0-next.0
+npm install @foundation/app-upgrade@0.1.0-next.1
 # 使用 React Native 引导时，由应用提供这一已验证组合
 npm install react@19.2.3 react-native@0.84.0
 # 使用已交付原生适配器时，还需按平台指南集成原生库
-npm install @foundation/native-app-store@0.1.0-next.0
+npm install @foundation/native-app-store@0.1.0-next.1
 ```
 
 React `19.2.3`、React Native `0.84.0 || 0.84.1` 和 NativeAppStore `0.1.0-next.0` 是可选 peer。控制器和 schema 根入口不会加载 React Native；只有 `UpgradeGuide` 入口使用 React/RN。Harmony 应用按其已验证的 RN0.84.1/RNOH 工具链接入，不能仅凭 peer 版本范围宣称系统兼容。

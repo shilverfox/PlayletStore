@@ -2,7 +2,7 @@
 
 Native persistent Session implementation for Android, iOS and HarmonyOS. This native-only package has no JavaScript root entry. Use `@foundation/session` for typed JavaScript coordinators.
 
-Version: `0.1.0-next.1`. Exact native dependency coordinates: NativeBoot `0.1.0-next.1`, NativeStorage `0.1.0-next.1`, NativeHTTP `0.1.0-next.1`, NativeSecurity `0.1.0-next.3`. Harmony HAR separately requires NativeBoot and RNOH; no NativeStorage HAR is implied.
+Version: `0.1.0-next.2`. Exact native dependency coordinates: NativeBoot `0.1.0-next.2`, NativeStorage `0.1.0-next.2`, NativeFiles `0.1.0-next.1`, NativeHTTP `0.1.0-next.2`. Harmony HAR separately requires NativeBoot `0.1.0-next.2` and RNOH; no NativeStorage HAR is implied.
 
 RN module `FoundationSession` implements protocol 2 `getCapabilities`, `attach`, `execute`, and `inspect`. The library owns the sealed ledger, fenced mutations, recovery, operation receipts and restricted native services. Android/iOS retain existing installation markers, keys, AAD and persistent formats. Harmony uses its own HUKS-sealed journal and protected sequence/hash floor.
 

@@ -7,7 +7,7 @@ npm ci --ignore-scripts
 npm run delivery:build
 ```
 
-当前有 41 个公开包。优先使用 `@foundation/native-consumer@0.1.0-next.10` 的 `--base foundation` 生成 Boot／Session／HTTP 基座；Android／iOS 与 Harmony 使用独立依赖树。可以从自部署 registry 安装，也可以将本轮全部 `.tgz` 目录通过 `--foundation-packages-dir` 输入，生成应用只引用依赖。精确命令见[生成器 README](../../tools/native-consumer/README.md)。
+当前开发目录有 42 个公开包；以下是本轮待发布候选坐标，不代表已创建新发行归档。拟使用 `@foundation/native-consumer@0.1.0-next.12` 的 `--base foundation` 生成 Boot／Session／HTTP 基座；Android／iOS 与 Harmony 使用独立依赖树。可以从自部署 registry 安装，也可以将本轮全部 `.tgz` 目录通过 `--foundation-packages-dir` 输入，生成应用只引用依赖。精确命令见[生成器 README](../../tools/native-consumer/README.md)。
 
 原生会话接线见[NativeSession](native-session-integration.md)，模块／发布接线见[运行时指南](module-release-runtime.md)。业务端点、鉴权、签名与应用标识由接入方提供。
 

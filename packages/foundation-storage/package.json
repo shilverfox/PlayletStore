@@ -1,6 +1,6 @@
 {
   "name": "@foundation/scoped-storage",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Scoped non-sensitive storage with identity-bound durable account cleanup",
   "type": "module",
   "license": "UNLICENSED",

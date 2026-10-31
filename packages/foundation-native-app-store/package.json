@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-app-store",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Independent native distribution opener with trusted host catalog and foreground admission",
   "license": "UNLICENSED",
   "exports": {
@@ -38,7 +38,7 @@
   ],
   "peerDependencies": {
     "react-native": "0.84.0 || 0.84.1",
-    "@foundation/native-lifecycle": "0.1.0-next.0"
+    "@foundation/native-lifecycle": "0.1.0-next.1"
   },
   "peerDependenciesMeta": {
     "react-native": {

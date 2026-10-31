@@ -2,7 +2,7 @@
 
 <!-- foundation-current-packages:start -->
 
-Install `@foundation/native-permissions@0.1.0-next.0`. It has no JavaScript root
+Install `@foundation/native-permissions@0.1.0-next.1`. It has no JavaScript root
 entry. Standard React Native CLI autolinking recognizes
 `org.foundation.permissions.FoundationPermissionsPackage` and its real Java
 no-argument constructor. Do not also register a manual package when autolinking.

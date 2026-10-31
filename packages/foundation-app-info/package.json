@@ -1,6 +1,6 @@
 {
   "name": "@foundation/app-info",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Validated native application information and installation identity provider",
   "type": "module",
   "license": "UNLICENSED",
@@ -30,7 +30,7 @@
     "@foundation/environment": "0.1.0-next.0"
   },
   "peerDependencies": {
-    "@foundation/native-app-info": "0.1.0-next.0"
+    "@foundation/native-app-info": "0.1.0-next.1"
   },
   "peerDependenciesMeta": {
     "@foundation/native-app-info": {

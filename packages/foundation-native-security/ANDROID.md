@@ -2,8 +2,8 @@
 
 <!-- foundation-current-packages:start -->
 
-Install `@foundation/native-security@0.1.0-next.3` and its exact dependency
-`@foundation/native-storage@0.1.0-next.1`. Security has no JavaScript root entry.
+Install `@foundation/native-security@0.1.0-next.4` and its exact dependency
+`@foundation/native-storage@0.1.0-next.2`. Security has no JavaScript root entry.
 Standard React Native CLI autolinking recognizes
 `org.foundation.security.FoundationSecurityPackage` and its no-argument
 constructor. Register it once; remove any older host implementation and manual

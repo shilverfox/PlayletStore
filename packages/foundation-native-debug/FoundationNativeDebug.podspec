@@ -14,7 +14,7 @@ Pod::Spec.new do |s|
     v.source_files = 'ios/Scanner/*.{h,mm}'
     v.public_header_files = 'ios/Scanner/*.h'
     v.frameworks = 'Foundation', 'UIKit', 'AVFoundation'
-    v.dependency 'FoundationNativePermissions/HostVariants', '= 0.1.0-next.0'
+    v.dependency 'FoundationNativePermissions/HostVariants', '= 0.1.0-next.1'
     v.pod_target_xcconfig = { 'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20' }
   end
   s.subspec 'Bridge' do |v|
@@ -22,10 +22,10 @@ Pod::Spec.new do |s|
     v.public_header_files = 'ios/Bridge/FoundationDebugHost.h', 'ios/Bridge/FoundationDebugModule.h'
     v.private_header_files = 'ios/Bridge/FoundationDebugHostInternal.h'
     v.dependency 'FoundationNativeDebug/Scanner'
-    v.dependency 'FoundationNativeSession', '= 0.1.0-next.1'
-    v.dependency 'FoundationNativeFiles', '= 0.1.0-next.0'
-    v.dependency 'FoundationNativeStorage', '= 0.1.0-next.1'
-    v.dependency 'FoundationNativeBoot', '= 0.1.0-next.1'
+    v.dependency 'FoundationNativeSession', '= 0.1.0-next.2'
+    v.dependency 'FoundationNativeFiles', '= 0.1.0-next.1'
+    v.dependency 'FoundationNativeStorage', '= 0.1.0-next.2'
+    v.dependency 'FoundationNativeBoot', '= 0.1.0-next.2'
     v.dependency 'React-Core'
     v.dependency 'ReactCodegen'
     v.dependency 'callstack-repack', '= 5.4.2'

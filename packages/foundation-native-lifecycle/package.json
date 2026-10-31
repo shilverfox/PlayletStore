@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-lifecycle",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Independent Android, iOS and Harmony lifecycle bridge and platform host lifecycle integration",
   "license": "UNLICENSED",
   "exports": {

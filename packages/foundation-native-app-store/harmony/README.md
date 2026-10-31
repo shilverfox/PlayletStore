@@ -2,10 +2,10 @@
 
 <!-- foundation-current-packages:start -->
 
-`@foundation/native-app-store@0.1.0-next.0` owns the `FoundationAppStore` RN module, its native-only trusted configuration, ETS factory and C++ delegate. Its canonical Lifecycle dependency is `@foundation/native-lifecycle@0.1.0-next.0`.
+`@foundation/native-app-store@0.1.0-next.1` owns the `FoundationAppStore` RN module, its native-only trusted configuration, ETS factory and C++ delegate. Its canonical Lifecycle dependency is `@foundation/native-lifecycle@0.1.0-next.1`.
 
 ```sh
-npm install @foundation/native-app-store@0.1.0-next.0 @foundation/native-lifecycle@0.1.0-next.0
+npm install @foundation/native-app-store@0.1.0-next.1 @foundation/native-lifecycle@0.1.0-next.1
 ```
 
 <!-- foundation-current-packages:end -->

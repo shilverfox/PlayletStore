@@ -1,11 +1,11 @@
 {
   "name": "@foundation/native-permissions",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Independent native permissions and shared physical camera prompt broker",
   "license": "UNLICENSED",
   "main": "Index.ets",
   "dependencies": {
     "@rnoh/react-native-openharmony": "0.84.4",
-    "@foundation/native-lifecycle": "0.1.0-next.0"
+    "@foundation/native-lifecycle": "0.1.0-next.1"
   }
 }

@@ -4,7 +4,7 @@
 
 <!-- foundation-current-packages:start -->
 
-原生包身份：`@foundation/native-app-store@0.1.0-next.0`。该包没有 JS 根入口，原生实现需要重新编译进应用。
+原生包身份：`@foundation/native-app-store@0.1.0-next.1`。该包没有 JS 根入口，原生实现需要重新编译进应用。
 
 <!-- foundation-current-packages:end -->
 
