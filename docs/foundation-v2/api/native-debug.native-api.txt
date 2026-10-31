@@ -1,0 +1,461 @@
+// android/src/main/java/org/foundation/debugtools/FoundationDebugHost.kt
+package org.foundation.debugtools
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import org.foundation.http.HttpTransportPolicy
+import org.foundation.session.FoundationInstalledModulePolicyV3
+import org.foundation.storage.FoundationResourceJsonV3
+import org.json.JSONObject
+
+/** Native immutable composition. No JS method configures a scanner, origin or key. */
+class FoundationDebugHostConfiguration(
+    val context: Context,
+    val internalHost: Boolean,
+    val installedPolicy: FoundationInstalledModulePolicyV3,
+    val snapshotChanged: (JSONObject) -> Unit,
+)
+
+object FoundationDebugHost {
+  @Volatile private var configuration: FoundationDebugHostConfiguration? = null
+
+  @Synchronized
+  fun configure(value: FoundationDebugHostConfiguration) {
+    check(configuration == null || configuration === value) { "E_DEBUG_HOST_CONFIGURED" }
+    check(
+        value.internalHost &&
+            value.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+          "E_NOT_INTERNAL"
+        }
+    configuration = value
+  }
+
+  internal fun available(context: Context) =
+      configuration?.let {
+        it.internalHost &&
+            it.context.packageName == context.packageName &&
+            context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+      } == true
+
+  internal fun required(context: Context): FoundationDebugHostConfiguration {
+    check(available(context)) { "E_NOT_INTERNAL" }
+    return checkNotNull(configuration)
+  }
+
+  internal fun asset(context: Context, name: String): JSONObject {
+    val bytes =
+        context.assets.open(name).use { input ->
+          val out = java.io.ByteArrayOutputStream()
+          val buffer = ByteArray(8192)
+          while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            check(out.size() + read <= 1048576) { "E_DEBUG_CONFIGURATION_BUDGET" }
+            out.write(buffer, 0, read)
+          }
+          out.toByteArray()
+        }
+    return FoundationResourceJsonV3.parse(bytes) as? JSONObject ?: error("E_DEBUG_CONFIGURATION")
+  }
+
+  internal fun configuration(context: Context): JSONObject {
+    required(context)
+    val policy = asset(context, "native-devtools.json")
+    FoundationResourceJsonV3.exact(
+        policy,
+        setOf(
+            "schemaVersion",
+            "appId",
+            "sdkVersion",
+            "sdkCapabilities",
+            "trustedSessionOrigins",
+            "trustedArtifactOrigins",
+            "artifactBaseUrls",
+            "identities",
+            "allowLoopbackHttp"))
+    check(policy.getInt("schemaVersion") == 1 && policy.getString("appId") == context.packageName) {
+      "E_DEBUG_CONFIGURATION"
+    }
+    val descriptor = asset(context, "native-runtime-compatibility.json")
+    check(
+        descriptor.getString("platform") == "android" &&
+            descriptor.getString("runtimeScope") == "build-inputs" &&
+            descriptor.getString("bundleFormat") == "repack-federation-js") {
+          "E_DEBUG_RUNTIME_COMPATIBILITY"
+        }
+    val host = JSONObject()
+    for (key in
+        listOf(
+            "platform",
+            "engineId",
+            "bundleFormat",
+            "runtimeId",
+            "runtimeScope",
+            "basePackageFingerprint")) host.put(key, descriptor.get(key))
+    host
+        .put("sdkVersion", policy.get("sdkVersion"))
+        .put("sdkCapabilities", policy.get("sdkCapabilities"))
+        .put("osApi", android.os.Build.VERSION.SDK_INT)
+        .put("modules", JSONObject())
+    return JSONObject(policy.toString())
+        .put("host", host)
+        .put(
+            "artifactPublicKeys",
+            asset(context, "native-host-manifest.json").getJSONObject("artifactPublicKeys"))
+  }
+}
+
+/**
+ * HTTPS remains the general host policy. Explicit reviewed loopback debug origins are the sole
+ * additional transport route, only in this native host.
+ */
+class FoundationDebugTransportPolicy(private val context: Context) : HttpTransportPolicy {
+  override fun allows(url: okhttp3.HttpUrl): Boolean {
+    if (url.isHttps) return true
+    if (!FoundationDebugHost.available(context) ||
+        url.scheme != "http" ||
+        url.host !in setOf("localhost", "127.0.0.1", "10.0.2.2", "::1"))
+        return false
+    val policy = FoundationDebugHost.asset(context, "native-devtools.json")
+    if (!policy.getBoolean("allowLoopbackHttp")) return false
+    val origin =
+        url.newBuilder()
+            .encodedPath("/")
+            .query(null)
+            .fragment(null)
+            .build()
+            .toString()
+            .removeSuffix("/")
+    return listOf("trustedSessionOrigins", "trustedArtifactOrigins").any { key ->
+      val values = policy.getJSONArray(key)
+      (0 until values.length()).any { values.getString(it) == origin }
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/debugtools/FoundationDebugPackage.kt
+package org.foundation.debugtools
+
+import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.uimanager.ViewManager
+
+/** Explicit debugImplementation registration. Autolinking is disabled. */
+class FoundationDebugPackage : ReactPackage {
+  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
+      listOf(FoundationDebugModule(context))
+
+  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
+      emptyList()
+}
+
+// android/scanner/src/main/java/org/foundation/debugtools/FoundationScannerActivity.kt
+package org.foundation.debugtools
+
+import org.foundation.permissions.FoundationPermissionBroker
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+open class FoundationScannerActivity : ComponentActivity() {
+  companion object {
+    private val activities = ConcurrentHashMap<String, WeakReference<FoundationScannerActivity>>()
+    private val pending = ConcurrentHashMap.newKeySet<String>()
+    private val drains = ConcurrentHashMap<String, java.util.concurrent.ExecutorService>()
+    private val admission = Any()
+
+    fun prepare(id: String) {
+      synchronized(admission) { check(pending.add(id)) { "E_DUPLICATE" } }
+    }
+
+    fun cancel(id: String) {
+      val activity =
+          synchronized(admission) {
+            pending.remove(id)
+            activities[id]?.get()
+          }
+      activity?.runOnUiThread { activity.end("E_CANCELLED") }
+    }
+
+    fun cancelAndDrain(id: String) {
+      val captured =
+          synchronized(admission) {
+            pending.remove(id)
+            activities[id]?.get() to drains[id]
+          }
+      val activity = captured.first
+      val executor = captured.second
+      if (activity == null && executor == null) return
+      val done = java.util.concurrent.CountDownLatch(1)
+      val close = Runnable {
+        try {
+          activity?.end("E_CANCELLED")
+        } finally {
+          done.countDown()
+        }
+      }
+      if (activity == null || android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+          close.run()
+      else activity.runOnUiThread(close)
+      check(done.await(3, java.util.concurrent.TimeUnit.SECONDS)) { "E_DEBUG_DRAIN_PENDING" }
+      check(
+          executor == null || executor.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS)) {
+            "E_DEBUG_DRAIN_PENDING"
+          }
+    }
+  }
+
+  private val terminal = AtomicBoolean(false)
+  private val analyzerExecutor =
+      object :
+          java.util.concurrent.ThreadPoolExecutor(
+              1,
+              1,
+              0,
+              java.util.concurrent.TimeUnit.MILLISECONDS,
+              java.util.concurrent.LinkedBlockingQueue<Runnable>()) {
+        override fun terminated() {
+          synchronized(admission) { drains.remove(requestId, this) }
+          super.terminated()
+        }
+      }
+  private var requestId = ""
+  private var askingPermission = false
+  private var provider: ProcessCameraProvider? = null
+  private var analysis: ImageAnalysis? = null
+  private var preview: Preview? = null
+  private lateinit var previewView: PreviewView
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    requestId = intent.getStringExtra("requestId") ?: ""
+    // Private native prepare admission is required below; this non-exported
+    // activity is linked only in explicitly selected internal host variants.
+    val admitted =
+        synchronized(admission) {
+          if (requestId.isEmpty() || savedInstanceState != null || !pending.remove(requestId)) false
+          else {
+            activities[requestId] = WeakReference(this)
+            drains[requestId] = analyzerExecutor
+            true
+          }
+        }
+    if (!admitted) {
+      end("E_CANCELLED")
+      return
+    }
+    val layout = FrameLayout(this)
+    previewView =
+        PreviewView(this).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
+    layout.addView(previewView, FrameLayout.LayoutParams(-1, -1))
+    layout.addView(
+        TextView(this).apply {
+          text = "Scan an internal debug QR code"
+          setTextColor(Color.WHITE)
+          setBackgroundColor(Color.BLACK)
+          textSize = 18f
+          gravity = Gravity.CENTER
+        },
+        FrameLayout.LayoutParams(-1, 72).apply { gravity = Gravity.TOP })
+    layout.addView(
+        Button(this).apply {
+          text = "Cancel"
+          setOnClickListener { end("E_CANCELLED") }
+        },
+        FrameLayout.LayoutParams(-1, 120).apply { gravity = Gravity.BOTTOM })
+    setContentView(layout)
+    onBackPressedDispatcher.addCallback(
+        this,
+        object : OnBackPressedCallback(true) {
+          override fun handleOnBackPressed() {
+            end("E_CANCELLED")
+          }
+        })
+    askingPermission = true
+    FoundationPermissionBroker.request(this) { error ->
+      askingPermission = false
+      if (!terminal.get()) {
+        if (error == null) startCamera() else end(error)
+      }
+    }
+  }
+
+  override fun onRequestPermissionsResult(
+      requestCode: Int,
+      permissions: Array<out String>,
+      grantResults: IntArray
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    FoundationPermissionBroker.complete(this, requestCode)
+  }
+
+  private fun startCamera() {
+    if (terminal.get()) return
+    val future = ProcessCameraProvider.getInstance(this)
+    future.addListener(
+        {
+          if (terminal.get()) return@addListener
+          try {
+            val camera = future.get()
+            provider = camera
+            val selector =
+                if (camera.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
+                    CameraSelector.DEFAULT_BACK_CAMERA
+                else if (camera.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA))
+                    CameraSelector.DEFAULT_FRONT_CAMERA
+                else {
+                  end("E_NO_CAMERA")
+                  return@addListener
+                }
+            val p = Preview.Builder().build()
+            preview = p
+            p.setSurfaceProvider(previewView.surfaceProvider)
+            val a =
+                ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+            analysis = a
+            val reader =
+                MultiFormatReader().apply {
+                  setHints(
+                      mapOf(
+                          DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                          DecodeHintType.CHARACTER_SET to "UTF-8",
+                          DecodeHintType.TRY_HARDER to true))
+                }
+            a.setAnalyzer(analyzerExecutor) { image -> analyze(image, reader) }
+            camera.bindToLifecycle(this, selector, p, a)
+          } catch (_: SecurityException) {
+            end("E_PERMISSION_DENIED")
+          } catch (_: Exception) {
+            end("E_SCAN")
+          }
+        },
+        ContextCompat.getMainExecutor(this))
+  }
+
+  private fun analyze(image: ImageProxy, reader: MultiFormatReader) {
+    try {
+      if (terminal.get()) return
+      val crop = image.cropRect
+      val width = crop.width()
+      val height = crop.height()
+      if (width <= 0 || height <= 0 || width.toLong() * height > 16 * 1024 * 1024) return
+      val plane = image.planes.firstOrNull() ?: return
+      val buffer = plane.buffer.duplicate()
+      val origin = buffer.position()
+      val bytes = ByteArray(width * height)
+      for (row in 0 until height) for (column in 0 until width) {
+        val index =
+            origin + (crop.top + row) * plane.rowStride + (crop.left + column) * plane.pixelStride
+        if (index >= buffer.limit()) return
+        bytes[row * width + column] = buffer.get(index)
+      }
+      val source = PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
+      val decoded = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+      val text = decoded.text
+      if (decoded.barcodeFormat == BarcodeFormat.QR_CODE &&
+          text != null &&
+          text.isNotEmpty() &&
+          text.length <= 16384)
+          runOnUiThread { end(null, text) }
+    } catch (_: com.google.zxing.ReaderException) {
+      /* No QR in this frame; continue camera analysis. */
+    } catch (_: Exception) {
+      runOnUiThread { end("E_SCAN") }
+    } finally {
+      reader.reset()
+      image.close()
+    }
+  }
+
+  private fun end(code: String?, text: String? = null) {
+    if (!terminal.compareAndSet(false, true)) return
+    analysis?.clearAnalyzer()
+    provider?.let { camera ->
+      preview?.let { camera.unbind(it) }
+      analysis?.let { camera.unbind(it) }
+    }
+    val result = Intent().putExtra("requestId", requestId)
+    if (code == null) {
+      result.putExtra("qr", text)
+      setResult(Activity.RESULT_OK, result)
+    } else {
+      result.putExtra("errorCode", code)
+      setResult(Activity.RESULT_CANCELED, result)
+    }
+    analyzerExecutor.shutdown()
+    finish()
+  }
+
+  override fun onStop() {
+    super.onStop()
+    if (!isChangingConfigurations && !isFinishing && !askingPermission) end("E_BACKGROUND")
+  }
+
+  override fun onDestroy() {
+    if (!terminal.get()) end("E_CANCELLED")
+    synchronized(admission) {
+      if (activities[requestId]?.get() === this) activities.remove(requestId)
+    }
+    analyzerExecutor.shutdown()
+    super.onDestroy()
+  }
+}
+
+// ios/Bridge/FoundationDebugHost.h
+#pragma once
+#import <Foundation/Foundation.h>
+#import <FoundationNativeSession/FoundationInstalledModulePolicyV3.h>
+NS_ASSUME_NONNULL_BEGIN
+/// Immutable native-only composition. Link the Bridge subspec only in Debug.
+FOUNDATION_EXPORT void FoundationDebugConfigureHost(
+    BOOL internalHost, FoundationInstalledModulePolicyV3 *installedPolicy,
+    void (^snapshotChanged)(NSDictionary *snapshot));
+FOUNDATION_EXPORT BOOL FoundationDebugHostAvailable(void);
+NS_ASSUME_NONNULL_END
+
+// ios/Bridge/FoundationDebugModule.h
+#pragma once
+#import <React/RCTBridgeModule.h>
+#import <React/RCTInvalidating.h>
+@interface FoundationDebugModule : NSObject <RCTBridgeModule, RCTInvalidating>
+@end
+
+// ios/Scanner/FoundationNativeScannerViewController.h
+#import <UIKit/UIKit.h>
+#import <AVFoundation/AVFoundation.h>
+@interface FoundationNativeScannerViewController
+    : UIViewController <AVCaptureMetadataOutputObjectsDelegate>
+- (instancetype)initWithCompletion:(void (^)(NSString *value, NSString *errorCode))completion;
+- (void)cancelAndDrainWithCode:(NSString *)code;
+- (void)cancelWithCode:(NSString *)code;
+@end

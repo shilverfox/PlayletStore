@@ -6,7 +6,11 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { readCatalog, root } from "./catalog.mjs";
 import { deliverySource } from "./build-packages.mjs";
-import { checkPackages, validateNativeApiClosure } from "./check-packages.mjs";
+import {
+  checkPackages,
+  checkNativeApi,
+  validateNativeApiClosure,
+} from "./check-packages.mjs";
 import { validatePublishedFiles } from "./pack-packages.mjs";
 
 test("public native re-exports cannot bypass API baselines through an Index file", (t) => {
@@ -73,7 +77,17 @@ test("native-only delivery requires registered API sources and cannot advertise 
     name: "@foundation/native-capability",
     version: "0.1.0-next.0",
     exports: { "./package.json": "./package.json" },
+    files: ["ios/Capability.h"],
   };
+  fs.mkdirSync(path.join(base, "capability/ios"));
+  fs.writeFileSync(
+    path.join(base, "capability/ios/Capability.h"),
+    "// capability\n",
+  );
+  fs.writeFileSync(
+    path.join(base, "capability/bridge.d.ts"),
+    "export type Wire = number;\n",
+  );
   const item = {
     directory: "capability",
     name: metadata.name,
@@ -114,7 +128,7 @@ test("native-only delivery requires registered API sources and cannot advertise 
   item.nativeTypeExports = { "./bridge": "bridge.d.ts" };
   item.nativeFiles.push("bridge.d.ts");
   item.nativeApiFiles.push("bridge.d.ts");
-  metadata.files = ["bridge.d.ts"];
+  metadata.files = ["ios/Capability.h", "bridge.d.ts"];
   metadata.exports["./bridge"] = { types: "./bridge.d.ts" };
   save();
   assert.equal(
@@ -145,6 +159,96 @@ test("native-only delivery requires registered API sources and cannot advertise 
   item.nativeApiFiles = [];
   save();
   assert.throws(() => readCatalog(base), /requires reviewed native API/);
+});
+
+test("hybrid native API snapshots retain the JS entry and reject unregistered or linked sources", (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "foundation-hybrid-api-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const directory = path.join(base, "hybrid");
+  fs.mkdirSync(path.join(directory, "ios"), { recursive: true });
+  const header = path.join(directory, "ios/Host.h");
+  fs.writeFileSync(header, "void ConfigureHost(void);\n");
+  const manifest = {
+    name: "@foundation/hybrid",
+    version: "0.1.0-next.0",
+    main: "./dist/index.js",
+    types: "./dist/index.d.ts",
+    exports: { ".": "./dist/index.js" },
+    files: ["dist/index.js", "dist/index.d.ts", "ios/Host.h"],
+  };
+  const item = {
+    name: manifest.name,
+    directory: "hybrid",
+    entry: "src/index.ts",
+    nativeFiles: ["ios/Host.h"],
+    nativeApiFiles: ["ios/Host.h"],
+  };
+  const save = () => {
+    fs.writeFileSync(
+      path.join(directory, "package.json"),
+      JSON.stringify(manifest),
+    );
+    fs.writeFileSync(
+      path.join(base, "foundation.packages.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        release: manifest.version,
+        packages: [item],
+      }),
+    );
+  };
+  const current = () => {
+    save();
+    return readCatalog(base).packages[0];
+  };
+  assert.equal(current().manifest.main, "./dist/index.js");
+  assert.throws(
+    () => checkNativeApi(current(), { base }),
+    /Native API baseline changed/,
+  );
+  checkNativeApi(current(), { base, updateApi: true });
+  checkNativeApi(current(), { base });
+  const snapshot = path.join(
+    base,
+    "docs/foundation-v2/api/hybrid.native-api.txt",
+  );
+  assert.equal(
+    fs.readFileSync(snapshot, "utf8"),
+    "// ios/Host.h\nvoid ConfigureHost(void);\n",
+  );
+  fs.writeFileSync(header, "void ConfigureHost(int changed);\n");
+  assert.throws(
+    () => checkNativeApi(current(), { base }),
+    /Native API baseline changed/,
+  );
+  item.nativeFiles = [];
+  assert.throws(current, /Unregistered native API/);
+  item.nativeFiles = ["ios/Host.h"];
+  manifest.files = ["dist/index.js", "dist/index.d.ts"];
+  assert.throws(current, /Unregistered native API/);
+  manifest.files.push("ios/Host.h");
+  for (const file of [
+    "../Host.h",
+    "/absolute.h",
+    "ios/../Host.h",
+    "ios/./Host.h",
+    "ios\\Host.h",
+    "secret.txt",
+  ]) {
+    item.nativeApiFiles = [file];
+    assert.throws(current, /Unregistered native API/);
+  }
+  item.nativeApiFiles = ["ios/Host.h", "ios/Host.h"];
+  assert.throws(current, /Invalid native API/);
+  item.nativeApiFiles = ["ios/Host.h"];
+  fs.renameSync(header, path.join(directory, "ios/Actual.h"));
+  fs.symlinkSync("Actual.h", header);
+  assert.throws(current, /cannot be symbolic links/);
+  fs.unlinkSync(header);
+  fs.renameSync(path.join(directory, "ios/Actual.h"), header);
+  fs.renameSync(path.join(directory, "ios"), path.join(directory, "real-ios"));
+  fs.symlinkSync("real-ios", path.join(directory, "ios"), "dir");
+  assert.throws(current, /cannot be symbolic links/);
 });
 
 test("delivery helpers can be imported from a stdin module without running their CLI", () => {

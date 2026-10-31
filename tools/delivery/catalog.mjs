@@ -7,6 +7,49 @@ export const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
+
+/** Native API snapshots apply to native-only and JS/native hybrid packages. */
+export function validateNativeApiFiles(item, directory, manifest) {
+  if (
+    !Array.isArray(item.nativeApiFiles) ||
+    !item.nativeApiFiles.length ||
+    new Set(item.nativeApiFiles).size !== item.nativeApiFiles.length
+  )
+    throw Error("Invalid native API files: " + item.name);
+  for (const file of item.nativeApiFiles) {
+    const typeEntry = Object.entries(item.nativeTypeExports ?? {}).find(
+      ([, value]) => value === file,
+    );
+    const nativeType =
+      item.nativeOnly === true &&
+      typeEntry &&
+      /^[A-Za-z0-9][A-Za-z0-9._-]*\.d\.ts$/.test(file) &&
+      JSON.stringify(manifest.exports?.[typeEntry[0]]) ===
+        JSON.stringify({ types: "./" + file });
+    if (
+      typeof file !== "string" ||
+      file.includes("\\") ||
+      file.split("/").some((part) => !part || part === "." || part === "..") ||
+      (!nativeType &&
+        !/^(?:(?:android|ios|harmony)\/|[^/]+\.podspec$|react-native\.config\.(?:js|cjs)$)/.test(
+          file,
+        )) ||
+      !Array.isArray(item.nativeFiles) ||
+      !item.nativeFiles.includes(file) ||
+      !Array.isArray(manifest.files) ||
+      !manifest.files.includes(file)
+    )
+      throw Error("Unregistered native API file: " + file);
+    const absolute = path.join(directory, file);
+    if (
+      fs.lstatSync(absolute).isSymbolicLink() ||
+      !fs.statSync(absolute).isFile() ||
+      fs.realpathSync(absolute) !== path.join(fs.realpathSync(directory), file)
+    )
+      throw Error("Native API files cannot be symbolic links: " + file);
+  }
+}
+
 export function readCatalog(base = root) {
   const catalog = JSON.parse(
     fs.readFileSync(path.join(base, "foundation.packages.json"), "utf8"),
@@ -70,20 +113,11 @@ export function readCatalog(base = root) {
           "Native-only package requires reviewed native API files: " +
             item.name,
         );
-      for (const file of item.nativeApiFiles) {
-        if (
-          typeof file !== "string" ||
-          file.includes("\\") ||
-          file
-            .split("/")
-            .some((part) => !part || part === "." || part === "..") ||
-          !(item.nativeFiles ?? []).includes(file)
-        )
-          throw Error("Unregistered native API file: " + file);
-      }
     } else if (typeof item.entry !== "string") {
       throw Error("JavaScript delivery entry is required: " + item.name);
     }
+    if (item.nativeApiFiles !== undefined)
+      validateNativeApiFiles(item, directory, manifest);
     const external = item.externalDependencies ?? {};
     if (!external || typeof external !== "object" || Array.isArray(external))
       throw Error("Invalid external dependency registry: " + item.name);

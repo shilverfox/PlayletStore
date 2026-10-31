@@ -1066,6 +1066,14 @@
         "ios/Bridge/FoundationDebugModule.mm",
         "ios/Scanner/FoundationNativeScannerViewController.h",
         "ios/Scanner/FoundationNativeScannerViewController.mm"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/debugtools/FoundationDebugHost.kt",
+        "android/src/main/java/org/foundation/debugtools/FoundationDebugPackage.kt",
+        "android/scanner/src/main/java/org/foundation/debugtools/FoundationScannerActivity.kt",
+        "ios/Bridge/FoundationDebugHost.h",
+        "ios/Bridge/FoundationDebugModule.h",
+        "ios/Scanner/FoundationNativeScannerViewController.h"
       ]
     },
     {

@@ -2,6 +2,8 @@
 
 ## 开发中（未发布）
 
+- Track the native Host, Package and Scanner integration contract alongside JS declarations; enforce the shared native API snapshot for this hybrid package.
+
 - DevTools 与 Release 改为使用公共 ModuleRuntime 原生脚本路由，真实 native evaluator 不再被另一独立 load hook 的默认路径截断。
 - Add optional, explicitly linked Android/iOS Scanner and V3 DevTools Bridge in the existing package; default installation remains non-autolinking.
 - Add React-free `./devtools` signed-bundle controller using public installation, Federation and native Session/file/transport authorities. Pin full identity/realm and drain outstanding JS work; reject stale scans before opening camera.

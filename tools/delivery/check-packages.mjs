@@ -3,7 +3,12 @@ import path from "node:path";
 import ts from "typescript";
 import { checkBom } from "./bom.mjs";
 import { sourceImports, packageBuildLayout } from "./build-packages.mjs";
-import { directInvocation, readCatalog, root } from "./catalog.mjs";
+import {
+  directInvocation,
+  readCatalog,
+  root,
+  validateNativeApiFiles,
+} from "./catalog.mjs";
 import { validateVersionedDocuments } from "./versioned-documents.mjs";
 import { checkCorePublicBoundary } from "./core-public-boundary.mjs";
 import { validateBuildToolBoundary } from "./build-tool-boundary.mjs";
@@ -38,6 +43,31 @@ export function validateNativeApiClosure(item) {
   }
 }
 
+export function checkNativeApi(item, { updateApi = false, base = root } = {}) {
+  validateNativeApiFiles(item, item.absoluteDirectory, item.manifest);
+  validateNativeApiClosure(item);
+  const declaration = item.nativeApiFiles
+    .map((file) => {
+      const absolute = path.join(item.absoluteDirectory, file);
+      return `// ${file}\n${fs.readFileSync(absolute, "utf8").trimEnd()}\n`;
+    })
+    .join("\n");
+  const api = path.join(
+    base,
+    "docs/foundation-v2/api",
+    item.name.split("/")[1] + ".native-api.txt",
+  );
+  if (updateApi) {
+    fs.mkdirSync(path.dirname(api), { recursive: true });
+    fs.writeFileSync(api, declaration);
+  }
+  if (!fs.existsSync(api) || fs.readFileSync(api, "utf8") !== declaration)
+    throw Error(
+      "Native API baseline changed; review compatibility and CHANGELOG before --update-api: " +
+        item.name,
+    );
+}
+
 export function checkPackages({ updateApi = false } = {}) {
   checkBom(
     JSON.parse(fs.readFileSync(path.join(root, "foundation.bom.json"), "utf8")),
@@ -66,35 +96,9 @@ export function checkPackages({ updateApi = false } = {}) {
     if (!fs.existsSync(path.join(item.absoluteDirectory, "README.md")))
       throw Error("Missing package README: " + item.name);
     validateVersionedDocuments(item, catalog);
+    if (item.nativeApiFiles !== undefined) checkNativeApi(item, { updateApi });
     if (item.nativeOnly) {
-      validateNativeApiClosure(item);
-      const declaration = item.nativeApiFiles
-        .map((file) => {
-          const absolute = path.join(item.absoluteDirectory, file);
-          if (
-            fs.lstatSync(absolute).isSymbolicLink() ||
-            !fs
-              .realpathSync(absolute)
-              .startsWith(fs.realpathSync(item.absoluteDirectory) + path.sep)
-          )
-            throw Error("Native API files cannot be symbolic links: " + file);
-          return `// ${file}\n${fs.readFileSync(absolute, "utf8").trimEnd()}\n`;
-        })
-        .join("\n");
-      const api = path.join(
-        root,
-        "docs/foundation-v2/api",
-        item.name.split("/")[1] + ".native-api.txt",
-      );
-      if (updateApi) {
-        fs.mkdirSync(path.dirname(api), { recursive: true });
-        fs.writeFileSync(api, declaration);
-      }
-      if (!fs.existsSync(api) || fs.readFileSync(api, "utf8") !== declaration)
-        throw Error(
-          "Native API baseline changed; review compatibility and CHANGELOG before --update-api: " +
-            item.name,
-        );
+      // Native-only packages have no JS declaration entry.
     } else if (item.buildTool === true) {
       const declaration = validateBuildToolBoundary(item);
       const api = path.join(

@@ -12,6 +12,10 @@ On iOS explicitly add `FoundationNativeDebug/Bridge` only to Debug configuration
 
 All task admission, full Current fences, protected Debug metadata, controlled files and script execution use NativeSession V3. The bridge refuses V2. The retained metadata command grammar internally returns protocol 2 receipts; `commandV3` is an adapter into a **verified V3 native domain**, not a fallback to a V2 Session. Lifecycle/file/transfer ports remain wire 3. Native tasks cannot be minted from JS booleans.
 
+## Public API review
+
+The JavaScript declarations and native host API are reviewed separately. `docs/foundation-v2/api/native-debug.native-api.txt` records the published Android host configuration, explicit Package registration and Scanner entry, plus the three public iOS Host, Module and Scanner headers. These are the interfaces consumed by the generator and thin host facades. The shared delivery check validates both snapshots for this hybrid package; a native API file must also be explicitly published and cannot be a symbolic link. Internal implementation files do not become public API merely because they ship in the package.
+
 ## Reviewed binary inputs
 
 The bundle contains the existing native-host-manifest.json, host-modules.json, module-host-acceptance.json and the actual native-runtime-compatibility.json produced by the public runtime identity producer. Remote artifacts must be signed by a compiled P256 key and match native declarations. Runtime identity has `runtimeScope: build-inputs`; it does not certify device ABI or linked Federation execution.
