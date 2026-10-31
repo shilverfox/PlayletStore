@@ -3,12 +3,11 @@
 ## 开发中（未发布）
 
 - DevTools 与 Release 改为使用公共 ModuleRuntime 原生脚本路由，真实 native evaluator 不再被另一独立 load hook 的默认路径截断。
+- Add optional, explicitly linked Android/iOS Scanner and V3 DevTools Bridge in the existing package; default installation remains non-autolinking.
+- Add React-free `./devtools` signed-bundle controller using public installation, Federation and native Session/file/transport authorities. Pin full identity/realm and drain outstanding JS work; reject stale scans before opening camera.
+- Extract Main host scanners into the shared Scanner implementation; Main keeps thin compatibility facades. Production does not select these libraries.
 
 ## 0.1.0-next.0
 
 - Initial explicit public ESM and declaration delivery of the existing product implementation.
 - Pin internal dependencies and publish only the reviewed product source graph.
-
-- Add optional, explicitly linked Android/iOS Scanner and V3 DevTools Bridge in the existing package; default installation remains non-autolinking.
-- Add React-free `./devtools` signed-bundle controller using public installation, Federation and native Session/file/transport authorities. Pin full identity/realm and drain outstanding JS work; reject stale scans before opening camera.
-- Extract Main host scanners into the shared Scanner implementation; Main keeps thin compatibility facades. Production does not select these libraries.
