@@ -30,7 +30,7 @@ if (
   (phase === "serve" && args.length > 1)
 )
   throw Error(
-    "Use prepare scope platform private-dir | sign scope platform private-dir actual.apk [moduleIds] | serve scope platform private-dir [moduleIds]; moduleIds defaults demo_a or may be demo_a,demo_b",
+    "Use prepare scope platform private-dir | sign scope platform private-dir actual.apk-or-final.app [moduleIds] | serve scope platform private-dir [moduleIds]; moduleIds defaults demo_a or may be demo_a,demo_b",
   );
 const directory = fs.realpathSync(rawDirectory);
 if (!isOwnedScopeDirectory(root, directory))

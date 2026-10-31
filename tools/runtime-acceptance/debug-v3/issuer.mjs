@@ -352,25 +352,103 @@ export function qualificationModuleSelection(value = "demo_a") {
     fail();
   return ids;
 }
-export function signQualificationArtifact(options, apk, moduleId = "demo_a") {
+/** Read compiled resources from the final host artifact, never caller-stamped IDs.
+ * iOS resource identity deliberately does not claim an entire signed-app digest. */
+export function readQualificationNativeResources(platform, artifact) {
+  if (!path.isAbsolute(artifact) || path.resolve(artifact) !== artifact) fail();
+  const stat = fs.lstatSync(artifact);
+  if (stat.isSymbolicLink()) fail();
+  let asset, identity;
+  if (platform === "android") {
+    if (!stat.isFile()) fail();
+    asset = (name) => {
+      try {
+        return execFileSync(
+          "/usr/bin/unzip",
+          ["-p", artifact, "assets/" + name],
+          {
+            maxBuffer: 4 * 1024 * 1024,
+            stdio: ["ignore", "pipe", "pipe"],
+          },
+        );
+      } catch {
+        fail();
+      }
+    };
+    identity = { apkSHA256: hash(fs.readFileSync(artifact)) };
+  } else if (platform === "ios") {
+    if (
+      !stat.isDirectory() ||
+      !artifact.endsWith(".app") ||
+      fs.realpathSync(artifact) !== artifact
+    )
+      fail();
+    asset = (name) => {
+      const file = path.join(artifact, name),
+        before = fs.lstatSync(file);
+      if (
+        !before.isFile() ||
+        before.isSymbolicLink() ||
+        before.size > 4 * 1024 * 1024
+      )
+        fail();
+      const fd = fs.openSync(
+        file,
+        fs.constants.O_RDONLY |
+          fs.constants.O_NOFOLLOW |
+          fs.constants.O_NONBLOCK,
+      );
+      try {
+        const actual = fs.fstatSync(fd),
+          bytes = fs.readFileSync(fd),
+          after = fs.fstatSync(fd);
+        if (
+          actual.ino !== before.ino ||
+          actual.dev !== before.dev ||
+          bytes.length !== before.size ||
+          after.mtimeMs !== actual.mtimeMs ||
+          after.ctimeMs !== actual.ctimeMs
+        )
+          fail();
+        return bytes;
+      } finally {
+        fs.closeSync(fd);
+      }
+    };
+    identity = {};
+  } else fail();
+  const resources = Object.fromEntries(
+    ["native-runtime-compatibility.json", ...policyNames].map((name) => [
+      name,
+      asset(name),
+    ]),
+  );
+  if (platform === "ios")
+    identity.iosResourceSHA256 = hash(
+      canonicalJson(
+        Object.fromEntries(
+          Object.entries(resources).map(([name, bytes]) => [name, hash(bytes)]),
+        ),
+      ),
+    );
+  return { resources, identity };
+}
+export function signQualificationArtifact(
+  options,
+  artifact,
+  moduleId = "demo_a",
+) {
   const issuer = loadQualificationIssuer(options);
   const { moduleRoot, envelopePath } = modulePaths(issuer, moduleId);
   if (fs.existsSync(moduleRoot) || fs.existsSync(envelopePath))
     throw Error(
       "Module snapshot already exists; do not replace a served snapshot",
     );
-  if (
-    issuer.platform !== "android" ||
-    !path.isAbsolute(apk) ||
-    !fs.lstatSync(apk).isFile() ||
-    fs.lstatSync(apk).isSymbolicLink()
-  )
-    fail();
-  // Actual final APK resources, never caller-supplied runtimeId/hash strings.
-  const asset = (name) =>
-    execFileSync("/usr/bin/unzip", ["-p", apk, "assets/" + name], {
-      maxBuffer: 4 * 1024 * 1024,
-    });
+  const { resources, identity } = readQualificationNativeResources(
+    issuer.platform,
+    artifact,
+  );
+  const asset = (name) => resources[name];
   const raw = asset("native-runtime-compatibility.json"),
     descriptor = JSON.parse(raw);
   validateDescriptor(descriptor, issuer.platform);
@@ -384,7 +462,7 @@ export function signQualificationArtifact(options, apk, moduleId = "demo_a") {
     fs.existsSync(descriptorPath) &&
     !fs.readFileSync(descriptorPath).equals(raw)
   )
-    throw Error("Modules in one scope must use the same final APK descriptor");
+    throw Error("Modules in one scope must use the same final host descriptor");
   const source = path.join(
     issuer.root,
     "artifacts/modules",
@@ -422,7 +500,7 @@ export function signQualificationArtifact(options, apk, moduleId = "demo_a") {
     platform: issuer.platform,
     artifactId: manifest.artifactId,
     runtimeId: descriptor.runtimeId,
-    apkSHA256: hash(fs.readFileSync(apk)),
+    ...identity,
     publicSpkiSHA256: issuer.binding.artifactPublicSpkiSHA256,
   };
 }

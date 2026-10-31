@@ -15,6 +15,7 @@ import {
   readQualificationArtifact,
   signQualificationArtifact,
   qualificationModuleSelection,
+  readQualificationNativeResources,
 } from "./issuer.mjs";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 function fixture(t) {
@@ -385,5 +386,98 @@ test("sign never replaces either existing module snapshot, even when the caller 
       hash(fs.readFileSync(path.join(f.directory, file))),
     ),
     before,
+  );
+});
+
+test("iOS issuer reads exact compiled app resources and binds their bytes without claiming a full app digest", (t) => {
+  const f = fixture(t),
+    app = path.join(f.directory, "Synthetic.app");
+  fs.mkdirSync(app);
+  for (const name of [
+    ...Object.keys(policyHashes(f)),
+    "native-runtime-compatibility.json",
+  ])
+    fs.writeFileSync(
+      path.join(app, name),
+      name === "native-runtime-compatibility.json"
+        ? '{"platform":"ios"}\n'
+        : fs.readFileSync(path.join(f.policy, name)),
+    );
+  const first = readQualificationNativeResources("ios", app);
+  assert.equal(Object.keys(first.resources).length, 7);
+  assert.deepEqual(
+    first.resources["native-runtime-compatibility.json"],
+    Buffer.from('{"platform":"ios"}\n'),
+  );
+  assert.match(first.identity.iosResourceSHA256, /^[a-f0-9]{64}$/);
+  assert.equal(first.identity.apkSHA256, undefined);
+  fs.appendFileSync(path.join(app, "host-modules.json"), " ");
+  assert.notEqual(
+    readQualificationNativeResources("ios", app).identity.iosResourceSHA256,
+    first.identity.iosResourceSHA256,
+  );
+  fs.symlinkSync(app, path.join(f.directory, "Linked.app"));
+  assert.throws(
+    () =>
+      readQualificationNativeResources(
+        "ios",
+        path.join(f.directory, "Linked.app"),
+      ),
+    /mismatch/,
+  );
+  fs.unlinkSync(path.join(app, "host-modules.json"));
+  fs.symlinkSync(
+    path.join(f.policy, "host-modules.json"),
+    path.join(app, "host-modules.json"),
+  );
+  assert.throws(() => readQualificationNativeResources("ios", app), /mismatch/);
+});
+
+test("iOS sign checks compiled policy before any module receipt or snapshot is created", (t) => {
+  const f = fixture(t);
+  f.options.platform = "ios";
+  const install = JSON.parse(
+    fs.readFileSync(path.join(f.policy, "installationFixture.json")),
+  );
+  install.ios = { publicKey: "old-public-input", host: {} };
+  fs.writeFileSync(
+    path.join(f.policy, "installationFixture.json"),
+    JSON.stringify(install),
+  );
+  fs.writeFileSync(
+    path.join(f.directory, "pinned-policy.json"),
+    JSON.stringify({ ios: { appId: "synthetic.unit.only" } }),
+  );
+  prepareQualificationIssuer(f.options);
+  const app = path.join(f.directory, "Synthetic.app");
+  fs.mkdirSync(app);
+  for (const name of Object.keys(policyHashes(f)))
+    fs.copyFileSync(path.join(f.policy, name), path.join(app, name));
+  fs.writeFileSync(
+    path.join(app, "native-runtime-compatibility.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      platform: "ios",
+      engineId: "unit",
+      bundleFormat: "repack-federation-js",
+      runtimeId: "ios:sha256:" + "1".repeat(64),
+      basePackageFingerprint: "2".repeat(64),
+      profile: "module-acceptance",
+      runtimeScope: "build-inputs",
+    }),
+  );
+  assert.throws(
+    () => signQualificationArtifact(f.options, app),
+    /receipt|ENOENT/,
+  );
+  fs.appendFileSync(path.join(app, "installationFixture.json"), " ");
+  assert.throws(() => signQualificationArtifact(f.options, app), /mismatch/);
+  assert.equal(
+    fs.existsSync(path.join(f.directory, "signed-artifact.json")),
+    false,
+  );
+  assert.equal(
+    fs.existsSync(path.join(f.privateDirectory, "compiled-module")),
+    false,
   );
 });
