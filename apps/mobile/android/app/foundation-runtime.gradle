@@ -1,0 +1,60 @@
+// Actual per-variant build-input descriptor. The signed APK contains only the
+// minimal JSON; full conservative input reports remain outside binary resources.
+def runtimeRepository = rootProject.projectDir.parentFile.parentFile.parentFile
+def runtimeTool = new File(runtimeRepository, 'packages/tooling/native-runtime-compatibility.mjs')
+def runtimeNode = new File(runtimeRepository, 'tools/with-node24.sh')
+android.applicationVariants.all { variant ->
+    def variantName = variant.name
+    def capitalized = variantName.capitalize()
+    def profile = variant.buildType.name == 'production' ? 'production' : 'module-acceptance'
+    def generated = layout.buildDirectory.dir("generated/foundationNativeRuntime/${variantName}")
+    def assetDirectory = generated.map { it.dir('assets') }
+    android.sourceSets.getByName(variantName).assets.srcDir(assetDirectory)
+    def producer = tasks.register("generate${capitalized}RuntimeCompatibilityAsset", Exec) {
+        dependsOn("generate${capitalized}BuildConfig")
+        // Inputs span native libraries and actual generated code. A deliberately
+        // always-run collector detects source changes instead of caching a partial
+        // Gradle input graph as an ABI/capability certificate.
+        outputs.upToDateWhen { false }
+        outputs.dir(assetDirectory)
+        workingDir(runtimeRepository)
+        doFirst {
+            if (!hermesEnabled.toBoolean()) throw new GradleException('Runtime descriptor currently supports actual Hermes build inputs only')
+            def directory = generated.get().asFile
+            directory.mkdirs()
+            def settings = new File(directory, 'build-settings.json')
+            def metadata = [
+                configuration: variant.buildType.name,
+                variant: variantName,
+                internalHost: variant.buildType.name == 'production' ? false : (project.findProperty('foundationInternalHost') == 'true'),
+                hermesEnabled: hermesEnabled.toBoolean(),
+                newArchitectureEnabled: project.findProperty('newArchEnabled')?.toString() == 'true',
+                architectures: (project.findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').toString().split(',').collect { it.trim() },
+                minSdk: android.defaultConfig.minSdkVersion.apiLevel,
+                targetSdk: android.defaultConfig.targetSdkVersion.apiLevel,
+                compileSdk: android.compileSdk,
+                ndkVersion: android.ndkVersion,
+                applicationId: variant.applicationId,
+                versionCode: android.defaultConfig.versionCode,
+                versionName: android.defaultConfig.versionName,
+                candidateEnabled: project.findProperty('foundationCandidateKeyProviderEnabled')?.toString() == 'true',
+                candidateSigningPolicyHash: project.findProperty('foundationCandidateKeySigningPolicyHash')?.toString() ?: '',
+                evidence: 'actual-gradle-variant-generated-buildconfig'
+            ]
+            settings.text = groovy.json.JsonOutput.toJson(metadata) + '\n'
+            commandLine(runtimeNode.absolutePath, 'node', runtimeTool.absolutePath,
+                '--platform', 'android', '--profile', profile,
+                '--root', runtimeRepository.absolutePath,
+                '--settings', settings.absolutePath,
+                '--descriptor', new File(assetDirectory.get().asFile, 'native-runtime-compatibility.json').absolutePath,
+                '--report-directory', new File(runtimeRepository, "artifacts/foundation-v2/native-runtime-inputs/android/${variantName}").absolutePath)
+        }
+    }
+    tasks.matching { it.name == "merge${capitalized}Assets" }.configureEach { dependsOn(producer) }
+    gradle.projectsEvaluated {
+        def generatedInputs = rootProject.allprojects.collectMany { item -> item.tasks.findAll { task ->
+            task.name in ['generateAutolinkingPackageList', 'generateAutolinkingNewArchitectureFiles', 'generateCodegenArtifactsFromSchema']
+        } }
+        producer.configure { dependsOn(generatedInputs) }
+    }
+}

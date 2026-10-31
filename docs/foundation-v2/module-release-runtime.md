@@ -4,15 +4,15 @@
 
 ## 包与运行环境
 
-| 包 | 入口 | 用途 |
-| --- | --- | --- |
-| `@foundation/module-contracts@0.1.0-next.0` | 根、`platform-policy` | Node 构建端 Manifest／平台产物／build-inputs 指纹与声明 |
-| `@foundation/module-runtime@0.1.0-next.0` | 根、`native-storage`、`portable-validator`、`repair-transactions`、`repack-local` | RN 模块下载、签名／兼容判定、事务安装、指针与恢复 |
-| 同上 | `host-declarations`、`host-acceptance` | 可信宿主模块声明与准入契约 |
-| 同上 | `node` | Node 工具文件系统／加密适配，不能放进 RN bundle |
-| `@foundation/release-runtime@0.1.0-next.0` | 根、`validator`、`native-installer`、`native-storage` | 组合发布票据、原生安装／存储装配 |
-| 同上 | `health-commit`、`health-outbox` | 启动健康确认、持久化回执与重试 |
-| `@foundation/federation-build@0.1.0-next.0` | 根与声明子入口 | Android／iOS Re.Pack Federation 宿主与 remote 构建 |
+| 包                                          | 入口                                                                              | 用途                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `@foundation/module-contracts@0.1.0-next.0` | 根、`platform-policy`                                                             | Node 构建端 Manifest／平台产物／build-inputs 指纹与声明 |
+| `@foundation/module-runtime@0.1.0-next.0`   | 根、`native-storage`、`portable-validator`、`repair-transactions`、`repack-local` | RN 模块下载、签名／兼容判定、事务安装、指针与恢复       |
+| 同上                                        | `host-declarations`、`host-acceptance`                                            | 可信宿主模块声明与准入契约                              |
+| 同上                                        | `node`                                                                            | Node 工具文件系统／加密适配，不能放进 RN bundle         |
+| `@foundation/release-runtime@0.1.0-next.0`  | 根、`validator`、`native-installer`、`native-storage`                             | 组合发布票据、原生安装／存储装配                        |
+| 同上                                        | `health-commit`、`health-outbox`                                                  | 启动健康确认、持久化回执与重试                          |
+| `@foundation/federation-build@0.1.0-next.0` | 根与声明子入口                                                                    | Android／iOS Re.Pack Federation 宿主与 remote 构建      |
 
 移动运行时仅从 ModuleContracts 引用类型，实际运行校验使用 portable validator，避免加载 Node crypto/fs。Node adapter 的独立子入口不由移动端根入口导出。包内依赖均固定版本，ESM 和类型声明显式发布；源文件与测试不进入 npm 包。
 
@@ -31,4 +31,4 @@
 
 Release API 提供上传、不可变制品与发布组合、渠道代际 CAS、灰度／停止／回退、下载授权、健康回执和审计。它使用公开 ModuleContracts，数据落本地 SQLite／文件或私有 S3 兼容对象存储。部署说明见 [服务 README](../../services/release-api/README.md)。包源和 CI 模板分别见 [包源指南](package-registry.md)、`ci/Jenkinsfile.sdk-delivery`、`ci/Jenkinsfile.package-registry`；用户要求暂不实际部署。
 
-本仓库的 build-inputs runtimeId 是构建输入绑定，不自动证明生产 ABI 或设备兼容。现有 baseline 生成器明确拒绝不支持的 Production profile；不能通过复用 module-acceptance 的 runtimeId 绕过。消费方需要自己的可信构建组合、签名配置与发布门禁。本轮仅完成实现、集成和编译，未执行新测试、正式签名、设备或完整生产 OTA 验收。
+本仓库的 build-inputs runtimeId 是构建输入绑定，不自动证明生产 ABI 或设备兼容。生成器已增加独立 Production profile，并由实际 Gradle/Xcode 资源 hook 生成最小 `native-runtime-compatibility.json`；旧 module-acceptance 接口与历史签名保留，不能将它的身份冒充 Production。完整输入日志与 `deviceGate:false` 边界见[正式构建](production-builds.md)。Production Federation 初始化、native link、正式签名、设备及完整 OTA 组合仍需另验。

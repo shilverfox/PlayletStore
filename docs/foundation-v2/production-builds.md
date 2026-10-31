@@ -24,9 +24,19 @@
 
 Harmony 的 [正式入口](../../apps/harmony/index.production.js)只装配 Boot 与正式 ReleasePreparation，不导入 NativeDiagnostics、资源演示或本地模块执行页面。集成者通过 [production-host-config.js](../../apps/harmony/production-host-config.js)提供信任配置及凭证 producer。未配置时保留明确状态，不宣称正式远端模块已经执行。鸿蒙原生完整执行／健康与全局回退仍按[协议待办](module-protocol-parity.md)单独验收。
 
-当前旧模块 build-input 身份工具用于 module-acceptance 路径；不能将其结果直接当作新 Production 产物的设备 ABI 证明。正式动态模块接入还需绑定对应 build profile、实际产物和兼容门禁。
+`runtime-baseline.mjs` 现在显式支持独立 `production` 构建输入 profile，旧 `module-acceptance` 接口与历史签名产物保留。Production 基于实际源码、SDK dist/metadata、依赖锁、codegen、原生 `.inc`/实现、正式入口、原生 policy 资源与所选构建配置产生自己的 runtimeId；不能将旧 module-acceptance 身份复用成 Production 身份。
 
-源码抽取后，库存已补入实际 host runtime 目录、三套 Android 源集、iOS 共享 `.inc`／脚本及独立能力原生源码。新构建的输入身份自然变化，旧 receipt 不能继续冒充当前构建证据；应重新构建模块与凭据，不修改历史签名／artifactId。现阶段是保守源码输入绑定，不是精确 ABI 或新 Production runtimeId 的设备兼容证明。
+Android 每个真实变体运行 `generate<Variant>RuntimeCompatibilityAsset`，依赖该变体实际 BuildConfig、autolinking 和 codegen；`merge<Variant>Assets` 将最小 `assets/native-runtime-compatibility.json` 纳入打包输入。iOS 现有资源 phase 调用 `scripts/native-runtime-compatibility.sh`，读取真实 Xcode 配置与已安装 Pods lock，在 main bundle 写同名文件。两端 binary 只嵌八字段：schemaVersion、platform、engineId、bundleFormat、runtimeId、basePackageFingerprint、profile、runtimeScope；完整输入与设置日志保留在 `artifacts/foundation-v2/native-runtime-inputs/<platform>/<variant>/`。禁止将 descriptor 写回源码、从 installationFixture 取运行时身份或手填 runtimeId，避免自引用 hash。
+
+```sh
+# 实际 Production codegen / BuildConfig / descriptor / merged assets
+ANDROID_HOME="$HOME/Library/Android/sdk" tools/with-node24.sh apps/mobile/android/gradlew \
+  -p apps/mobile/android :app:mergeProductionAssets
+```
+
+这些值的 `runtimeScope` 固定为 `build-inputs`，完整报告的 `deviceGate` 固定为 false。engineId 是真实 Hermes 配置身份；不是已测量引擎 ABI。旧 wire 的 `repack-federation-js` 名称保持兼容，也不证明 Production 已初始化 Federation。当前 [rspack.production.mjs](../../apps/mobile/rspack.production.mjs) 只配置 Repack host 和 DefinePlugin，没有 module-acceptance factory 的 ModuleFederationPlugin/shared-provider 初始化；正式远程执行、native link、ABI、签名及设备资格仍须针对实际组合验证。描述文件不会替代这些运行能力或发布门禁。
+
+源码抽取后，库存已补入实际 host runtime 目录、三套 Android 源集、iOS 共享 `.inc`／脚本及独立能力原生源码。新构建的输入身份自然变化，旧 receipt 不能继续冒充当前构建证据；应重新构建模块与凭据，不修改历史签名／artifactId。现阶段是保守源码输入绑定，不是精确 ABI 或 Production runtimeId 的设备兼容证明。
 
 ## 平台原生边界
 

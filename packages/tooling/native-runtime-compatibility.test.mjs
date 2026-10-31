@@ -1,0 +1,232 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describeRuntime } from "./runtime-baseline.mjs";
+import { productionRuntime } from "./runtime-production-inputs.mjs";
+import {
+  minimalRuntimeDescriptor,
+  writeRuntimeCompatibility,
+  validateNativeBuildSettings,
+} from "./native-runtime-compatibility.mjs";
+const root = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../..",
+);
+test("minimal descriptor has exact eight build-input fields and no input inventory or device grant", () => {
+  const base = describeRuntime("android", root, { profile: "production" }),
+    value = minimalRuntimeDescriptor(base);
+  assert.deepEqual(Object.keys(value), [
+    "schemaVersion",
+    "platform",
+    "engineId",
+    "bundleFormat",
+    "runtimeId",
+    "basePackageFingerprint",
+    "profile",
+    "runtimeScope",
+  ]);
+  assert.equal(value.profile, "production");
+  assert.equal(value.runtimeScope, "build-inputs");
+  assert.equal("inputs" in value, false);
+  assert.equal("deviceGate" in value, false);
+  assert.equal(base.deviceGate, false);
+  assert(Buffer.byteLength(JSON.stringify(value)) < 4096);
+  assert.throws(
+    () => minimalRuntimeDescriptor({ ...base, deviceGate: true }),
+    /build-input/,
+  );
+});
+test("actual source/codegen inputs generate repeatable minimal output and exclude descriptor output from its own hash", () => {
+  const work = fs.mkdtempSync(
+    path.join(os.tmpdir(), "foundation-native-runtime-output-"),
+  );
+  try {
+    const options = {
+      root,
+      platform: "android",
+      profile: "production",
+      descriptor: path.join(work, "native-runtime-compatibility.json"),
+      reportDirectory: path.join(work, "reports"),
+      buildSettings: {
+        configuration: "production",
+        internalHost: false,
+        hermesEnabled: true,
+        evidence: "unit-actual-authored-and-generated-inputs",
+      },
+    };
+    const first = writeRuntimeCompatibility(options),
+      bytes = fs.readFileSync(options.descriptor);
+    const full = JSON.parse(fs.readFileSync(first.report));
+    assert.equal(full.deviceGate, false);
+    assert.equal(full.baseline.profile, "production");
+    assert(full.baseline.inputs.production.productionSources === undefined);
+    assert(
+      full.baseline.inputs.shared.productionSources[
+        "apps/mobile/src/production/ProductionApp.tsx"
+      ],
+    );
+    assert(
+      full.baseline.inputs.nativeSources[
+        "apps/mobile/ios/Boilerplate/FoundationInstalledModulePolicyV3.inc"
+      ] === undefined,
+    );
+    fs.writeFileSync(options.descriptor, '{"external":"not a source input"}');
+    const second = writeRuntimeCompatibility(options);
+    assert.deepEqual(second, first);
+    assert.deepEqual(fs.readFileSync(options.descriptor), bytes);
+    assert.equal(fs.readdirSync(options.reportDirectory).length, 1);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+test("iOS Production includes actual preprocessed inc code and installed Pods lock, without ABI claims", () => {
+  const actual = describeRuntime("ios", root, { profile: "production" });
+  assert(
+    actual.inputs.nativeSources[
+      "apps/mobile/ios/Boilerplate/FoundationInstalledModulePolicyV3.inc"
+    ],
+  );
+  assert(
+    actual.inputs.production.generatedSelection[
+      "apps/mobile/ios/Pods/Manifest.lock"
+    ],
+  );
+  assert.equal(actual.deviceGate, false);
+  assert.equal(actual.profile, "production");
+  assert.match(actual.sourceCoverage, /not measured ABI/);
+});
+test("unknown settings, handed runtime ids and secret keys never enter the input report", () => {
+  for (const value of [
+    { configuration: "production", runtimeId: "forged" },
+    { configuration: "production", storePassword: "secret" },
+    { configuration: "production", hermesEnabled: false },
+    { configuration: "production", architectures: ["a/b"] },
+  ])
+    assert.throws(() => validateNativeBuildSettings(value));
+  assert.throws(
+    () =>
+      writeRuntimeCompatibility({
+        root,
+        platform: "harmony",
+        profile: "production",
+        descriptor: "/tmp/no-descriptor",
+        reportDirectory: "/tmp/no-report",
+      }),
+    /Explicit mobile/,
+  );
+});
+test("native hooks select real build configuration and keep only the minimal descriptor in resources", () => {
+  const gradle = fs.readFileSync(
+    path.join(root, "apps/mobile/android/app/foundation-runtime.gradle"),
+    "utf8",
+  );
+  assert.match(gradle, /generate\$\{capitalized\}BuildConfig/);
+  assert.match(gradle, /generateCodegenArtifactsFromSchema/);
+  assert.match(gradle, /merge\$\{capitalized\}Assets/);
+  assert.match(gradle, /artifacts\/foundation-v2\/native-runtime-inputs/);
+  const project = fs.readFileSync(
+    path.join(root, "apps/mobile/ios/Boilerplate.xcodeproj/project.pbxproj"),
+    "utf8",
+  );
+  assert.match(project, /native-runtime-compatibility\.sh/);
+  assert.match(project, /native-host-manifest\.json/);
+  const xcode = fs.readFileSync(
+    path.join(root, "packages/tooling/native-runtime-xcode.mjs"),
+    "utf8",
+  );
+  assert.match(xcode, /TARGET_BUILD_DIR/);
+  assert.match(xcode, /UNLOCALIZED_RESOURCES_FOLDER_PATH/);
+  assert.doesNotMatch(xcode, /installationFixture/);
+});
+
+test("Production source, compiled policy resource, generated BuildConfig and native selection drift invalidate the appropriate inputs", () => {
+  const work = fs.mkdtempSync(
+    path.join(os.tmpdir(), "foundation-production-profile-inputs-"),
+  );
+  try {
+    const copied = [
+      "apps/mobile/src/production",
+      "apps/mobile/native-host-manifest.json",
+      "apps/mobile/host-modules.json",
+      "apps/mobile/module-host-acceptance.json",
+      "packages/tooling/runtime-production-inputs.mjs",
+      "packages/tooling/native-runtime-compatibility.mjs",
+      "packages/tooling/native-runtime-xcode.mjs",
+      "apps/mobile/android/app/foundation-runtime.gradle",
+      "apps/mobile/ios/scripts/native-runtime-compatibility.sh",
+      "apps/mobile/android/app/build/generated/source/buildConfig/production",
+    ];
+    for (const file of copied) {
+      fs.mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
+      fs.cpSync(path.join(root, file), path.join(work, file), {
+        recursive: true,
+      });
+    }
+    const base = describeRuntime("android", root);
+    const selection = {
+      configuration: "production",
+      internalHost: false,
+      hermesEnabled: true,
+      architectures: ["arm64-v8a"],
+    };
+    // The helper receives exactly the common authored/codegen collector's snapshot;
+    // this small fixture changes only the additional Production inputs.
+    const produce = () =>
+      productionRuntime(base, "android", work, { buildSettings: selection });
+    const first = produce();
+    const source = path.join(
+      work,
+      "apps/mobile/src/production/ProductionApp.tsx",
+    );
+    fs.appendFileSync(source, "\n// Production application changes\n");
+    const changedSource = produce();
+    assert.notEqual(changedSource.runtimeId, first.runtimeId);
+    assert.notEqual(
+      changedSource.basePackageFingerprint,
+      first.basePackageFingerprint,
+    );
+    assert.equal(
+      changedSource.components.nativeDependencies,
+      first.components.nativeDependencies,
+    );
+    const policy = path.join(work, "apps/mobile/native-host-manifest.json");
+    fs.appendFileSync(policy, "\n");
+    const changedPolicy = produce();
+    assert.notEqual(changedPolicy.runtimeId, changedSource.runtimeId);
+    assert.notEqual(
+      changedPolicy.components.nativeDependencies,
+      changedSource.components.nativeDependencies,
+    );
+    assert.equal(
+      changedPolicy.basePackageFingerprint,
+      changedSource.basePackageFingerprint,
+    );
+    const config = path.join(
+      work,
+      "apps/mobile/android/app/build/generated/source/buildConfig/production/com/boilerplate/BuildConfig.java",
+    );
+    fs.appendFileSync(config, "\n// Actual generated source changed\n");
+    const changedGenerated = produce();
+    assert.notEqual(changedGenerated.runtimeId, changedPolicy.runtimeId);
+    assert.notEqual(
+      changedGenerated.components.codegen,
+      changedPolicy.components.codegen,
+    );
+    assert.equal(
+      changedGenerated.basePackageFingerprint,
+      changedPolicy.basePackageFingerprint,
+    );
+    selection.architectures = ["x86_64"];
+    const changedSelection = produce();
+    assert.notEqual(changedSelection.runtimeId, changedGenerated.runtimeId);
+    assert.equal(
+      changedSelection.basePackageFingerprint,
+      changedGenerated.basePackageFingerprint,
+    );
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});

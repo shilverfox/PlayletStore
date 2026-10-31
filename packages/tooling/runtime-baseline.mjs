@@ -5,6 +5,7 @@ import {readHostAcceptance} from './host-acceptance.mjs';
 import {readHostModuleDeclarations} from './host-module-declarations.mjs';
 import {createRuntimeFingerprint,sha256,canonicalJson} from "@foundation/module-contracts";
 import {captureFederationBuildInputs} from './federation-build-inputs.mjs';
+import {productionRuntime} from './runtime-production-inputs.mjs';
 const defaultRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 function sourceInventory(directory,root) {
  if(!existsSync(directory)) throw new Error(`Missing generated/source inputs: ${directory}`);
@@ -27,8 +28,9 @@ function sourceInventory(directory,root) {
 // Conservative authored source/configuration binding across variants. This is
 // build-input evidence for the existing module-acceptance host, not exact native
 // ABI or a Production/device compatibility claim. Historical envelopes stay immutable.
-export function describeRuntime(platform,root=defaultRoot,{profile='module-acceptance'}={}) {
- if(profile!=='module-acceptance') throw new Error('Production runtime baseline unsupported; only module-acceptance build-inputs are supported');
+export function describeRuntime(platform,root=defaultRoot,{profile='module-acceptance',buildSettings}={}) {
+ if(profile==='production')return productionRuntime(describeRuntime(platform,root),platform,root,{buildSettings});
+ if(profile!=='module-acceptance') throw new Error('Unsupported runtime baseline profile');
  if(!['android','ios'].includes(platform)) throw new Error('No verified runtime baseline for this platform');
  readHostModuleDeclarations(root);
  readHostAcceptance(root);

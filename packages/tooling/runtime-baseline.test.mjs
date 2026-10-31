@@ -155,4 +155,4 @@ test('actual foundation policy/connectivity SDK source changes invalidate both r
  }
 });
 
-test('Production cannot mint a module-acceptance runtime baseline',()=>assert.throws(()=>describeRuntime('ios',undefined,{profile:'production'}),/Production runtime baseline unsupported/));
+test('Production has a separate explicit build-input profile without device qualification',()=>{for(const platform of ['android','ios']){const actual=describeRuntime(platform,undefined,{profile:'production'});assert.equal(actual.profile,'production');assert.equal(actual.runtimeScope,'build-inputs');assert.equal(actual.deviceGate,false);assert.ok(actual.inputs.production.generatedSelection);assert.notEqual(actual.runtimeId,describeRuntime(platform).runtimeId);}});

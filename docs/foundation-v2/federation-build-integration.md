@@ -53,7 +53,7 @@ npm run bundle:remote:ios
 
 Core 的唯一 provider、严格精确版本与禁止本地 fallback 规则见[共享合同](federation-core.md)。更换构建工具或共享实现后，应重建宿主和模块，执行匹配组合的构建、运行与升级验证。
 
-主仓库 module-acceptance 的身份／收据已绑定实际解析工具包的 manifest、四个运行实现、消费端配置及有效锁文件；不再只依赖兼容转发文件或版本字符串。旧收据失效时不会被自动重写。该计算还依赖主宿主的原生／codegen 库存，不能直接用于给任意外部薄壳签发 runtimeId，也不代表 Production 身份已获支持。
+主仓库 module-acceptance 的身份／收据已绑定实际解析工具包的 manifest、四个运行实现、消费端配置及有效锁文件；不再只依赖兼容转发文件或版本字符串。旧收据失效时不会被自动重写。该计算还依赖主宿主的原生／codegen 库存，不能直接用于给任意外部薄壳签发 runtimeId，也不代表 Production ABI／设备资格。Production 的独立 build-inputs profile 与 binary descriptor 见[正式构建](production-builds.md)，不改变这里旧 module-acceptance 接口或历史签名。
 
 旧 `packages/tooling/federation-shared.mjs` 和宿主 fallback 路径保留兼容转发，维护新实现时应修改公开包。工具包的四份声明和全部公开运行文件纳入独立 API／发布边界检查；不要将验收脚本加入其发布文件。
 
