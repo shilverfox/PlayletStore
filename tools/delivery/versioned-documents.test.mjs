@@ -284,3 +284,106 @@ test("unconfigured packages retain their existing delivery checks", () => {
     /nonempty/,
   );
 });
+
+function harmonyFixture(t) {
+  const f = fixture(t);
+  const file = "harmony/oh-package.json5";
+  const files = f.rows.get(filesName);
+  for (const item of [f.native, files]) {
+    item.nativeFiles = [file];
+    item.manifest.files.push(file);
+  }
+  f.native.versionedDocuments = [
+    {
+      file: "harmony/README.md",
+      packages: [nativeName, filesName],
+      coordinate: "harmony",
+    },
+  ];
+  const writeOwner = (version = "0.1.0-next.1", dependency = "0.1.0-next.2") =>
+    f.write(
+      f.native,
+      file,
+      `{name:'${nativeName}',version:'${version}',dependencies:{'${filesName}':'${dependency}'}}`,
+    );
+  writeOwner();
+  f.write(files, file, `{name:'${filesName}',version:'0.1.0-next.2'}`);
+  f.write(
+    f.native,
+    "harmony/README.md",
+    block(`${nativeName}@0.1.0-next.1 requires ${filesName}@0.1.0-next.2.`),
+  );
+  return { ...f, file, files, writeOwner };
+}
+
+test("explicit Harmony document coordinates follow actual HAR versions while npm remains the default", (t) => {
+  const f = harmonyFixture(t);
+  const docs = validateVersionedDocuments(f.native, f.catalog);
+  assert.deepEqual(
+    docs[0].packages.map((p) => p.version),
+    ["0.1.0-next.1", "0.1.0-next.2"],
+  );
+  delete f.native.versionedDocuments[0].coordinate;
+  assert.throws(
+    () => validateVersionedDocuments(f.native, f.catalog),
+    /current package version mismatch/,
+  );
+  f.write(
+    f.native,
+    "harmony/README.md",
+    block(`${nativeName}@${release} requires ${filesName}@0.1.0-next.0.`),
+  );
+  assert.equal(validateVersionedDocuments(f.native, f.catalog).length, 1);
+  f.native.versionedDocuments[0].coordinate = "ohpm";
+  assert.throws(
+    () => validateVersionedDocuments(f.native, f.catalog),
+    /invalid or duplicate/,
+  );
+});
+
+test("Harmony documentation refuses npm identities and wrong HAR dependency pins", (t) => {
+  for (const text of [
+    `${nativeName}@${release} requires ${filesName}@0.1.0-next.2.`,
+    `${nativeName}@0.1.0-next.1 requires ${filesName}@0.1.0-next.0.`,
+  ]) {
+    const f = harmonyFixture(t);
+    f.write(f.native, "harmony/README.md", block(text));
+    assert.throws(
+      () => validateVersionedDocuments(f.native, f.catalog),
+      /current package version mismatch/,
+    );
+  }
+  const f = harmonyFixture(t);
+  f.writeOwner("0.1.0-next.1", "0.1.0-next.0");
+  assert.throws(
+    () => validateVersionedDocuments(f.native, f.catalog),
+    /exact declared HAR dependency/,
+  );
+});
+
+test("Harmony coordinate evidence is registered plain data, never linked or executable", (t) => {
+  const unregistered = harmonyFixture(t);
+  unregistered.files.nativeFiles = [];
+  assert.throws(
+    () => validateVersionedDocuments(unregistered.native, unregistered.catalog),
+    /unregistered Harmony manifest/,
+  );
+  const linked = harmonyFixture(t);
+  const manifest = path.join(linked.native.absoluteDirectory, linked.file);
+  fs.renameSync(manifest, manifest + ".actual");
+  fs.symlinkSync(manifest + ".actual", manifest);
+  assert.throws(
+    () => validateVersionedDocuments(linked.native, linked.catalog),
+    /cannot use symbolic links/,
+  );
+  const expression = harmonyFixture(t);
+  expression.write(
+    expression.native,
+    expression.file,
+    `{name:'${nativeName}',version:(()=> '0.1.0-next.1')()}`,
+  );
+  assert.throws(
+    () => validateVersionedDocuments(expression.native, expression.catalog),
+    /Non-data native manifest/,
+  );
+});
