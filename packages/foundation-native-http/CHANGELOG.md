@@ -1,9 +1,13 @@
 # Changelog
 
+## 开发中（未发布）
+
+- Android/iOS 增加 Release 专属签名下载与取消排空接口，沿用同一四域 Network owner；控制面凭据与 Session bearer 隔离。
+- 撤销 grant 后等待借用 FD 真正释放；保留 actor 的 raw 下载、上传和 picker 路径拒绝绕过受控准入。
+
 ## 0.1.0-next.1
 
 Add Harmony native-only Session access injection, fenced dispatch/publication and durable retirement integration.
-
 
 ## 0.1.0-next.0
 

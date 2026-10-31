@@ -1,5 +1,10 @@
 # Changelog
 
+## 开发中（未发布）
+
+- Android/iOS 增加受控 Release 路径保护，复用既有 ModuleStorage 和真实模块锁；raw Files 不能改写受保护发布目录或其父目录。
+- stage 接收绑定真实传输与锁所有权，发布前再次确认授权；历史只读缓存不产生当前执行权限。
+
 ## 0.1.0-next.0
 
 - First independent native-only delivery of the existing full FoundationFiles

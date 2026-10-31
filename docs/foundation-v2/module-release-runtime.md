@@ -41,7 +41,7 @@
 2. `createReleaseNativeIOV3` 显式注入实际 Session／Network／Files 绑定、同一 Host 的 V3 资源和 ScriptManager。返回的 `files`、`network`、`createDownloader`、`executionFiles` 接入公共 host-controller 所需的存储、下载及加载端口；生命周期所有者必须等待其 `network.dispose()`。
 3. 使用公共模块声明、实际安装包 descriptor 和真实控制面凭据建立 controller，渲染模块并提交规定健康点。缺少真实 bridge、provider 或能力时保持阻断；类型声明和 JS 端口模型不能证明原生实现已运行。
 
-当前原生生成器尚未自动接好新 Release 入口；现有 Foundation／Federation 示例及可选 Debug 扫码不能当作完整 OTA 消费者。新包版本、生成器接线、实际双端链路和仓外升级仍须完成后才能封版。
+原生生成器现支持 `--base foundation --bundler federation --release-runtime true`，要求评审过的 V3 策略明确包含 `host-release`、Release 服务、公钥及 release 模块声明。它生成同一 authority／Network owner 的薄初始化、真实 Re.Pack evaluator、Boot failure journal 启动顺序及 `release-native.ts` 绑定，不自动激活 OTA。默认 profile 保持原行为；生成检查已通过，生成工程的实际原生编译、双端下载执行闭环及仓外升级仍须完成后才能封版。本地 Federation 示例与 Debug 扫码不能代替完整 OTA 消费者。
 
 Source3 的配置／升级请求使用实际安装身份，不在编译源码中嵌入待计算的同一个 runtimeId。旧 Source2 fixture.runtimeIds 仅保留给明确的内部兼容分支。应用整体二进制固定版本的可选 pin 仍由 Production 配置独立校验。
 

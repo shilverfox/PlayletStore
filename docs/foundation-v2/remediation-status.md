@@ -4,9 +4,9 @@
 
 用户已清理原 `artifacts/` 及部分构建目录。旧通过数和归档链接属于历史记录，原验收文件当前不可用；不计为新 SDK 复验通过。新批次为 `artifacts/foundation-v2/revalidation-20261031T2345/`，沿用设备原安装、数据、密钥和已提交签名策略。Git 中的源码及 `releases/` 不受该次清理影响。
 
-当前代码检查点：Production 页面已接公共发布控制器，实际 V3 JS IO 也已抽入公开 `@foundation/release-runtime/native-io-v3`，主工程只保留原生绑定（`b349334`）；原生 scoped failure journal 为 `a55869b`，健康后的当前启动懒加载门禁为 `d3bbf28`。可复用扫码 UI、Debug 工具及生成器 opt-in 已进入现有 SDK（`1e32b1f`）。这些是源码检查点，不是新 SDK 或端上完整通过结论。
+当前代码检查点：Production 页面已接公共发布控制器，实际 V3 JS IO 也已抽入公开 `@foundation/release-runtime/native-io-v3`，主工程只保留原生绑定（`b349334`）；原生 scoped failure journal 为 `a55869b`，健康后的当前启动懒加载门禁为 `d3bbf28`。可复用扫码 UI、Debug 工具及生成器 opt-in 已进入现有 SDK（`1e32b1f`）。旧登录态 Source2 验证／恢复与双端原生发布 IO 已合并提交（`762f858`／`e700c93`），生成器显式 Release 接线为 `62d784b`。iOS Release／Production 整包构建、链接及模拟器签名检查已重新通过，仍不等于真实 Production Source3 端上资格。
 
-同安装调试已定位业务日志误用 64 KiB 侧车发布上限；修复 `1c300e2` 保留侧车限制，并按 Attach 2 MiB／业务 4 MiB 的类型化边界发布。新批次 Android 同安装保留数据恢复已通过：原 66,850 字节临时日志恢复，四域进入 schema3 ready，真实 restore 结束为 anonymous／cleanupPending=false；新业务 WAL 82,590 字节已持久化。首次历史恢复实测约 156.67 秒，不能当作普通冷启动性能通过。同 APK 真实 SDK 文件发布边界 6 项通过，扫码、模块下载执行及健康闭环继续验证。旧登录态 Source2 迁入的真实 native provider 验证与 Production 双端原生 IO 仍在开发。
+同安装调试已定位业务日志误用 64 KiB 侧车发布上限；修复 `1c300e2` 保留侧车限制，并按 Attach 2 MiB／业务 4 MiB 的类型化边界发布。新批次 Android 同安装保留数据恢复已通过：原 66,850 字节临时日志恢复，四域进入 schema3 ready，真实 restore 结束为 anonymous／cleanupPending=false；新业务 WAL 82,590 字节已持久化。首次历史恢复实测约 156.67 秒，不能当作普通冷启动性能通过。同 APK 真实 SDK 文件发布边界 6 项通过，真实相机预览与用户取消通过；后续冷恢复耗时增至 168 秒并出现超过 180 秒预算的失败，目前优先定位事务内重复验证，未通过延长超时处理。密钥库存实测 17 个，枚举／读取约 5 毫秒，未发现历史 floor 堆积。扫码程序取消、多模块下载执行及健康闭环仍待验。
 
 ## 当前交付维护约束
 
@@ -41,7 +41,7 @@
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Harmony 正式 release 执行        | 原生 Image/Text/render、健康提交／ACK／outbox、真实 Production 消费者已提交；独立模拟器保留数据冷启动通过，能力常量已启用，默认业务配置 disabled | 真实业务签名／服务／受控账号与物理设备验收；不能将独立测试签名资格扩大为正式分发                                   |
 | Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                   | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                                                   |
-| NativeSession candidate／schema3 | 双端业务 reducer、可信认证 provider、类型化 WAL、清理确认／候选提交／刷新与有界回执已落地；仍有完整恢复与共享消费缺口                            | 完成冷恢复凭据链、四域真实 producer、SDK／Host 接线，以及完整故障与迁移验收                                        |
+| NativeSession candidate／schema3 | 双端业务 reducer、可信来源认证、类型化 WAL、清理确认／候选提交／刷新及有界回执已落地；Android 已实际恢复                                         | 完成冷恢复凭据链、四域真实 producer、SDK／Host 接线，以及完整故障与迁移验收                                        |
 | Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                     | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝                        |
 | Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例               | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复                                      |
 | Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及同步脚本执行和消费者已提交，双端原生编译通过                               | Android 保留旧 WAL 完整 restore 与 Host ready 已通过，约 156.67 秒；完整执行／健康、身份切换、扫码取消及冷恢复待验 |
