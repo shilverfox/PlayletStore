@@ -5,7 +5,7 @@ import {readHostAcceptance} from './host-acceptance.mjs';
 import {readHostModuleDeclarations} from './host-module-declarations.mjs';
 import {createRuntimeFingerprint,sha256,canonicalJson} from "@foundation/module-contracts";
 import {captureFederationBuildInputs} from './federation-build-inputs.mjs';
-import {productionRuntime} from './runtime-production-inputs.mjs';
+import {productionRuntime,validateNativeBuildSettings} from './runtime-production-inputs.mjs';
 const defaultRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 function sourceInventory(directory,root) {
  if(!existsSync(directory)) throw new Error(`Missing generated/source inputs: ${directory}`);
@@ -52,6 +52,11 @@ export function describeRuntime(platform,root=defaultRoot,{profile='module-accep
   if(!existsSync(candidate)) throw new Error(`Missing baseline input: ${file}`);
   return [file,sha256(file==='module-host-acceptance.json'?readFileSync(candidate):readFileSync(candidate,'utf8').replaceAll(root,'<WORKSPACE>'))];
  }));
+ if(buildSettings?.qualificationInputsHash!==undefined) {
+  const selection=validateNativeBuildSettings(buildSettings);
+  if(platform!=='ios') throw Error('Qualification inputs require iOS');
+  inputs['private-ios-qualification-build-settings']=sha256(canonicalJson(selection));
+ }
  inputs['packages/foundation-module-runtime/src/host-declarations.ts']=sha256(readFileSync(path.join(root,'packages/foundation-module-runtime/src/host-declarations.ts')));
  inputs['tooling/host-module-declarations.mjs']=sha256(readFileSync(path.join(root,'packages/tooling/host-module-declarations.mjs')));
  for(const file of ['packages/tooling/host-acceptance.mjs','packages/tooling/compile-host-acceptance.mjs','packages/tooling/federation-shared.mjs','packages/foundation-module-runtime/src/host-acceptance.ts','packages/foundation-config/src/schema.ts'])inputs[file]=sha256(readFileSync(path.join(root,file)));

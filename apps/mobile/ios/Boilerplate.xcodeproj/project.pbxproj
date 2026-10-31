@@ -327,7 +327,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\n/bin/sh \"$SRCROOT/scripts/native-runtime-compatibility.sh\"\n/bin/cp \"$SRCROOT/../native-host-manifest.json\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\n/bin/cp \"$SRCROOT/../host-modules.json\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\n/bin/cp \"$SRCROOT/../module-host-acceptance.json\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\nif [ \"${FOUNDATION_INTERNAL_HOST:-NO}\" = \"YES\" ] && [ \"$CONFIGURATION\" != \"Production\" ]; then\n  for POLICY in installationFixture configFixture upgradeFixture; do\n    /bin/cp \"$SRCROOT/../src/foundation/$POLICY.json\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\n  done\nfi\nif [ \"$CONFIGURATION\" != \"Production\" ]; then\n  /bin/cp \"$SRCROOT/Boilerplate/Resources/StintUltraCondensed-Regular.ttf\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\n  /bin/cp \"$SRCROOT/Boilerplate/Resources/StintUltraCondensed-OFL.txt\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\nfi\n";
+			shellScript = "set -eu\n/bin/sh \"$SRCROOT/scripts/native-runtime-compatibility.sh\"\nif [ \"$CONFIGURATION\" != \"Production\" ]; then\n  /bin/cp \"$SRCROOT/Boilerplate/Resources/StintUltraCondensed-Regular.ttf\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\n  /bin/cp \"$SRCROOT/Boilerplate/Resources/StintUltraCondensed-OFL.txt\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\nfi\n";
 			showEnvVarsInLog = 0;
 		};
 		696A655A89D48F5329358AA9 /* Production boundary preflight */ = {

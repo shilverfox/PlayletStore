@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { writeRuntimeCompatibility } from "./native-runtime-compatibility.mjs";
+import {
+  qualificationResourcePlan,
+  copyQualificationResources,
+} from "../../apps/mobile/ios/scripts/qualification-resources.mjs";
 const env = process.env;
 for (const name of [
   "FOUNDATION_RUNTIME_ROOT",
@@ -34,6 +38,7 @@ const descriptor = path.join(
   env.UNLOCALIZED_RESOURCES_FOLDER_PATH,
   "native-runtime-compatibility.json",
 );
+const qualification = qualificationResourcePlan({ root, env });
 const settings = {
   configuration: env.CONFIGURATION,
   internalHost: env.FOUNDATION_INTERNAL_HOST === "YES",
@@ -46,6 +51,13 @@ const settings = {
   versionCode: env.CURRENT_PROJECT_VERSION ?? "",
   versionName: env.MARKETING_VERSION ?? "",
   evidence: "actual-xcode-build-environment-and-installed-pods-lock",
+  ...(qualification.qualified
+    ? {
+        candidateEnabled: true,
+        candidateSigningPolicyHash: qualification.policyHash,
+        qualificationInputsHash: qualification.qualificationInputsHash,
+      }
+    : {}),
 };
 console.log(
   JSON.stringify(
@@ -60,6 +72,18 @@ console.log(
         env.CONFIGURATION + "-" + env.PLATFORM_NAME,
       ),
       buildSettings: settings,
+    }),
+  ),
+);
+
+console.log(
+  JSON.stringify(
+    copyQualificationResources({
+      root,
+      env,
+      ...(qualification.qualified
+        ? { expectedInputsHash: qualification.qualificationInputsHash }
+        : {}),
     }),
   ),
 );

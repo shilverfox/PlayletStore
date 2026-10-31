@@ -81,6 +81,7 @@ export function validateNativeBuildSettings(value) {
     "versionName",
     "candidateEnabled",
     "candidateSigningPolicyHash",
+    "qualificationInputsHash",
     "evidence",
   ]);
   if (
@@ -126,6 +127,16 @@ export function validateNativeBuildSettings(value) {
     )
       throw Error("Invalid native setting value");
   }
+  if (
+    value.qualificationInputsHash !== undefined &&
+    (!/^[a-f0-9]{64}$/.test(value.qualificationInputsHash) ||
+      value.configuration !== "Debug" ||
+      value.platformName !== "iphonesimulator" ||
+      value.internalHost !== true ||
+      value.candidateEnabled !== true ||
+      !/^[a-f0-9]{64}$/.test(value.candidateSigningPolicyHash ?? ""))
+  )
+    throw Error("Invalid qualification native build binding");
   if (value.hermesEnabled === false)
     throw Error("Runtime descriptor supports Hermes inputs only");
   return JSON.parse(JSON.stringify(value));
