@@ -15,18 +15,18 @@ const { create, act } = require("react-test-renderer");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const core = require("@foundation/core");
 const fixed = {
-  "@foundation/boot": "0.1.0-next.1",
-  "@foundation/session": "0.1.0-next.2",
-  "@foundation/native-network": "0.1.0-next.1",
-  "@foundation/native-boot": "0.1.0-next.1",
-  "@foundation/native-session": "0.1.0-next.1",
-  "@foundation/native-http": "0.1.0-next.1",
-  "@foundation/native-storage": "0.1.0-next.1",
-  "@foundation/native-security": "0.1.0-next.3",
-  "@foundation/native-files": "0.1.0-next.0",
-  "@foundation/scoped-storage": "0.1.0-next.0",
-  "@foundation/security": "0.1.0-next.3",
-  "@foundation/native-image": "0.1.0-next.2",
+  "@foundation/boot": "0.1.0-next.2",
+  "@foundation/session": "0.1.0-next.3",
+  "@foundation/native-network": "0.1.0-next.2",
+  "@foundation/native-boot": "0.1.0-next.2",
+  "@foundation/native-session": "0.1.0-next.2",
+  "@foundation/native-http": "0.1.0-next.2",
+  "@foundation/native-storage": "0.1.0-next.2",
+  "@foundation/native-security": "0.1.0-next.4",
+  "@foundation/native-files": "0.1.0-next.1",
+  "@foundation/scoped-storage": "0.1.0-next.1",
+  "@foundation/security": "0.1.0-next.4",
+  "@foundation/native-image": "0.1.0-next.3",
 };
 async function fixture(work) {
   const root = fs.mkdtempSync(
@@ -284,7 +284,7 @@ test("Foundation registry mode composes exact public build dependencies and one 
     assert.equal(manifest.dependencies["@foundation/core"], "0.1.0-next.0");
     assert.equal(
       manifest.devDependencies["@foundation/federation-build"],
-      "0.1.0-next.0",
+      "0.1.0-next.1",
     );
     const configuration = compiled(
       read(options, "react-native.config.cjs"),
@@ -437,8 +437,8 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
       ...fixed,
       "@foundation/native-deeplink": "0.1.0-next.0",
       "@foundation/core": "0.1.0-next.0",
-      "@foundation/federation-build": "0.1.0-next.0",
-      "@foundation/release-contracts": "0.1.0-next.0",
+      "@foundation/federation-build": "0.1.0-next.1",
+      "@foundation/release-contracts": "0.1.0-next.1",
     };
     for (const [name, version] of Object.entries(packages)) {
       const stage = path.join(root, "stage");
@@ -448,7 +448,7 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
         version,
         ...(name === "@foundation/boot"
           ? {
-              dependencies: { "@foundation/release-contracts": "0.1.0-next.0" },
+              dependencies: { "@foundation/release-contracts": "0.1.0-next.1" },
             }
           : {}),
       };
@@ -1103,7 +1103,7 @@ test("native V3 shell delegates real four-domain owners and generates actual bui
       JSON.parse(read(options, "package.json")).devDependencies[
         "@foundation/federation-build"
       ],
-      "0.1.0-next.0",
+      "0.1.0-next.1",
     );
   }));
 
