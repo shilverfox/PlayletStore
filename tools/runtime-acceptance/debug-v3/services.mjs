@@ -16,6 +16,7 @@ import {
   qualificationModuleSelection,
 } from "./issuer.mjs";
 import { prepareRuntimeRun, loadRuntimeRun } from "./run.mjs";
+import { observeSessionHttp } from "./session-http-observer.mjs";
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
@@ -319,6 +320,8 @@ try {
     ],
     databasePath: path.join(privateDirectory, "sessions.sqlite"),
   });
+  if (selectedRun?.value.debugFlowObserver === true)
+    observeSessionHttp(debug.server, { enabled: true, record: note });
   await listen(debug.server, 9300);
   const ready = [];
   for (const moduleId of moduleIds) {

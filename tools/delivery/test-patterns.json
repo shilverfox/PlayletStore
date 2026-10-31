@@ -188,6 +188,7 @@
     "packages/foundation-session/host-v3.test.ts",
     "tools/runtime-acceptance/debug-v3/issuer.test.mjs",
     "tools/runtime-acceptance/debug-v3/debug-flow-observer.test.mjs",
+    "tools/runtime-acceptance/debug-v3/session-http-observer.test.mjs",
     "tests/native/mobile-host/ios-qualification-resources.test.mjs"
   ],
   "pythonPatterns": [
