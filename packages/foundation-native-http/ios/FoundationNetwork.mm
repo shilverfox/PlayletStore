@@ -1,5 +1,6 @@
 #import "FoundationNetworkOwnerSnapshot.h"
 #import "FoundationNetwork.h"
+#import "FoundationNetworkReleaseProviderV3.h"
 #import "FoundationNetworkHostConfiguration.h"
 #import "FoundationNetworkFenceGuard.h"
 #import "FoundationNetworkLifecycleOwnerV3Internal.h"
@@ -50,6 +51,11 @@ static const NSUInteger FoundationNetworkHistorySize = 10000;
 @property BOOL callbackPending;
 @property BOOL workerPending;
 @property BOOL settled;
+@property(nonatomic, strong) NSException *releaseDrainFailure;
+@property(nonatomic, strong) id<FoundationNetworkReleaseWorkV3> releaseWork;
+@property(nonatomic, copy) NSString *releaseExpectedHash;
+@property(nonatomic, strong) FNN3TransferRetirement *releaseTransferRetirement;
+@property(nonatomic, strong) NSMutableArray *releaseSettlementWaiters;
 @end
 @implementation FoundationNetworkTask
 @end
@@ -99,6 +105,8 @@ dispatch_block_t FoundationNetworkCaptureDebugOwnersNative(NSArray<NSDictionary 
   FoundationNetworkTask *_pickerTaskV3;
   dispatch_queue_t _uploadQueue;
   NSMutableSet<NSString *> *_destinations;
+  NSMutableDictionary<NSString *, FoundationNetworkTask *> *_releaseTasks;
+  NSMutableSet<NSString *> *_releaseNoWork;
 }
 RCT_EXPORT_MODULE(FoundationNetwork)
 + (BOOL)requiresMainQueueSetup {
@@ -113,6 +121,8 @@ RCT_EXPORT_MODULE(FoundationNetwork)
     _captureSnapshot = @[];
     _uploadQueue = dispatch_queue_create("foundation.network.uploads", DISPATCH_QUEUE_SERIAL);
     _destinations = [NSMutableSet new];
+    _releaseTasks = [NSMutableDictionary new];
+    _releaseNoWork = [NSMutableSet new];
     _tasks = [NSMutableDictionary new];
     _retired = [NSMutableSet new];
     _history = [NSMutableArray new];
@@ -244,9 +254,25 @@ RCT_EXPORT_MODULE(FoundationNetwork)
       if (item.transferV3)
         [_ownerV3 discardTransfer:item.transferV3];
     } @catch (NSException *e) { /* Real retiring cleanup retries the owned namespace. */
+    } @
+    try {
+      [item.flightV3 close];
+    } @catch (NSException *e) {
+      item.releaseDrainFailure = e;
+      [item.releaseWork recordDrainFailure:e];
+    } @
+    try {
+      [item.releaseWork close];
+    } @catch (NSException *e) {
+      if (!item.releaseDrainFailure)
+        item.releaseDrainFailure = e;
     }
-    [item.flightV3 close];
     item.flightV3 = nil;
+    item.releaseWork = nil;
+    NSArray *waiters = [item.releaseSettlementWaiters copy];
+    [item.releaseSettlementWaiters removeAllObjects];
+    for (void (^cb)(NSException *) in waiters)
+      cb(item.releaseDrainFailure);
   }
 }
 - (void)enterManagedNetworkV3 {
@@ -463,6 +489,7 @@ RCT_EXPORT_METHOD(pickUploadV3 : (NSDictionary *)raw resolver : (RCTPromiseResol
                                        @"requestId", @"taskId", @"maxBytes", @"mimeTypes"
                                      ]
                                  optional:@[]];
+    FNN3Require(![input[@"moduleId"] isEqual:@"host-release"], @"E_RELEASE_ROLE");
     uint64_t maximum = FoundationResourceUIntV3(input[@"maxBytes"], 0);
     FNN3Require(maximum > 0 && maximum <= 536870912ULL, @"E_INVALID_REQUEST");
     NSArray *mimes = input[@"mimeTypes"];
@@ -821,6 +848,10 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
   }
   NSString *requestId = input[@"requestId"], *moduleId = input[@"moduleId"],
            *sessionId = input[@"sessionId"];
+  if (managed && [moduleId isEqual:@"host-release"] && ![authentication isEqual:@"host-control"]) {
+    reject(@"E_RELEASE_ROLE", @"Release role requires controlled external audience", nil);
+    return;
+  }
   id protocol = input[@"protocolVersion"];
   id urlValue = input[@"url"];
   id methodValue = input[@"method"] ?: @"GET";
@@ -909,6 +940,23 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
     item.fencedSession = nil;
   }
   @try {
+    if (managed && [moduleId isEqual:@"host-release"]) {
+      id<FoundationNetworkReleaseProviderV3> provider = (id)_hostConfiguration.sessionProviderV3;
+      FNN3Require([provider conformsToProtocol:@protocol(FoundationNetworkReleaseProviderV3)],
+                  @"E_RELEASE_HOST_UNAVAILABLE");
+      item.releaseWork = [provider
+          acquireReleaseControlForCaller:[self.moduleRegistry moduleForName:"FoundationSession"]
+                                identity:item.managedIdentity
+                                   fence:item.managedFence
+                               sessionId:sessionId];
+      __weak FoundationNetwork *weak = self;
+      [item.releaseWork cancelWithKey:item.requestId
+                                 work:^{
+                                   [item.task cancel];
+                                   [weak finishRaw:item code:@"E_CANCELLED" value:nil];
+                                 }];
+      [item.releaseWork checkpoint];
+    }
     item.flightV3 = managed ? [_ownerV3 beginWorkForIdentity:item.managedIdentity
                                                        fence:item.managedFence
                                                       module:moduleId]
@@ -918,12 +966,24 @@ RCT_EXPORT_METHOD(request : (NSDictionary *)input resolver : (RCTPromiseResolveB
     return;
   }
   id (^dispatch)(NSString *) = ^id(NSString *authorization) {
-    if ([authentication isEqual:@"host-control"])
-      FNN3Require(self->_hostConfiguration.controlAuthorizationPolicy &&
-                      [self->_hostConfiguration.controlAuthorizationPolicy
-                          allowsModuleId:moduleId
-                                     url:components.URL],
-                  @"E_CONTROL_AUTHORIZATION_NOT_ALLOWED");
+    if ([authentication isEqual:@"host-control"]) {
+      id<FoundationNetworkControlAuthorizationPolicy> policy =
+          self->_hostConfiguration.controlAuthorizationPolicy;
+      BOOL allowed = NO;
+      if ([policy respondsToSelector:@selector(allowsModuleId:url:method:body:)])
+        allowed = [policy
+            allowsModuleId:moduleId
+                       url:components.URL
+                    method:request.HTTPMethod
+                      body:request.HTTPBody ? [[NSString alloc] initWithData:request.HTTPBody
+                                                                    encoding:NSUTF8StringEncoding]
+                                            : nil];
+      else if ([policy respondsToSelector:@selector(allowsModuleId:url:method:)])
+        allowed = [policy allowsModuleId:moduleId url:components.URL method:request.HTTPMethod];
+      else if (policy)
+        allowed = [policy allowsModuleId:moduleId url:components.URL];
+      FNN3Require(allowed, @"E_CONTROL_AUTHORIZATION_NOT_ALLOWED");
+    }
 
     if (authorization)
       [request setValue:authorization forHTTPHeaderField:@"Authorization"];
@@ -1020,15 +1080,153 @@ RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolve
     reject(FNN3Error(e), @"Download rejected", nil);
   }
 }
+RCT_EXPORT_METHOD(downloadReleaseV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  FoundationNetworkReleaseDownloadV3 *admission = nil;
+  @try {
+    id<FoundationNetworkReleaseProviderV3> provider = (id)_hostConfiguration.sessionProviderV3;
+    FNN3Require([provider conformsToProtocol:@protocol(FoundationNetworkReleaseProviderV3)],
+                @"E_RELEASE_HOST_UNAVAILABLE");
+    FNN3Require([self identity:input[@"requestId"]] && [self identity:input[@"taskId"]] &&
+                    [input[@"runtimeToken"] isKindOfClass:NSString.class],
+                @"E_INVALID_REQUEST");
+    NSString *key = [NSString stringWithFormat:@"%@\n%@", input[@"runtimeToken"], input[@"taskId"]];
+    @synchronized(_ownerV3) {
+      if (_releaseTasks.count + _releaseNoWork.count >= 1024) {
+        NSUInteger removed = 0;
+        for (NSString *k in _releaseTasks.allKeys)
+          if (_releaseTasks[k].settled && removed++ < 512)
+            [_releaseTasks removeObjectForKey:k];
+        NSUInteger n = 0;
+        for (NSString *k in _releaseNoWork.allObjects)
+          if (n++ < 512)
+            [_releaseNoWork removeObject:k];
+      }
+      FNN3Require(_releaseTasks.count + _releaseNoWork.count < 4096 && !_releaseTasks[key] &&
+                      ![_releaseNoWork containsObject:key],
+                  @"E_DUPLICATE");
+    }
+    admission = [provider
+        prepareReleaseDownloadForCaller:[self.moduleRegistry moduleForName:"FoundationSession"]
+                                  input:input];
+    NSDictionary *transformed = @{
+      @"protocolVersion" : @3,
+      @"requestId" : input[@"requestId"],
+      @"taskId" : input[@"taskId"],
+      @"moduleId" : @"host-release",
+      @"sessionId" : admission.sessionId,
+      @"url" : admission.url,
+      @"headers" : @{@"Authorization" : admission.authorization},
+      @"expectedSize" : @(admission.size),
+      @"maxBytes" : @(MAX(1, admission.size))
+    };
+    [self performDownload:transformed
+                 identity:admission.identity
+                    fence:admission.fence
+           authentication:@"none"
+                 resolver:resolve
+                 rejecter:reject
+                  release:admission
+               releaseKey:key];
+    @synchronized(_ownerV3) {
+      if (!_releaseTasks[key]) {
+        [admission.work close];
+        [_releaseNoWork addObject:key];
+      }
+    }
+  } @catch (NSException *e) {
+    [admission.work close];
+    reject(@"E_RELEASE_DOWNLOAD", @"Controlled release download rejected", nil);
+  }
+}
+RCT_EXPORT_METHOD(cancelAndDrainReleaseTaskV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  @try {
+    FoundationResourceExactV3(input, @[ @"protocolVersion", @"runtimeToken", @"taskId" ]);
+    FNN3Require(FoundationResourceUIntV3(input[@"protocolVersion"], 0) == 3, @"E_INVALID_REQUEST");
+    id<FoundationNetworkReleaseProviderV3> provider = (id)_hostConfiguration.sessionProviderV3;
+    FNN3Require([provider conformsToProtocol:@protocol(FoundationNetworkReleaseProviderV3)],
+                @"E_RELEASE_HOST_UNAVAILABLE");
+    [provider checkReleaseRuntimeForCaller:[self.moduleRegistry moduleForName:"FoundationSession"]
+                                     token:input[@"runtimeToken"]];
+    NSString *key = [NSString stringWithFormat:@"%@\n%@", input[@"runtimeToken"], input[@"taskId"]];
+    FoundationNetworkTask *item;
+    void (^done)(NSException *) = ^(NSException *error) {
+      if (error) {
+        reject(@"E_RELEASE_DRAIN", @"Physical release drain failed", nil);
+        return;
+      }
+      resolve(@{@"protocolVersion" : @3, @"taskId" : input[@"taskId"], @"status" : @"settled"});
+    };
+    @synchronized(_ownerV3) {
+      item = _releaseTasks[key];
+      if (!item) {
+        FNN3Require([_releaseNoWork containsObject:key], @"E_RELEASE_TASK_UNKNOWN");
+        done(nil);
+        return;
+      }
+    }
+    [item.task cancel];
+    [self finishRaw:item code:@"E_CANCELLED" value:nil];
+    FNN3TransferRetirement *retirement;
+    @synchronized(_ownerV3) {
+      retirement = item.releaseTransferRetirement;
+    }
+    if (retirement)
+      retirement.revoke();
+    void (^taskSettled)(NSException *) = ^(NSException *error) {
+      if (error) {
+        done(error);
+        return;
+      }
+      if (retirement)
+        [retirement whenSettled:done];
+      else
+        done(nil);
+    };
+    @synchronized(_ownerV3) {
+      if (item.settled) {
+        taskSettled(item.releaseDrainFailure);
+        return;
+      }
+      if (!item.releaseSettlementWaiters)
+        item.releaseSettlementWaiters = [NSMutableArray new];
+      [item.releaseSettlementWaiters addObject:[taskSettled copy]];
+    }
+  } @catch (NSException *e) {
+    reject(@"E_RELEASE_DRAIN", @"Physical release drain unavailable", nil);
+  }
+}
 - (void)performDownload:(NSDictionary *)input
                identity:(FoundationResourceIdentityV3 *)identity
                   fence:(FoundationResourceFenceV3 *)fence
          authentication:(NSString *)authentication
                resolver:(RCTPromiseResolveBlock)resolve
                rejecter:(RCTPromiseRejectBlock)reject {
+  [self performDownload:input
+               identity:identity
+                  fence:fence
+         authentication:authentication
+               resolver:resolve
+               rejecter:reject
+                release:nil
+             releaseKey:nil];
+}
+- (void)performDownload:(NSDictionary *)input
+               identity:(FoundationResourceIdentityV3 *)identity
+                  fence:(FoundationResourceFenceV3 *)fence
+         authentication:(NSString *)authentication
+               resolver:(RCTPromiseResolveBlock)resolve
+               rejecter:(RCTPromiseRejectBlock)reject
+                release:(FoundationNetworkReleaseDownloadV3 *)release
+             releaseKey:(NSString *)releaseKey {
   BOOL managed = identity != nil;
   NSString *requestId = input[@"requestId"], *moduleId = input[@"moduleId"],
            *sessionId = input[@"sessionId"], *handle = input[@"destinationHandle"];
+  if (managed && [moduleId isEqual:@"host-release"] && !release) {
+    reject(@"E_RELEASE_ROLE", @"Release download requires signed native admission", nil);
+    return;
+  }
   id protocol = input[@"protocolVersion"], expectedValue = input[@"expectedSize"],
      maximumValue = input[@"maxBytes"], urlValue = input[@"url"];
   if (![protocol isKindOfClass:NSNumber.class] ||
@@ -1114,6 +1312,21 @@ RCT_EXPORT_METHOD(download : (NSDictionary *)input resolver : (RCTPromiseResolve
   item.expectedSize = (uint64_t)expected;
   item.maxBytes = (NSUInteger)maximum;
   CC_SHA256_Init(&item->digest);
+  item.releaseWork = release.work;
+  item.releaseExpectedHash = release.sha256;
+  if (releaseKey)
+    @synchronized(_ownerV3) {
+      _releaseTasks[releaseKey] = item;
+    }
+  if (release) {
+    __weak FoundationNetwork *weak = self;
+    [release.work cancelWithKey:item.requestId
+                           work:^{
+                             [item.task cancel];
+                             [weak finishRaw:item code:@"E_CANCELLED" value:nil];
+                           }];
+    [release.work checkpoint];
+  }
   id (^dispatch)(NSString *) = ^id(NSString *authorization) {
     if (authorization)
       [request setValue:authorization forHTTPHeaderField:@"Authorization"];
@@ -1302,6 +1515,10 @@ RCT_EXPORT_METHOD(uploadV3 : (NSDictionary *)raw resolver : (RCTPromiseResolveBl
   NSString *requestId = input[@"requestId"], *moduleId = input[@"moduleId"],
            *sessionId = input[@"sessionId"], *urlText = input[@"url"],
            *handle = input[@"sourceHandle"], *hash = input[@"expectedSha256"];
+  if (managed && [moduleId isEqual:@"host-release"]) {
+    reject(@"E_RELEASE_ROLE", @"Release upload is not admitted", nil);
+    return;
+  }
   id expectedValue = input[@"expectedSize"], maximumValue = input[@"maxBytes"],
      limitValue = input[@"maxResponseBytes"];
   if (![input[@"protocolVersion"] isKindOfClass:NSNumber.class] ||
@@ -1803,6 +2020,10 @@ RCT_EXPORT_METHOD(cancelScope : (NSDictionary *)input resolver : (RCTPromiseReso
         NSMutableString *hash = [NSMutableString new];
         for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
           [hash appendFormat:@"%02x", digestBytes[i]];
+        if (item.releaseExpectedHash) {
+          FNN3Require([item.releaseExpectedHash isEqual:hash], @"E_RELEASE_INVENTORY");
+          [item.releaseWork checkpoint];
+        }
         if ((!item.transferV3 && ![self stagingTarget:item.handle]) ||
             link(item.partial.fileSystemRepresentation,
                  item.destination.fileSystemRepresentation) != 0) {
@@ -1816,25 +2037,37 @@ RCT_EXPORT_METHOD(cancelScope : (NSDictionary *)input resolver : (RCTPromiseReso
                   total:item.expectedSize];
         if (item.transferV3) {
           @try {
-            [_ownerV3 withNetworkIdentity:item.managedIdentity
-                                    fence:item.managedFence
-                                 moduleId:item.moduleId
-                           authentication:item.authentication
-                                     work:^id(NSString *a) {
-                                       FoundationNetworkTransferV3 *transfer =
-                                           [self->_ownerV3 publishTransfer:item.transferV3
-                                                                      size:item.downloaded
-                                                                    sha256:hash];
-                                       [self finishRaw:item
-                                                  code:nil
-                                                 value:@{
-                                                   @"requestId" : item.requestId,
-                                                   @"handle" : transfer.handle,
-                                                   @"size" : @(transfer.size),
-                                                   @"sha256" : transfer.sha256
-                                                 }];
-                                       return nil;
-                                     }];
+            [_ownerV3
+                withNetworkIdentity:item.managedIdentity
+                              fence:item.managedFence
+                           moduleId:item.moduleId
+                     authentication:item.authentication
+                               work:^id(NSString *a) {
+                                 FoundationNetworkTransferV3 *transfer =
+                                     [self->_ownerV3 publishTransfer:item.transferV3
+                                                                size:item.downloaded
+                                                              sha256:hash];
+                                 if (item.releaseWork) {
+                                   FNN3TransferRetirement *retirement = [self->_ownerV3
+                                       captureTransferRetirementForIdentity:item.managedIdentity
+                                                                      fence:item.managedFence
+                                                                     module:item.moduleId
+                                                                     handle:transfer.handle];
+                                   item.releaseTransferRetirement = retirement;
+                                   [item.releaseWork retainTransfer:transfer.handle
+                                                             revoke:retirement.revoke];
+                                   [item.releaseWork checkpoint];
+                                 }
+                                 [self finishRaw:item
+                                            code:nil
+                                           value:@{
+                                             @"requestId" : item.requestId,
+                                             @"handle" : transfer.handle,
+                                             @"size" : @(transfer.size),
+                                             @"sha256" : transfer.sha256
+                                           }];
+                                 return nil;
+                               }];
           } @catch (NSException *e) {
             [self finishRaw:item code:FNN3Error(e) value:nil];
           }

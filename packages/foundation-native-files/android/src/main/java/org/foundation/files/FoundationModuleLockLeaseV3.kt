@@ -71,14 +71,25 @@ object FoundationModuleLockLeaseV3 {
       context: Context,
       token: String,
       work: (assertHeld: () -> Unit) -> T
+  ): T = withExistingNamedLock(context, token, "foundation-modules", work)
+
+  /** Native callers derive this exact name from their managed path, never from RN input. */
+  fun <T> withExistingNamedLock(
+      context: Context,
+      token: String,
+      expectedName: String,
+      work: (() -> Unit) -> T
   ): T {
+    check(expectedName == "foundation-modules" || expectedName.matches(Regex("rc-[a-f0-9]{60}"))) {
+      "E_MODULE_LOCK_OWNER"
+    }
     val entry =
         synchronized(entries) {
           val e = entries[token] ?: error("E_MODULE_LOCK_TOKEN")
           check(
               e.app == context.packageName &&
                   e.root == File(context.filesDir, "foundation").absolutePath &&
-                  e.name == "foundation-modules") {
+                  e.name == expectedName) {
                 "E_MODULE_LOCK_OWNER"
               }
           valid(e)

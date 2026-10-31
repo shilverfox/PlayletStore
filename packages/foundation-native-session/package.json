@@ -106,13 +106,24 @@
     "android/src/main/java/org/foundation/session/FoundationInstalledModulePolicyV3.kt",
     "ios/FoundationInstalledModulePolicyV3.h",
     "ios/FoundationInstalledModulePolicyV3.mm",
-    "release-v3.d.ts"
+    "release-v3.d.ts",
+    "android/src/main/java/org/foundation/session/FoundationSessionReleaseFilesV3.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionReleaseRuntimeV3.kt",
+    "android/src/main/java/org/foundation/session/FoundationSessionReleaseScriptV3.kt",
+    "android/src/main/java/org/foundation/session/SessionSource2Authentication.kt",
+    "ios/FoundationSessionReleaseV3.h",
+    "ios/FoundationSessionReleaseV3.mm",
+    "ios/FoundationSessionReleaseV3Internal.h",
+    "ios/FoundationSessionSource2Authentication.h",
+    "ios/FoundationSessionSource2Authentication.m",
+    "ios/FoundationSessionSource2AuthenticationInternal.h"
   ],
   "dependencies": {
     "@foundation/native-boot": "0.1.0-next.1",
     "@foundation/native-storage": "0.1.0-next.1",
     "@foundation/native-http": "0.1.0-next.1",
-    "@foundation/native-security": "0.1.0-next.3"
+    "@foundation/native-security": "0.1.0-next.3",
+    "@foundation/native-files": "0.1.0-next.0"
   },
   "peerDependencies": {
     "react-native": "0.84.0 || 0.84.1"

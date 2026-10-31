@@ -37,8 +37,13 @@ constructor(
 
   override fun getName() = "FoundationFiles"
 
+  private fun managedHidden(path: String) =
+      FoundationDebugModuleFilesGuardV3.hidden(path) ||
+          FoundationReleaseModuleFilesGuardV3.hidden(path)
+
   private fun target(path: String, mutating: Boolean = false): File {
     FoundationDebugModuleFilesGuardV3.check(path, mutating)
+    FoundationReleaseModuleFilesGuardV3.check(path, mutating)
     FoundationStorageLegacyBarrierV3.checkAccess(path)
     require(!FoundationCommitAndroidFiles.isSymbolicLink(root)) { "Symlink root forbidden" }
     require(
@@ -533,9 +538,7 @@ constructor(
               directory.listFiles() ?: throw IllegalStateException("Cannot list directory")
           require(entries.size <= 10000) { "Directory inventory limit" }
           entries.forEach { entry ->
-            if (FoundationDebugModuleFilesGuardV3.hidden(
-                entry.relativeTo(root).invariantSeparatorsPath))
-                return@forEach
+            if (managedHidden(entry.relativeTo(root).invariantSeparatorsPath)) return@forEach
             target(entry.relativeTo(root).invariantSeparatorsPath)
             result.pushMap(
                 Arguments.createMap().apply {
@@ -663,13 +666,10 @@ constructor(
           start
               .walkTopDown()
               .onEnter {
-                !FoundationDebugModuleFilesGuardV3.hidden(
-                    it.relativeTo(root).invariantSeparatorsPath)
+                !managedHidden(it.relativeTo(root).invariantSeparatorsPath)
               }
               .forEach { file ->
-                if (FoundationDebugModuleFilesGuardV3.hidden(
-                    file.relativeTo(root).invariantSeparatorsPath))
-                    return@forEach
+                if (managedHidden(file.relativeTo(root).invariantSeparatorsPath)) return@forEach
                 target(file.relativeTo(root).invariantSeparatorsPath)
                 require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) { "Symlink forbidden" }
                 if (file.isFile)

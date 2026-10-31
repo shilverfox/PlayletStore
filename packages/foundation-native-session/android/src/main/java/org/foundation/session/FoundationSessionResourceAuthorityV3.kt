@@ -30,6 +30,31 @@ class FoundationSessionResourceAuthorityV3(context: Context) : ResourceSessionAu
           .put("generation", value.generation)
           .put("revision", value.revision)
 
+  private fun <T> releaseBootGate(boot: String, launch: JSONObject?, work: () -> T): T {
+    if (launch == null) return FoundationBootLedger.withSessionGate(context, boot, work)
+    FoundationResourceJsonV3.exact(
+        launch, setOf("scopeKey", "releaseId", "launchId", "generation", "bootId"))
+    check(launch.getString("bootId") == boot) { "E_STALE_FENCE" }
+    return FoundationBootLedger.withReleaseLaunchGate(
+        context,
+        boot,
+        launch.getString("scopeKey"),
+        launch.getString("releaseId"),
+        launch.getString("launchId"),
+        FoundationResourceJsonV3.uint(launch.get("generation")),
+        work)
+  }
+
+  /** Replaces the outer Boot gate; never re-enters it from an existing resource scope. */
+  fun <T> withCurrentReleaseLaunch(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      launch: JSONObject,
+      work: (ResourceSessionScopeV3) -> T
+  ): T =
+      authorized(
+          ResourceAuthorizationKindV3.CURRENT, identity, fence, null, work, releaseLaunch = launch)
+
   private fun <T> authorized(
       kind: ResourceAuthorizationKindV3,
       requestedTarget: ResourceIdentityV3?,
@@ -40,8 +65,9 @@ class FoundationSessionResourceAuthorityV3(context: Context) : ResourceSessionAu
       deriveCleanup: Boolean = false,
       nativeBoot: String =
           requestedFence?.bootId ?: FoundationBootLedger.snapshot(context).getString("bootId"),
+      releaseLaunch: JSONObject? = null,
   ): T =
-      FoundationBootLedger.withSessionGate(context, nativeBoot) {
+      releaseBootGate(nativeBoot, releaseLaunch) {
         store.locked {
           check(FoundationSessionHost.configuration().applicationId == context.packageName) {
             "E_SESSION_UNAVAILABLE"

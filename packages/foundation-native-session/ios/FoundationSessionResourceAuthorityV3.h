@@ -6,6 +6,7 @@
 #endif
 #if __has_include(<FoundationNativeHttp/FoundationNetworkSessionProviderV3.h>)
 #import <FoundationNativeHttp/FoundationNetworkSessionProviderV3.h>
+#import <FoundationNativeHttp/FoundationNetworkReleaseProviderV3.h>
 #else
 #import "FoundationNetworkSessionProviderV3.h"
 #endif
@@ -13,7 +14,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Real native Session authority. Resource owners acquire their own lock first;
 /// callbacks execute synchronously inside actual Boot -> Session authority.
 @interface FoundationSessionResourceAuthorityV3
-    : NSObject <FoundationResourceSessionAuthorityV3, FoundationNetworkSessionProviderV3>
+    : NSObject <FoundationResourceSessionAuthorityV3, FoundationNetworkSessionProviderV3,
+                FoundationNetworkReleaseProviderV3>
+- (nullable id)withCurrentReleaseIdentity:(FoundationResourceIdentityV3 *)identity
+                                    fence:(FoundationResourceFenceV3 *)fence
+                                   launch:(NSDictionary *)launch
+                                     work:(FoundationResourceWorkV3)work;
 - (nullable id)withDebugCleanupIdentity:(FoundationResourceIdentityV3 *)identity
                                    work:(FoundationResourceWorkV3)work;
 /// Checks a unique current live Debug owner and its native realm before enqueue.

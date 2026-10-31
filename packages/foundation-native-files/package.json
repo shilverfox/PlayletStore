@@ -43,7 +43,10 @@
     "ios/FoundationDebugModuleStoreV3.m",
     "ios/FoundationModuleLockLeaseV3.h",
     "ios/FoundationModuleLockLeaseV3.m",
-    "ios/FoundationModuleLockLeaseV3Internal.h"
+    "ios/FoundationModuleLockLeaseV3Internal.h",
+    "android/src/main/java/org/foundation/files/FoundationReleaseModuleFilesGuardV3.kt",
+    "ios/FoundationReleaseModuleFilesGuardV3.h",
+    "ios/FoundationReleaseModuleFilesGuardV3.m"
   ],
   "dependencies": {
     "@foundation/native-storage": "0.1.0-next.1"

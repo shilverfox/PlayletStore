@@ -230,7 +230,10 @@
         "ios/FoundationNetworkLifecycleOwnerV3.mm",
         "ios/FoundationNetworkLifecycleOwnerV3Internal.h",
         "android/src/main/java/org/foundation/http/FoundationNetworkLifecycleOwnerV3.kt",
-        "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt"
+        "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt",
+        "android/src/main/java/org/foundation/http/NativeHttpReleaseProviderV3.kt",
+        "ios/FoundationNetworkReleaseProviderV3.h",
+        "ios/FoundationNetworkReleaseProviderV3.m"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/http/HttpHostConfiguration.kt",
@@ -257,7 +260,9 @@
         "ios/FoundationNetworkSessionProviderV3.h",
         "ios/FoundationNetworkLifecycleOwnerV3.h",
         "android/src/main/java/org/foundation/http/FoundationNetworkLifecycleOwnerV3.kt",
-        "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt"
+        "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt",
+        "android/src/main/java/org/foundation/http/NativeHttpReleaseProviderV3.kt",
+        "ios/FoundationNetworkReleaseProviderV3.h"
       ],
       "vendorFiles": [
         "vendor/archives/curl-8.22.0.tar.xz",
@@ -328,7 +333,10 @@
         "ios/FoundationDebugModuleStoreV3.m",
         "ios/FoundationModuleLockLeaseV3.h",
         "ios/FoundationModuleLockLeaseV3.m",
-        "ios/FoundationModuleLockLeaseV3Internal.h"
+        "ios/FoundationModuleLockLeaseV3Internal.h",
+        "android/src/main/java/org/foundation/files/FoundationReleaseModuleFilesGuardV3.kt",
+        "ios/FoundationReleaseModuleFilesGuardV3.h",
+        "ios/FoundationReleaseModuleFilesGuardV3.m"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/files/FilesHostConfiguration.kt",
@@ -346,7 +354,9 @@
         "android/src/main/java/org/foundation/files/FoundationModuleLockLeaseV3.kt",
         "ios/FoundationDebugModuleFilesGuardV3.h",
         "ios/FoundationDebugModuleStoreV3.h",
-        "ios/FoundationModuleLockLeaseV3.h"
+        "ios/FoundationModuleLockLeaseV3.h",
+        "android/src/main/java/org/foundation/files/FoundationReleaseModuleFilesGuardV3.kt",
+        "ios/FoundationReleaseModuleFilesGuardV3.h"
       ]
     },
     {
@@ -954,7 +964,17 @@
         "android/src/main/java/org/foundation/session/FoundationInstalledModulePolicyV3.kt",
         "ios/FoundationInstalledModulePolicyV3.h",
         "ios/FoundationInstalledModulePolicyV3.mm",
-        "release-v3.d.ts"
+        "release-v3.d.ts",
+        "android/src/main/java/org/foundation/session/FoundationSessionReleaseFilesV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionReleaseRuntimeV3.kt",
+        "android/src/main/java/org/foundation/session/FoundationSessionReleaseScriptV3.kt",
+        "android/src/main/java/org/foundation/session/SessionSource2Authentication.kt",
+        "ios/FoundationSessionReleaseV3.h",
+        "ios/FoundationSessionReleaseV3.mm",
+        "ios/FoundationSessionReleaseV3Internal.h",
+        "ios/FoundationSessionSource2Authentication.h",
+        "ios/FoundationSessionSource2Authentication.m",
+        "ios/FoundationSessionSource2AuthenticationInternal.h"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
@@ -983,10 +1003,16 @@
         "ios/FoundationSessionDebugTaskV3.h",
         "android/src/main/java/org/foundation/session/FoundationInstalledModulePolicyV3.kt",
         "ios/FoundationInstalledModulePolicyV3.h",
-        "release-v3.d.ts"
+        "release-v3.d.ts",
+        "android/src/main/java/org/foundation/session/FoundationSessionReleaseRuntimeV3.kt",
+        "android/src/main/java/org/foundation/session/SessionSource2Authentication.kt",
+        "ios/FoundationSessionReleaseV3.h",
+        "ios/FoundationSessionSource2Authentication.h"
       ],
       "version": "0.1.0-next.1",
-      "nativeTypeExports": { "./release-v3": "release-v3.d.ts" }
+      "nativeTypeExports": {
+        "./release-v3": "release-v3.d.ts"
+      }
     },
     {
       "directory": "packages/foundation-debug",

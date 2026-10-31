@@ -72,6 +72,16 @@ int main(int argc,char **argv){@autoreleasepool{@try{
  NSString *op=@(argv[1]);
  if([op isEqual:@"control"]){if(![p allowsModuleId:@"host-configuration" url:[NSURL URLWithString:@"https://config.example.invalid/provision"]]||[p allowsModuleId:@"unknown" url:[NSURL URLWithString:@"https://config.example.invalid/provision"]]||[p allowsModuleId:@"host-configuration" url:[NSURL URLWithString:@"https://other.invalid/provision"]]||[p allowsModuleId:@"host-configuration" url:[NSURL URLWithString:@"https://config.example.invalid/provision?extra=true"]])return 5;}
  else if([op isEqual:@"host"])[p authorizeInstalledModule:@"host-session"];
+ else if([op hasPrefix:@"release"]){
+  NSDictionary *signedArtifact=FHP3Asset(@"releaseEnvelope");
+  NSDictionary *manifest=[p verifySignedArtifact:signedArtifact];
+  NSString *url=[NSString stringWithFormat:@"https://release.example.invalid/v1/blobs/logical-shared-app/%@?path=dir%%2Fapp.js%@",manifest[@"artifactId"],[op isEqual:@"release-query"]?@"&extra=1":@""];
+  [p authorizeReleaseDownload:signedArtifact filePath:@"dir/app.js" url:[NSURL URLWithString:url] environment:[op isEqual:@"release-environment"]?@"staging":@"production"];
+  if(![p allowsModuleId:@"host-release" url:[NSURL URLWithString:@"https://provision.example.invalid/provision"] method:@"GET"]||[p allowsModuleId:@"host-release" url:[NSURL URLWithString:@"https://provision.example.invalid/provision"] method:@"POST"]||![p allowsModuleId:@"host-release" url:[NSURL URLWithString:@"https://release.example.invalid/v1/apps/logical-shared-app/environments/production/resolve"] method:@"POST"]||[p allowsModuleId:@"host-release" url:[NSURL URLWithString:@"https://release.example.invalid/v1/apps/logical-shared-app/environments/production/health"] method:@"GET"])return 7;
+  NSURL *resolve=[NSURL URLWithString:@"https://release.example.invalid/v1/apps/logical-shared-app/environments/production/resolve"];
+  if(![p allowsModuleId:@"host-release" url:resolve method:@"POST" body:@"{\"channel\":\"stable\"}"] || [p allowsModuleId:@"host-release" url:resolve method:@"POST" body:@"{\"channel\":\"other\"}"] || [p allowsModuleId:@"host-release" url:resolve method:@"POST" body:nil])return 8;
+
+ }
  else{[p authorizeInstalledModule:@"demo"];
   if([op hasPrefix:@"file"])[p assertArtifactFileInNamespace:@"demo" moduleId:@"demo" artifactId:@(argv[2]) relativePath:@"app.js" actualSize:[op isEqual:@"file-bad"]?999:5 actualSha256:@(argv[3])];}
  puts("ok");return 0;
@@ -149,10 +159,19 @@ int main(int argc,char **argv){@autoreleasepool{@try{
       mkdirSync(installed, { recursive: true });
       const host = {
         schemaVersion: 1,
-        hostModules: ["host-session", "host-configuration"],
+        hostModules: ["host-session", "host-configuration", "host-release"],
         internalModules: [],
         artifactPublicKeys: { "production-key": pub },
         controlServices: {
+          release: {
+            scope: {
+              appId: "logical-shared-app",
+              environment: "production",
+              channel: "stable",
+            },
+            origin: "https://release.example.invalid",
+            provisionOrigin: "https://provision.example.invalid",
+          },
           configuration: {
             scope: {
               appId: "org.foundation.PolicyNativeTest",
@@ -169,7 +188,27 @@ int main(int argc,char **argv){@autoreleasepool{@try{
           path.join(resources, name + ".json"),
           JSON.stringify(value),
         );
+      const releaseBody = {
+        ...body,
+        files: [{ path: "dir/app.js", size: 5, sha256: sha(code) }],
+      };
+      const releaseManifest = {
+        ...releaseBody,
+        artifactId: "sha256:" + sha(canonical(releaseBody)),
+      };
       const reset = () => {
+        asset("releaseEnvelope", {
+          manifest: releaseManifest,
+          signature: {
+            algorithm: "ecdsa-p256-sha256",
+            keyId: "production-key",
+            value: sign(
+              "sha256",
+              Buffer.from(canonical(releaseManifest)),
+              privateKey,
+            ).toString("base64"),
+          },
+        });
         asset("native-host-manifest", host);
         asset("host-modules", {
           schemaVersion: 1,
@@ -213,6 +252,11 @@ int main(int argc,char **argv){@autoreleasepool{@try{
       run("file-bad", 2);
       run("host", 0);
       run("control", 0);
+      rmSync(path.join(installed, "signed-artifact.json"));
+      run("release", 0); // Actual first download cannot require an installed artifact.
+      run("release-query", 2);
+      run("release-environment", 2);
+      reset();
       asset("native-host-manifest", { ...host, artifactPublicKeys: {} });
       run("authorize", 2);
       reset();

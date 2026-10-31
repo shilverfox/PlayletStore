@@ -1,4 +1,5 @@
 #import "FoundationFiles.h"
+#import "FoundationReleaseModuleFilesGuardV3.h"
 #import "FoundationDebugModuleFilesGuardV3Internal.h"
 #import "FoundationModuleLockLeaseV3Internal.h"
 #import "FoundationFilesHostConfiguration.h"
@@ -19,6 +20,10 @@
 #include <errno.h>
 #include <math.h>
 
+static BOOL FRFilesHidden(NSString *path) {
+  return FoundationDebugModuleFilesHiddenRawV3(path) ||
+         FoundationReleaseModuleFilesHiddenRawV3(path);
+}
 @interface FoundationFiles ()
 @property(nonatomic, strong) dispatch_queue_t queue;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *locks;
@@ -56,10 +61,12 @@ RCT_EXPORT_MODULE(FoundationFiles)
 }
 - (NSString *)target:(NSString *)path mutating:(BOOL)mutating {
   FoundationDebugModuleFilesCheckRawV3(path, mutating);
+  FoundationReleaseModuleFilesCheckRawV3(path, mutating);
   return [self target:path];
 }
 - (NSString *)target:(NSString *)path {
   FoundationDebugModuleFilesCheckRawV3(path, NO);
+  FoundationReleaseModuleFilesCheckRawV3(path, NO);
   FoundationStorageLegacyCheckAccessV3(path);
   if (![path isKindOfClass:NSString.class] || path.length == 0)
     @throw [NSException exceptionWithName:@"file" reason:@"Invalid path" userInfo:nil];
@@ -359,7 +366,7 @@ RCT_REMAP_METHOD(listChildren, listChildren : (NSString *)path resolver : (RCTPr
         }
         NSMutableArray *entries = [NSMutableArray new];
         for (NSString *name in names) {
-          if (FoundationDebugModuleFilesHiddenRawV3([path stringByAppendingPathComponent:name]))
+          if (FRFilesHidden([path stringByAppendingPathComponent:name]))
             continue;
           NSString *file = [self target:[path stringByAppendingPathComponent:name]];
           NSDictionary *attrs = [fm attributesOfItemAtPath:file error:&error];
@@ -702,8 +709,7 @@ RCT_REMAP_METHOD(list, list : (NSString *)prefix resolver : (RCTPromiseResolveBl
         NSDirectoryEnumerator *entries = [fm enumeratorAtPath:start];
         NSString *relative;
         while ((relative = [entries nextObject])) {
-          if (FoundationDebugModuleFilesHiddenRawV3(
-                  [prefix stringByAppendingPathComponent:relative])) {
+          if (FRFilesHidden([prefix stringByAppendingPathComponent:relative])) {
             [entries skipDescendants];
             continue;
           }

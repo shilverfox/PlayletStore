@@ -347,11 +347,19 @@ static NSData *FDMV3Read(NSString *path, uint64_t limit, BOOL retain, uint64_t *
   return bytes;
 }
 - (id)withModuleAccess:(NSString *)token work:(id (^)(dispatch_block_t))work {
+  return [self withNamedAccess:token expectedName:@"foundation-modules" work:work];
+}
+- (id)withNamedAccess:(NSString *)token
+         expectedName:(NSString *)expectedName
+                 work:(id (^)(dispatch_block_t))work {
+  FDMV3Check([expectedName isEqual:@"foundation-modules"] ||
+                 FDMV3Match(expectedName, @"^rc-[a-f0-9]{60}$"),
+             @"E_MODULE_LOCK_OWNER");
   if (token)
-    return FoundationModuleLockWithLeaseV3(token, work);
+    return FoundationModuleLockWithNamedLeaseV3(token, expectedName, work);
   NSString *root = FDMV3ModuleRoot();
   FDMV3EnsureDirectory(root, @"locks");
-  NSString *path = FDMV3Path(root, @"locks/foundation-modules.lock");
+  NSString *path = FDMV3Path(root, [NSString stringWithFormat:@"locks/%@.lock", expectedName]);
   int fd = open(path.fileSystemRepresentation, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
   FDMV3Check(fd >= 0, @"E_MODULE_LOCK");
   __block BOOL active = YES;
@@ -439,6 +447,14 @@ static NSData *FDMV3Read(NSString *path, uint64_t limit, BOOL retain, uint64_t *
   }
 }
 - (id)fileOperation:(NSString *)operation input:(NSDictionary *)input {
+  return [self fileOperation:operation
+                       input:input
+               beforePublish:^{
+               }];
+}
+- (id)fileOperation:(NSString *)operation
+              input:(NSDictionary *)input
+      beforePublish:(dispatch_block_t)beforePublish {
   NSString *root = FDMV3ModuleRoot();
   NSFileManager *fm = NSFileManager.defaultManager;
   if ([operation isEqual:@"moveDirectory"]) {
@@ -448,6 +464,7 @@ static NSData *FDMV3Read(NSString *path, uint64_t limit, BOOL retain, uint64_t *
     FDMV3Check(lstat(source.fileSystemRepresentation, &st) == 0 && S_ISDIR(st.st_mode),
                @"E_DEBUG_MODULE_FILE_OWNER");
     FDMV3EnsureDirectory(root, [input[@"target"] stringByDeletingLastPathComponent]);
+    beforePublish();
     FDMV3Check(lstat(target.fileSystemRepresentation, &st) != 0 && errno == ENOENT &&
                    rename(source.fileSystemRepresentation, target.fileSystemRepresentation) == 0,
                @"E_DEBUG_MODULE_FILE_OWNER");
@@ -468,16 +485,23 @@ static NSData *FDMV3Read(NSString *path, uint64_t limit, BOOL retain, uint64_t *
     }
     return out;
   }
-  if ([operation isEqual:@"mkdir"]) {
-    FDMV3EnsureDirectory(root, relative);
+  if ([operation isEqual:@"mkdir"] || [operation isEqual:@"mkdirExclusive"]) {
+    beforePublish();
+    if ([operation isEqual:@"mkdirExclusive"]) {
+      FDMV3EnsureDirectory(root, relative.stringByDeletingLastPathComponent);
+      FDMV3Check(mkdir(path.fileSystemRepresentation, 0700) == 0, @"E_RELEASE_STAGE_EXISTS");
+      FDMV3Sync(path.stringByDeletingLastPathComponent);
+    } else
+      FDMV3EnsureDirectory(root, relative);
     return NSNull.null;
   }
   if ([operation isEqual:@"removeTree"]) {
     FDMV3Tree(root, relative);
     struct stat st;
-    if (lstat(path.fileSystemRepresentation, &st) == 0)
+    if (lstat(path.fileSystemRepresentation, &st) == 0) {
+      beforePublish();
       FDMV3Check([fm removeItemAtPath:path error:nil], @"E_DEBUG_MODULE_FILE_OWNER");
-    else
+    } else
       FDMV3Check(errno == ENOENT, @"E_DEBUG_MODULE_FILE_OWNER");
     FDMV3SyncParent(root, relative);
     return NSNull.null;
@@ -524,6 +548,7 @@ static NSData *FDMV3Read(NSString *path, uint64_t limit, BOOL retain, uint64_t *
       }
       FDMV3Check(fsync(fd) == 0, @"E_DEBUG_MODULE_FILE_OWNER");
       FDMV3Path(root, relative);
+      beforePublish();
       FDMV3Check(rename(temp.fileSystemRepresentation, path.fileSystemRepresentation) == 0,
                  @"E_DEBUG_MODULE_FILE_OWNER");
       FDMV3Sync(path.stringByDeletingLastPathComponent);

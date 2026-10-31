@@ -109,6 +109,9 @@ class FoundationNetworkModule(
     var lastProgress = 0L
     var currentV3: NetworkCurrentV3? = null
     var flight: NetworkFlightV3? = null
+    var releaseWork: NativeReleaseWorkV3? = null
+    var releaseTransferRetirement: NativeTransferRetirementV3? = null
+    val physicalSettlement = java.util.concurrent.CompletableFuture<Unit>()
     var workReferences = 0
     var transferV3: NativeNetworkOwnerV3.TransferJob? = null
     var sourceCancellation: CancellationSignal? = null
@@ -316,8 +319,22 @@ class FoundationNetworkModule(
       } catch (_: Exception) {
         /* Real cleanup retries the actual owned directory. */
       }
-      task.flight?.close()
+      var failure: Exception? = null
+      try {
+        task.flight?.close()
+      } catch (error: Exception) {
+        failure = error
+        task.releaseWork?.recordDrainFailure(error)
+      }
+      try {
+        task.releaseWork?.close()
+      } catch (error: Exception) {
+        if (failure == null) failure = error
+      }
       task.flight = null
+      task.releaseWork = null
+      if (failure == null) task.physicalSettlement.complete(Unit)
+      else task.physicalSettlement.completeExceptionally(failure)
     }
   }
 
@@ -839,6 +856,7 @@ class FoundationNetworkModule(
       require(FoundationResourceJsonV3.uint(raw.get("protocolVersion")) == 3L)
       val current = ownerV3.current(raw.getJSONObject("current"))
       val module = text(input, "moduleId").also(::resourceModuleV3)
+      require(module != "host-release") { "E_RELEASE_ROLE" }
       val session = text(input, "sessionId").also(::resourceIdV3)
       val id = text(input, "requestId").also(::resourceIdV3)
       resourceIdV3(text(input, "taskId"))
@@ -946,6 +964,7 @@ class FoundationNetworkModule(
   private fun performRequest(input: ReadableMap, promise: Promise, fenced: FencedInput?) {
     var task: Task? = null
     var flight: NetworkFlightV3? = null
+    var unclaimedRelease: NativeReleaseWorkV3? = null
     try {
       if (fenced == null) requireLegacyInput(input)
       require(
@@ -958,6 +977,8 @@ class FoundationNetworkModule(
       val id = text(input, "requestId")
       text(input, "taskId")
       val moduleId = text(input, "moduleId")
+      if (moduleId == "host-release" && fenced?.currentV3 != null)
+          require(fenced.authentication == "host-control") { "E_RELEASE_ROLE" }
       val sessionId = text(input, "sessionId")
       val urlText = input.getString("url") ?: throw IllegalArgumentException("Missing URL")
       require(urlText.length <= 4096) { "URL too long" }
@@ -966,10 +987,10 @@ class FoundationNetworkModule(
         "URL credentials invalid"
       }
       require(configuration.transportPolicy.allows(url)) { "URL not permitted" }
-      if (fenced?.authentication == "host-control" &&
-          !configuration.controlAuthorizationPolicy.allows(moduleId, url))
-          throw NetworkFenceException("E_HOST_CONTROL_POLICY")
       val method = (input.getString("method") ?: "GET").uppercase(Locale.ROOT)
+      if (fenced?.authentication == "host-control" &&
+          !configuration.controlAuthorizationPolicy.allowsRequest(moduleId, url, method))
+          throw NetworkFenceException("E_HOST_CONTROL_POLICY")
       require(method in setOf("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE")) {
         "Unsupported method"
       }
@@ -1004,6 +1025,10 @@ class FoundationNetworkModule(
       }
       val bodyText =
           if (input.hasKey("body") && !input.isNull("body")) input.getString("body") else null
+      if (fenced?.authentication == "host-control" &&
+          !configuration.controlAuthorizationPolicy.allowsRequestBody(
+              moduleId, url, method, bodyText))
+          throw NetworkFenceException("E_HOST_CONTROL_POLICY")
       val bytes = bodyText?.toByteArray(Charsets.UTF_8)
       require(bytes == null || bytes.size <= MAX_BYTES) { "Request body too large" }
       require(!(method in setOf("GET", "HEAD") && bytes != null)) { "Body not permitted" }
@@ -1011,6 +1036,17 @@ class FoundationNetworkModule(
           if (bytes != null) bytes.toRequestBody(contentType?.toMediaTypeOrNull())
           else if (method in setOf("POST", "PUT", "PATCH")) ByteArray(0).toRequestBody(null)
           else null
+      if (moduleId == "host-release" && fenced?.currentV3 != null) {
+        val provider =
+            configuration.sessionV3 as? NativeHttpReleaseProviderV3
+                ?: error("E_RELEASE_HOST_UNAVAILABLE")
+        unclaimedRelease =
+            provider.acquireReleaseControl(
+                reactApplicationContext,
+                fenced.currentV3.identity,
+                fenced.currentV3.fence,
+                sessionId)
+      }
       flight = fenced?.currentV3?.let { ownerV3.beginWork(it, moduleId) } ?: ownerV3.legacyFlight()
       val dispatch: (String?) -> Unit = dispatch@{ authorization ->
         if (authorization != null) builder.header("Authorization", authorization)
@@ -1037,6 +1073,13 @@ class FoundationNetworkModule(
           tasks[id] = candidate
         }
         task = candidate
+        candidate.releaseWork = unclaimedRelease
+        unclaimedRelease = null
+        candidate.releaseWork?.cancelWith(candidate) {
+          candidate.call?.cancel()
+          finishRaw(candidate, "E_CANCELLED")
+        }
+        candidate.releaseWork?.checkpoint()
         flight = null
         enqueueOwned(
             candidate,
@@ -1129,6 +1172,7 @@ class FoundationNetworkModule(
       } else promise.reject(code, "Invalid native network request")
     } finally {
       flight?.close()
+      unclaimedRelease?.close()
     }
   }
 
@@ -1152,10 +1196,127 @@ class FoundationNetworkModule(
     return file
   }
 
+  private val releaseTasks = linkedMapOf<String, Task>()
+  private val releaseNoWork = mutableSetOf<String>()
+
+  @ReactMethod
+  fun downloadReleaseV3(raw: ReadableMap, promise: Promise) {
+    var admission: NativeReleaseDownloadV3? = null
+    try {
+      val provider =
+          configuration.sessionV3 as? NativeHttpReleaseProviderV3
+              ?: error("E_RELEASE_HOST_UNAVAILABLE")
+      val input = org.json.JSONObject(raw.toHashMap())
+      val token = input.getString("runtimeToken")
+      val task = input.getString("taskId")
+      val request = input.getString("requestId")
+      check(task.length in 1..256 && request.length in 1..256) { "E_INVALID_REQUEST" }
+      val key = token + "\n" + task
+      synchronized(lock) {
+        if (releaseTasks.size + releaseNoWork.size >= 1024) {
+          val completed =
+              releaseTasks.entries
+                  .filter { it.value.physicalSettlement.isDone }
+                  .take(512)
+                  .map { it.key }
+          completed.forEach { releaseTasks.remove(it) }
+          releaseNoWork.take(512).forEach { releaseNoWork.remove(it) }
+        }
+        check(
+            releaseTasks.size + releaseNoWork.size < 4096 &&
+                !releaseTasks.containsKey(key) &&
+                key !in releaseNoWork) {
+              "E_DUPLICATE"
+            }
+      }
+      admission = provider.prepareReleaseDownload(reactApplicationContext, input)
+      val a = admission
+      val transformed =
+          org.json
+              .JSONObject()
+              .put("protocolVersion", 3)
+              .put("requestId", request)
+              .put("taskId", task)
+              .put("moduleId", "host-release")
+              .put("sessionId", a.sessionId)
+              .put("url", a.url)
+              .put("headers", org.json.JSONObject().put("Authorization", a.authorization))
+              .put("expectedSize", a.size)
+              .put("maxBytes", maxOf(1, a.size))
+      val current = NetworkCurrentV3(a.identity, a.fence)
+      performDownload(
+          Arguments.makeNativeMap(jsonMap(transformed)),
+          promise,
+          FencedInput(emptyMap(), emptyMap(), "none", current),
+          a,
+          key)
+      admission = null
+    } catch (e: Exception) {
+      admission?.work?.close()
+      promise.reject("E_RELEASE_DOWNLOAD", "Controlled release download rejected")
+    }
+  }
+
+  private fun jsonMap(value: org.json.JSONObject): Map<String, Any?> =
+      value.keys().asSequence().associateWith { key ->
+        val v = value.get(key)
+        if (v is org.json.JSONObject) jsonMap(v)
+        else if (v === org.json.JSONObject.NULL) null else v
+      }
+
+  @ReactMethod
+  fun cancelAndDrainReleaseTaskV3(raw: ReadableMap, promise: Promise) {
+    try {
+      val input = org.json.JSONObject(raw.toHashMap())
+      org.foundation.storage.FoundationResourceJsonV3.exact(
+          input, setOf("protocolVersion", "runtimeToken", "taskId"))
+      check(
+          org.foundation.storage.FoundationResourceJsonV3.uint(input.get("protocolVersion")) == 3L)
+      val token = input.getString("runtimeToken")
+      val taskId = input.getString("taskId")
+      val key = token + "\n" + taskId
+      (configuration.sessionV3 as? NativeHttpReleaseProviderV3
+              ?: error("E_RELEASE_HOST_UNAVAILABLE"))
+          .checkReleaseRuntime(reactApplicationContext, token)
+      val task = synchronized(lock) { releaseTasks[key] }
+      val done = {
+        promise.resolve(
+            Arguments.makeNativeMap(
+                mapOf("protocolVersion" to 3, "taskId" to taskId, "status" to "settled")))
+      }
+      if (task == null) {
+        check(synchronized(lock) { key in releaseNoWork }) { "E_RELEASE_TASK_UNKNOWN" }
+        done()
+      } else {
+        task.call?.cancel()
+        finishRaw(task, "E_CANCELLED")
+        val retirement = task.releaseTransferRetirement
+        retirement?.revoke?.invoke()
+        val settlement =
+            if (retirement == null) task.physicalSettlement
+            else
+                java.util.concurrent.CompletableFuture.allOf(
+                    task.physicalSettlement, retirement.settlement)
+        settlement.whenComplete { _, error ->
+          if (error == null) done()
+          else promise.reject("E_RELEASE_DRAIN", "Physical release drain failed")
+        }
+      }
+    } catch (e: Exception) {
+      promise.reject("E_RELEASE_DRAIN", "Physical release drain unavailable")
+    }
+  }
+
   @ReactMethod
   fun download(input: ReadableMap, promise: Promise) = performDownload(input, promise, null)
 
-  private fun performDownload(input: ReadableMap, promise: Promise, fenced: FencedInput?) {
+  private fun performDownload(
+      input: ReadableMap,
+      promise: Promise,
+      fenced: FencedInput?,
+      release: NativeReleaseDownloadV3? = null,
+      releaseKey: String? = null
+  ) {
     var owned: Task? = null
     var unclaimedFlight: NetworkFlightV3? = null
     var job: NativeNetworkOwnerV3.TransferJob? = null
@@ -1167,6 +1328,8 @@ class FoundationNetworkModule(
       val id = text(input, "requestId")
       text(input, "taskId")
       val moduleId = text(input, "moduleId")
+      if (moduleId == "host-release" && fenced?.currentV3 != null)
+          require(release != null) { "E_RELEASE_ROLE" }
       val sessionId = text(input, "sessionId")
       val urlText = input.getString("url") ?: throw IllegalArgumentException("Missing URL")
       require(urlText.length <= 4096) { "URL too long" }
@@ -1270,6 +1433,13 @@ class FoundationNetworkModule(
           destinations.add(destination.absolutePath)
         }
         owned = candidate
+        candidate.releaseWork = release?.work
+        if (releaseKey != null) synchronized(lock) { releaseTasks[releaseKey] = candidate }
+        candidate.releaseWork?.cancelWith(candidate) {
+          candidate.call?.cancel()
+          finishRaw(candidate, "E_CANCELLED")
+        }
+        candidate.releaseWork?.checkpoint()
         unclaimedFlight = null
         candidate.downloadOperation = "connect-response"
         enqueueOwned(
@@ -1341,6 +1511,8 @@ class FoundationNetworkModule(
                       return
                     }
                     val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (release != null) check(hash == release.sha256) { "E_RELEASE_INVENTORY" }
+                    candidate.releaseWork?.checkpoint()
                     progress(candidate, "download", count, candidate.expectedSize!!)
                     val publish: () -> Unit = publish@{
                       if (candidate.finished.get()) return@publish
@@ -1353,6 +1525,14 @@ class FoundationNetworkModule(
                       partial.delete()
                       val publishedHandle =
                           job?.let { ownerV3.publishDownload(it, count, hash).handle } ?: handle
+                      if (candidate.releaseWork != null) {
+                        val retirement =
+                            ownerV3.captureTransferRetirement(
+                                checkNotNull(candidate.currentV3), moduleId, publishedHandle)
+                        candidate.releaseTransferRetirement = retirement
+                        candidate.releaseWork?.retainTransfer(publishedHandle, retirement.revoke)
+                      }
+                      candidate.releaseWork?.checkpoint()
                       val result =
                           Arguments.createMap().apply {
                             putString("requestId", id)
@@ -1406,6 +1586,10 @@ class FoundationNetworkModule(
           } finally {
             unclaimedFlight?.close()
           }
+      if (owned == null && release != null) {
+        release.work.close()
+        if (releaseKey != null) synchronized(lock) { releaseNoWork.add(releaseKey) }
+      }
     }
   }
 
@@ -1456,6 +1640,7 @@ class FoundationNetworkModule(
       val id = text(input, "requestId")
       text(input, "taskId")
       val moduleId = text(input, "moduleId")
+      if (fenced?.currentV3 != null) require(moduleId != "host-release") { "E_RELEASE_ROLE" }
       val sessionId = text(input, "sessionId")
       val urlText = input.getString("url") ?: throw IllegalArgumentException()
       require(urlText.length <= 4096)

@@ -1,4 +1,6 @@
 #import "FoundationSessionHostAdapter.h"
+#import <FoundationNativeSession/FoundationSessionReleaseV3.h>
+#import <ReactCodegen/RNScriptManagerSpec/RNScriptManagerSpec.h>
 #import "FoundationDebugIdentityRegistry.h"
 #import "FoundationDebug.h"
 #import "FoundationCandidateEnrollmentGate.h"
@@ -57,6 +59,14 @@
           FoundationNetworkLifecycleOwnerV3 *network = [FoundationNetworkHostAdapter
               configureWithAuthority:authority
                        controlPolicy:FoundationHostControlAuthorizationPolicyV3()];
+          FoundationSessionConfigureReleaseV3(authority, network, FoundationHostInstalledPolicyV3(), ^id(id caller,NSData *bytes,NSString *url){
+            RCTModuleRegistry *registry=[(id<RCTBridgeModule>)caller moduleRegistry];
+            if([registry moduleForName:"FoundationSession"]!=caller) @throw [NSException exceptionWithName:@"FoundationRelease" reason:@"E_RELEASE_CALLER_REALM" userInfo:nil];
+            id<NativeScriptManagerSpec> loader=[registry moduleForName:"ScriptManager"];
+            if(![loader conformsToProtocol:@protocol(NativeScriptManagerSpec)]) @throw [NSException exceptionWithName:@"FoundationRelease" reason:@"E_RELEASE_EVALUATOR_UNAVAILABLE" userInfo:nil];
+            NSString *text=[[NSString alloc]initWithData:bytes encoding:NSUTF8StringEncoding];
+            return [loader unstable_evaluateScript:text scriptSourceUrl:url];
+          });
           return @[
             FoundationDebugCreateDomainOwnerV3(authority, network),
             FoundationImageLifecycleOwnerV3.shared, network, storage

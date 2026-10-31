@@ -75,6 +75,17 @@ export function spawnSync(program, args, options) {
         );
         if (!next.includes(configuration)) next.push(configuration);
       }
+      if(texts.some(source=>source.includes("FoundationSessionSource2Authentication") || source.includes("object FoundationSessionHost {"))) {
+        for(const relative of [
+          "packages/foundation-native-session/android/src/main/java/org/foundation/session/SessionAuthentication.kt",
+          "packages/foundation-native-session/android/src/main/java/org/foundation/session/SessionSource2Authentication.kt",
+          "packages/foundation-native-storage/android/src/main/java/org/foundation/storage/FoundationResourceJsonV3.kt",
+          "packages/foundation-native-storage/android/src/main/java/org/foundation/storage/ResourceSessionAuthorityV3.kt",
+        ]) {const source=path.join(root,relative);if(!next.includes(source))next.push(source);}
+      }
+      if(next.some(source=>typeof source==="string" && source.endsWith("SessionHostConfiguration.kt"))) {
+        const guard=path.join(root,"packages/foundation-native-files/android/src/main/java/org/foundation/files/FoundationReleaseModuleFilesGuardV3.kt");if(!next.includes(guard))next.push(guard);
+      }
       return originalSpawnSync(program, next, options);
     } finally {
       fs.rmSync(extra, { recursive: true, force: true });
@@ -91,6 +102,7 @@ export function spawnSync(program, args, options) {
       ["FoundationNativeStorage", "foundation-native-storage"],
       ["FoundationNativeHttp", "foundation-native-http"],
       ["FoundationNativeBoot", "foundation-native-boot"],
+      ["FoundationNativeFiles", "foundation-native-files"],
     ])
       fs.symlinkSync(
         path.join(root, "packages", folder, "ios"),
@@ -147,6 +159,11 @@ export function spawnSync(program, args, options) {
           root,
           "packages/foundation-native-session/ios/FoundationSessionHostConfiguration.m",
         ),
+        path.join(root,"packages/foundation-native-files/ios/FoundationReleaseModuleFilesGuardV3.m"),
+        path.join(root,"packages/foundation-native-session/ios/FoundationSessionAuthentication.m"),
+        path.join(root,"packages/foundation-native-session/ios/FoundationSessionSource2Authentication.m"),
+        path.join(root,"packages/foundation-native-storage/ios/FoundationResourceJsonV3.mm"),
+        path.join(root,"packages/foundation-native-storage/ios/ResourceSessionAuthorityV3.m"),
       );
     return originalSpawnSync(program, next, options);
   } finally {

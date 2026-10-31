@@ -215,77 +215,122 @@ private constructor(
   private fun digest(bytes: ByteArray) =
       MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+  private fun authorizeDeclaration(module: String) {
+    requireModule(
+        module.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}")) && declarations.has(module))
+    val declaration = declarations.getJSONObject(module)
+    FoundationResourceJsonV3.exact(
+        declaration, setOf("runtimeIdentity", "expose", "entryRoute", "usages"))
+    requireModule(
+        declaration.getString("runtimeIdentity").startsWith("$module:") &&
+            declaration.getString("expose") == "./App" &&
+            declaration.getString("entryRoute") == "App")
+  }
+
+  /** First-download verification uses the same compiled keys and actual binary compatibility. */
+  fun verifySignedArtifact(signedArtifact: JSONObject): JSONObject {
+    val signed =
+        FoundationResourceJsonV3.parse(
+            FoundationResourceJsonV3.utf8(FoundationResourceJsonV3.canonical(signedArtifact)))
+            as JSONObject
+    FoundationResourceJsonV3.exact(signed, setOf("manifest", "signature"))
+    val manifest = signed.getJSONObject("manifest")
+    authorizeDeclaration(manifest.getString("moduleId"))
+    val signature = signed.getJSONObject("signature")
+    FoundationResourceJsonV3.exact(signature, setOf("algorithm", "keyId", "value"))
+    requireModule(
+        declarations.has(manifest.getString("moduleId")) &&
+            manifest.getString("platform") == "android" &&
+            manifest.getString("artifactId").matches(Regex("sha256:[a-f0-9]{64}")) &&
+            FoundationResourceJsonV3.uint(manifest.get("schemaVersion")) == 1L)
+    requireModule(signature.getString("algorithm") == "ecdsa-p256-sha256")
+    val unsigned = JSONObject(manifest.toString()).apply { remove("artifactId") }
+    requireModule(
+        digest(FoundationResourceJsonV3.utf8(FoundationResourceJsonV3.canonical(unsigned))) ==
+            manifest.getString("artifactId").substring(7))
+    val encoded = artifactKeys[signature.getString("keyId")] ?: error("E_MODULE_NOT_AUTHORIZED")
+    val keyBytes = Base64.decode(encoded, Base64.NO_WRAP)
+    val prefix =
+        byteArrayOf(
+            0x30,
+            0x59,
+            0x30,
+            0x13,
+            0x06,
+            0x07,
+            0x2a,
+            0x86.toByte(),
+            0x48,
+            0xce.toByte(),
+            0x3d,
+            0x02,
+            0x01,
+            0x06,
+            0x08,
+            0x2a,
+            0x86.toByte(),
+            0x48,
+            0xce.toByte(),
+            0x3d,
+            0x03,
+            0x01,
+            0x07,
+            0x03,
+            0x42,
+            0x00)
+    requireModule(
+        keyBytes.size == 91 &&
+            keyBytes.copyOfRange(0, 26).contentEquals(prefix) &&
+            keyBytes[26] == 4.toByte())
+    val der = Base64.decode(signature.getString("value"), Base64.NO_WRAP)
+    requireModule(der.size in 8..80)
+    val verifier = Signature.getInstance("SHA256withECDSA")
+    verifier.initVerify(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(keyBytes)))
+    verifier.update(FoundationResourceJsonV3.utf8(FoundationResourceJsonV3.canonical(manifest)))
+    requireModule(verifier.verify(der))
+    requireModule(manifest.getString("runtimeScope") == "build-inputs")
+    for (field in
+        listOf(
+            "platform",
+            "engineId",
+            "bundleFormat",
+            "runtimeId",
+            "basePackageFingerprint")) requireModule(
+        compatibility.get(field) == manifest.get(field))
+
+    val files = manifest.getJSONArray("files")
+    requireModule(files.length() in 1..4096)
+    val names = mutableSetOf<String>()
+    var total = 0L
+    for (i in 0 until files.length()) {
+      val file = files.getJSONObject(i)
+      FoundationResourceJsonV3.exact(file, setOf("path", "size", "sha256"))
+      val path = file.getString("path")
+      requireModule(
+          path.length <= 1024 &&
+              path.split('/').all {
+                it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,255}")) && it != "." && it != ".."
+              } &&
+              names.add(path.lowercase(java.util.Locale.ROOT)))
+      val size = FoundationResourceJsonV3.uint(file.get("size"))
+      requireModule(
+          size <= 536870912L &&
+              total <= 536870912L - size &&
+              file.getString("sha256").matches(Regex("[a-f0-9]{64}")))
+      total += size
+    }
+    return JSONObject(manifest.toString())
+  }
+
   private fun verified(module: String, artifact: String, relative: String): JSONObject? =
       try {
         val raw = read(relative)
         val signed = FoundationResourceJsonV3.parse(raw) as JSONObject
-        FoundationResourceJsonV3.exact(signed, setOf("manifest", "signature"))
-        val manifest = signed.getJSONObject("manifest")
-        val signature = signed.getJSONObject("signature")
-        FoundationResourceJsonV3.exact(signature, setOf("algorithm", "keyId", "value"))
+        val manifest = verifySignedArtifact(signed)
         requireModule(
             manifest.getString("moduleId") == module &&
-                manifest.getString("platform") == "android" &&
                 manifest.getString("artifactId") == "sha256:$artifact" &&
-                FoundationResourceJsonV3.uint(manifest.get("schemaVersion")) == 1L)
-        requireModule(signature.getString("algorithm") == "ecdsa-p256-sha256")
-        val unsigned = JSONObject(manifest.toString()).apply { remove("artifactId") }
-        requireModule(
-            digest(FoundationResourceJsonV3.utf8(FoundationResourceJsonV3.canonical(unsigned))) ==
-                artifact)
-        val encoded = artifactKeys[signature.getString("keyId")] ?: error("E_MODULE_NOT_AUTHORIZED")
-        val keyBytes = Base64.decode(encoded, Base64.NO_WRAP)
-        val prefix =
-            byteArrayOf(
-                0x30,
-                0x59,
-                0x30,
-                0x13,
-                0x06,
-                0x07,
-                0x2a,
-                0x86.toByte(),
-                0x48,
-                0xce.toByte(),
-                0x3d,
-                0x02,
-                0x01,
-                0x06,
-                0x08,
-                0x2a,
-                0x86.toByte(),
-                0x48,
-                0xce.toByte(),
-                0x3d,
-                0x03,
-                0x01,
-                0x07,
-                0x03,
-                0x42,
-                0x00)
-        requireModule(
-            keyBytes.size == 91 &&
-                keyBytes.copyOfRange(0, 26).contentEquals(prefix) &&
-                keyBytes[26] == 4.toByte())
-        val der = Base64.decode(signature.getString("value"), Base64.NO_WRAP)
-        requireModule(der.size in 8..80)
-        val verifier = Signature.getInstance("SHA256withECDSA")
-        verifier.initVerify(
-            KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(keyBytes)))
-        verifier.update(FoundationResourceJsonV3.utf8(FoundationResourceJsonV3.canonical(manifest)))
-        requireModule(verifier.verify(der))
-        requireModule(manifest.getString("runtimeScope") == "build-inputs")
-        for (field in
-            listOf(
-                "platform",
-                "engineId",
-                "bundleFormat",
-                "runtimeId",
-                "basePackageFingerprint")) requireModule(
-            compatibility.get(field) == manifest.get(field))
-        // Re-read the actual installed envelope after cryptographic verification;
-        // ModuleStorage may atomically replace it without granting this reader a lock.
-        requireModule(read(relative).contentEquals(raw))
+                read(relative).contentEquals(raw))
         manifest
       } catch (_: Exception) {
         null
@@ -295,13 +340,7 @@ private constructor(
     requireModule(moduleId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}")))
     if (moduleId in knownHost) return
     requireModule(declarations.has(moduleId) && artifactKeys.isNotEmpty())
-    val declaration = declarations.getJSONObject(moduleId)
-    FoundationResourceJsonV3.exact(
-        declaration, setOf("runtimeIdentity", "expose", "entryRoute", "usages"))
-    requireModule(
-        declaration.getString("runtimeIdentity").startsWith("$moduleId:") &&
-            declaration.getString("expose") == "./App" &&
-            declaration.getString("entryRoute") == "App")
+    authorizeDeclaration(moduleId)
     var budget = 0
     fun installed(namespace: String): Boolean {
       for (id in names("installed/$namespace")) {
@@ -311,7 +350,7 @@ private constructor(
       }
       return false
     }
-    if (installed(moduleId)) return
+    if (installed(moduleId) || installed("release/$moduleId")) return
     if (internal)
         for (session in names("installed/debug")) {
           requireModule(
@@ -333,6 +372,7 @@ private constructor(
     requireModule(
         declarations.has(moduleId) &&
             (namespace == moduleId ||
+                namespace == "release/$moduleId" ||
                 internal &&
                     namespace.matches(
                         Regex("debug/[A-Za-z0-9][A-Za-z0-9._-]{0,255}/" + Regex.escape(moduleId)))))
@@ -377,6 +417,101 @@ private constructor(
     return JSONObject(manifest.toString())
   }
 
+  /** Trusted service scope is independent of the native package/bundle application ID. */
+  fun releaseConfiguration(environment: String): JSONObject {
+    val config = host.getJSONObject("controlServices").getJSONObject("release")
+    FoundationResourceJsonV3.exact(config, setOf("scope", "origin", "provisionOrigin"))
+    val scope = config.getJSONObject("scope")
+    FoundationResourceJsonV3.exact(scope, setOf("appId", "environment", "channel"))
+    requireModule(
+        scope.getString("environment") == environment &&
+            environment in setOf("development", "staging", "production"))
+    for (key in listOf("appId", "channel")) requireModule(
+        scope.getString(key).matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")))
+    origin(config.getString("origin"))
+    origin(config.getString("provisionOrigin"))
+    requireModule("host-release" in knownHost)
+    return JSONObject(config.toString())
+  }
+
+  /** Returns the signed inventory entry, never a caller-provided size/hash. */
+  fun authorizeReleaseDownload(
+      signed: JSONObject,
+      filePath: String,
+      url: HttpUrl,
+      environment: String
+  ): JSONObject {
+    val config = releaseConfiguration(environment)
+    val manifest = verifySignedArtifact(signed)
+    val expected =
+        origin(config.getString("origin"))
+            .newBuilder()
+            .addPathSegments("v1/blobs")
+            .addPathSegment(config.getJSONObject("scope").getString("appId"))
+            .addPathSegment(manifest.getString("artifactId"))
+            .addQueryParameter("path", filePath)
+            .build()
+    requireModule(
+        url.scheme == expected.scheme &&
+            url.host == expected.host &&
+            url.port == expected.port &&
+            url.encodedPath == expected.encodedPath &&
+            url.querySize == 1 &&
+            url.queryParameterNames == setOf("path") &&
+            url.queryParameter("path") == filePath &&
+            url.fragment == null &&
+            url.username.isEmpty() &&
+            url.password.isEmpty())
+    val files = manifest.getJSONArray("files")
+    return (0 until files.length())
+        .map { files.getJSONObject(it) }
+        .singleOrNull { it.getString("path") == filePath }
+        ?.let { JSONObject(it.toString()) } ?: error("E_MODULE_NOT_AUTHORIZED")
+  }
+
+  override fun allowsRequest(moduleId: String, url: HttpUrl, method: String): Boolean {
+    if (moduleId != "host-release") return allows(moduleId, url)
+    val config = host.getJSONObject("controlServices").optJSONObject("release") ?: return false
+    val scope = config.getJSONObject("scope")
+    val base = origin(config.getString("origin"))
+    val provision =
+        origin(config.getString("provisionOrigin")).newBuilder().addPathSegment("provision").build()
+    val prefix =
+        base
+            .newBuilder()
+            .addPathSegments("v1/apps")
+            .addPathSegment(scope.getString("appId"))
+            .addPathSegment("environments")
+            .addPathSegment(scope.getString("environment"))
+    return (method == "GET" && url == provision) ||
+        (method == "POST" &&
+            (url == prefix.build().newBuilder().addPathSegment("resolve").build() ||
+                url == prefix.build().newBuilder().addPathSegment("health").build()))
+  }
+
+  override fun allowsRequestBody(
+      moduleId: String,
+      url: HttpUrl,
+      method: String,
+      body: String?
+  ): Boolean {
+    if (moduleId != "host-release") return allowsRequest(moduleId, url, method)
+    if (!allowsRequest(moduleId, url, method)) return false
+    if (method == "GET") return body == null
+    return runCatching {
+          val input =
+              FoundationResourceJsonV3.parse(checkNotNull(body).toByteArray(Charsets.UTF_8))
+                  as JSONObject
+          input.getString("channel") ==
+              host
+                  .getJSONObject("controlServices")
+                  .getJSONObject("release")
+                  .getJSONObject("scope")
+                  .getString("channel")
+        }
+        .getOrDefault(false)
+  }
+
   private data class Rule(
       val module: String,
       val origin: HttpUrl,
@@ -417,8 +552,13 @@ private constructor(
       add(Rule(module, base, "/provision", false))
     }
     val compiled = host.getJSONObject("controlServices")
-    check(compiled.keys().asSequence().all { it in setOf("configuration", "upgrade") })
+    check(compiled.keys().asSequence().all { it in setOf("configuration", "upgrade", "release") })
     for (name in compiled.keys()) {
+      if (name == "release") {
+        releaseConfiguration(
+            compiled.getJSONObject(name).getJSONObject("scope").getString("environment"))
+        continue
+      }
       val c = compiled.getJSONObject(name)
       FoundationResourceJsonV3.exact(c, setOf("scope", "origin", "provisionOrigin"))
       addRules(

@@ -69,11 +69,19 @@ static void FMLV3Close(NSString *token, FoundationModuleLockEntryV3 *e) {
     callback(error);
 }
 id FoundationModuleLockWithLeaseV3(NSString *token, id (^work)(dispatch_block_t)) {
+  return FoundationModuleLockWithNamedLeaseV3(token, @"foundation-modules", work);
+}
+id FoundationModuleLockWithNamedLeaseV3(NSString *token, NSString *expectedName,
+                                        id (^work)(dispatch_block_t)) {
+  FMLV3Check([expectedName isEqual:@"foundation-modules"] ||
+                 [expectedName rangeOfString:@"^rc-[a-f0-9]{60}$" options:NSRegularExpressionSearch]
+                         .location == 0,
+             @"E_MODULE_LOCK_OWNER");
   __block FoundationModuleLockEntryV3 *entry;
   @synchronized(FMLV3Entries()) {
     entry = FMLV3Entries()[token];
     FMLV3Check(entry && [entry.app isEqual:NSBundle.mainBundle.bundleIdentifier] &&
-                   [entry.name isEqual:@"foundation-modules"],
+                   [entry.name isEqual:expectedName],
                @"E_MODULE_LOCK_OWNER");
     FMLV3Valid(entry);
     FMLV3Check(entry.pins == 0, @"E_MODULE_LOCK_BORROW_BUSY");

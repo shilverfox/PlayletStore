@@ -62,7 +62,10 @@
     "ios/FoundationNetworkLifecycleOwnerV3.mm",
     "ios/FoundationNetworkLifecycleOwnerV3Internal.h",
     "android/src/main/java/org/foundation/http/FoundationNetworkLifecycleOwnerV3.kt",
-    "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt"
+    "android/src/main/java/org/foundation/http/NativeHttpSessionServiceV3.kt",
+    "android/src/main/java/org/foundation/http/NativeHttpReleaseProviderV3.kt",
+    "ios/FoundationNetworkReleaseProviderV3.h",
+    "ios/FoundationNetworkReleaseProviderV3.m"
   ],
   "dependencies": {
     "@foundation/native-storage": "0.1.0-next.1"

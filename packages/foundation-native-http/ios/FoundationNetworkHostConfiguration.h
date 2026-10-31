@@ -26,6 +26,12 @@ typedef NS_ENUM(NSInteger, FoundationNetworkTransportPolicy) {
 /// This never authorizes or returns the native Session credential.
 @protocol FoundationNetworkControlAuthorizationPolicy <NSObject>
 - (BOOL)allowsModuleId:(NSString *)moduleId url:(NSURL *)url;
+@optional
+- (BOOL)allowsModuleId:(NSString *)moduleId url:(NSURL *)url method:(NSString *)method;
+- (BOOL)allowsModuleId:(NSString *)moduleId
+                   url:(NSURL *)url
+                method:(NSString *)method
+                  body:(nullable NSString *)body;
 @end
 
 @interface FoundationNetworkHostConfiguration : NSObject

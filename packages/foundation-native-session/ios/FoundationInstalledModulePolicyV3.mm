@@ -108,8 +108,10 @@ static NSData *FHP3Read(NSString *relative) {
 @property NSSet<NSString *> *known;
 @property NSDictionary *declarations;
 @property NSDictionary *keys;
+@property NSDictionary *releaseService;
 @property NSArray<NSDictionary *> *rules;
 - (BOOL)validOrigin:(NSURLComponents *)origin;
+- (void)authorizeDeclaration:(NSString *)module;
 - (NSDictionary *)verified:(NSString *)module
                   artifact:(NSString *)artifact
                   relative:(NSString *)relative;
@@ -218,7 +220,7 @@ static NSData *FHP3Read(NSString *relative) {
     NSDictionary *services = host[@"controlServices"];
     FHP3Require([services isKindOfClass:NSDictionary.class]);
     for (NSString *name in services) {
-      FHP3Require([@[ @"configuration", @"upgrade" ] containsObject:name]);
+      FHP3Require([@[ @"configuration", @"upgrade", @"release" ] containsObject:name]);
       NSDictionary *c = services[name];
       FoundationResourceExactV3(c, @[ @"scope", @"origin", @"provisionOrigin" ]);
       NSDictionary *scope = c[@"scope"];
@@ -227,6 +229,15 @@ static NSData *FHP3Read(NSString *relative) {
       NSURLComponents *origin = [NSURLComponents componentsWithString:c[@"origin"]],
                       *provision = [NSURLComponents componentsWithString:c[@"provisionOrigin"]];
       FHP3Require([self validOrigin:origin] && [self validOrigin:provision]);
+      if ([name isEqual:@"release"]) {
+        FoundationResourceExactV3(scope, @[ @"appId", @"environment", @"channel" ]);
+        FHP3Require(
+            [@[ @"development", @"staging", @"production" ] containsObject:scope[@"environment"]] &&
+            [known containsObject:@"host-release"]);
+        _releaseService =
+            FoundationResourceParseJsonV3(FoundationResourceJsonBytesV3(c, 524288), 524288);
+        continue;
+      }
       NSString *module = [name isEqual:@"configuration"] ? @"host-configuration" : @"host-upgrade",
                *suffix = [name isEqual:@"configuration"] ? @"configs" : @"upgrades";
       [rules addObject:@{
@@ -257,71 +268,104 @@ static NSData *FHP3Read(NSString *relative) {
           _internalHost && [origin.scheme isEqual:@"http"] &&
               [@[ @"localhost", @"127.0.0.1" ] containsObject:origin.host]);
 }
-- (NSDictionary *)verified:(NSString *)module
-                  artifact:(NSString *)artifact
-                  relative:(NSString *)relative {
-  @try {
-    NSData *raw = FHP3Read(relative);
-    NSDictionary *signedArtifact = FoundationResourceParseJsonV3(raw, 524288);
-    FoundationResourceExactV3(signedArtifact, @[ @"manifest", @"signature" ]);
-    NSDictionary *manifest = signedArtifact[@"manifest"], *signature = signedArtifact[@"signature"];
-    FoundationResourceExactV3(signature, @[ @"algorithm", @"keyId", @"value" ]);
-    FHP3Require([manifest[@"moduleId"] isEqual:module] && [manifest[@"platform"] isEqual:@"ios"] &&
-                [manifest[@"artifactId"] isEqual:[@"sha256:" stringByAppendingString:artifact]] &&
-                FoundationResourceUIntV3(manifest[@"schemaVersion"], 0) == 1 &&
-                [signature[@"algorithm"] isEqual:@"ecdsa-p256-sha256"]);
-    NSMutableDictionary *unsignedManifest = [manifest mutableCopy];
-    [unsignedManifest removeObjectForKey:@"artifactId"];
-    FHP3Require(
-        [FMCHash(FoundationResourceJsonBytesV3(unsignedManifest, 524288)) isEqual:artifact]);
-    NSString *encoded = _keys[signature[@"keyId"]];
-    FHP3Require([encoded isKindOfClass:NSString.class] && encoded.length <= 256);
-    NSData *spki = [[NSData alloc] initWithBase64EncodedString:encoded options:0],
-           *der = [[NSData alloc] initWithBase64EncodedString:signature[@"value"] options:0];
-    uint8_t prefix[] = {0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48,
-                        0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48,
-                        0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00};
-    FHP3Require(spki.length == 91 && memcmp(spki.bytes, prefix, sizeof(prefix)) == 0 &&
-                ((const uint8_t *)spki.bytes)[26] == 4 && der.length >= 8 && der.length <= 80);
-    CFErrorRef error = NULL;
-    SecKeyRef key = SecKeyCreateWithData(
-        (__bridge CFDataRef)[spki subdataWithRange:NSMakeRange(26, 65)],
-        (__bridge CFDictionaryRef) @{
-          (__bridge id)kSecAttrKeyType : (__bridge id)kSecAttrKeyTypeECSECPrimeRandom,
-          (__bridge id)kSecAttrKeyClass : (__bridge id)kSecAttrKeyClassPublic,
-          (__bridge id)kSecAttrKeySizeInBits : @256
-        },
-        &error);
-    if (error)
-      CFRelease(error);
-    FHP3Require(key != NULL);
-    BOOL valid =
-        SecKeyVerifySignature(key, kSecKeyAlgorithmECDSASignatureMessageX962SHA256,
-                              (__bridge CFDataRef)FoundationResourceJsonBytesV3(manifest, 524288),
-                              (__bridge CFDataRef)der, NULL);
-    CFRelease(key);
-    FHP3Require(valid && [FHP3Read(relative) isEqual:raw]);
-    NSDictionary *compat = FHP3Compatibility(self.production);
-    FHP3Require([manifest[@"runtimeScope"] isEqual:@"build-inputs"]);
-    for (NSString *field in
-         @[ @"platform", @"engineId", @"bundleFormat", @"runtimeId", @"basePackageFingerprint" ])
-      FHP3Require([compat[field] isEqual:manifest[field]]);
-    return manifest;
-  } @catch (NSException *exception) {
-    return nil;
-  }
-}
-- (void)authorizeInstalledModule:(NSString *)module {
+- (void)authorizeDeclaration:(NSString *)module {
   FHP3Require(FHP3Match(module, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$"));
-  if ([_known containsObject:module])
-    return;
   NSDictionary *declaration = _declarations[module];
-  FHP3Require(declaration && _keys.count > 0);
+  FHP3Require(declaration != nil);
   FoundationResourceExactV3(declaration,
                             @[ @"runtimeIdentity", @"expose", @"entryRoute", @"usages" ]);
   FHP3Require([declaration[@"runtimeIdentity"] hasPrefix:[module stringByAppendingString:@":"]] &&
               [declaration[@"expose"] isEqual:@"./App"] &&
               [declaration[@"entryRoute"] isEqual:@"App"]);
+}
+- (NSDictionary *)verifySignedArtifact:(NSDictionary *)candidate {
+  NSDictionary *signedArtifact =
+      FoundationResourceParseJsonV3(FoundationResourceJsonBytesV3(candidate, 524288), 524288);
+  FoundationResourceExactV3(signedArtifact, @[ @"manifest", @"signature" ]);
+  NSDictionary *manifest = signedArtifact[@"manifest"], *signature = signedArtifact[@"signature"];
+  [self authorizeDeclaration:manifest[@"moduleId"]];
+  FoundationResourceExactV3(signature, @[ @"algorithm", @"keyId", @"value" ]);
+  FHP3Require(_declarations[manifest[@"moduleId"]] != nil &&
+              [manifest[@"platform"] isEqual:@"ios"] &&
+              FHP3Match(manifest[@"artifactId"], @"^sha256:[a-f0-9]{64}$") &&
+              FoundationResourceUIntV3(manifest[@"schemaVersion"], 0) == 1 &&
+              [signature[@"algorithm"] isEqual:@"ecdsa-p256-sha256"]);
+  NSMutableDictionary *unsignedManifest = [manifest mutableCopy];
+  [unsignedManifest removeObjectForKey:@"artifactId"];
+  FHP3Require([FMCHash(FoundationResourceJsonBytesV3(unsignedManifest, 524288))
+      isEqual:[manifest[@"artifactId"] substringFromIndex:7]]);
+  NSString *encoded = _keys[signature[@"keyId"]];
+  FHP3Require([encoded isKindOfClass:NSString.class] && encoded.length <= 256);
+  NSData *spki = [[NSData alloc] initWithBase64EncodedString:encoded options:0],
+         *der = [[NSData alloc] initWithBase64EncodedString:signature[@"value"] options:0];
+  uint8_t prefix[] = {0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
+                      0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00};
+  FHP3Require(spki.length == 91 && memcmp(spki.bytes, prefix, sizeof(prefix)) == 0 &&
+              ((const uint8_t *)spki.bytes)[26] == 4 && der.length >= 8 && der.length <= 80);
+  CFErrorRef error = NULL;
+  SecKeyRef key = SecKeyCreateWithData(
+      (__bridge CFDataRef)[spki subdataWithRange:NSMakeRange(26, 65)], (__bridge CFDictionaryRef) @{
+        (__bridge id)kSecAttrKeyType : (__bridge id)kSecAttrKeyTypeECSECPrimeRandom,
+        (__bridge id)kSecAttrKeyClass : (__bridge id)kSecAttrKeyClassPublic,
+        (__bridge id)kSecAttrKeySizeInBits : @256
+      },
+      &error);
+  if (error)
+    CFRelease(error);
+  FHP3Require(key != NULL);
+  BOOL valid =
+      SecKeyVerifySignature(key, kSecKeyAlgorithmECDSASignatureMessageX962SHA256,
+                            (__bridge CFDataRef)FoundationResourceJsonBytesV3(manifest, 524288),
+                            (__bridge CFDataRef)der, NULL);
+  CFRelease(key);
+  FHP3Require(valid);
+  NSDictionary *compat = FHP3Compatibility(self.production);
+  FHP3Require([manifest[@"runtimeScope"] isEqual:@"build-inputs"]);
+  for (NSString *field in
+       @[ @"platform", @"engineId", @"bundleFormat", @"runtimeId", @"basePackageFingerprint" ])
+    FHP3Require([compat[field] isEqual:manifest[field]]);
+
+  NSArray *files = manifest[@"files"];
+  FHP3Require([files isKindOfClass:NSArray.class] && files.count > 0 && files.count <= 4096);
+  NSMutableSet *names = [NSMutableSet new];
+  uint64_t total = 0;
+  for (NSDictionary *file in files) {
+    FoundationResourceExactV3(file, @[ @"path", @"size", @"sha256" ]);
+    NSString *path = file[@"path"];
+    FHP3Require([path isKindOfClass:NSString.class] && path.length <= 1024 &&
+                ![names containsObject:path.lowercaseString]);
+    for (NSString *part in [path componentsSeparatedByString:@"/"])
+      FHP3Require(FHP3Match(part, @"^[A-Za-z0-9_][A-Za-z0-9._-]{0,255}$") && ![part isEqual:@"."] &&
+                  ![part isEqual:@".."]);
+    [names addObject:path.lowercaseString];
+    uint64_t size = FoundationResourceUIntV3(file[@"size"], 0);
+    FHP3Require(size <= 536870912 && total <= 536870912 - size &&
+                FHP3Match(file[@"sha256"], @"^[a-f0-9]{64}$"));
+    total += size;
+  }
+  return manifest;
+}
+- (NSDictionary *)verified:(NSString *)module
+                  artifact:(NSString *)artifact
+                  relative:(NSString *)relative {
+  @try {
+    NSData *raw = FHP3Read(relative);
+    NSDictionary *manifest = [self verifySignedArtifact:FoundationResourceParseJsonV3(raw, 524288)];
+    FHP3Require([manifest[@"moduleId"] isEqual:module] &&
+                [manifest[@"artifactId"] isEqual:[@"sha256:" stringByAppendingString:artifact]] &&
+                [FHP3Read(relative) isEqual:raw]);
+    return manifest;
+  } @catch (NSException *e) {
+    return nil;
+  }
+}
+
+- (void)authorizeInstalledModule:(NSString *)module {
+  FHP3Require(FHP3Match(module, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$"));
+  if ([_known containsObject:module])
+    return;
+  [self authorizeDeclaration:module];
+  FHP3Require(_keys.count > 0);
   __block NSUInteger budget = 0;
   BOOL (^installed)(NSString *) = ^BOOL(NSString *namespacePath) {
     for (NSString *artifact in FHP3Names([@"installed/" stringByAppendingString:namespacePath])) {
@@ -333,7 +377,7 @@ static NSData *FHP3Read(NSString *relative) {
     }
     return NO;
   };
-  if (installed(module))
+  if (installed(module) || installed([@"release/" stringByAppendingString:module]))
     return;
   if (_internalHost)
     for (NSString *session in FHP3Names(@"installed/debug")) {
@@ -342,6 +386,77 @@ static NSData *FHP3Read(NSString *relative) {
         return;
     }
   FHP3Require(NO);
+}
+- (NSDictionary *)releaseConfigurationForEnvironment:(NSString *)environment {
+  FHP3Require(_releaseService && [_releaseService[@"scope"][@"environment"] isEqual:environment]);
+  return FoundationResourceParseJsonV3(FoundationResourceJsonBytesV3(_releaseService, 524288),
+                                       524288);
+}
+- (NSDictionary *)authorizeReleaseDownload:(NSDictionary *)signedArtifact
+                                  filePath:(NSString *)filePath
+                                       url:(NSURL *)url
+                               environment:(NSString *)environment {
+  NSDictionary *config = [self releaseConfigurationForEnvironment:environment];
+  NSDictionary *manifest = [self verifySignedArtifact:signedArtifact];
+  NSURLComponents *expected = [NSURLComponents componentsWithString:config[@"origin"]];
+  expected.path = [NSString
+      stringWithFormat:@"/v1/blobs/%@/%@", config[@"scope"][@"appId"], manifest[@"artifactId"]];
+  expected.queryItems = @[ [NSURLQueryItem queryItemWithName:@"path" value:filePath] ];
+  NSURLComponents *input = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+  NSArray<NSURLQueryItem *> *query = input.queryItems;
+  NSNumber *actualPort = input.port ?: @([input.scheme isEqual:@"https"] ? 443 : 80),
+           *expectedPort = expected.port ?: @([expected.scheme isEqual:@"https"] ? 443 : 80);
+  FHP3Require([input.scheme isEqual:expected.scheme] && [input.host isEqual:expected.host] &&
+              [actualPort isEqual:expectedPort] &&
+              [input.percentEncodedPath isEqual:expected.percentEncodedPath] && input.user == nil &&
+              input.password == nil && input.fragment == nil && query.count == 1 &&
+              [query.firstObject.name isEqual:@"path"] &&
+              [query.firstObject.value isEqual:filePath]);
+  for (NSDictionary *file in manifest[@"files"])
+    if ([file[@"path"] isEqual:filePath])
+      return file;
+  FHP3Require(NO);
+  return nil;
+}
+- (BOOL)allowsModuleId:(NSString *)module url:(NSURL *)url method:(NSString *)method {
+  if (![module isEqual:@"host-release"])
+    return [self allowsModuleId:module url:url];
+  if (!_releaseService)
+    return NO;
+  NSDictionary *scope = _releaseService[@"scope"];
+  NSURLComponents *expected =
+      [NSURLComponents componentsWithString:_releaseService[@"provisionOrigin"]];
+  expected.path = @"/provision";
+  if ([method isEqual:@"GET"] && [expected.URL.absoluteString isEqual:url.absoluteString])
+    return YES;
+  if (![method isEqual:@"POST"])
+    return NO;
+  for (NSString *action in @[ @"resolve", @"health" ]) {
+    expected = [NSURLComponents componentsWithString:_releaseService[@"origin"]];
+    expected.path = [NSString stringWithFormat:@"/v1/apps/%@/environments/%@/%@", scope[@"appId"],
+                                               scope[@"environment"], action];
+    if ([expected.URL.absoluteString isEqual:url.absoluteString])
+      return YES;
+  }
+  return NO;
+}
+- (BOOL)allowsModuleId:(NSString *)module
+                   url:(NSURL *)url
+                method:(NSString *)method
+                  body:(NSString *)body {
+  if (![module isEqual:@"host-release"])
+    return [self allowsModuleId:module url:url method:method];
+  if (![self allowsModuleId:module url:url method:method])
+    return NO;
+  if ([method isEqual:@"GET"])
+    return body == nil;
+  @try {
+    NSDictionary *input =
+        FoundationResourceParseJsonV3([body dataUsingEncoding:NSUTF8StringEncoding], 1048576);
+    return [input[@"channel"] isEqual:_releaseService[@"scope"][@"channel"]];
+  } @catch (NSException *e) {
+    return NO;
+  }
 }
 - (BOOL)allowsModuleId:(NSString *)module url:(NSURL *)url {
   NSURLComponents *input = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
@@ -382,6 +497,7 @@ static NSData *FHP3Read(NSString *relative) {
   FHP3Require(
       policy.declarations[module] != nil &&
       ([namespacePath isEqual:module] ||
+       [namespacePath isEqual:[@"release/" stringByAppendingString:module]] ||
        policy.internalHost &&
            FHP3Match(
                namespacePath,

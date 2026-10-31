@@ -79,6 +79,15 @@ open class MainApplication : Application(), ReactApplication {
                 FilesHostConfiguration(BuildConfig.FOUNDATION_INTERNAL_HOST, storage)
             val network =
                 org.foundation.http.FoundationNetworkLifecycleOwnerV3(this, httpConfiguration)
+            org.foundation.session.FoundationSessionReleaseHostV3.configure(this, authority, network, installedModulePolicy) { caller, bytes, source ->
+              @OptIn(com.facebook.react.common.annotations.FrameworkAPI::class)
+              fun evaluate(): Boolean {
+                check((caller.javaScriptContextHolder?.get() ?: 0L)!=0L) {"E_RELEASE_CALLER_REALM"}
+                com.callstack.repack.NativeScriptLoader(caller).evaluate(bytes,source)
+                return true
+              }
+              evaluate()
+            }
             listOf(
                 FoundationDebugRuntimeV3.owner(this, authority, network),
                 org.foundation.image.FoundationImageLifecycleOwnerV3(this, imageConfiguration),

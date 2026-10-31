@@ -123,8 +123,26 @@ static NSDictionary *FNN3ModeQuery(void) {
 @interface FoundationNetworkTransferInfoV3 ()
 @property(nonatomic, readwrite) uint64_t size;
 @property(nonatomic, copy, readwrite) NSString *sha256;
+@property(nonatomic, copy) dispatch_block_t check;
+@property(nonatomic, copy) id (^publish)(id (^)(void));
 @end
 @implementation FoundationNetworkTransferInfoV3
+- (void)checkpoint {
+  FNN3Require(_check != nil, @"E_NETWORK_TRANSFER_UNAVAILABLE");
+  _check();
+}
+- (id)withLivePublication:(id (^)(void))work {
+  FNN3Require(_publish != nil, @"E_NETWORK_TRANSFER_UNAVAILABLE");
+  return _publish(work);
+}
+@end
+@interface FNN3TransferRetirement ()
+@property(nonatomic, copy) void (^observe)(void (^)(NSException *));
+@end
+@implementation FNN3TransferRetirement
+- (void)whenSettled:(void (^)(NSException *))completed {
+  _observe(completed);
+}
 @end
 @interface FNN3Shared : NSObject
 @property int fd;
@@ -143,13 +161,27 @@ static NSDictionary *FNN3ModeQuery(void) {
 @property uint64_t size;
 @property NSString *digestHex;
 @property(nonatomic) BOOL revoked;
+@property NSUInteger borrowers;
+@property BOOL retirementDurable;
+@property(nonatomic, strong) NSException *retirementFailure;
+@property(nonatomic, strong) NSMutableArray *settlementWaiters;
 @end
+static void FNN3CompleteGrant(FNN3Grant *grant) {
+  if (grant.retirementFailure || grant.revoked && grant.retirementDurable && grant.borrowers == 0) {
+    NSArray *callbacks = [grant.settlementWaiters copy];
+    [grant.settlementWaiters removeAllObjects];
+    for (void (^callback)(NSException *) in callbacks)
+      callback(grant.retirementFailure);
+  }
+}
 @implementation FNN3Grant
 - (BOOL)revoked {
   return _revokedFlag.load(std::memory_order_acquire);
 }
 - (void)setRevoked:(BOOL)value {
-  _revokedFlag.store(value, std::memory_order_release);
+  @synchronized(self) {
+    _revokedFlag.store(value, std::memory_order_release);
+  }
 }
 @end
 @interface FNN3Input : NSInputStream
@@ -158,6 +190,7 @@ static NSDictionary *FNN3ModeQuery(void) {
 @property FNN3Grant *grant;
 @property FoundationNetworkLifecycleOwnerV3 *owner;
 @property BOOL closed;
+@property(nonatomic, copy) void (^borrowClosed)(NSException *);
 @end
 @implementation FNN3Input
 - (void)open {
@@ -187,22 +220,42 @@ static NSDictionary *FNN3ModeQuery(void) {
 }
 - (void)close {
   FNN3Flight *flight;
-  @synchronized(_owner) {
+  NSException *error = nil;
+  void (^borrowClosed)(NSException *);
+  @synchronized(self) {
     if (_closed)
       return;
     _closed = YES;
     if (_fd >= 0) {
-      close(_fd);
+      if (close(_fd) != 0)
+        error = [NSException exceptionWithName:@"FoundationNetwork"
+                                        reason:@"E_NETWORK_TRANSFER_CLOSE"
+                                      userInfo:nil];
       _fd = -1;
     }
     flight = _flight;
     _flight = nil;
+    borrowClosed = _borrowClosed;
+    _borrowClosed = nil;
   }
-  [flight close];
+  @try {
+    [flight close];
+  } @catch (NSException *e) {
+    if (!error)
+      error = e;
+  }
+  if (borrowClosed)
+    borrowClosed(error);
+  if (error)
+    @throw error;
 }
 - (void)dealloc {
-  [self close];
+  @try {
+    [self close];
+  } @catch (NSException *e) {
+  }
 }
+
 @end
 @interface FoundationNetworkLifecycleOwnerV3 ()
 @property(atomic, copy) NSSet<FoundationResourceIdentityV3 *> *revokedSnapshot;
@@ -630,6 +683,14 @@ static NSDictionary *FNN3ModeQuery(void) {
     }
   }];
 }
+- (dispatch_block_t)beginNativeWorkForIdentity:(FoundationResourceIdentityV3 *)identity
+                                         fence:(FoundationResourceFenceV3 *)fence
+                                      moduleId:(NSString *)module {
+  FNN3Flight *flight = [self beginWorkForIdentity:identity fence:fence module:module];
+  return ^{
+    [flight close];
+  };
+}
 - (FNN3Flight *)beginWorkForIdentity:(FoundationResourceIdentityV3 *)identity
                                fence:(FoundationResourceFenceV3 *)fence
                               module:(NSString *)module {
@@ -892,6 +953,29 @@ static NSDictionary *FNN3ModeQuery(void) {
                              info = [FoundationNetworkTransferInfoV3 new];
                              info.size = grant.size;
                              info.sha256 = grant.digestHex;
+                             grant.borrowers++;
+                             NSThread *thread = NSThread.currentThread;
+                             info.check = ^{
+                               FNN3Require(NSThread.currentThread == thread && !input.closed &&
+                                               !grant.revoked,
+                                           @"E_NETWORK_TRANSFER_REVOKED");
+                             };
+                             dispatch_block_t checkBorrow = info.check;
+                             info.publish = ^id(id (^publish)(void)) {
+                               @synchronized(grant) {
+                                 checkBorrow();
+                                 return publish();
+                               }
+                             };
+                             input.borrowClosed = ^(NSException *error) {
+                               @synchronized(self) {
+                                 FNN3Require(grant.borrowers > 0, @"E_NETWORK_TRANSFER_REFERENCE");
+                                 grant.borrowers--;
+                                 if (error)
+                                   grant.retirementFailure = error;
+                                 FNN3CompleteGrant(grant);
+                               }
+                             };
                              return nil;
                            }];
       return nil;
@@ -906,6 +990,66 @@ static NSDictionary *FNN3ModeQuery(void) {
     [input close];
   }
 }
+- (FNN3TransferRetirement *)captureTransferRetirementForIdentity:
+                                (FoundationResourceIdentityV3 *)identity
+                                                           fence:(FoundationResourceFenceV3 *)fence
+                                                          module:(NSString *)module
+                                                          handle:(NSString *)handle {
+  return [self locked:^id(NSString *root) {
+    FNN3Grant *grant = self->_handles[handle];
+    FNN3Require(grant && [grant.identity isEqual:identity] && [grant.module isEqual:module] &&
+                    [grant.fence.bootId isEqual:fence.bootId] &&
+                    [grant.fence.realmId isEqual:fence.realmId],
+                @"E_NETWORK_V3_HANDLE");
+    FNN3TransferRetirement *retirement = [FNN3TransferRetirement new];
+    retirement.revoke = ^{
+      [self locked:^id(NSString *root) {
+        grant.revoked = YES;
+        @try {
+          int fd = FNN3Open(grant.path, NO, NO);
+          if (fd >= 0)
+            @try {
+              struct stat descriptor, named;
+              FNN3Require(fstat(fd, &descriptor) == 0 &&
+                              lstat(grant.path.fileSystemRepresentation, &named) == 0 &&
+                              descriptor.st_dev == named.st_dev &&
+                              descriptor.st_ino == named.st_ino,
+                          @"E_NETWORK_V3_PATH");
+              FNN3Require(unlink(grant.path.fileSystemRepresentation) == 0, @"E_NETWORK_V3_IO");
+            } @finally {
+              close(fd);
+            }
+          struct stat parent;
+          NSString *directory = grant.path.stringByDeletingLastPathComponent;
+          FNN3Sync(lstat(directory.fileSystemRepresentation, &parent) == 0 ? directory : root);
+          grant.retirementDurable = YES;
+          if (self->_handles[handle] == grant)
+            [self->_handles removeObjectForKey:handle];
+        } @catch (NSException *e) {
+          grant.retirementFailure = e;
+          @throw;
+        } @finally {
+          FNN3CompleteGrant(grant);
+        }
+        return nil;
+      }];
+    };
+    retirement.observe = ^(void (^completed)(NSException *)) {
+      @synchronized(self) {
+        if (grant.retirementFailure ||
+            grant.revoked && grant.retirementDurable && grant.borrowers == 0) {
+          completed(grant.retirementFailure);
+          return;
+        }
+        if (!grant.settlementWaiters)
+          grant.settlementWaiters = [NSMutableArray new];
+        [grant.settlementWaiters addObject:[completed copy]];
+      }
+    };
+    return retirement;
+  }];
+}
+
 - (void)releaseTransferForIdentity:(FoundationResourceIdentityV3 *)identity
                              fence:(FoundationResourceFenceV3 *)fence
                             module:(NSString *)module

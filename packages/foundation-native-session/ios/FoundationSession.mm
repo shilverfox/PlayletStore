@@ -600,6 +600,7 @@ static void FSDebugLegacyKeychain(void) {
 // Candidate enrollment native gate implementation uses the original FS helpers.
 #import "FoundationSessionCandidateEnrollmentGateV1.h"
 #import "FoundationSessionResourceAuthorityV3Internal.h"
+#import "FoundationSessionReleaseV3Internal.h"
 #import "FoundationSessionLifecycleServiceV3.h"
 #import "FoundationSessionDebugDomainV3.h"
 static void FSBump(NSMutableDictionary *state, BOOL generation) {
@@ -878,6 +879,10 @@ NSDictionary *FoundationSessionDebugFinish(NSDictionary *input, NSDictionary *pl
     return receipt;
   });
 }
+@interface FoundationSession ()
+@property(atomic, copy) NSDictionary *releaseCallerSnapshot;
+- (FoundationReleaseRuntimeV3 *)foundationReleaseRuntime;
+@end
 @implementation FoundationSession {
   dispatch_queue_t _queue;
   NSRecursiveLock *_instanceGate;
@@ -885,9 +890,11 @@ NSDictionary *FoundationSessionDebugFinish(NSDictionary *input, NSDictionary *pl
   NSString *_realm;
   NSString *_boot;
   NSString *_environment;
+  FoundationReleaseRuntimeV3 *_releaseRuntimeV3;
   FSAV3NativeAttempt _schema3AttachAttempt;
   NSMutableDictionary<NSString *, dispatch_block_t> *_authenticationTasksV3;
 }
+@synthesize moduleRegistry = _moduleRegistry;
 RCT_EXPORT_MODULE(FoundationSession)
 + (BOOL)requiresMainQueueSetup {
   return NO;
@@ -919,6 +926,71 @@ RCT_EXPORT_MODULE(FoundationSession)
   }
   return self;
 }
+- (FoundationReleaseRuntimeV3 *)foundationReleaseRuntime {
+  @synchronized(self) {
+    if (!_releaseRuntimeV3) {
+      __weak FoundationSession *weak = self;
+      _releaseRuntimeV3 = [[FoundationReleaseRuntimeV3 alloc]
+          initWithCaller:self
+             checkCaller:^(FoundationResourceFenceV3 *fence) {
+               FoundationSession *caller = weak;
+               NSDictionary *snapshot = caller.releaseCallerSnapshot;
+               FSR3Require(caller && [snapshot[@"bootId"] isEqual:fence.bootId] &&
+                               [snapshot[@"realmId"] isEqual:fence.realmId],
+                           @"E_RELEASE_CALLER_REALM");
+             }];
+    }
+    return _releaseRuntimeV3;
+  }
+}
+RCT_EXPORT_METHOD(openReleaseRuntimeV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            return [[self foundationReleaseRuntime] open:input];
+          }];
+}
+RCT_EXPORT_METHOD(closeReleaseRuntimeV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  @try {
+    [[self foundationReleaseRuntime]
+             close:input
+        completion:^(NSException *error) {
+          if (error) {
+            reject(@"E_RELEASE_DRAIN", @"Physical release drain failed", nil);
+            return;
+          }
+          resolve(@{
+            @"protocolVersion" : @3,
+            @"runtimeToken" : input[@"runtimeToken"],
+            @"status" : @"closed"
+          });
+        }];
+  } @catch (NSException *e) {
+    reject(@"E_RELEASE_DRAIN", @"Physical release drain unavailable", nil);
+  }
+}
+RCT_EXPORT_METHOD(releaseModuleFileV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            return [[self foundationReleaseRuntime] file:input];
+          }];
+}
+RCT_EXPORT_METHOD(receiveReleaseTransferV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self result:resolve
+        reject:reject
+          work:^id {
+            return [[self foundationReleaseRuntime] receive:input];
+          }];
+}
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(evaluateReleaseScriptV3 : (NSDictionary *)input) {
+  return @([[self foundationReleaseRuntime] evaluate:input]);
+}
+
 - (dispatch_queue_t)methodQueue {
   return _queue;
 }
@@ -940,6 +1012,63 @@ RCT_EXPORT_MODULE(FoundationSession)
   } @finally {
     [_instanceGate unlock];
   }
+}
+// Capture only caller ownership under the instance monitor. Read-only backend
+// validation and the ModuleStorage/Boot/Session windows run outside this lock.
+- (void)sourceResult:(RCTPromiseResolveBlock)resolve
+              reject:(RCTPromiseRejectBlock)reject
+             capture:(NSDictionary * (^)(void))capture
+                work:(id (^)(NSDictionary *, BOOL (^)(void)))work {
+  NSString *operation = NSUUID.UUID.UUIDString;
+  NSMutableDictionary *cancellation = [@{@"closed" : @NO} mutableCopy];
+  BOOL (^cancelled)(void) = ^BOOL {
+    @synchronized(cancellation) {
+      return [cancellation[@"closed"] boolValue];
+    }
+  };
+  dispatch_block_t cancel = ^{
+    @synchronized(cancellation) {
+      cancellation[@"closed"] = @YES;
+    }
+  };
+  NSDictionary *request;
+  [_instanceGate lock];
+  @try {
+    FSLV3Require(!_closed && _authenticationTasksV3.count < 8, @"E_DISPOSED");
+    request = FSLV3Copy(capture());
+    _authenticationTasksV3[operation] = cancel;
+  } @catch (NSException *exception) {
+    reject(@"E_SESSION_UNAVAILABLE", @"Native Session source unavailable", nil);
+    return;
+  } @finally {
+    [_instanceGate unlock];
+  }
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    id reply = nil;
+    NSString *code = nil;
+    @try {
+      FSLV3Require(!cancelled(), @"E_DISPOSED");
+      reply = work(request, cancelled);
+    } @catch (NSException *exception) {
+      NSArray *safe = @[
+        @"E_DISPOSED", @"E_AUTHENTICATION_PROVIDER_REQUIRED", @"E_AUTHENTICATION_REJECTED",
+        @"E_STALE_FENCE", @"E_RECOVERY_REQUIRED", @"E_LIFECYCLE_NOT_READY"
+      ];
+      code = [safe containsObject:exception.reason] ? exception.reason : @"E_SESSION_UNAVAILABLE";
+    }
+    [self->_instanceGate lock];
+    @try {
+      [self->_authenticationTasksV3 removeObjectForKey:operation];
+      if (self->_closed || cancelled())
+        reject(@"E_DISPOSED", @"Session disposed", nil);
+      else if (code)
+        reject(code, @"Native Session source rejected", nil);
+      else
+        resolve(reply);
+    } @finally {
+      [self->_instanceGate unlock];
+    }
+  });
 }
 - (void)protocol:(NSDictionary *)input keys:(NSArray *)keys {
   FSExact(input, keys);
@@ -970,12 +1099,15 @@ RCT_EXPORT_METHOD(getLifecycleCapabilitiesV3 : (NSDictionary *)input resolver : 
 }
 RCT_EXPORT_METHOD(ensureLifecycleV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
-  [self result:resolve
-        reject:reject
-          work:^id {
-            [self lifecycleOwnerFence:input[@"fence"]];
-            return FSLSV3Ensure(input);
-          }];
+  [self sourceResult:resolve
+      reject:reject
+      capture:^NSDictionary * {
+        [self lifecycleOwnerFence:input[@"fence"]];
+        return input;
+      }
+      work:^id(NSDictionary *request, BOOL (^cancelled)(void)) {
+        return FSLSV3Ensure(request, cancelled);
+      }];
 }
 RCT_EXPORT_METHOD(acknowledgeCleanupV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
@@ -1097,84 +1229,113 @@ RCT_EXPORT_METHOD(getCapabilities : (NSDictionary *)input resolver : (RCTPromise
             };
           }];
 }
+- (NSDictionary *)attachRequest:(NSDictionary *)input {
+  [self protocol:input keys:@[ @"protocolVersion", @"bootId", @"environment" ]];
+  FSRequire(FSId(input[@"bootId"]) &&
+            [@[ @"development", @"staging", @"production" ] containsObject:input[@"environment"]]);
+  return [FoundationBootLedger
+      withSessionGate:input[@"bootId"]
+                 work:^id {
+                   return FSLocked(^id(NSString *root) {
+                     if (FCG1AttachNativeInstance(root, input[@"bootId"], input[@"environment"],
+                                                  self->_schema3AttachAttempt)) {
+                       FCG1Observation observation = FCG1Observe();
+                       NSDictionary *value =
+                           FSAV3Payload(FSKeychainRead(FSHash(observation.key)), observation.key);
+                       self->_realm = value[@"fence"][@"realmId"];
+                       self->_boot = input[@"bootId"];
+                       self->_environment = input[@"environment"];
+                       self.releaseCallerSnapshot =
+                           @{@"bootId" : self->_boot, @"realmId" : self->_realm};
+                       return FSBV3Public(value);
+                     }
+                     FSRequire(FoundationCandidateEnrollmentRecoverBeforeAttach(root) ==
+                               FoundationCandidateEnrollmentLegacyV2);
+                     NSData *key;
+                     NSMutableDictionary *state = FSLoad(root, &key);
+                     if (self->_realm) {
+                       FSRequire([input[@"bootId"] isEqual:self->_boot] &&
+                                 [input[@"environment"] isEqual:self->_environment]);
+                       [self owner:state];
+                       return FSPublic(state);
+                     }
+                     if (!state) {
+                       FSWrite([root stringByAppendingPathComponent:@"bootstrap.marker"],
+                               [@"foundation-session-v2" dataUsingEncoding:NSUTF8StringEncoding]);
+                       key = FSRandom(32);
+                       FSWrite([root stringByAppendingPathComponent:@"installation.secret"], key);
+                       state = [@{
+                         @"formatVersion" : @2,
+                         @"fence" : [@{
+                           @"installation" : FSHash(key),
+                           @"bootId" : input[@"bootId"],
+                           @"realmId" : NSUUID.UUID.UUIDString,
+                           @"environment" : input[@"environment"],
+                           @"generation" : @0,
+                           @"revision" : @1
+                         } mutableCopy],
+                         @"phase" : @"anonymous",
+                         @"accountId" : NSNull.null,
+                         @"expiresAt" : NSNull.null,
+                         @"credentials" : NSNull.null,
+                         @"pending" : NSNull.null,
+                         @"refresh" : NSNull.null,
+                         @"receipts" : [NSMutableDictionary new],
+                         @"order" : [NSMutableArray new]
+                       } mutableCopy];
+                       FSSave(root, key, state, NO);
+                     } else {
+                       FSRequire(![state[@"fence"][@"bootId"] isEqual:input[@"bootId"]]);
+                       FSRequire([state[@"fence"][@"environment"] isEqual:input[@"environment"]]);
+                       state[@"fence"][@"bootId"] = input[@"bootId"];
+                       state[@"fence"][@"realmId"] = NSUUID.UUID.UUIDString;
+                       state[@"refresh"] = NSNull.null;
+                       FSBump(state, NO);
+                       FSSave(root, key, state, YES);
+                     }
+                     self->_realm = state[@"fence"][@"realmId"];
+                     self->_boot = input[@"bootId"];
+                     self->_environment = input[@"environment"];
+                     self.releaseCallerSnapshot =
+                         @{@"bootId" : self->_boot, @"realmId" : self->_realm};
+                     return FSPublic(state);
+                   });
+                 }];
+}
 RCT_EXPORT_METHOD(attach : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
-  [self
-      result:resolve
-      reject:reject
-        work:^id {
+  @try {
+    if (!FSLSV3NeedsSource2AttachRecovery()) {
+      [self result:resolve
+            reject:reject
+              work:^id {
+                return [self attachRequest:input];
+              }];
+      return;
+    }
+    [self sourceResult:resolve
+        reject:reject
+        capture:^NSDictionary * {
           [self protocol:input keys:@[ @"protocolVersion", @"bootId", @"environment" ]];
-          FSRequire(FSId(input[@"bootId"]) && [@[ @"development", @"staging", @"production" ]
-                                                  containsObject:input[@"environment"]]);
-          return [FoundationBootLedger
-              withSessionGate:input[@"bootId"]
-                         work:^id {
-                           return FSLocked(^id(NSString *root) {
-                             if (FCG1AttachNativeInstance(root, input[@"bootId"],
-                                                          input[@"environment"],
-                                                          self->_schema3AttachAttempt)) {
-                               FCG1Observation observation = FCG1Observe();
-                               NSDictionary *value = FSAV3Payload(
-                                   FSKeychainRead(FSHash(observation.key)), observation.key);
-                               self->_realm = value[@"fence"][@"realmId"];
-                               self->_boot = input[@"bootId"];
-                               self->_environment = input[@"environment"];
-                               return FSBV3Public(value);
-                             }
-                             FSRequire(FoundationCandidateEnrollmentRecoverBeforeAttach(root) ==
-                                       FoundationCandidateEnrollmentLegacyV2);
-                             NSData *key;
-                             NSMutableDictionary *state = FSLoad(root, &key);
-                             if (self->_realm) {
-                               FSRequire([input[@"bootId"] isEqual:self->_boot] &&
-                                         [input[@"environment"] isEqual:self->_environment]);
-                               [self owner:state];
-                               return FSPublic(state);
-                             }
-                             if (!state) {
-                               FSWrite([root stringByAppendingPathComponent:@"bootstrap.marker"],
-                                       [@"foundation-session-v2"
-                                           dataUsingEncoding:NSUTF8StringEncoding]);
-                               key = FSRandom(32);
-                               FSWrite([root stringByAppendingPathComponent:@"installation.secret"],
-                                       key);
-                               state = [@{
-                                 @"formatVersion" : @2,
-                                 @"fence" : [@{
-                                   @"installation" : FSHash(key),
-                                   @"bootId" : input[@"bootId"],
-                                   @"realmId" : NSUUID.UUID.UUIDString,
-                                   @"environment" : input[@"environment"],
-                                   @"generation" : @0,
-                                   @"revision" : @1
-                                 } mutableCopy],
-                                 @"phase" : @"anonymous",
-                                 @"accountId" : NSNull.null,
-                                 @"expiresAt" : NSNull.null,
-                                 @"credentials" : NSNull.null,
-                                 @"pending" : NSNull.null,
-                                 @"refresh" : NSNull.null,
-                                 @"receipts" : [NSMutableDictionary new],
-                                 @"order" : [NSMutableArray new]
-                               } mutableCopy];
-                               FSSave(root, key, state, NO);
-                             } else {
-                               FSRequire(![state[@"fence"][@"bootId"] isEqual:input[@"bootId"]]);
-                               FSRequire(
-                                   [state[@"fence"][@"environment"] isEqual:input[@"environment"]]);
-                               state[@"fence"][@"bootId"] = input[@"bootId"];
-                               state[@"fence"][@"realmId"] = NSUUID.UUID.UUIDString;
-                               state[@"refresh"] = NSNull.null;
-                               FSBump(state, NO);
-                               FSSave(root, key, state, YES);
-                             }
-                             self->_realm = state[@"fence"][@"realmId"];
-                             self->_boot = input[@"bootId"];
-                             self->_environment = input[@"environment"];
-                             return FSPublic(state);
-                           });
-                         }];
+          FSLV3Require(!self->_boot && FSId(input[@"bootId"]) &&
+                           [@[ @"development", @"staging", @"production" ]
+                               containsObject:input[@"environment"]],
+                       @"E_STALE_FENCE");
+          return input;
+        }
+        work:^id(NSDictionary *request, BOOL (^cancelled)(void)) {
+          FSLSV3RecoverSourceBeforeAttach(request[@"bootId"], request[@"environment"], cancelled);
+          [self->_instanceGate lock];
+          @try {
+            FSLV3Require(!cancelled() && !self->_closed, @"E_DISPOSED");
+            return [self attachRequest:request];
+          } @finally {
+            [self->_instanceGate unlock];
+          }
         }];
+  } @catch (NSException *exception) {
+    reject(@"E_SESSION_UNAVAILABLE", @"Native Session source unavailable", nil);
+  }
 }
 RCT_EXPORT_METHOD(inspect : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
@@ -1512,6 +1673,8 @@ RCT_EXPORT_METHOD(execute : (NSDictionary *)input resolver : (RCTPromiseResolveB
   [_instanceGate lock];
   @try {
     _closed = YES;
+    self.releaseCallerSnapshot = nil;
+    [_releaseRuntimeV3 invalidate];
     NSArray *cancellations = [_authenticationTasksV3.allValues copy];
     [_authenticationTasksV3 removeAllObjects];
     for (dispatch_block_t cancel in cancellations)
@@ -1525,4 +1688,9 @@ RCT_EXPORT_METHOD(execute : (NSDictionary *)input resolver : (RCTPromiseResolveB
 void FoundationSessionDebugCheckCallerRealm(id module, NSString *boot, NSString *realm) {
   FSLV3Require([module isKindOfClass:FoundationSession.class], @"E_DEBUG_CALLER_REALM");
   [(FoundationSession *)module foundationDebugCheckCallerBoot:boot realm:realm];
+}
+
+FoundationReleaseRuntimeV3 *FoundationReleaseRuntimeForCallerV3(id caller) {
+  FSR3Require([caller isKindOfClass:FoundationSession.class], @"E_RELEASE_CALLER_REALM");
+  return [(FoundationSession *)caller foundationReleaseRuntime];
 }

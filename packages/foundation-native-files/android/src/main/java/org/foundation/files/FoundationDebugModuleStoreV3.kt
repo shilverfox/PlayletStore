@@ -319,12 +319,18 @@ class FoundationDebugModuleStoreV3(context: Context) {
     paths.verifyAbsent(record)
   }
 
-  fun <T> withModuleAccess(token: String?, work: (() -> Unit) -> T): T {
+  fun <T> withModuleAccess(token: String?, work: (() -> Unit) -> T): T =
+      withNamedAccess(token, "foundation-modules", work)
+
+  fun <T> withNamedAccess(token: String?, expectedName: String, work: (() -> Unit) -> T): T {
+    check(expectedName == "foundation-modules" || expectedName.matches(Regex("rc-[a-f0-9]{60}"))) {
+      "E_MODULE_LOCK_OWNER"
+    }
     if (token != null)
-        return FoundationModuleLockLeaseV3.withExistingModuleLock(context, token, work)
-    val file = paths.target("locks/foundation-modules.lock")
+        return FoundationModuleLockLeaseV3.withExistingNamedLock(context, token, expectedName, work)
+    val file = paths.target("locks/$expectedName.lock")
     file.parentFile?.mkdirs()
-    paths.target("locks/foundation-modules.lock")
+    paths.target("locks/$expectedName.lock")
     return java.io.RandomAccessFile(file, "rw").use { opened ->
       val until = android.os.SystemClock.elapsedRealtime() + 3000
       var held: java.nio.channels.FileLock? = null
@@ -399,7 +405,7 @@ class FoundationDebugModuleStoreV3(context: Context) {
         .put("sha256", digest.digest().joinToString("") { "%02x".format(it) })
   }
 
-  fun fileOperation(operation: String, input: JSONObject): Any? {
+  fun fileOperation(operation: String, input: JSONObject, beforePublish: () -> Unit = {}): Any? {
     val path = if (input.has("path")) input.getString("path") else ""
     return when (operation) {
       "listChildren" -> {
@@ -416,8 +422,15 @@ class FoundationDebugModuleStoreV3(context: Context) {
               })
         }
       }
-      "mkdir" -> {
+      "mkdir",
+      "mkdirExclusive" -> {
         val file = paths.target(path)
+        beforePublish()
+        if (operation == "mkdirExclusive") {
+          file.parentFile?.mkdirs()
+          paths.target(path)
+          Os.mkdir(file.path, 448)
+        }
         check(file.isDirectory || file.mkdirs()) { "E_DEBUG_FILE_IO" }
         paths.target(path)
         sync(file.parentFile!!)
@@ -474,6 +487,7 @@ class FoundationDebugModuleStoreV3(context: Context) {
             if (fd.valid()) Os.close(fd)
           }
           paths.target(path)
+          beforePublish()
           Os.rename(temp.path, to.path)
           sync(to.parentFile!!)
         } finally {
@@ -487,6 +501,7 @@ class FoundationDebugModuleStoreV3(context: Context) {
         check(from.isDirectory && !to.exists())
         to.parentFile?.mkdirs()
         paths.target(input.getString("target"))
+        beforePublish()
         check(from.renameTo(to))
         sync(from.parentFile!!)
         if (from.parentFile != to.parentFile) sync(to.parentFile!!)
@@ -500,6 +515,7 @@ class FoundationDebugModuleStoreV3(context: Context) {
                 paths.target(
                     it.relativeTo(File(context.filesDir, "foundation")).invariantSeparatorsPath)
               }
+          beforePublish()
           check(if (file.isDirectory) file.deleteRecursively() else file.isFile && file.delete())
           sync(file.parentFile!!)
         }

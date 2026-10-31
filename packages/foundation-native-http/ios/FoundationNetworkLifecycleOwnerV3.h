@@ -10,6 +10,9 @@ FoundationNetworkCaptureDebugOwnersNative(NSArray<NSDictionary *> *owners);
 @property(nonatomic, copy, readonly) NSString *sha256;
 @end
 @interface FoundationNetworkTransferInfoV3 : NSObject
+/// Same-thread captured borrow liveness; no resource/Session lock is acquired.
+- (void)checkpoint;
+- (nullable id)withLivePublication:(id _Nullable (^)(void))work;
 @property(nonatomic, readonly) uint64_t size;
 @property(nonatomic, copy, readonly) NSString *sha256;
 @end
@@ -24,6 +27,10 @@ FoundationNetworkCaptureDebugOwnersNative(NSArray<NSDictionary *> *owners);
 @end
 @interface FoundationNetworkLifecycleOwnerV3 : NSObject <FoundationResourceDomainOwnerV3>
 + (instancetype)ownerWithConfiguration:(FoundationNetworkHostConfiguration *)configuration;
+/// Returned idempotent closure releases the real OS flight; invoke after physical work finishes.
+- (dispatch_block_t)beginNativeWorkForIdentity:(FoundationResourceIdentityV3 *)identity
+                                         fence:(FoundationResourceFenceV3 *)fence
+                                      moduleId:(NSString *)module;
 - (FoundationNetworkTransferV3 *)importTransferForIdentity:(FoundationResourceIdentityV3 *)identity
                                                      fence:(FoundationResourceFenceV3 *)fence
                                                   moduleId:(NSString *)module

@@ -42,7 +42,24 @@ internal class NetworkFlightV3(private val release: () -> Unit) : AutoCloseable 
 /** An opaque native transfer capability. No filesystem path is exported to JS. */
 data class NativeNetworkTransferV3(val handle: String, val size: Long, val sha256: String)
 
-data class NativeNetworkTransferInfoV3(val size: Long, val sha256: String)
+class NativeNetworkTransferInfoV3
+@JvmOverloads
+constructor(
+    val size: Long,
+    val sha256: String,
+    private val live: () -> Unit = { error("E_NETWORK_TRANSFER_UNAVAILABLE") },
+    private val publication: ((() -> Any?) -> Any?) = { error("E_NETWORK_TRANSFER_UNAVAILABLE") }
+) {
+  /** Same-thread native borrow liveness; no resource or Session lock is acquired. */
+  fun checkpoint() = live()
+
+  @Suppress("UNCHECKED_CAST") fun <T> withLivePublication(work: () -> T): T = publication(work) as T
+}
+
+internal class NativeTransferRetirementV3(
+    val revoke: () -> Unit,
+    val settlement: java.util.concurrent.CompletableFuture<Unit>
+)
 
 /**
  * Native-only verified producer for importing bytes from another owned capability. Implementations
@@ -90,6 +107,16 @@ class FoundationNetworkLifecycleOwnerV3(context: Context, configuration: HttpHos
     if (begun.getString("status") != "completed")
         engine.cleanup(previousIdentity, currentFence, cleanupTicket, false)
   }
+
+  /**
+   * Actual Network-domain OS flight for synchronous native file/evaluation work. Caller closes only
+   * after its physical operation has returned.
+   */
+  fun beginNativeWork(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      moduleId: String
+  ): AutoCloseable = engine.beginWork(NetworkCurrentV3(identity, fence), moduleId)
 
   fun importTransfer(
       identity: ResourceIdentityV3,
@@ -153,15 +180,26 @@ internal class NativeNetworkOwnerV3 private constructor(private val context: Con
 
   private val currentScope = ThreadLocal<NativeScope?>()
 
-  private data class Grant(
+  private class Grant(
       val current: NetworkCurrentV3,
       val module: String,
       val session: String,
       val file: File,
       val size: Long,
       val hash: String,
-      @Volatile var revoked: Boolean = false
-  )
+      var borrowed: Int = 0,
+      var retirementDurable: Boolean = false,
+      var retirementFailure: Exception? = null,
+      val settlement: java.util.concurrent.CompletableFuture<Unit> =
+          java.util.concurrent.CompletableFuture()
+  ) {
+    private val revokedFlag = AtomicBoolean(false)
+    var revoked: Boolean
+      get() = revokedFlag.get()
+      set(value) {
+        synchronized(this) { revokedFlag.set(value) }
+      }
+  }
 
   private val handles = mutableMapOf<String, Grant>()
   private val revoked = java.util.concurrent.ConcurrentHashMap.newKeySet<ResourceIdentityV3>()
@@ -1015,10 +1053,11 @@ internal class NativeNetworkOwnerV3 private constructor(private val context: Con
       val owned = checkNotNull(grant)
       val stream = checkNotNull(input)
       input = null
+      owned.borrowed++
+      val closed = AtomicBoolean(false)
+      val borrowThread = Thread.currentThread()
       val wrapped =
           object : FilterInputStream(stream) {
-            private val closed = AtomicBoolean(false)
-
             private fun allowed() {
               if (closed.get() || owned.revoked) throw java.io.IOException("E_IDENTITY_RETIRED")
             }
@@ -1034,15 +1073,40 @@ internal class NativeNetworkOwnerV3 private constructor(private val context: Con
             }
 
             override fun close() {
-              if (closed.compareAndSet(false, true))
-                  try {
-                    super.close()
-                  } finally {
-                    flight.close()
-                  }
+              if (closed.compareAndSet(false, true)) {
+                var failure: Exception? = null
+                try {
+                  super.close()
+                } catch (error: Exception) {
+                  failure = error
+                }
+                try {
+                  flight.close()
+                } catch (error: Exception) {
+                  if (failure == null) failure = error
+                }
+                synchronized(monitor) {
+                  check(owned.borrowed > 0)
+                  owned.borrowed--
+                  if (failure != null) owned.retirementFailure = failure
+                  completeTransferRetirement(owned)
+                }
+                if (failure != null) throw failure
+              }
             }
           }
-      wrapped to NativeNetworkTransferInfoV3(owned.size, owned.hash)
+      val checkBorrow = {
+        require(
+            Thread.currentThread() === borrowThread && !closed.get() && !owned.revoked,
+            "E_NETWORK_TRANSFER_REVOKED")
+      }
+      wrapped to
+          NativeNetworkTransferInfoV3(owned.size, owned.hash, checkBorrow) { commit ->
+            synchronized(owned) {
+              checkBorrow()
+              commit()
+            }
+          }
     } catch (error: Exception) {
       input?.close()
       flight.close()
@@ -1059,6 +1123,54 @@ internal class NativeNetworkOwnerV3 private constructor(private val context: Con
     val (input, info) = openTransfer(current, module, handle)
     // Explicitly outside both resource and Session locks.
     return input.use { work(it, info) }
+  }
+
+  private fun completeTransferRetirement(grant: Grant) {
+    grant.retirementFailure?.let {
+      grant.settlement.completeExceptionally(it)
+      return
+    }
+    if (grant.revoked && grant.retirementDurable && grant.borrowed == 0)
+        grant.settlement.complete(Unit)
+  }
+
+  fun captureTransferRetirement(
+      current: NetworkCurrentV3,
+      module: String,
+      handle: String
+  ): NativeTransferRetirementV3 = locked {
+    val grant = handles[handle] ?: throw NetworkFenceException("E_NETWORK_V3_HANDLE")
+    require(
+        grant.current.identity == current.identity &&
+            grant.module == module &&
+            grant.current.fence.bootId == current.fence.bootId &&
+            grant.current.fence.realmId == current.fence.realmId,
+        "E_NETWORK_V3_HANDLE")
+    NativeTransferRetirementV3({ revokeCapturedTransfer(grant, handle) }, grant.settlement)
+  }
+
+  private fun revokeCapturedTransfer(grant: Grant, handle: String) = locked {
+    grant.revoked = true
+    try {
+      val fd = open(grant.file, false)
+      if (fd != null)
+          try {
+            val stat = Os.fstat(fd)
+            val named = Os.lstat(grant.file.path)
+            require(stat.st_dev == named.st_dev && stat.st_ino == named.st_ino, "E_NETWORK_V3_PATH")
+            require(grant.file.delete(), "E_NETWORK_V3_IO")
+          } finally {
+            Os.close(fd)
+          }
+      sync(if (grant.file.parentFile!!.isDirectory) grant.file.parentFile!! else root)
+      grant.retirementDurable = true
+      if (handles[handle] === grant) handles.remove(handle)
+    } catch (error: Exception) {
+      grant.retirementFailure = error
+      throw error
+    } finally {
+      completeTransferRetirement(grant)
+    }
   }
 
   fun releaseTransfer(current: NetworkCurrentV3, module: String, session: String, handle: String) =

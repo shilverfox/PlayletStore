@@ -26,6 +26,10 @@ FOUNDATION_EXPORT BOOL FNN3Matches(id value, NSString *pattern);
 - (void)enterManagedNetworkV3;
 - (void)retireNetworkIdentityV3:(FoundationResourceIdentityV3 *)identity;
 @end
+@interface FNN3TransferRetirement : NSObject
+@property(nonatomic, copy) dispatch_block_t revoke;
+- (void)whenSettled:(void (^)(NSException *_Nullable error))completed;
+@end
 @interface FoundationNetworkLifecycleOwnerV3 (Transport)
 - (void)registerRuntime:(id<FoundationNetworkRuntimeV3>)runtime;
 - (BOOL)managed;
@@ -49,6 +53,11 @@ FOUNDATION_EXPORT BOOL FNN3Matches(id value, NSString *pattern);
                                             size:(uint64_t)size
                                           sha256:(NSString *)hash;
 - (void)discardTransfer:(FNN3Job *)job;
+- (FNN3TransferRetirement *)captureTransferRetirementForIdentity:
+                                (FoundationResourceIdentityV3 *)identity
+                                                           fence:(FoundationResourceFenceV3 *)fence
+                                                          module:(NSString *)module
+                                                          handle:(NSString *)handle;
 - (void)releaseTransferForIdentity:(FoundationResourceIdentityV3 *)identity
                              fence:(FoundationResourceFenceV3 *)fence
                             module:(NSString *)module

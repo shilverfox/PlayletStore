@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.source = { :git => s.homepage, :tag => s.version.to_s }
   s.platforms = { :ios => '15.1' }
   s.source_files = 'ios/**/*.{h,m}'
-  s.public_header_files = 'ios/FoundationFiles.h', 'ios/FoundationFilesHostConfiguration.h', 'ios/FoundationDebugModuleFilesGuardV3.h', 'ios/FoundationDebugModuleStoreV3.h', 'ios/FoundationModuleLockLeaseV3.h'
+  s.public_header_files = 'ios/FoundationReleaseModuleFilesGuardV3.h', 'ios/FoundationFiles.h', 'ios/FoundationFilesHostConfiguration.h', 'ios/FoundationDebugModuleFilesGuardV3.h', 'ios/FoundationDebugModuleStoreV3.h', 'ios/FoundationModuleLockLeaseV3.h'
   s.private_header_files = 'ios/*Internal.h'
   s.frameworks = 'Foundation'
   s.dependency 'React-Core'

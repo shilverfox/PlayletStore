@@ -24,6 +24,11 @@ object HttpsOnlyHttpTransportPolicy : HttpTransportPolicy {
  */
 fun interface HttpControlAuthorizationPolicy {
   fun allows(moduleId: String, url: HttpUrl): Boolean
+
+  fun allowsRequest(moduleId: String, url: HttpUrl, method: String): Boolean = allows(moduleId, url)
+
+  fun allowsRequestBody(moduleId: String, url: HttpUrl, method: String, body: String?): Boolean =
+      allowsRequest(moduleId, url, method)
 }
 
 object DenyControlAuthorizationPolicy : HttpControlAuthorizationPolicy {

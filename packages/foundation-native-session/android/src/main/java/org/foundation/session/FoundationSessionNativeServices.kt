@@ -5,13 +5,84 @@ import org.foundation.http.NativeHttpSessionService
 import org.foundation.http.NativeHttpSessionServiceV3
 import org.foundation.storage.*
 import org.json.JSONObject
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Fixed Session authorization service consumed by NativeHTTP. No store/key access escapes. */
 class FoundationSessionHttpService
 @JvmOverloads
 constructor(context: Context, authority: FoundationSessionResourceAuthorityV3? = null) :
-    NativeHttpSessionService, NativeHttpSessionServiceV3 {
+    NativeHttpSessionService,
+    NativeHttpSessionServiceV3,
+    org.foundation.http.NativeHttpReleaseProviderV3 {
   private val resources = authority ?: FoundationSessionResourceAuthorityV3(context)
+
+  private fun releaseRuntime(caller: com.facebook.react.bridge.ReactApplicationContext) =
+      caller.getNativeModule(FoundationSessionModule::class.java)?.releaseRuntimeV3
+          ?: error("E_RELEASE_CALLER_REALM")
+
+  override fun checkReleaseRuntime(
+      caller: com.facebook.react.bridge.ReactApplicationContext,
+      token: String
+  ) = releaseRuntime(caller).checkToken(token)
+
+  override fun acquireReleaseControl(
+      caller: com.facebook.react.bridge.ReactApplicationContext,
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      sessionId: String
+  ): org.foundation.http.NativeReleaseWorkV3 {
+    val runtime = releaseRuntime(caller)
+    val current = ReleaseCurrentV3(identity, fence)
+    return runtime.enter(runtime.tokenForSession(sessionId, current), current)
+  }
+
+  override fun prepareReleaseDownload(
+      caller: com.facebook.react.bridge.ReactApplicationContext,
+      input: JSONObject
+  ): org.foundation.http.NativeReleaseDownloadV3 {
+    FoundationResourceJsonV3.exact(
+        input,
+        setOf(
+            "protocolVersion",
+            "runtimeToken",
+            "current",
+            "requestId",
+            "taskId",
+            "artifact",
+            "filePath",
+            "grant"))
+    check(FoundationResourceJsonV3.uint(input.get("protocolVersion")) == 3L) { "E_INVALID_REQUEST" }
+    val current = ReleaseCurrentV3.parse(input.getJSONObject("current"))
+    val grant = input.getJSONObject("grant")
+    FoundationResourceJsonV3.exact(grant, setOf("url", "headers"))
+    val headers = grant.getJSONObject("headers")
+    FoundationResourceJsonV3.exact(headers, setOf("Authorization"))
+    val authorization = headers.getString("Authorization")
+    check(
+        authorization.length in 8..8192 &&
+            authorization.startsWith("Bearer ") &&
+            !authorization.any { it == '\r' || it == '\n' || it == '\u0000' }) {
+          "E_RELEASE_GRANT"
+        }
+    val host = FoundationSessionReleaseHostV3.required()
+    val url = grant.getString("url").toHttpUrl()
+    val file =
+        host.policy.authorizeReleaseDownload(
+            input.getJSONObject("artifact"),
+            input.getString("filePath"),
+            url,
+            current.identity.environment)
+    val work = releaseRuntime(caller).enter(input.getString("runtimeToken"), current)
+    return org.foundation.http.NativeReleaseDownloadV3(
+        current.identity,
+        current.fence,
+        work.sessionId,
+        url.toString(),
+        authorization,
+        FoundationResourceJsonV3.uint(file.get("size")),
+        file.getString("sha256"),
+        work)
+  }
 
   override fun inspectNetworkHead(installation: String): String? =
       resources.inspectNetworkHead(installation)

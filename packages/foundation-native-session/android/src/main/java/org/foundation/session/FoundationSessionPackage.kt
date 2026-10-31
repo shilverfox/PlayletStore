@@ -9,6 +9,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.facebook.react.ReactPackage
+import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.bridge.*
 import com.facebook.react.uimanager.ViewManager
 import org.json.JSONObject
@@ -533,6 +534,9 @@ internal class FoundationSessionStore(private val context: Context) {
   /** Authenticated native existing payload only; no loader recovery or minting. */
   fun candidateEnrollmentPayloadExisting(): JSONObject = rawPayload(attachV3Active())
 
+  /** Decode the exact already-read native ciphertext, avoiding two-read capture races. */
+  fun candidateEnrollmentSourcePayload(raw: ByteArray): JSONObject = rawPayload(raw)
+
   fun candidateEnrollmentInspectLegacyExisting() {
     val directory = File(context.noBackupFilesDir.canonicalFile, "foundation-session-v2")
     val active = File(directory, "state.enc")
@@ -677,6 +681,11 @@ internal class FoundationSessionStore(private val context: Context) {
     require(cipher.size in 29..LIMIT && FoundationNetworkLegacyComposite.encode(cipher) == encoded)
     return cipher
   }
+
+  /** Read-only native candidate extraction for the P source-authentication witness. */
+  fun candidateEnrollmentAuthenticationPayload(
+      facts: FoundationNetworkLegacyComposite.PreparedEnvelope
+  ): JSONObject = enrollmentCandidate(facts.plan())
 
   private fun enrollmentCandidate(plan: JSONObject): JSONObject {
     val cipher = enrollmentCipher(plan.getString("sessionCandidateCipher"))
@@ -1406,6 +1415,7 @@ internal object FoundationSessionNetwork {
   }
 }
 
+@ReactModule(name = "FoundationSession")
 class FoundationSessionModule(private val context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context) {
   private val store = FoundationSessionStore(context)
@@ -1585,6 +1595,55 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
     return request
   }
 
+  internal val releaseRuntimeV3 by lazy {
+    FoundationSessionReleaseRuntimeV3(::checkDebugCallerFenceV3)
+  }
+  private val releaseFilesV3 by lazy { FoundationSessionReleaseFilesV3(releaseRuntimeV3) }
+
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun evaluateReleaseScriptV3(raw: ReadableMap): Boolean =
+      FoundationSessionReleaseScriptV3(context, releaseRuntimeV3).evaluate(lifecycleInput(raw))
+
+  @ReactMethod
+  fun openReleaseRuntimeV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        val request = lifecycleInput(raw)
+        org.foundation.storage.FoundationResourceJsonV3.exact(
+            request, setOf("protocolVersion", "current"))
+        releaseRuntimeV3.open(ReleaseCurrentV3.parse(request.getJSONObject("current")))
+      }
+
+  @ReactMethod
+  fun closeReleaseRuntimeV3(raw: ReadableMap, promise: Promise) {
+    try {
+      val request = lifecycleInput(raw)
+      org.foundation.storage.FoundationResourceJsonV3.exact(
+          request, setOf("protocolVersion", "runtimeToken"))
+      val token = request.getString("runtimeToken")
+      releaseRuntimeV3.close(token) { error ->
+        if (error != null) promise.reject("E_RELEASE_DRAIN", "Physical release drain failed")
+        else
+            promise.resolve(
+                Arguments.makeNativeMap(
+                    mapOf("protocolVersion" to 3, "runtimeToken" to token, "status" to "closed")))
+      }
+    } catch (e: Exception) {
+      promise.reject("E_RELEASE_RUNTIME_CLOSE", "Release runtime drain unavailable")
+    }
+  }
+
+  @ReactMethod
+  fun releaseModuleFileV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        releaseFilesV3.file(lifecycleInput(raw))
+      }
+
+  @ReactMethod
+  fun receiveReleaseTransferV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        releaseFilesV3.receive(lifecycleInput(raw))
+      }
+
   @ReactMethod
   fun getLifecycleCapabilitiesV3(raw: ReadableMap, promise: Promise) =
       perform(promise) {
@@ -1593,11 +1652,56 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
         lifecycleV3.capabilities()
       }
 
+  private fun sourceOperation(
+      promise: Promise,
+      capture: () -> JSONObject,
+      work: (JSONObject) -> JSONObject
+  ) {
+    val request =
+        try {
+          synchronized(this) {
+            check(!closed && authenticationTasksV3.size < 8) { "E_DISPOSED" }
+            clone(capture())
+          }
+        } catch (_: Exception) {
+          promise.reject("E_SESSION_UNAVAILABLE", "Native Session source unavailable")
+          return
+        }
+    val task =
+        java.util.concurrent.CompletableFuture.supplyAsync {
+          check(!closed) { "E_DISPOSED" }
+          work(request)
+        }
+    synchronized(this) { if (closed) task.cancel(false) else authenticationTasksV3.add(task) }
+    task.whenComplete { reply, error ->
+      synchronized(this) {
+        authenticationTasksV3.remove(task)
+        if (closed || task.isCancelled) promise.reject("E_DISPOSED", "Session disposed")
+        else if (error != null) {
+          val cause = error.cause ?: error
+          val code =
+              cause.message?.takeIf {
+                it in
+                    setOf(
+                        "E_AUTHENTICATION_PROVIDER_REQUIRED",
+                        "E_AUTHENTICATION_REJECTED",
+                        "E_STALE_FENCE",
+                        "E_RECOVERY_REQUIRED",
+                        "E_LIFECYCLE_NOT_READY",
+                        "E_SESSION_UNAVAILABLE")
+              } ?: "E_SESSION_UNAVAILABLE"
+          promise.reject(code, "Native Session source rejected")
+        } else promise.resolve(Arguments.makeNativeMap(encode(reply) as Map<String, Any?>))
+      }
+    }
+  }
+
   @ReactMethod
   fun ensureLifecycleV3(raw: ReadableMap, promise: Promise) =
-      perform(promise) {
-        lifecycleV3.ensure(lifecycleOwned(lifecycleInput(raw), "fence"))
-      }
+      sourceOperation(
+          promise,
+          { lifecycleOwned(lifecycleInput(raw), "fence") },
+          { request -> lifecycleV3.ensure(request) { closed } })
 
   @ReactMethod
   fun acknowledgeCleanupV3(raw: ReadableMap, promise: Promise) =
@@ -1707,44 +1811,70 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
             .put("operationReceipts", true)
       }
 
+  private fun attachRequest(x: JSONObject): JSONObject {
+    val boot = x.getString("bootId")
+    val env = x.getString("environment")
+    store.environment(env)
+    return gate(boot) {
+      require(attachedBoot == null) { "Already attached" }
+      if (FoundationCandidateEnrollmentGateV1.recoverBeforeAttach(
+          context, store, schema3Attempt, boot, env) !=
+          FoundationCandidateEnrollmentGateV1.Route.LegacyV2) {
+        val owner = FoundationSessionAttachV3.forBusiness(context, store)
+        check(!owner.inspectReadOnly()) { "E_RECOVERY_REQUIRED" }
+        val value = store.attachV3Payload(store.attachV3Active())
+        realm = value.getJSONObject("state").getJSONObject("fence").getString("realmId")
+        attachedBoot = boot
+        return@gate clone(state(value))
+      }
+      val v = store.read(boot, realm, env)
+      val f = fence(v)
+      if (f.getString("bootId") == boot) {
+        require(f.getString("realmId") == realm)
+      } else {
+        f.put("bootId", boot).put("realmId", realm)
+        if (v.optJSONObject("pending")?.optString("kind") == "refresh")
+            v.put("pending", JSONObject.NULL)
+        bump(v)
+        store.write(v)
+      }
+      if (!java.io.File(context.noBackupFilesDir, "foundation-session-v2/state.enc").exists())
+          store.write(v)
+      attachedBoot = boot
+      clone(state(v))
+    }
+  }
+
   @ReactMethod
-  fun attach(raw: ReadableMap, promise: Promise) =
+  fun attach(raw: ReadableMap, promise: Promise) {
+    if (!lifecycleV3.needsSource2AttachRecovery()) {
       perform(promise) {
         val x = input(raw)
         exact(x, setOf("protocolVersion", "bootId", "environment"))
         require(x.get("bootId") is String && x.get("environment") is String)
-        val boot = x.getString("bootId")
-        val env = x.getString("environment")
-        store.environment(env)
-        gate(boot) {
-          require(attachedBoot == null) { "Already attached" }
-          if (FoundationCandidateEnrollmentGateV1.recoverBeforeAttach(
-              context, store, schema3Attempt, boot, env) !=
-              FoundationCandidateEnrollmentGateV1.Route.LegacyV2) {
-            val owner = FoundationSessionAttachV3.forBusiness(context, store)
-            check(!owner.inspectReadOnly()) { "E_RECOVERY_REQUIRED" }
-            val value = store.attachV3Payload(store.attachV3Active())
-            realm = value.getJSONObject("state").getJSONObject("fence").getString("realmId")
-            attachedBoot = boot
-            return@gate clone(state(value))
-          }
-          val v = store.read(boot, realm, env)
-          val f = fence(v)
-          if (f.getString("bootId") == boot) {
-            require(f.getString("realmId") == realm)
-          } else {
-            f.put("bootId", boot).put("realmId", realm)
-            if (v.optJSONObject("pending")?.optString("kind") == "refresh")
-                v.put("pending", JSONObject.NULL)
-            bump(v)
-            store.write(v)
-          }
-          if (!java.io.File(context.noBackupFilesDir, "foundation-session-v2/state.enc").exists())
-              store.write(v)
-          attachedBoot = boot
-          clone(state(v))
-        }
+        attachRequest(x)
       }
+      return
+    }
+    sourceOperation(
+        promise,
+        {
+          val x = input(raw)
+          exact(x, setOf("protocolVersion", "bootId", "environment"))
+          require(x.get("bootId") is String && x.get("environment") is String)
+          check(attachedBoot == null) { "E_STALE_FENCE" }
+          x
+        },
+        { x ->
+          lifecycleV3.recoverSourceBeforeAttach(x.getString("bootId"), x.getString("environment")) {
+            closed
+          }
+          synchronized(this) {
+            check(!closed) { "E_DISPOSED" }
+            attachRequest(x)
+          }
+        })
+  }
 
   @ReactMethod
   fun inspect(raw: ReadableMap, promise: Promise) =
@@ -2080,6 +2210,7 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
   @Synchronized
   override fun invalidate() {
     closed = true
+    releaseRuntimeV3.invalidate()
     for (task in authenticationTasksV3.toList()) task.cancel(false)
     authenticationTasksV3.clear()
     super.invalidate()
