@@ -2,7 +2,7 @@
 
 更新：2026-10-31。本页只记录当前状态和缺口，不按开发批次追加。**项目尚未完成，新开发版本尚未封版。** 已归档交付仍为 RC3 的 41 个公开包；开发工作区新增能力不能用该归档的测试结论替代。归档坐标见 [BOM](BOM.md)，历史执行范围见[测试报告](testing-report.md)与[发布前续验](release-acceptance-20261026.md)。
 
-当前功能检查点：共享 Session V3 协调器 `62e1aa7`、Storage V3 适配器 `fcb510d`、双端原生 Image V3 `9692ead`、鸿蒙受控图片 `e9793ea`、鸿蒙原生发布健康与可配置准入 `e36a02b`。双端 Storage V3／旧数据接管分别提交于 `2c82098`／`77ba992`，V3 刷新拒绝处理提交于 `0b9423d`；Network／Debug V3 及 Host 集成仍在工作区收口。这些是实现检查点，不是完整新 SDK 的发布结论。
+当前功能检查点：共享 Session V3 协调器 `62e1aa7`、Storage V3 适配器 `fcb510d`、双端原生 Image V3 `9692ead`、鸿蒙受控图片 `e9793ea`、鸿蒙原生发布健康与可配置准入 `e36a02b`。双端 Storage V3／旧数据接管提交于 `2c82098`／`77ba992`；双端 Network V3 与 JS 传输提交于 `a02d7db`／`519d400`／`4db607e`，受保护 Debug owner 关联修复为 `103a6d8`。共享 Host 内核及实际 JS 消费为 `b832d30`，安装包运行时身份读取为 `01ffc8b`，Production 构建身份生成工具为 `354d213`。Debug、原生 Host 组合、生成器原生接线及完整 Production 多 bundle 链仍在收口。这些是实现检查点，不是完整新 SDK 的发布结论。
 
 ## 当前交付维护约束
 
@@ -39,8 +39,9 @@
 | Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                   | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                            |
 | NativeSession candidate／schema3 | 双端业务 reducer、可信认证 provider、类型化 WAL、清理确认／候选提交／刷新与有界回执已落地；仍有完整恢复与共享消费缺口                            | 完成冷恢复凭据链、四域真实 producer、SDK／Host 接线，以及完整故障与迁移验收                 |
 | Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                     | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝 |
-| Debug／Network V3 producer       | Session 已提供固定命令 reducer 和受保护 WAL；实际资源生产、执行入口与清理接线仍需完成                                                            | 原生入口真正消费身份／执行授权，物理 I/O 结束后产生准确确认                                 |
-| Production OTA 资格              | 原有下载／安装／健康组件与单项构建证据不代表完整生产链；新消费者和健康链仍在集成                                                                 | 实际构建身份、兼容准入、组合健康、回退与正式分发资格完成验收                                |
+| Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例               | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复               |
+| Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及原生同步脚本执行已接入工作区，实际编译通过                                 | 实际 RN 模块运行／健康、身份切换与取消、完整 handoff 及冷恢复；完成后冻结提交               |
+| Production OTA 资格              | 已增加真实构建输入 profile、固定 binary descriptor 生成与安装包只读 SDK；Host 消费原生身份，多 bundle 初始化和原生组合仍在集成                   | 完整加载、兼容准入、组合健康、回退与正式分发资格；build-inputs 身份不能冒充 ABI／设备资格   |
 
 这里的 schema3 指原生 Session 业务状态；module-only candidate／健康回退已有独立合同，不能混为同一能力。
 
@@ -48,7 +49,9 @@
 
 ## 当前测试与仍需验证
 
-本轮 28 个共享 JS 包编译通过，Session V2/V3 协调器 25 项与 Storage 适配器 42 项通过；Android Storage／Files 编译与双端 JSON／旧数据规划／manifest／固定 WAL 组合 4 组原生可执行检查通过；Android 非空旧数据首次接管、140 次 CAS 及同安装两轮冷启动通过。鸿蒙发布健康相关 297 项回归及门禁调整后的 76 项检查通过，默认 unsigned Production HAP 构建通过；独立模拟器 r16 完成真实健康提交及同安装冷启动。iOS Storage 原生系统探针覆盖实际 Keychain／加密／WAL／CAS／清理和非空 V2 接管，包括源 SHA 改动拒删；双端均使用编译测试 authority，未完成完整 Session 接线。这些范围互有重叠，不能相加为整仓通过数，也不等于新 SDK 已验收。
+当前 28 个共享 JS 包严格编译及移动 App TypeScript 通过。Host／Session／宿主选择专项 43 项通过；新增双端安装包身份读取的 Android JVM 24 项、iOS 完整模块 SDK 主机／共享 JS／Production 配置 14 项通过，均无 skip，Android 系统端口和 iOS UIKit 端口边界已记录，不能算设备验收。Network 双端已执行原生系统专项，包含真实传输、取消、原生 picker 关联与文件租约；尚未代替完整 Session／Debug 组合。
+
+此前 Session 协调器、Storage 适配器及原生迁移专项保留；Android 非空旧数据首次接管、140 次 CAS 及同安装两轮冷启动通过。iOS Storage 系统探针覆盖实际 Keychain／加密／WAL／CAS／清理和非空 V2 接管，包括源 SHA 改动拒删，使用编译测试 authority。鸿蒙发布健康相关 297 项回归及门禁调整后的 76 项检查通过，默认 unsigned Production HAP 构建通过；独立模拟器 r16 完成真实健康提交及同安装冷启动。这些范围互有重叠，不能相加为整仓通过数，也不等于新 SDK 已验收。
 
 以下为已有 RC3 和此前维护的限定验证范围：
 

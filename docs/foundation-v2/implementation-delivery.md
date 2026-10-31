@@ -15,4 +15,4 @@
 
 交付清单为 `artifacts/sdk-distribution/20261025-implementation/packages.json`，包含包名、版本、归档路径、大小、npm integrity、构建范围和限制；不是测试通过证书。必要构建日志位于同目录 `build-logs/`。旧封存批次保持不变，其验收不追溯到当前源码。
 
-接入入口：[快速开始](quick-start.md)、[生成器](../../tools/native-consumer/README.md)、[NativeSession](native-session-integration.md)、[模块／发布运行时](module-release-runtime.md)。业务端点、认证 provider、应用身份与签名由消费方提供。Harmony 图片目前为 URI 模式加身份清理 v2，未实现 controlled tokenView；candidate／schema3 业务能力保持不支持。Production runtimeId／发布门禁仍需消费方的真实构建身份和可信配置，不能用旧 module-acceptance 身份冒充。
+接入入口：[快速开始](quick-start.md)、[生成器](../../tools/native-consumer/README.md)、[NativeSession](native-session-integration.md)、[模块／发布运行时](module-release-runtime.md)。业务端点、认证 provider、应用身份与签名由消费方提供。上述 10 月 25 日交付截点的 Harmony 图片只有 URI 模式；当前源码已增加 controlled tokenView 和原生发布健康链，实际支持及验证以[当前整改状态](remediation-status.md)为准。Harmony candidate／schema3 业务能力仍不支持。Production 已另有构建输入 profile 与安装包描述文件读取，不能用旧 module-acceptance 身份或构建指纹冒充完整设备／发布资格。
