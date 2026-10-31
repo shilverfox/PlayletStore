@@ -4,7 +4,7 @@
 
 用户已清理原 `artifacts/` 及部分构建目录。旧通过数和归档链接属于历史记录，原验收文件当前不可用；不计为新 SDK 复验通过。新批次为 `artifacts/foundation-v2/revalidation-20261031T2345/`，沿用设备原安装、数据、密钥和已提交签名策略。Git 中的源码及 `releases/` 不受该次清理影响。
 
-当前代码检查点：Production 页面与实际 V3 JS 端口已接公共发布控制器（`a5a9ad5`）；原生 scoped failure journal 为 `a55869b`；首次迁入及完整持久业务回执查询为 `7046d38`；首次恢复启动预算与原生 preflight 为 `1fc935d`／`bd38be7`。可复用扫码 UI、Debug 工具及生成器 opt-in 已进入现有 SDK（`1e32b1f`）。这些是源码检查点，不是新 SDK 或端上完整通过结论。
+当前代码检查点：Production 页面已接公共发布控制器，实际 V3 JS IO 也已抽入公开 `@foundation/release-runtime/native-io-v3`，主工程只保留原生绑定（`b349334`）；原生 scoped failure journal 为 `a55869b`，健康后的当前启动懒加载门禁为 `d3bbf28`。可复用扫码 UI、Debug 工具及生成器 opt-in 已进入现有 SDK（`1e32b1f`）。这些是源码检查点，不是新 SDK 或端上完整通过结论。
 
 同安装调试已定位业务日志误用 64 KiB 侧车发布上限；修复 `1c300e2` 保留侧车限制，并按 Attach 2 MiB／业务 4 MiB 的类型化边界发布。新批次 Android 同安装保留数据恢复已通过：原 66,850 字节临时日志恢复，四域进入 schema3 ready，真实 restore 结束为 anonymous／cleanupPending=false；新业务 WAL 82,590 字节已持久化。首次历史恢复实测约 156.67 秒，不能当作普通冷启动性能通过。同 APK 真实 SDK 文件发布边界 6 项通过，扫码、模块下载执行及健康闭环继续验证。旧登录态 Source2 迁入的真实 native provider 验证与 Production 双端原生 IO 仍在开发。
 

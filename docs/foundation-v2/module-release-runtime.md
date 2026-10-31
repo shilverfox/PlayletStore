@@ -33,7 +33,15 @@
 
 接入方通过编译配置 `productionHostConfiguration.release` 提供逻辑服务 scope、HTTPS origin、制品／发布公钥、预期模块身份及真实 `credentials(signal, get)`。scope 的 appId 是服务身份，不要求等于原生包名；environment 必须与宿主一致。还须在原生清单声明 `host-release`、`controlServices.release` 的 scope／origin／provisionOrigin 和可信制品公钥，并启用经过评审的资源协议 3。JS 配置不能代替原生准入，缺少原生端口时拒绝启动，不退回旧 Files／下载接口。
 
-`release-host-preparation.ts` 读取安装包中的 runtime descriptor，组合公开 SDK 与平台 IO。`release-native-io-v3.ts` 将外部控制面凭据与 Session bearer 分开，以原生 runtimeToken／sessionId 关联下载、借用文件句柄、stage 接收和同步脚本执行。每次下载向原生交付完整签名库存；脚本经真实 Boot launch、当前身份和原生文件校验后执行。关闭同时等待真实原生任务、借用句柄和执行引用排空；JS Promise 或逻辑取消回执不作为完成证明。
+`release-host-preparation.ts` 读取安装包中的 runtime descriptor，组合公开 SDK 与平台 IO。可复用 IO 已进入 `@foundation/release-runtime/native-io-v3`，主工程的 `release-native-io-v3.ts` 只传入 NativeModules 和 ScriptManager。该 SDK 将外部控制面凭据与 Session bearer 分开，以原生 runtimeToken／sessionId 关联下载、借用文件句柄、stage 接收和同步脚本执行。每次下载向原生交付完整签名库存；脚本经真实 Boot launch、当前身份和原生文件校验后执行。关闭同时等待真实原生任务、借用句柄和执行引用排空；JS Promise 或逻辑取消回执不作为完成证明。
+
+仓外 App 接入新入口时，按以下边界装配，无须复制主工程的 IO 实现：
+
+1. 原生构建固定模块／控制面策略；Android 使用 `FoundationSessionReleaseHostV3.configure`，iOS 使用 `FoundationSessionConfigureReleaseV3`，传入与 Session 四域相同的 authority、Network owner、公开策略及真实同步脚本 evaluator。在首次 Boot 启动前显式启用 scoped failure journal；配置顺序不由 JS 控制。
+2. `createReleaseNativeIOV3` 显式注入实际 Session／Network／Files 绑定、同一 Host 的 V3 资源和 ScriptManager。返回的 `files`、`network`、`createDownloader`、`executionFiles` 接入公共 host-controller 所需的存储、下载及加载端口；生命周期所有者必须等待其 `network.dispose()`。
+3. 使用公共模块声明、实际安装包 descriptor 和真实控制面凭据建立 controller，渲染模块并提交规定健康点。缺少真实 bridge、provider 或能力时保持阻断；类型声明和 JS 端口模型不能证明原生实现已运行。
+
+当前原生生成器尚未自动接好新 Release 入口；现有 Foundation／Federation 示例及可选 Debug 扫码不能当作完整 OTA 消费者。新包版本、生成器接线、实际双端链路和仓外升级仍须完成后才能封版。
 
 Source3 的配置／升级请求使用实际安装身份，不在编译源码中嵌入待计算的同一个 runtimeId。旧 Source2 fixture.runtimeIds 仅保留给明确的内部兼容分支。应用整体二进制固定版本的可选 pin 仍由 Production 配置独立校验。
 
