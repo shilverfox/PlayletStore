@@ -1,14 +1,16 @@
 # 十项整改状态
 
-更新：2026-10-26。本页只记录当前状态和缺口；不再按开发批次追加。当前交付为 RC3 的 41 个公开包，精确坐标与平台组合见 [BOM](BOM.md)，实际执行范围见[测试报告](testing-report.md)与[发布前续验](release-acceptance-20261026.md)。测试通过不等于下列开发缺口已完成。
+更新：2026-10-31。本页只记录当前状态和缺口，不按开发批次追加。**项目尚未完成，新开发版本尚未封版。** 已归档交付仍为 RC3 的 41 个公开包；开发工作区新增能力不能用该归档的测试结论替代。归档坐标见 [BOM](BOM.md)，历史执行范围见[测试报告](testing-report.md)与[发布前续验](release-acceptance-20261026.md)。
+
+当前功能检查点：共享失败回执 `ddd6e6c`、鸿蒙原生健康生产／失败日志 `af89afa`、双端 Session V3 业务核心 `e271f89`、Android Storage V3 事务与桥接 `7726f20`。它们是已提交的实现检查点，不是完整新 SDK 的发布结论。
 
 ## 当前交付维护约束
 
-- [x] 源码已建立 Git 检查点 `4867a58`，维护修改单独提交；持久备份位于仓库外的 `~/.local/share/foundation/backups/`。当前没有 Git 远端，未声明异机备份。
+- [x] 源码持续建立 Git 检查点，已完成的功能范围单独提交；并行开发仍有未提交修改；持久备份位于仓库外的 `~/.local/share/foundation/backups/`。当前没有 Git 远端，未声明异机备份。
 - [x] 留存改为同能力／身份／配置只留最终轮，升级 old/new 明确例外；665 份重复归档复用字节，11 个中间 APK 实删，另清理 iOS 可重建缓存，合计约 5 GiB。[产物回执](../history/artifact-retention-20261026-receipt.json)、[留存规则](../../CLAUDE.md)。
 - [x] 本页只记当前状态；完整批次历史移到 history，使用者入口不再追加历史流水。
 - [x] 固定 Node 24.19.0／npm 11.12.1，已安装至持久工具链目录；[测试 SDK](../../releases/README.md)及 SHA 纳入 Git，未部署远端包源。
-- [x] [宿主边界与退出条件](native-host-retirement.md)按真实职责登记，移除两个无引用转发头；仍由宿主持有的 DeepLink/Inbox 等实现没有冒称已独立库化。
+- [x] [宿主边界与退出条件](native-host-retirement.md)按真实职责登记；DeepLink/Inbox 已切至独立库并删除双端 72 份宿主主体，Android／iOS 主工程构建通过。业务 URL 入口、保留数据升级及新 SDK 交付尚未验收。
 - [x] [41 包 BOM](BOM.md)记录精确 npm／Gradle／Pod／OHPM 组合，公开包检查拒绝漂移；不要求接入方手动猜版本配对。
 - [x] JS/TS/Python 工具、原生长行源加入格式门禁；格式变化通过语言结构证明，旧源码保留测试维持精确迁移白名单及语义负例。未改写旧 SDK 为新源码构建。此前维护回归在开启原生 opt-in、具备 JDK17／Kotlin、Android SDK、Xcode 和真实 HTTP HAR 时 1226 项全通过；默认环境记录为 1180 通过、46 项原生 opt-in 跳过、0 失败。默认结果于 2026-10-26 复核，见[复现入口](testing-report.md#复现入口)；两个新源码仓库外消费者分别通过 266 项行为检查，留存工具 8 项通过。详见[维护验证](../../artifacts/foundation-v2/maintenance-20261026/verification.json)。
 
@@ -17,7 +19,7 @@
 | #   | 整改项         | 当前已具备                                                                          | 仍未完成                                                  |
 | --- | -------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | 1   | 版本依赖交付   | 公开归档、编译声明、CLI 薄壳、实体 npm 安装与同锁 npm ci                            | 独立团队接入／升级演练，真实生产版本发布                  |
-| 2   | 原生能力边界   | 11 个 native-only 包与 Connectivity；三端 Boot／Session 有独立 owner 和宿主 adapter | 不等于所有平台功能等价；Harmony 缺口见下                  |
+| 2   | 原生能力边界   | 独立原生包与 Connectivity；三端 Boot／Session 有独立 owner 和宿主 adapter | 不等于所有平台功能等价；Harmony 缺口见下                  |
 | 3   | 统一模块协议   | ModuleContracts／ModuleRuntime／ReleaseRuntime、共同身份／依赖／回退合同            | 完整 Production OTA 资格与闭环；Harmony 正式执行仍关闭    |
 | 4   | 跨端行为一致   | 公开桥声明、API 基线、共享向量与各端实际源码回归                                    | 存储／系统差异仍分别实现；不支持项不能由统一声明补齐      |
 | 5   | 可靠性机制     | 原密钥／持久化／恢复保证与风险矩阵保留                                              | 结合真实业务故障和数据评估简化收益                        |
@@ -33,16 +35,22 @@
 
 | 缺口                                      | 当前行为                                                                                                                     | 完成条件                                                                                             |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Harmony 正式 release 执行                 | releaseExecutionReady 状态仍为 false；原生 `HARMONY_RELEASE_EXECUTION_READY=false`，执行门禁返回 `E_RELEASE_REMAINING_GATES` | 补齐正式执行链的剩余门禁、可信准入与恢复保证，再启用并验收；不能直接翻开关                           |
-| Harmony controlled tokenView              | 已有 URI 图片加载和身份清理 v2，未提供移动双端的受控 tokenView／`load/query/release` 组件协议                                | 实现相应原生视图／token 生命周期与撤销保证，或在产品支持范围中持续明确不支持                         |
-| NativeSession candidate／schema3 业务语义 | 现有恢复检查与拒绝路径不代表已有可用业务 reducer；未知状态继续 fail closed                                                   | 单独完成业务状态机、持久化／迁移与协议验收；不能伪造能力为 true                                      |
-| Production OTA 资格                       | 现有 legacy build-input 身份不签发新的 Production runtimeId；公开下载／安装／健康组件不等于整条生产链已闭环                  | 落地实际 Production 构建身份与兼容资格、可信发布准入、组合健康及回退闭环；再以实际签名和模块组合验证 |
+| Harmony 正式 release 执行 | 原生 Image/Text/render 健康生产、Boot 成功／失败日志及共享 outbox 已实现并有定向验证；正式门禁仍为 false，Production 新消费者正在收口 | 核对实际封包内容，在保留数据设备上完成可信执行／健康／失败回退；再按证据启用门禁 |
+| Harmony controlled tokenView | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过 | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证 |
+| NativeSession candidate／schema3 | 双端业务 reducer、可信认证 provider、类型化 WAL、清理确认／候选提交／刷新与有界回执已落地；仍有完整恢复与共享消费缺口 | 完成冷恢复凭据链、四域真实 producer、SDK／Host 接线，以及完整故障与迁移验收 |
+| Storage／Image V3 资源域 | Android Storage 租约／CAS／WAL／清理／压缩与桥接已编译；Image 双端实现在收口；iOS Storage 与非空 V2 映射仍在开发 | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝 |
+| Debug／Network V3 producer | Session 已提供固定命令 reducer 和受保护 WAL；实际资源生产、执行入口与清理接线仍需完成 | 原生入口真正消费身份／执行授权，物理 I/O 结束后产生准确确认 |
+| Production OTA 资格 | 原有下载／安装／健康组件与单项构建证据不代表完整生产链；新消费者和健康链仍在集成 | 实际构建身份、兼容准入、组合健康、回退与正式分发资格完成验收 |
 
 这里的 schema3 指原生 Session 业务状态；module-only candidate／健康回退已有独立合同，不能混为同一能力。
 
 详细边界：[模块／发布运行时](module-release-runtime.md)、[构建身份](runtime-identity.md)、[NativeSession](native-session-integration.md)、[Image](native-image-integration.md)。
 
 ## 当前测试与仍需验证
+
+本轮共享发布包编译已恢复通过；持久化／失败回执专项 30 项通过，相关合同／runtime／installer 回归 28 项通过。Android Storage／Files 原生库编译通过，共享 iOS JSON 实际编译执行与 authority 语法检查通过。Session 核心有双端编译／语法和包含 600 次 GC 的定向业务验证。这些都不等于当前整仓已全绿或新 SDK 已验收。
+
+以下为已有 RC3 和此前维护的限定验证范围：
 
 - [x] RC3 41 包、644 个发布成员核验；统一回归在开启原生 opt-in 并具备相应工具链及 HTTP HAR 时 1209 项通过。独立 npm 消费者完成 191 项行为、22 项 UI 与公开声明检查。
 - [x] Harmony 去除 14 个 wrapper 后，38 个原始测试文件、520 项通过；独立 inventory 守卫 15 项通过。移动双端原生端口、renderer 与统一回归存在重叠，组间不求和。
@@ -60,8 +68,3 @@
 - [Federation 薄壳原生验收历史](../history/foundation-federation-native-consumers-20261026.md)：CLI `.5` 截点的六项构建、八项运行及其限制。
 - [可靠性矩阵](reliability-risk-matrix.md)、[维护库存](maintenance-inventory.md)、[支持与补丁](support-and-patches.md)：机制依据和维护决策。
 
-## 第二批交付
-
-- [x] 23项archive已归档（Git历史，提交待定）；测试fixture修复，54项单独/联合通过。
-- [x] 默认清单接入57个Node、3个修复文件、3个Python；Node共2083项（83项opt-in），Python13项通过。
-- [x] 新默认回归连续三轮通过：Node 2083 / 2000 pass / 83 skipped / 0 fail，Python 13 / 13 pass / 0 skipped / 0 fail；Node与Python JUnit均生成。复现与JUnit口径见[测试报告](testing-report.md#复现入口)。
