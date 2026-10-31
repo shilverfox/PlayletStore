@@ -14,13 +14,14 @@ const packages = [
       "/fenced-v2",
       "/image-cleanup",
       "/storage-cleanup",
+      "/host-v3",
     ],
   },
   {
     directory: "foundation-storage",
     name: "@foundation/scoped-storage",
     family: "Session/Storage",
-    entries: [""],
+    entries: ["", "/v3"],
   },
   {
     directory: "foundation-boot",

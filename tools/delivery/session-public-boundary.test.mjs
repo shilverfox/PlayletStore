@@ -14,7 +14,9 @@ test("Session public entries accept their reviewed subpaths and reject private e
     "@foundation/session/restoration",
     "@foundation/session/storage-cleanup",
     "@foundation/session/image-cleanup",
+    "@foundation/session/host-v3",
     "@foundation/scoped-storage",
+    "@foundation/scoped-storage/v3",
   ])
     assert.deepEqual(
       validateSessionReferences(
