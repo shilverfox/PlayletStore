@@ -33,6 +33,8 @@ PODS:
     - React-Core
   - FoundationNativeBoot (0.1.0-next.1):
     - React-Core
+  - FoundationNativeDebug/Scanner (0.1.0-next.0):
+    - FoundationNativePermissions/HostVariants (= 0.1.0-next.0)
   - FoundationNativeDeepLink (0.1.0-next.0):
     - FoundationNativeStorage (= 0.1.0-next.1)
   - FoundationNativeFiles (0.1.0-next.0):
@@ -52,6 +54,7 @@ PODS:
     - React-Core
   - FoundationNativeSession (0.1.0-next.1):
     - FoundationNativeBoot (= 0.1.0-next.1)
+    - FoundationNativeFiles (= 0.1.0-next.0)
     - FoundationNativeHttp (= 0.1.0-next.1)
     - FoundationNativeStorage (= 0.1.0-next.1)
     - React-Core
@@ -2253,6 +2256,7 @@ DEPENDENCIES:
   - FoundationNativeAppInfo (from `../../../packages/foundation-native-app-info`)
   - FoundationNativeAppStore (from `../../../packages/foundation-native-app-store`)
   - FoundationNativeBoot (from `../../../packages/foundation-native-boot`)
+  - FoundationNativeDebug/Scanner (from `../../../packages/foundation-native-debug`)
   - FoundationNativeDeepLink (from `../../../packages/foundation-native-deeplink`)
   - FoundationNativeFiles (from `../../../packages/foundation-native-files`)
   - FoundationNativeHttp (from `../../../packages/foundation-native-http`)
@@ -2364,6 +2368,8 @@ EXTERNAL SOURCES:
     :path: "../../../packages/foundation-native-app-store"
   FoundationNativeBoot:
     :path: "../../../packages/foundation-native-boot"
+  FoundationNativeDebug:
+    :path: "../../../packages/foundation-native-debug"
   FoundationNativeDeepLink:
     :path: "../../../packages/foundation-native-deeplink"
   FoundationNativeFiles:
@@ -2553,14 +2559,15 @@ SPEC CHECKSUMS:
   FoundationNativeAppInfo: 3c19b9c7554a3b1e05e5affee54d511833fc3dc2
   FoundationNativeAppStore: 9427f999ae65979dda1950a78ff4d7bbbf36510c
   FoundationNativeBoot: 80fa5de8a7e9c415f28df620189d0ce9229fd4af
+  FoundationNativeDebug: 54149da31d49f2536da66d849e844e013b3cd8ab
   FoundationNativeDeepLink: 8b87d2b3e3c6e7e148d0373221d35b1d4fbe7820
-  FoundationNativeFiles: eae430455ac3a1f5afe2e003fc21a25d9af484b9
-  FoundationNativeHttp: 38365481c41952ad341ed8e989f6abb40d4f3d1f
+  FoundationNativeFiles: 18c500d1c64bb54238f80575c9bdb49aceb3e969
+  FoundationNativeHttp: 7d61bd282a656539ad185f8388db08c1de68e8f9
   FoundationNativeImage: f3f93a35d3bc32b0e5b49d8880167c775d081b21
   FoundationNativeLifecycle: d9c303562f9cebd12e346d3cb86bba11289bdcd1
   FoundationNativePermissions: f8b9913217d3be7ca71c4a4d575c2f83724c0f8d
   FoundationNativeSecurity: 76a14dd54b3a04dcf0064acb4085ddf5e07139bc
-  FoundationNativeSession: c5b0fd4d80601892d5239f280cd41d0e9f18d8fb
+  FoundationNativeSession: 33bd9e1f22126ace661d20b905e9b76c105a0a00
   FoundationNativeStorage: da0049ec91c3332f056a2e0348aa5159a3860241
   hermes-engine: c514925d2c17a59561073d2f662fd75daecd0275
   JWTDecode: 2eed97c2fa46ccaf3049a787004eedf0be474a87
@@ -2647,6 +2654,6 @@ SPEC CHECKSUMS:
   SwiftyRSA: 8c6dd1ea7db1b8dc4fb517a202f88bb1354bc2c6
   Yoga: 772166513f9cd2d61a6251d0dacbbfaa5b537479
 
-PODFILE CHECKSUM: da6ca6b367bb2d1c806050f88eb25d2f552ed9ba
+PODFILE CHECKSUM: e9d52d83a0c760eb8a6da5339910cc5bb0258743
 
-COCOAPODS: 1.17.0
+COCOAPODS: 1.15.2

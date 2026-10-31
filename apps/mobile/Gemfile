@@ -14,3 +14,5 @@ gem 'bigdecimal'
 gem 'logger'
 gem 'benchmark'
 gem 'mutex_m'
+# Ruby 4 no longer bundles kconv; CFPropertyList requires this nkf shim.
+gem 'nkf', '= 0.2.0'
