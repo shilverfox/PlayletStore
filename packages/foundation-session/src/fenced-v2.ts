@@ -471,6 +471,8 @@ export class FencedSessionCoordinator {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private ids = new Set<string>();
   private lifecycle: SessionLifecycleDriverV3 | undefined;
+  private bootstrapRestorePending = true;
+  private transitionTimeoutMs: number | undefined;
   private constructor(
     privateOptions: ResolvedSessionOptions & { timeoutMs: number },
     state: PublicSessionV2,
@@ -482,7 +484,7 @@ export class FencedSessionCoordinator {
       ? new SessionLifecycleDriverV3(
           privateOptions.native as NativeSessionV2 & NativeSessionLifecycleV3,
           privateOptions.lifecycleV3,
-          privateOptions.timeoutMs,
+          () => this.timeoutMs(),
           () => this.nextId(),
           (code) => {
             if (code === "outcome-unknown") {
@@ -705,7 +707,7 @@ export class FencedSessionCoordinator {
           operationId,
           protocolVersion: 2,
         } as SessionV2Request),
-        this.options.timeoutMs!,
+        this.timeoutMs(),
       );
     } catch (cause) {
       // The V3 native service checks this exact authentication result before
@@ -737,7 +739,7 @@ export class FencedSessionCoordinator {
                   environment: this.state.fence.environment,
                   operationId,
                 }),
-                this.options.timeoutMs!,
+                this.timeoutMs(),
               ),
             };
       } catch {
@@ -797,7 +799,7 @@ export class FencedSessionCoordinator {
     if (this.options.cleanupMode === "sequential") {
       for (const domain of CLEANUP_DOMAINS) {
         try {
-          await bounded(cleanup[domain](context), this.options.timeoutMs!);
+          await bounded(cleanup[domain](context), this.timeoutMs());
         } catch (failure) {
           if (
             failure instanceof SessionV2Error &&
@@ -812,7 +814,7 @@ export class FencedSessionCoordinator {
     }
     const results = await Promise.allSettled(
       CLEANUP_DOMAINS.map((domain) =>
-        bounded(cleanup[domain](context), this.options.timeoutMs!),
+        bounded(cleanup[domain](context), this.timeoutMs()),
       ),
     );
     if (
@@ -851,6 +853,11 @@ export class FencedSessionCoordinator {
     this.check();
     if (this.busy) error("busy");
     this.busy = true;
+    this.transitionTimeoutMs =
+      this.lifecycle && this.bootstrapRestorePending && intent === "restore"
+        ? this.options.bootstrapTimeoutMs
+        : undefined;
+    this.bootstrapRestorePending = false;
     const previous = this.state;
     this.cancelLocal();
     const serial = ++this.serial;
@@ -914,7 +921,7 @@ export class FencedSessionCoordinator {
               credentials: input.credentials,
               signal,
             }),
-          { timeoutMs: this.options.timeoutMs },
+          { timeoutMs: this.timeoutMs() },
         );
         this.guard(serial);
         if (!next) error("authentication-failed");
@@ -941,7 +948,7 @@ export class FencedSessionCoordinator {
         const fence = { ...this.state.fence };
         await this.scopeValue.run(
           (signal) => prepare({ accountId, fence, signal }),
-          { timeoutMs: this.options.timeoutMs },
+          { timeoutMs: this.timeoutMs() },
         );
         this.guard(serial);
       }
@@ -953,7 +960,7 @@ export class FencedSessionCoordinator {
         const prepare = this.options.preCommitAnonymousIdentity;
         const fence = { ...this.state.fence };
         await this.scopeValue.run((signal) => prepare({ fence, signal }), {
-          timeoutMs: this.options.timeoutMs,
+          timeoutMs: this.timeoutMs(),
         });
         this.guard(serial);
       }
@@ -996,10 +1003,14 @@ export class FencedSessionCoordinator {
         ? failure
         : new SessionV2Error("authentication-failed");
     } finally {
+      this.transitionTimeoutMs = undefined;
       this.busy = false;
       if (this.lifecycle && this.ready && !this.blocked && !this.closed)
         this.publish();
     }
+  }
+  private timeoutMs() {
+    return this.transitionTimeoutMs ?? this.options.timeoutMs;
   }
   private now() {
     return this.options.now?.() ?? Date.now();
@@ -1092,7 +1103,7 @@ export class FencedSessionCoordinator {
             credentials,
             signal,
           }),
-        { timeoutMs: this.options.timeoutMs },
+        { timeoutMs: this.timeoutMs() },
       );
       this.guard(serial);
       const valid = candidate({ accountId, credentials: next });

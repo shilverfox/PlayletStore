@@ -273,6 +273,8 @@ export declare class FencedSessionCoordinator {
     private timer;
     private ids;
     private lifecycle;
+    private bootstrapRestorePending;
+    private transitionTimeoutMs;
     private constructor();
     private readonly options;
     static create(options: FencedSessionOptions): Promise<FencedSessionCoordinator>;
@@ -299,6 +301,7 @@ export declare class FencedSessionCoordinator {
     switchAccount(accountId: string, credentials: SessionSecrets): Promise<void>;
     logout(): Promise<void>;
     private transition;
+    private timeoutMs;
     private now;
     private guard;
     isCurrent(fence: SessionFence): boolean;
@@ -459,12 +462,13 @@ export declare function claimLifecycleAttachV3(native: object, fail: Fail): void
 export declare class SessionLifecycleDriverV3 {
     private readonly options;
     private readonly native;
-    private readonly timeout;
+    private readonly timeoutBudget;
     private readonly bootstrapTimeout;
     private readonly nextId;
     private readonly fail;
     private readonly publicState;
-    constructor(native: NativeSessionLifecycleV3, options: LifecycleV3Options, timeout: number, nextId: () => string, fail: Fail, publicState: (raw: unknown) => PublicSessionV2, bootstrapTimeout?: number);
+    constructor(native: NativeSessionLifecycleV3, options: LifecycleV3Options, timeout: number | (() => number), nextId: () => string, fail: Fail, publicState: (raw: unknown) => PublicSessionV2, bootstrapTimeout?: number);
+    private timeoutMs;
     private call;
     private guard;
     negotiate(): Promise<void>;

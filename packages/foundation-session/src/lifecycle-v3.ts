@@ -107,7 +107,7 @@ export function claimLifecycleAttachV3(native: object, fail: Fail): void {
 export class SessionLifecycleDriverV3 {
   private readonly options: LifecycleV3Options;
   private readonly native: NativeSessionLifecycleV3;
-  private readonly timeout: number;
+  private readonly timeoutBudget: () => number;
   private readonly bootstrapTimeout: number;
   private readonly nextId: () => string;
   private readonly fail: Fail;
@@ -115,14 +115,14 @@ export class SessionLifecycleDriverV3 {
   constructor(
     native: NativeSessionLifecycleV3,
     options: LifecycleV3Options,
-    timeout: number,
+    timeout: number | (() => number),
     nextId: () => string,
     fail: Fail,
     publicState: (raw: unknown) => PublicSessionV2,
     bootstrapTimeout = 60000,
   ) {
     this.native = native;
-    this.timeout = timeout;
+    this.timeoutBudget = typeof timeout === "number" ? () => timeout : timeout;
     this.bootstrapTimeout = bootstrapTimeout;
     this.nextId = nextId;
     this.fail = fail;
@@ -135,7 +135,13 @@ export class SessionLifecycleDriverV3 {
       domains: Object.freeze({ ...options.domains }),
     });
   }
-  private async call<T>(work: Promise<T>, timeout = this.timeout): Promise<T> {
+  private timeoutMs() {
+    return this.timeoutBudget();
+  }
+  private async call<T>(
+    work: Promise<T>,
+    timeout = this.timeoutMs(),
+  ): Promise<T> {
     return bounded(work, timeout, this.fail);
   }
   private guard(signal?: AbortSignal) {
@@ -276,7 +282,7 @@ export class SessionLifecycleDriverV3 {
   private async mutation(
     request: RecordValue & { operationId: string },
     invoke: () => Promise<unknown>,
-    timeout = this.timeout,
+    timeout = this.timeoutMs(),
   ): Promise<RecordValue> {
     try {
       const raw = await this.call(invoke(), timeout);
@@ -514,11 +520,11 @@ export class SessionLifecycleDriverV3 {
     )
       this.fail("invalid-protocol");
     const deadline =
-      (globalThis.performance?.now() ?? Date.now()) + this.timeout;
+      (globalThis.performance?.now() ?? Date.now()) + this.timeoutMs();
     const pending = new Set(LIFECYCLE_DOMAINS_V3);
     for (
       let attempt = 0;
-      pending.size && attempt <= Math.ceil(this.timeout / 25);
+      pending.size && attempt <= Math.ceil(this.timeoutMs() / 25);
       attempt++
     ) {
       this.guard(context.signal);

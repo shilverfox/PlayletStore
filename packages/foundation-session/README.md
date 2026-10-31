@@ -48,7 +48,7 @@ V3 使用 `FencedSessionCoordinator.createV3(options)`，不传旧的 `cleanup`�
 
 V3 在单次既有 attach 后、任何 begin 之前调用 `ensureLifecycleV3`；四域先进入退役，物理清理完成后由原生 `acknowledgeCleanupV3` 读取耐久确认。最终经在线 authProvider 验证的凭据交给原生 `prepareCandidateV3`，四域仅准入 candidate，随后原有 commit 事务完成切换；候选阶段不创建图片、Storage scope 或 Debug 下载。`currentV3()` 提供每次原生分派所需的本地完整身份／fence 快照，原生仍需独立验证其时效。
 
-V3 的 `bootstrapTimeoutMs` 为能力协商、初始 attach 和首次 ensure 提供独立的逐次调用预算，默认 60000 毫秒，允许 1～180000 的整数；系统密钥和持久状态恢复可能超过普通 RPC 延迟。ensure 超时仍只查询原 UUID，查询也受此预算限制，不重发迁入操作。日常操作、清理和恢复事务继续使用 `timeoutMs`（默认 5000 毫秒，最高 60000），V2 行为不变。预算耗尽或缺少原生回执不能作为已完成证明。
+V3 的 `bootstrapTimeoutMs` 为能力协商、初始 attach、首次 ensure 和第一次恢复事务提供独立的逐次调用预算，默认 60000 毫秒，允许 1～180000 的整数；系统密钥和持久状态恢复可能超过普通 RPC 延迟。ensure 超时仍只查询原 UUID，查询也受此预算限制，不重发迁入操作。第一次恢复中的 begin／清理／候选／提交及原 UUID 查询使用启动预算；后续日常操作、清理和恢复事务继续使用 `timeoutMs`（默认 5000 毫秒，最高 60000），V2 行为不变。预算耗尽或缺少原生回执不能作为已完成证明。
 
 V3 普通事务超时通过 `inspectSessionOperationV3` 查询原 operationId 的完整持久业务回复，保留 `cleanupPrevious`，不退回 V2 的 receipt-only 查询。原生不持久化或重返 `restoreCandidate`；登录态恢复的首次秘密回复丢失后需要显式重新认证。未知、裁剪、错误关联或带秘密的查询结果均不能授权重放操作。
 

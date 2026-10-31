@@ -368,6 +368,7 @@ export function fixture(
     environment: "production",
     operationId: () => `op-${++serial}`,
     timeoutMs: 200,
+    bootstrapTimeoutMs: 200,
     authProvider: {
       validate: async (x) => ({
         ...x.credentials,

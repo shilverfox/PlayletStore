@@ -26,14 +26,29 @@ test("V3 startup has a separate bounded budget for native recovery and enrollmen
     await new Promise((resolve) => setTimeout(resolve, 25));
     return ensure(request);
   };
+  for (const domain of Object.values(f.domains)) {
+    for (const name of [
+      "beginIdentityCleanupV3",
+      "completeIdentityCleanupV3",
+      "admitIdentityV3",
+    ] as const) {
+      const call = domain[name];
+      domain[name] = async (request: any) => {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        return call(request);
+      };
+    }
+  }
   const manager = await FencedSessionCoordinator.createV3(f.options);
   t.after(() => manager.dispose());
   assert.equal(f.attaches(), 1);
   assert.deepEqual(f.trace, ["attach", "ensure"]);
+  await manager.restore();
+  const commits = f.trace.filter((x) => x === "commit").length;
   // A daily operation still times out under timeoutMs; startup did not enlarge it.
   f.native.execute = async () => new Promise(() => {});
   await assert.rejects(manager.restore(), /outcome-unknown|timeout/);
-  assert.equal(f.trace.includes("commit"), false);
+  assert.equal(f.trace.filter((x) => x === "commit").length, commits);
 });
 
 test("V3 timed-out enrollment inspects only the original operation with its startup budget", async () => {
@@ -267,6 +282,7 @@ test("V3 pending physical cleanup never becomes a JS-only ACK", async (t) => {
   const f = fixture();
   f.modes.pendingCleanup = true;
   f.options.timeoutMs = 20;
+  f.options.bootstrapTimeoutMs = 20;
   const manager = await FencedSessionCoordinator.createV3(f.options);
   t.after(() => manager.dispose());
   await assert.rejects(manager.restore(), /cleanup-failed/);
