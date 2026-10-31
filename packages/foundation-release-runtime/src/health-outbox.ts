@@ -1,11 +1,17 @@
 import { canonicalJson } from "@foundation/module-runtime";
 import { fail, object, type Scope } from "./validator.ts";
 import { validateHealthCommit, type HealthCommit } from "./health-commit.ts";
+import {
+  validateFailureCommit,
+  type FailureCommit,
+} from "@foundation/release-contracts";
 import type { ComboState } from "./index.ts";
 
 export const HEALTH_OUTBOX_CAPACITY = 32;
 export const COMBO_RECORD_CAPACITY = HEALTH_OUTBOX_CAPACITY + 4;
 export type HealthEvent = {
+  /** Absent in retained healthy-only queues; absence means healthy. */
+  outcome?: "healthy" | "failed";
   launchId: string;
   releaseId: string;
   generation: number;
@@ -63,23 +69,30 @@ export function validateHealthOutbox(state: ComboState, scope?: Scope) {
     fail("invalid-health-outbox");
   const launches = new Set<string>();
   for (const event of outbox.events) {
-    object(event, [
-      "launchId",
-      "releaseId",
-      "generation",
-      "platform",
-      "bootId",
-      "status",
-    ]);
-    validateHealthCommit({
-      kind: "healthy",
+    object(
+      event,
+      ["launchId", "releaseId", "generation", "platform", "bootId", "status"],
+      ["outcome"],
+    );
+    if (
+      Object.hasOwn(event, "outcome") &&
+      !["healthy", "failed"].includes(event.outcome!)
+    )
+      fail("invalid-health-outbox-event");
+    const eventProof = {
+      kind: event.outcome === "failed" ? "failed" : "healthy",
       scopeKey: outbox.scopeKey,
       releaseId: event.releaseId,
       id: event.launchId,
       generation: event.generation,
       bootId: event.bootId,
-      status: "pending",
-    });
+      status: "pending" as const,
+    };
+    if (event.outcome === "failed")
+      validateFailureCommit({ ...eventProof, kind: "failed" });
+    else validateHealthCommit({ ...eventProof, kind: "healthy" });
+    const marker =
+      event.outcome === "failed" ? state.failureCommit : state.healthCommit;
     const combo = state.records[event.releaseId];
     if (
       launches.has(event.launchId) ||
@@ -97,21 +110,26 @@ export function validateHealthOutbox(state: ComboState, scope?: Scope) {
     launches.add(event.launchId);
     if (
       event.status === "awaiting-native" &&
-      (!state.healthCommit ||
-        !sameEvent(event, state.healthCommit, combo.platform) ||
-        outbox.scopeKey !== state.healthCommit.scopeKey)
+      (!marker ||
+        !sameEvent(event, marker, combo.platform) ||
+        outbox.scopeKey !== marker.scopeKey)
     )
       fail("health-outbox-native-proof-missing");
-    if (event.status === "ready" && state.healthCommit?.id === event.launchId)
+    if (
+      event.status === "ready" &&
+      (state.healthCommit?.id === event.launchId ||
+        state.failureCommit?.id === event.launchId)
+    )
       fail("health-outbox-native-ack-pending");
   }
 }
 export function sameEvent(
   event: HealthEvent,
-  proof: HealthCommit,
+  proof: HealthCommit | FailureCommit,
   platform: string,
 ) {
   return (
+    (event.outcome ?? "healthy") === proof.kind &&
     event.launchId === proof.id &&
     event.releaseId === proof.releaseId &&
     event.generation === proof.generation &&
@@ -192,7 +210,7 @@ export function createHttpHealthReporter(options: {
             generation: report.event.generation,
             installationId: report.installationId,
             launchId: report.event.launchId,
-            outcome: "healthy",
+            outcome: report.event.outcome ?? "healthy",
           }),
         },
       );

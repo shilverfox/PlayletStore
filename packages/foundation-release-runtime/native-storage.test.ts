@@ -1128,3 +1128,191 @@ test("real HTTP/SQLite outbox retry survives server restart, lost response, fail
   assert.ok(!raw.includes(credential));
   assert.ok(!raw.includes(bootstrap));
 });
+
+async function failureFixture(t: any, cut = "none") {
+  const f = await healthFixture(t, "none");
+  await f.runtime.markFailed(f.launch.ticket);
+  const journal = "pointers/native-failure-fixture.json";
+  let inject = true;
+  const readProof = async (): Promise<
+    import("./src/index.ts").FailureCommit | null
+  > => {
+    const raw = await f.fs.readText(journal);
+    return raw === null ? null : JSON.parse(raw);
+  };
+  const authority: import("./src/index.ts").FailureCommitAuthority = {
+    scopeKey: f.authority.scopeKey,
+    read: readProof,
+    prepare: async (ticket) => {
+      await f.fs.writeTextAtomic(
+        journal,
+        JSON.stringify({
+          kind: "failed",
+          scopeKey: f.authority.scopeKey,
+          id: ticket.id,
+          releaseId: ticket.releaseId,
+          generation: ticket.generation,
+          bootId: "native-failure-boot",
+          status: "pending",
+        }),
+      );
+      if (inject && cut === "native-first")
+        throw Error("cut-after-failure-prepare");
+    },
+    ack: async (proof) => {
+      const state = (await f.storage.read())!.state;
+      assert.equal(state.current, f.old.ticket.releaseId);
+      assert.equal(state.launching, null);
+      assert.equal(state.failureCommit?.id, proof.id);
+      assert.equal(state.healthOutbox?.events[0]?.status, "awaiting-native");
+      if (inject && cut === "shared-marker")
+        throw Error("cut-before-failure-ack");
+      await f.fs.writeTextAtomic(
+        journal,
+        JSON.stringify({ ...proof, status: "acknowledged" }),
+      );
+    },
+  };
+  const write = f.binding.writeTextAtomic;
+  f.binding.writeTextAtomic = async (p, text) => {
+    if (
+      inject &&
+      cut === "native-ack" &&
+      p === f.storage.path &&
+      JSON.parse(text).state.failureCommit === null
+    )
+      throw Error("cut-after-failure-ack");
+    await write(p, text);
+  };
+  const options = {
+    ...f.runtimeOptions,
+    failureCommit: authority,
+    healthReporting: f.healthReporting,
+  };
+  const runtime = new ReleaseRuntime(options);
+  await runtime.prepare(
+    await f.decision(6, "ci/failed-candidate"),
+    new AbortController().signal,
+  );
+  const launch = (await runtime.beginLaunch())!;
+  return {
+    ...f,
+    runtime,
+    launch,
+    authority,
+    readProof,
+    options,
+    disableFault: () => {
+      inject = false;
+    },
+    fresh: async () =>
+      new ReleaseRuntime({ ...options, storage: await f.create() }),
+  };
+}
+
+for (const cut of ["none", "native-first", "shared-marker", "native-ack"]) {
+  test(`NativeComboStorage durable failed outcome survives ${cut} without executing failed bytes`, async (t) => {
+    const f = await failureFixture(t, cut);
+    if (cut === "none") await f.runtime.markFailed(f.launch.ticket);
+    else await assert.rejects(f.runtime.markFailed(f.launch.ticket), /cut-/);
+    const before = (await f.storage.read())!.state;
+    if (cut === "native-first")
+      assert.equal(before.launching?.id, f.launch.ticket.id);
+    if (cut === "shared-marker" || cut === "native-ack")
+      assert.equal(before.failureCommit?.id, f.launch.ticket.id);
+    f.disableFault();
+    const fresh = new ReleaseRuntime({
+      ...f.options,
+      storage: await f.create(),
+      verifyInstalled: async () => {
+        throw Error("failed bytes are not executable");
+      },
+    });
+    await fresh.reconcileHealthCommitNow();
+    const state = (await f.storage.read())!.state;
+    assert.equal(state.current, f.old.ticket.releaseId);
+    assert.equal(state.candidate, null);
+    assert.equal(state.launching, null);
+    assert.equal(state.failureCommit, null);
+    assert.equal((await f.readProof())?.status, "acknowledged");
+    assert.equal(state.healthOutbox?.events.length, 1);
+    assert.equal(state.healthOutbox?.events[0]?.outcome, "failed");
+    assert.equal(state.healthOutbox?.events[0]?.status, "ready");
+    const raw = await f.fs.readText(f.storage.path);
+    await fresh.reconcileHealthCommitNow();
+    assert.equal(
+      await f.fs.readText(f.storage.path),
+      raw,
+      "retained ACK must be a byte-preserving no-op",
+    );
+    assert.equal(
+      (await fresh.flushHealthReports()).pending,
+      1,
+      "offline transport must retain failed event",
+    );
+  });
+}
+
+test("native failure recorded before markFailed does not consume its own launch ticket", async (t) => {
+  const f = await failureFixture(t);
+  await f.authority.prepare(f.launch.ticket);
+  await f.runtime.markFailed(f.launch.ticket);
+  assert.equal((await f.storage.read())!.state.launching, null);
+  await assert.rejects(
+    f.runtime.markHealthy(f.launch.ticket, ["a", "b"]),
+    /stale-health|outcome-in-progress/,
+  );
+});
+
+test("no-op native failure prepare cannot claim success or emit telemetry", async (t) => {
+  const f = await failureFixture(t);
+  f.authority.prepare = async () => {};
+  await assert.rejects(
+    f.runtime.markFailed(f.launch.ticket),
+    /failure-journal-missing/,
+  );
+  const state = (await f.storage.read())!.state;
+  assert.equal(state.launching?.id, f.launch.ticket.id);
+  assert.equal(state.current, f.old.ticket.releaseId);
+  assert.equal(state.healthOutbox, undefined);
+});
+
+test("native failure wrong attempt cannot roll back or publish an event", async (t) => {
+  const f = await failureFixture(t);
+  const prepare = f.authority.prepare;
+  f.authority.prepare = async (ticket) =>
+    prepare({ ...ticket, id: "different-attempt" });
+  await assert.rejects(
+    f.runtime.markFailed(f.launch.ticket),
+    /failure-journal-mismatch/,
+  );
+  assert.equal(
+    (await f.storage.read())!.state.launching?.id,
+    f.launch.ticket.id,
+  );
+});
+
+test("retained positive ACK cannot block failed marker cold recovery", async (t) => {
+  const f = await failureFixture(t, "shared-marker");
+  // This is an earlier native-positive attempt; it must neither promote its
+  // release again nor conflict with the new attempt's negative journal.
+  await f.fs.writeTextAtomic(
+    "pointers/native-health-fixture.json",
+    JSON.stringify({
+      kind: "healthy",
+      scopeKey: f.authority.scopeKey,
+      id: f.old.ticket.id,
+      releaseId: f.old.ticket.releaseId,
+      generation: f.old.ticket.generation,
+      bootId: "old-native-boot",
+      status: "acknowledged",
+    }),
+  );
+  await assert.rejects(f.runtime.markFailed(f.launch.ticket), /cut-/);
+  f.disableFault();
+  await (await f.fresh()).reconcileHealthCommitNow();
+  assert.equal(
+    (await f.storage.read())!.state.healthOutbox?.events[0]?.outcome,
+    "failed",
+  );
+});

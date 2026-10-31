@@ -1,3 +1,4 @@
+import { validateFailureCommit } from "@foundation/release-contracts";
 import { validatePolicyCancellation } from "./index.ts";
 import { validateHealthCommit } from "./health-commit.ts";
 import {
@@ -113,6 +114,7 @@ export class NativeComboStorage implements ComboStorage {
     exact(s, [
       ...(Object.hasOwn(s, "healthOutbox") ? ["healthOutbox"] : []),
       ...(Object.hasOwn(s, "healthCommit") ? ["healthCommit"] : []),
+      ...(Object.hasOwn(s, "failureCommit") ? ["failureCommit"] : []),
       ...(Object.hasOwn(s, "policyCancellation") ? ["policyCancellation"] : []),
       "schemaVersion",
       "revision",
@@ -200,6 +202,7 @@ export class NativeComboStorage implements ComboStorage {
       if (
         s.launching !== null ||
         s.policyCancellation != null ||
+        s.failureCommit != null ||
         s.current !== s.healthCommit.releaseId ||
         s.records[s.healthCommit.releaseId]?.generation !==
           s.healthCommit.generation ||
@@ -207,6 +210,21 @@ export class NativeComboStorage implements ComboStorage {
           (await this.options.digest(canonicalJson(this.options.scope)))
       )
         throw Error("Invalid combo health scope or state");
+    }
+    if (Object.hasOwn(s, "failureCommit") && s.failureCommit !== null) {
+      validateFailureCommit(s.failureCommit);
+      if (
+        s.launching !== null ||
+        s.policyCancellation != null ||
+        s.healthCommit != null ||
+        s.current === s.failureCommit.releaseId ||
+        s.candidate === s.failureCommit.releaseId ||
+        s.records[s.failureCommit.releaseId]?.generation !==
+          s.failureCommit.generation ||
+        s.failureCommit.scopeKey !==
+          (await this.options.digest(canonicalJson(this.options.scope)))
+      )
+        throw Error("Invalid combo failure scope or state");
     }
     if (s.launching !== null) {
       const l = s.launching;

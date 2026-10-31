@@ -1,5 +1,23 @@
-import type { LaunchTicket, PolicyCancellation, PolicyCancellationAuthority } from "@foundation/release-contracts";
-export type { LaunchTicket, PolicyCancellation, PolicyCancellationAuthority } from "@foundation/release-contracts";
+import {
+  validateFailureCommit,
+  type FailureCommit,
+  type FailureCommitAuthority,
+} from "@foundation/release-contracts";
+export {
+  validateFailureCommit,
+  type FailureCommit,
+  type FailureCommitAuthority,
+} from "@foundation/release-contracts";
+import type {
+  LaunchTicket,
+  PolicyCancellation,
+  PolicyCancellationAuthority,
+} from "@foundation/release-contracts";
+export type {
+  LaunchTicket,
+  PolicyCancellation,
+  PolicyCancellationAuthority,
+} from "@foundation/release-contracts";
 import {
   validateHealthCommit,
   type HealthCommit,
@@ -27,11 +45,10 @@ import {
 } from "./validator.ts";
 export * from "./validator.ts";
 
-
-
 export type ComboState = {
   healthOutbox?: HealthOutbox;
   healthCommit?: HealthCommit | null;
+  failureCommit?: FailureCommit | null;
   policyCancellation?: PolicyCancellation | null;
   schemaVersion: 1;
   revision: number;
@@ -58,6 +75,7 @@ export type RuntimeOptions = {
   /** Accounting recovery only: verify prior signed host/inventory without making it executable in the current host. */
   verifyHistoricalHealth?: (combo: CachedCombo) => Promise<void>;
   healthCommit?: HealthCommitAuthority;
+  failureCommit?: FailureCommitAuthority;
   policyCancellation?: PolicyCancellationAuthority;
   validator: ReleaseValidator;
   storage: ComboStorage;
@@ -124,11 +142,25 @@ function shape(state: ComboState) {
     if (
       state.launching ||
       state.policyCancellation ||
+      state.failureCommit ||
       state.current !== state.healthCommit!.releaseId ||
       state.records[state.healthCommit!.releaseId]?.generation !==
         state.healthCommit!.generation
     )
       fail("health-journal-mismatch");
+  }
+  if (Object.hasOwn(state, "failureCommit") && state.failureCommit !== null) {
+    validateFailureCommit(state.failureCommit!);
+    if (
+      state.launching ||
+      state.healthCommit ||
+      state.policyCancellation ||
+      state.records[state.failureCommit!.releaseId]?.generation !==
+        state.failureCommit!.generation ||
+      state.candidate === state.failureCommit!.releaseId ||
+      state.current === state.failureCommit!.releaseId
+    )
+      fail("failure-journal-mismatch");
   }
   if (
     Object.hasOwn(state, "policyCancellation") &&
@@ -140,6 +172,7 @@ function shape(state: ComboState) {
   object(state, [
     ...(Object.hasOwn(state, "healthOutbox") ? ["healthOutbox"] : []),
     ...(Object.hasOwn(state, "healthCommit") ? ["healthCommit"] : []),
+    ...(Object.hasOwn(state, "failureCommit") ? ["failureCommit"] : []),
     ...(Object.hasOwn(state, "policyCancellation")
       ? ["policyCancellation"]
       : []),
@@ -182,6 +215,7 @@ function shape(state: ComboState) {
     state.previous,
     state.candidate,
     state.launching?.releaseId,
+    state.failureCommit?.releaseId,
   ])
     if (id && !Object.hasOwn(state.records, id)) fail("missing-combo-record");
   if (state.launching) {
@@ -217,6 +251,7 @@ function prune(state: ComboState) {
     state.previous,
     state.candidate,
     state.launching?.releaseId,
+    state.failureCommit?.releaseId,
     ...(state.healthOutbox?.events.map((event) => event.releaseId) ?? []),
   ]);
   state.records = Object.fromEntries(
@@ -254,6 +289,12 @@ export class ReleaseRuntime {
       if (!options.healthCommit)
         fail("health-report-native-authority-required");
     }
+    if (
+      options.failureCommit &&
+      options.healthCommit &&
+      options.failureCommit.scopeKey !== options.healthCommit.scopeKey
+    )
+      fail("failure-scope-mismatch");
     this.options = options;
   }
   private async read() {
@@ -311,7 +352,8 @@ export class ReleaseRuntime {
     let state = await this.read();
     this.checkHealthCapacity(state);
     if (state.policyCancellation) fail("policy-recovery-required");
-    if (state.healthCommit) fail("health-recovery-required");
+    if (state.healthCommit || state.failureCommit)
+      fail("health-recovery-required");
     if (state.launching) fail("launch-in-progress");
     const validated = await this.options.validator.validate(
         envelope,
@@ -322,7 +364,8 @@ export class ReleaseRuntime {
     if (signal.aborted) fail("cancelled");
     state = await this.read();
     if (state.policyCancellation) fail("policy-recovery-required");
-    if (state.healthCommit) fail("health-recovery-required");
+    if (state.healthCommit || state.failureCommit)
+      fail("health-recovery-required");
     if (state.launching) fail("launch-in-progress");
     if (combo.generation < state.maxGeneration) fail("stale-generation");
     if (
@@ -355,7 +398,8 @@ export class ReleaseRuntime {
     if (signal.aborted) fail("cancelled");
     state = await this.read();
     if (state.policyCancellation) fail("policy-recovery-required");
-    if (state.healthCommit) fail("health-recovery-required");
+    if (state.healthCommit || state.failureCommit)
+      fail("health-recovery-required");
     if (state.launching) fail("launch-in-progress");
     if (
       state.maxGeneration !== combo.generation ||
@@ -394,14 +438,18 @@ export class ReleaseRuntime {
     // particular, the 32nd awaiting-native event must still become ready so it
     // can be drained, even though admission of the next launch is blocked.
     this.checkHealthCapacity(
-      await this.reconcileHealthCommit(await this.read()),
+      await this.reconcileFailureCommit(
+        await this.reconcileHealthCommit(await this.read()),
+      ),
     );
     const realm = await this.options.claimFreshRealm();
     if (typeof realm !== "string" || !realm || realm.length > 200)
       fail("fresh-realm-required");
     this.realmConsumed = true;
-    let state = await this.reconcileHealthCommit(
-      await this.reconcilePolicyCancellation(await this.read()),
+    let state = await this.reconcileFailureCommit(
+      await this.reconcileHealthCommit(
+        await this.reconcilePolicyCancellation(await this.read()),
+      ),
     );
     this.checkHealthCapacity(state);
     if (state.launching)
@@ -550,8 +598,7 @@ export class ReleaseRuntime {
       return state;
     }
     validateHealthCommit(proof);
-    if (proof.scopeKey !== authority.scopeKey || state.policyCancellation)
-      fail("health-journal-mismatch");
+    if (proof.scopeKey !== authority.scopeKey) fail("health-journal-mismatch");
     const marker = state.healthCommit;
     if (marker) {
       if (
@@ -575,6 +622,8 @@ export class ReleaseRuntime {
       if (state.launching?.id === proof.id) fail("health-journal-mismatch");
       return state;
     }
+    if (state.policyCancellation || state.failureCommit)
+      fail("health-journal-mismatch");
     const combo = state.records[proof.releaseId];
     if (
       !combo ||
@@ -631,6 +680,145 @@ export class ReleaseRuntime {
     });
   }
 
+  private async reconcileFailureCommit(state: ComboState): Promise<ComboState> {
+    const authority = this.options.failureCommit;
+    if (!authority) {
+      if (state.failureCommit) fail("failure-authority-required");
+      return state;
+    }
+    if (!/^[a-f0-9]{64}$/.test(authority.scopeKey))
+      fail("invalid-failure-scope");
+    const proof = await authority.read();
+    if (!proof) {
+      if (state.failureCommit) fail("failure-journal-missing");
+      return state;
+    }
+    validateFailureCommit(proof);
+    if (proof.scopeKey !== authority.scopeKey) fail("failure-journal-mismatch");
+    const marker = state.failureCommit;
+    if (marker) {
+      if (
+        canonicalJson({ ...marker, status: "pending" }) !==
+          canonicalJson({ ...proof, status: "pending" }) ||
+        state.launching
+      )
+        fail("failure-journal-mismatch");
+    } else if (proof.status === "pending") {
+      const ticket = state.launching;
+      if (
+        !ticket ||
+        ticket.id !== proof.id ||
+        ticket.releaseId !== proof.releaseId ||
+        ticket.generation !== proof.generation
+      )
+        fail("failure-journal-mismatch");
+    } else {
+      if (state.launching?.id === proof.id) fail("failure-journal-mismatch");
+      return state;
+    }
+    if (state.healthCommit || state.policyCancellation)
+      fail("failure-journal-mismatch");
+    const combo = state.records[proof.releaseId];
+    if (
+      !combo ||
+      combo.generation !== proof.generation ||
+      proof.generation > state.maxGeneration
+    )
+      fail("failure-journal-mismatch");
+    if (this.options.verifyHistoricalHealth)
+      await this.options.verifyHistoricalHealth(combo);
+    else await this.options.validator.verifyCached(combo);
+    // Failed bytes may be missing/corrupt: do not require them to become
+    // executable to account for an authenticated native failure fact.
+    if (!marker)
+      state = await this.commit(
+        state,
+        this.enqueueFailure(
+          {
+            ...this.failedState(state),
+            failureCommit: { ...proof, status: "pending" },
+          },
+          proof,
+        ),
+      );
+    else if (
+      this.options.healthReporting &&
+      !state.healthOutbox?.events.some((event) => event.launchId === proof.id)
+    )
+      state = await this.commit(state, this.enqueueFailure(state, proof));
+    await authority.ack(proof);
+    const acknowledged = await authority.read();
+    if (
+      !acknowledged ||
+      acknowledged.status !== "acknowledged" ||
+      canonicalJson({ ...acknowledged, status: "pending" }) !==
+        canonicalJson({ ...proof, status: "pending" })
+    )
+      fail("failure-native-ack-unconfirmed");
+    return this.commit(state, {
+      ...state,
+      failureCommit: null,
+      ...(state.healthOutbox
+        ? {
+            healthOutbox: {
+              ...state.healthOutbox,
+              events: state.healthOutbox.events.map((event) =>
+                event.launchId === proof.id
+                  ? { ...event, status: "ready" as const }
+                  : event,
+              ),
+            },
+          }
+        : {}),
+    });
+  }
+  private enqueueFailure(state: ComboState, proof: FailureCommit): ComboState {
+    const config = this.options.healthReporting;
+    if (!config) return state;
+    const combo = state.records[proof.releaseId];
+    if (
+      !combo ||
+      combo.appId !== config.scope.appId ||
+      combo.environment !== config.scope.environment ||
+      combo.channel !== config.scope.channel ||
+      proof.scopeKey !== this.options.failureCommit?.scopeKey
+    )
+      fail("health-outbox-context-mismatch");
+    const outbox: HealthOutbox = state.healthOutbox ?? {
+      scope: { ...config.scope },
+      scopeKey: proof.scopeKey,
+      installationId: config.installationId,
+      events: [],
+    };
+    const existing = outbox.events.find((event) => event.launchId === proof.id);
+    if (existing) {
+      if (
+        !sameEvent(existing, proof, combo.platform) ||
+        existing.status !== "awaiting-native"
+      )
+        fail("health-outbox-event-conflict");
+      return state;
+    }
+    this.checkHealthCapacity(state);
+    return {
+      ...state,
+      healthOutbox: {
+        ...outbox,
+        events: [
+          ...outbox.events,
+          {
+            outcome: "failed",
+            launchId: proof.id,
+            releaseId: proof.releaseId,
+            generation: proof.generation,
+            platform: combo.platform as "android" | "ios" | "harmony",
+            bootId: proof.bootId,
+            status: "awaiting-native",
+          },
+        ],
+      },
+    };
+  }
   private checkHealthCapacity(state: ComboState) {
     if (
       this.options.healthReporting &&
@@ -695,7 +883,12 @@ export class ReleaseRuntime {
       deferred: false,
     };
     if (!send) return result;
-    if (this.outcomeInFlight || state.launching || state.healthCommit)
+    if (
+      this.outcomeInFlight ||
+      state.launching ||
+      state.healthCommit ||
+      state.failureCommit
+    )
       return { ...result, deferred: true };
     for (const event of [...(state.healthOutbox?.events ?? [])]) {
       if (event.status !== "ready") fail("health-outbox-native-ack-pending");
@@ -712,7 +905,12 @@ export class ReleaseRuntime {
       );
       validateHealthReportAck(ack);
       state = await this.read();
-      if (state.launching || state.healthCommit || this.outcomeInFlight)
+      if (
+        state.launching ||
+        state.healthCommit ||
+        state.failureCommit ||
+        this.outcomeInFlight
+      )
         return {
           ...result,
           pending: state.healthOutbox?.events.length ?? 0,
@@ -742,7 +940,9 @@ export class ReleaseRuntime {
     if (this.outcomeInFlight) fail("outcome-in-progress");
     this.outcomeInFlight = true;
     try {
-      await this.reconcileHealthCommit(await this.read());
+      await this.reconcileFailureCommit(
+        await this.reconcileHealthCommit(await this.read()),
+      );
     } finally {
       this.outcomeInFlight = false;
     }
@@ -819,11 +1019,45 @@ export class ReleaseRuntime {
     }
   }
   async markFailed(ticket: LaunchTicket): Promise<void> {
-    const state = await this.read();
+    const state = await this.reconcileHealthCommit(await this.read());
     this.checkTicket(state, ticket);
     const releaseOutcome = this.claimOutcome(ticket, "failed");
     try {
-      await this.commit(state, this.failedState(state));
+      if (this.options.failureCommit) {
+        this.checkHealthCapacity(state);
+        const authority = this.options.failureCommit;
+        if (this.options.healthReporting) {
+          const projectedProof: FailureCommit = {
+            kind: "failed",
+            scopeKey: authority.scopeKey,
+            id: ticket.id,
+            releaseId: ticket.releaseId,
+            generation: ticket.generation,
+            bootId: "b".repeat(128),
+            status: "pending",
+          };
+          const projected = this.enqueueFailure(
+            { ...this.failedState(state), failureCommit: projectedProof },
+            projectedProof,
+          );
+          if (bytes(canonicalJson(projected)) > 995000)
+            fail("health-outbox-storage-full");
+          shape(projected);
+        }
+        await authority.prepare(ticket);
+        const prepared = await authority.read();
+        if (!prepared) fail("failure-journal-missing");
+        validateFailureCommit(prepared);
+        if (
+          prepared.status !== "pending" ||
+          prepared.scopeKey !== authority.scopeKey ||
+          prepared.id !== ticket.id ||
+          prepared.releaseId !== ticket.releaseId ||
+          prepared.generation !== ticket.generation
+        )
+          fail("failure-journal-mismatch");
+        await this.reconcileFailureCommit(state);
+      } else await this.commit(state, this.failedState(state));
       this.activeTicket = null;
     } finally {
       releaseOutcome();
