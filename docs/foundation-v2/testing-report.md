@@ -6,7 +6,7 @@
 
 [本地候选 SDK](../../releases/foundation-sdk-20261101-candidate-r1/release.json) 对应源码 `67f0df1`：42 包交付门禁、28 包严格编译、79 项交付回归通过；885 个发布成员逐字节匹配源码。两个仓库外消费者各通过 271 项行为、严格类型及完整性／唯一依赖身份检查。真实 RC3→新 42 包升级通过，业务源码不变；npm 11 的两次增量 `install` peer 冲突记录保留，标准 `npm update` 成功。归档内保留安装／升级的实际验证副本；原生桥与文件系统测试端口不冒充设备运行。
 
-新批次 Android 纯解析优化已通过 79 项 Store／WAL、55 项 Attach 回归和一次合并 APK 构建；保留数据实跑 bootstrap 125.767 秒、Host ready 126.778 秒。此前一次约 182.6 秒超时，各轮 payload 不同，不能视为受控耗时对照；恢复仍过慢。A/B 两个独立模块已实际构建校验并签名，尚未端上下载执行；性能入口未接实时配置，不能算 Debug 全流程通过。iOS 的 Keychain 属性窄修复通过 31 项专项及真实 SDK 编译；同安装实际 Candidate 恢复已推进，后续四域初始化仍失败。鸿蒙最新正式 Production 双 ABI 无签名 HAP 构建及生产依赖／health ELF 检查通过；未操作设备。完整扫码下载、多 bundle 执行、健康／回退、iOS Source3 组合、真实认证迁入及原生保留数据升级仍待验。范围和证据见[当前状态](remediation-status.md)。
+新批次 Android 纯解析优化已通过 79 项 Store／WAL、55 项 Attach 回归和一次合并 APK 构建；保留数据实跑 bootstrap 125.767 秒、Host ready 126.778 秒。此前一次约 182.6 秒超时，各轮 payload 不同，不能视为受控耗时对照；恢复仍过慢。A/B 两个独立模块已实际构建校验并签名，尚未端上下载执行；性能入口未接实时配置，不能算 Debug 全流程通过。iOS 的 Keychain 属性窄修复通过 31 项专项及真实 SDK 编译；旧 generation 首次 enrollment 的原子提交修复通过既有 A/I 业务回归及新增 22 个正例／9 个反例。独立 iOS 资格 App 的正常 V2 种子→同安装 Source3 匿名恢复实际通过，bootstrap 18.520 秒，四域清理／ACK／准入和提交完成，原 P／R／安装秘密保持。[实际终态](../../artifacts/foundation-v2/revalidation-20261031T2345/debug-v3-qualification/ios-r1/source3-recovery-r3/source3-recovery-terminal-report.json)区分直接 OS 文件观察与原生 ensure／fullcodec 合同证明；修复尚未纳入封存候选，旧 pending WAL 版本化事实兼容另通过原生宿主端口的进程中断／冷恢复回归，不与 R3 实跑结论混算。鸿蒙最新正式 Production 双 ABI 无签名 HAP 构建及生产依赖／health ELF 检查通过；未操作设备。完整扫码下载、多 bundle 执行、配置／OTA 健康与回退、真实认证迁入和 Main 历史生产数据迁移仍待验。范围和证据见[当前状态](remediation-status.md)。
 
 ## RC3 历史源码与冻结测试归档
 
@@ -142,7 +142,7 @@ node tools/delivery/upgrade-consumer-check.mjs \
 
 ## 仍需接入方验证的边界
 
-- 生产认证 provider、HTTPS 业务端点、正式签名、商店发布和真实业务账号由接入方配置；本轮未配置这些秘密或执行线上发布。
+- 外部发布资格：生产认证 provider、HTTPS 业务端点、正式签名、商店发布、物理设备与真实业务账号由接入方提供并验收；本轮未配置这些秘密或执行线上发布。
 - 历史生产安装的保留数据覆盖迁移、真机硬件／断电和系统备份回滚，不由新身份薄壳的首次／冷启或测试端口证明。
 - 完整生产模块 OTA 的签名准入、真实构建身份、组合健康和回退需针对实际发布配置验收。既有测试、Federation 加载和运行时故障回归不扩展为该组合的生产证明。
 - Harmony controlled tokenView、candidate／schema3 业务语义不属于当前支持能力。

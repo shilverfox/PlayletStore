@@ -12,7 +12,7 @@ Android 纯解析复用优化已实际验证，保留原安装、数据、密钥
 
 `demo_a`、`demo_b` 已分别真实构建、生成清单、按实际 APK 运行时校验并独立签名，每个模块清单 50 个文件逐项核验；不以 chunk 数当作多业务模块。尚未进行端上下载执行。当前性能入口没有接入实时配置服务，不能将该入口的 ready 视为 Debug 全流程可用；正在补齐独立运行 fixture 与控制面接线，原性能报告不覆盖。[模块构建报告](../../artifacts/foundation-v2/revalidation-20261031T2345/debug-v3-qualification/android-r8/modules-android-result.json)。
 
-iOS 已实际完成独立调试身份的 V2 种子运行和保留数据安装升级。系统 Keychain 将非同步属性返回为整数零，原适配仅接受 CFBoolean；窄修复已通过 31 项专项及真实 SDK 编译。修复包实跑已使原 Candidate INTENT 恢复到完成凭证并清理中间文件，原安装秘密及迁移计划保持；后续四域初始化仍返回不可用，**尚未进入 Source3 ready**。不能把 Candidate 恢复扩大为完整迁移通过。二维码解码、真实下载／验签、多 bundle 执行及健康闭环仍待验。
+iOS 独立资格 App 已实际完成正常 V2 种子→同安装 Source3 匿名恢复，bootstrap **18.520 秒**，最终 ready／anonymous／cleanupPending=false／resourceProtocol3。实际原生 ensure 验证完整 payload 与四域 enrollment，四域清理／ACK／候选准入和提交均完成；原 P／R／安装秘密逐字节保留，系统更新时的数据容器路径变化如实记录。[终态证据](../../artifacts/foundation-v2/revalidation-20261031T2345/debug-v3-qualification/ios-r1/source3-recovery-r3/source3-recovery-terminal-report.json)。该运行使用尚未纳入封存 SDK 的 Keychain 属性与原子 enrollment 修复；旧 pending WAL 兼容通过版本化事实保留原目标，已过原生宿主端口的进程中断／冷恢复回归；该修复不追写到 R3 实跑结果或封存 SDK。此结论不覆盖 Main 生产数据、配置服务、二维码下载／验签、多 bundle 执行、OTA 或真机资格。
 
 ## 当前交付维护约束
 
@@ -47,7 +47,7 @@ iOS 已实际完成独立调试身份的 V2 种子运行和保留数据安装升
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Harmony 正式 release 执行        | 原生 Image/Text/render、健康提交／ACK／outbox、真实 Production 消费者已提交；独立模拟器保留数据冷启动通过，能力常量已启用，默认业务配置 disabled   | 真实业务签名／服务／受控账号与物理设备验收；不能将独立测试签名资格扩大为正式分发                                                            |
 | Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                     | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                                                                            |
-| NativeSession candidate／schema3 | 双端业务 reducer、可信来源认证、类型化 WAL、清理确认／候选提交／刷新及有界回执已落地；Android 保留数据的四域 schema3 恢复与 Host ready 已验证      | Android 纯解析优化已实跑 ready，但恢复仍需约 126 秒；iOS Candidate 已恢复，旧 generation 四域初始化顺序修复待验；真实认证与完整故障迁移未验 |
+| NativeSession candidate／schema3 | 双端业务 reducer、可信来源认证、类型化 WAL、清理确认／候选提交／刷新及有界回执已落地；Android 与独立 iOS 资格 App 的保留数据匿名四域恢复已验证      | Android 恢复仍需约 126 秒；iOS 同安装匿名四域恢复已实跑 ready，旧 pending WAL 版本化兼容已过原生宿主端口回归，最终源码仍待后续组合资格；真实认证与完整故障迁移未验 |
 | Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                       | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝                                                 |
 | Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例                 | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复                                                               |
 | Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及同步脚本执行和消费者已提交；Android 相机预览、用户取消及程序取消／排空已验证 | 二维码解码→真实下载／验签→多 bundle 执行／健康、身份切换及模块冷恢复仍待验；iOS 完整组合资格未验                                            |
@@ -67,7 +67,7 @@ iOS 已实际完成独立调试身份的 V2 种子运行和保留数据安装升
 - [ ] 新 SDK 原生薄壳构建、原安装保留数据升级及完整运行闭环。
 - [ ] 完整双端 Debug／Production 下载、执行、健康与回退；旧登录态真实 provider 迁入；指定旧安装的保留数据升级。
 - [ ] Harmony 与移动双端的明确支持差异、实际设备显示／取消／身份退役，不能以端口模型代替系统验证。
-- [ ] 真机、正式签名与商店检查、真实业务认证／HTTPS 端点和受控账号依赖接入资源。
+- [ ] 外部发布资格：真机、正式签名与商店检查、真实业务认证／HTTPS 端点和受控账号资源；不以模拟器匿名恢复替代。
 - [ ] 独立团队／干净 runner 的接入维护演练；长期包源与远端 runner 依用户要求暂不部署。
 
 复现和逐项证据统一见[当前测试报告](testing-report.md)；可接入边界见[快速开始](quick-start.md)、[完整基座生成器](../../tools/native-consumer/README.md)和[发布前续验](release-acceptance-20261026.md)。
