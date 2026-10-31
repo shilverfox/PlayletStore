@@ -13,5 +13,6 @@ Pod::Spec.new do |s|
   s.public_header_files = 'ios/*.h'
   s.frameworks = 'UIKit', 'Foundation'
   s.dependency 'React-Core'
+  s.dependency 'FoundationNativeStorage', metadata.fetch('dependencies').fetch('@foundation/native-storage')
   s.pod_target_xcconfig = { 'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20' }
 end

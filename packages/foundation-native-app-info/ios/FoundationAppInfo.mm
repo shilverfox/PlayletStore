@@ -1,5 +1,10 @@
 #import "FoundationAppInfo.h"
 #import <UIKit/UIKit.h>
+#if __has_include(<FoundationNativeStorage/FoundationResourceJsonV3.h>)
+#import <FoundationNativeStorage/FoundationResourceJsonV3.h>
+#else
+#import "FoundationResourceJsonV3.h"
+#endif
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -103,6 +108,70 @@ static NSString *InstallationId(void) {
 RCT_EXPORT_MODULE(FoundationAppInfo)
 + (BOOL)requiresMainQueueSetup {
   return NO;
+}
+RCT_EXPORT_METHOD(getRuntimeCompatibility : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  if (![input isKindOfClass:NSDictionary.class] || input.count != 1 ||
+      ![input[@"protocolVersion"] isKindOfClass:NSNumber.class] ||
+      CFGetTypeID((__bridge CFTypeRef)input[@"protocolVersion"]) == CFBooleanGetTypeID() ||
+      ![input[@"protocolVersion"] isEqual:@1]) {
+    reject(@"E_UNSUPPORTED", @"Runtime descriptor protocol unsupported", nil);
+    return;
+  }
+  @try {
+    NSURL *url = [NSBundle.mainBundle URLForResource:@"native-runtime-compatibility"
+                                       withExtension:@"json"];
+    InfoRequire(url != nil);
+    int fd = open(url.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    InfoRequire(fd >= 0);
+    NSData *data;
+    @try {
+      struct stat actual;
+      InfoRequire(fstat(fd, &actual) == 0 && S_ISREG(actual.st_mode) && actual.st_size > 0 &&
+                  actual.st_size <= 16384);
+      NSMutableData *bytes = [NSMutableData dataWithLength:(NSUInteger)actual.st_size];
+      NSUInteger offset = 0;
+      while (offset < bytes.length) {
+        ssize_t count = read(fd, (uint8_t *)bytes.mutableBytes + offset, bytes.length - offset);
+        if (count < 0 && errno == EINTR)
+          continue;
+        InfoRequire(count > 0);
+        offset += (NSUInteger)count;
+      }
+      uint8_t extra;
+      InfoRequire(read(fd, &extra, 1) == 0);
+      data = bytes;
+    } @finally {
+      close(fd);
+    }
+    NSDictionary *value = FoundationResourceParseJsonV3(data, 16384);
+    FoundationResourceExactV3(value, @[
+      @"schemaVersion", @"platform", @"engineId", @"bundleFormat", @"runtimeId",
+      @"basePackageFingerprint", @"profile", @"runtimeScope"
+    ]);
+    InfoRequire(FoundationResourceUIntV3(value[@"schemaVersion"], 0) == 1 &&
+                [value[@"platform"] isEqual:@"ios"] &&
+                [value[@"runtimeScope"] isEqual:@"build-inputs"] &&
+                [@[ @"production", @"module-acceptance" ] containsObject:value[@"profile"]]);
+    for (NSString *key in @[ @"engineId", @"bundleFormat" ]) {
+      NSString *text = value[key];
+      InfoRequire([text isKindOfClass:NSString.class] && text.length > 0 && text.length <= 512);
+      for (NSUInteger n = 0; n < text.length; n++)
+        InfoRequire([text characterAtIndex:n] >= 32 && [text characterAtIndex:n] != 127);
+    }
+    NSString *runtime = value[@"runtimeId"], *fingerprint = value[@"basePackageFingerprint"];
+    InfoRequire([runtime isKindOfClass:NSString.class] && runtime.length == 75 &&
+                [runtime rangeOfString:@"^ios:sha256:[a-f0-9]{64}$"
+                               options:NSRegularExpressionSearch]
+                        .location != NSNotFound);
+    InfoRequire(
+        [fingerprint isKindOfClass:NSString.class] && fingerprint.length == 64 &&
+        [fingerprint rangeOfString:@"^[a-f0-9]{64}$" options:NSRegularExpressionSearch].location !=
+            NSNotFound);
+    resolve(value);
+  } @catch (NSException *) {
+    reject(@"E_RUNTIME_IDENTITY_UNAVAILABLE", @"Installed runtime descriptor unavailable", nil);
+  }
 }
 RCT_EXPORT_METHOD(getInfo : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {

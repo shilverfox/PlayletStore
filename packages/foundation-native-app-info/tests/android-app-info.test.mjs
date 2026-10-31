@@ -51,7 +51,9 @@ function prepare() {
     "org.jetbrains/annotations/13.0",
   ].map((name) => jar(path.join(cache, name)));
   assert.ok(compiler.every(Boolean), "Prepared Kotlin compiler cache required");
-  classpath = [compiler[1], compiler.at(-1)].join(":");
+  const json = jar(path.join(cache, "org.json/json/20180813"));
+  assert.ok(json, "Prepared org.json cache required");
+  classpath = [compiler[1], compiler.at(-1), json].join(":");
   java =
     process.env.FOUNDATION_NATIVE_TEST_JAVA ??
     (process.env.JAVA_HOME
@@ -77,9 +79,11 @@ function prepare() {
     "-d",
     classes,
     path.join(native, "FoundationAppInfoPackage.kt"),
-    ...["FoundationCommitAndroidFiles.kt"].map((name) =>
-      path.join(storage, name),
-    ),
+    ...[
+      "FoundationCommitAndroidFiles.kt",
+      "FoundationResourceJsonV3.kt",
+      "ResourceSessionAuthorityV3.kt",
+    ].map((name) => path.join(storage, name)),
     ...fs
       .readdirSync(path.join(import.meta.dirname, "android-models"))
       .filter((name) => name.endsWith(".kt"))
@@ -109,6 +113,10 @@ for (const scenario of [
   "lock-timeout",
   "cross-process",
   "package",
+  "runtime-descriptor",
+  "runtime-missing",
+  "runtime-protocol",
+  "runtime-invalid",
 ]) {
   test(
     "actual AppInfo module JVM / modeled Android metadata/directory sync and RN: " +

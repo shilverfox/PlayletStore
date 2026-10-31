@@ -1,10 +1,10 @@
 # AppInfo／Environment 接入
 
-更新：2026-10-25。本轮将现有应用信息与安装身份实现抽成三端独立原生库，并交付 Environment／AppInfo JS SDK。平台构建、设备运行与升级证据分别记录；整体整改仍在推进。
+更新：2026-10-31。应用信息与安装身份已有三端独立原生库及 Environment／AppInfo JS SDK；当前开发版本增加 Android／iOS 安装包构建身份读取。旧归档和新源码的能力、验证分开记录，整体整改仍在推进。
 
 ## 安装与职责
 
-三包版本均为 `0.1.0-next.0`。NativeAppInfo 的 Android 实现精确依赖 `@foundation/native-storage@0.1.0-next.1`；iOS Pod 不依赖 Storage，Harmony HAR 只依赖 RNOH。与其他首方包一同按经过验证的精确版本图安装，禁止保留第二份不同版本 Environment。
+旧归档三包版本均为 `0.1.0-next.0`。NativeAppInfo 的 Android 实现精确依赖 `@foundation/native-storage@0.1.0-next.1`；当前开发版本的 iOS Pod 也精确依赖 Storage，以复用严格 JSON 解析；Harmony HAR 只依赖 RNOH。新版本号／BOM 尚待封版，不能将旧归档视为包含新增方法。与其他首方包一同按经过验证的精确版本图安装，禁止保留第二份不同版本 Environment。
 
 ```sh
 npm install --save-exact @foundation/environment@0.1.0-next.0 @foundation/app-info@0.1.0-next.0 @foundation/native-app-info@0.1.0-next.0
@@ -50,7 +50,7 @@ Environment 的 release 模式固定环境与完整端点集合，规范化后�
 
 Android 使用包内标准 RN CLI 元数据或显式 `FoundationAppInfoPackage`，二选一且只注册一次。显式 Gradle 接线必须包含 NativeStorage `.1`；独立库 namespace 为 `org.foundation.appinfo`。详见 [Android 包说明](../../packages/foundation-native-app-info/ANDROID.md)。
 
-iOS 引用 `FoundationNativeAppInfo` Pod，移除宿主 Sources 中旧 `.mm`，保留一份 bridge class。依赖 React-Core／Foundation／UIKit，界面相关系统信息仍在主队列读取。标准 RN 薄壳保留 Objective-C++／Codegen 的 C++ 运行时，不通过增加无关 Pod 弥补壳工程问题。详见 [iOS 包说明](../../packages/foundation-native-app-info/IOS.md)。
+iOS 引用 `FoundationNativeAppInfo` Pod，移除宿主 Sources 中旧 `.mm`，保留一份 bridge class。当前依赖 React-Core／Foundation／UIKit 及精确 NativeStorage；界面相关系统信息仍在主队列读取。标准 RN 薄壳保留 Objective-C++／Codegen 的 C++ 运行时。详见 [iOS 包说明](../../packages/foundation-native-app-info/IOS.md)。
 
 Harmony 安装独立二进制 HAR，ArkTS Package 与 C++ 方法表委托都接入；桥名保持 `FoundationAppInfo`，仅公开 getInfo 一个方法。HostServices 对旧导入转发，Lifecycle 等宿主服务没有搬进 AppInfo HAR。详见 [Harmony 包说明](../../packages/foundation-native-app-info/harmony/README.md)。
 
@@ -64,7 +64,7 @@ JS SDK 公开 `AppInfoError.code`：`unsupported`、`native-unavailable`、`inva
 
 从干净 checkout 先执行根目录 `npm ci`、`npm run delivery:build` 和 `npm run delivery:check`。AppInfo 通过精确版本导入 Environment 编译入口，不能只构建原生 Pod／AAR 后省略 SDK 编译。主宿主尚有其他能力的源码兼容入口，完整仓库迁移未结束。
 
-移动双端的旧 module-acceptance 构建指纹已纳入实际 SDK dist 和包 metadata，不能只修改输出再复用原构建身份。该保守输入指纹不支持签发 Production runtimeId；Production 动态模块完整准入／健康回退仍需另验。
+移动双端的旧 module-acceptance 构建指纹已纳入实际 SDK dist 和包 metadata，不能只修改输出再复用原构建身份。当前另有真实 Production 构建输入 profile，由 Gradle／Xcode 资源 hook 生成固定八字段 `native-runtime-compatibility.json`。新增 `readNativeRuntimeCompatibility(nativeBinding, platform)` 读取安装包内资源并冻结结果，不读写安装身份；Production App 使用该值，可额外配置相同 runtimeId 作为 pin。资源缺失、平台／profile／pin 不符直接拒绝。两个 profile 均只有 `build-inputs` 身份，不证明 ABI 或设备兼容；完整动态模块准入、加载和健康回退另行验证。Harmony 暂无此新增读取接口。
 
 仓库外消费、原生构建、真实 OS 测试及设备修复升级范围见 [本轮验收](../../artifacts/foundation-v2/app-info-sdk/verification.json)。有端口替代的测试不能代替 RN／设备运行，也不能把本机 registry 结果描述成长期服务或远端 CI 部署。
 

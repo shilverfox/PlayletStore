@@ -32,6 +32,50 @@ test("production configuration requires approved HTTPS and actual platform runti
   c.site.environment = "staging";
   assert.equal(validateProductionHostConfiguration(c, "ios"), c.runtimeIds.ios);
 });
+test("production consumes installed descriptor and treats configured runtime as an optional pin", () => {
+  const c = config();
+  const installed = {
+    schemaVersion: 1,
+    platform: "android",
+    engineId: "hermes",
+    bundleFormat: "repack-federation-js",
+    runtimeId: c.runtimeIds.android,
+    basePackageFingerprint: "a".repeat(64),
+    profile: "production",
+    runtimeScope: "build-inputs",
+  };
+  assert.equal(
+    validateProductionHostConfiguration({ site: c.site }, "android", installed),
+    installed.runtimeId,
+  );
+  assert.equal(
+    validateProductionHostConfiguration(c, "android", installed),
+    installed.runtimeId,
+  );
+  for (const patch of [
+    { platform: "ios" },
+    { profile: "module-acceptance" },
+    { runtimeScope: "abi" },
+    { runtimeId: "android:sha256:" + "c".repeat(64) },
+  ])
+    assert.throws(
+      () =>
+        validateProductionHostConfiguration(c, "android", {
+          ...installed,
+          ...patch,
+        }),
+      /production-host-runtime/,
+    );
+  assert.throws(
+    () => validateProductionHostConfiguration({ site: c.site }, "android"),
+    /production-host-runtime/,
+  );
+  c.runtimeIds.android += "\n";
+  assert.throws(
+    () => validateProductionHostConfiguration(c, "android"),
+    /production-host-runtime/,
+  );
+});
 for (const endpoint of [
   "http://127.0.0.1:9200/",
   "https://user:secret@service.example/",

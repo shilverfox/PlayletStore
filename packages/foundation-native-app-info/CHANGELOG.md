@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- Android／iOS 增加固定二进制资源的只读 runtime descriptor 桥，复用严格 JSON 解析；iOS 新增精确 NativeStorage 依赖。不更改安装身份协议，Harmony 暂无此方法。
+
 ## 0.1.0-next.0
 
 - 从宿主抽取完整 AppInfo 三端实现及注册，保留安装身份目录、编码、锁、提交和错误行为。宿主仅依赖接线。

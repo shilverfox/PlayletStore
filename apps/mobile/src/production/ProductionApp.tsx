@@ -1,4 +1,9 @@
-import { Platform, Text, View } from 'react-native';
+import { NativeModules, Platform, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  readNativeRuntimeCompatibility,
+  type NativeRuntimeCompatibility,
+} from '@foundation/app-info';
 import BootHostRuntime from '../foundation/BootHostRuntime';
 import { HostSiteProvider } from '../foundation/HostSiteContext';
 import { useHostServices } from '../foundation/HostContext';
@@ -19,11 +24,38 @@ function ReadyHost() {
 /** Production receives no native launch-prop switches or internal lab routes. */
 export default function ProductionApp() {
   const config = productionHostConfiguration;
+  const [installed, setInstalled] = useState<NativeRuntimeCompatibility>();
+  const [identityError, setIdentityError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!config || (Platform.OS !== 'android' && Platform.OS !== 'ios')) return;
+    void readNativeRuntimeCompatibility(
+      NativeModules.FoundationAppInfo,
+      Platform.OS,
+    ).then(
+      (value) => {
+        if (active) setInstalled(value);
+      },
+      () => {
+        if (active) setIdentityError(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [config]);
   if (!config || (Platform.OS !== 'android' && Platform.OS !== 'ios'))
     return <Text accessibilityRole="alert">Host configuration required</Text>;
+  if (identityError)
+    return <Text accessibilityRole="alert">Host identity unavailable</Text>;
+  if (!installed) return <Text>Initializing application</Text>;
   let runtimeId: string;
   try {
-    runtimeId = validateProductionHostConfiguration(config, Platform.OS);
+    runtimeId = validateProductionHostConfiguration(
+      config,
+      Platform.OS,
+      installed,
+    );
   } catch {
     return <Text accessibilityRole="alert">Host configuration rejected</Text>;
   }
