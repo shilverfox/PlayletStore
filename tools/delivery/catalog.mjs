@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { validateExternalNativeRegistry } from "./native-declarations.mjs";
 
 export const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -95,6 +96,7 @@ export function readCatalog(base = root) {
       )
         throw Error("External dependencies must be explicitly pinned: " + name);
     }
+    validateExternalNativeRegistry(item, manifest);
     item.manifest = manifest;
     item.absoluteDirectory = directory;
   }

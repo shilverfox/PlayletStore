@@ -1003,6 +1003,13 @@
     {
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
+      "nativeAndroidSubprojects": {
+        "foundation-native-debug-scanner": "android/scanner"
+      },
+      "externalNativeDependencies": {
+        "androidProjects": { "callstack_repack": "@callstack/repack" },
+        "iosPods": { "callstack-repack": "@callstack/repack" }
+      },
       "entry": "src/index.ts",
       "sourceFiles": ["src/index.ts", "src/devtools.ts"],
       "sourceRoot": "src",

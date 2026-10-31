@@ -3,6 +3,11 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import ts from "typescript";
 import { directInvocation, readCatalog, root } from "./catalog.mjs";
+import {
+  readPodDeclarations,
+  podRequestedVersion,
+  registeredExternalNative,
+} from "./native-declarations.mjs";
 
 const exact = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const fields = [
@@ -151,6 +156,23 @@ export function buildBom({ base = root } = {}) {
   const byDirectoryName = new Map(
     packages.map((p) => [path.basename(p.directory), p]),
   );
+  const subprojects = new Map();
+  for (const item of catalog.packages) {
+    for (const [name, directory] of Object.entries(
+      item.nativeAndroidSubprojects ?? {},
+    )) {
+      if (
+        byDirectoryName.has(name) ||
+        subprojects.has(name) ||
+        !/^[a-z][a-z0-9-]*$/u.test(name) ||
+        typeof directory !== "string" ||
+        !/^android\/[a-z][a-z0-9-]*$/u.test(directory) ||
+        !item.nativeFiles?.includes(directory + "/build.gradle")
+      )
+        throw Error("Unregistered/duplicate native subproject: " + name);
+      subprojects.set(name, { owner: byName.get(item.name), directory });
+    }
+  }
   function target(name, version, label, native = false) {
     const selected = byName.get(name);
     if (!selected || selected.version !== version || !exact.test(version))
@@ -206,6 +228,8 @@ export function buildBom({ base = root } = {}) {
         versionSource: "npm-package.json",
         dependencies: [],
       };
+      const { subspecs } = readPodDeclarations(source, file);
+      if (subspecs.length) p.native.ios.subspecs = subspecs;
     }
     if ((item.nativeFiles ?? []).includes("harmony/oh-package.json5")) {
       const file = p.directory + "/harmony/oh-package.json5";
@@ -243,86 +267,111 @@ export function buildBom({ base = root } = {}) {
   for (const p of packages) {
     const item = catalog.packages.find((item) => item.name === p.name);
     if ((item.nativeFiles ?? []).includes("android/build.gradle")) {
-      const file = p.directory + "/android/build.gradle";
-      const source = read(file)
-        .replace(/\/\*[\s\S]*?\*\//gu, "")
-        .replace(/\/\/[^\n]*/gu, "");
-      const dependencies = [];
-      for (const match of source.matchAll(
-        /\b(implementation|api|compileOnly|runtimeOnly)\s+([^\n}]+)/gu,
-      )) {
-        const declaration = match[2].trim();
-        const project = declaration.match(
-          /^project\(\s*['"]:([^'"]+)['"]\s*\)$/u,
-        );
-        if (project) {
-          const selected = byDirectoryName.get(project[1]);
-          if (!selected)
-            throw Error("Unregistered native Gradle project: " + project[1]);
+      function gradle(file) {
+        const source = read(file)
+          .replace(/\/\*[\s\S]*?\*\//gu, "")
+          .replace(/\/\/[^\n]*/gu, "");
+        const dependencies = [];
+        for (const match of source.matchAll(
+          /\b(implementation|api|compileOnly|runtimeOnly)\s+([^\n}]+)/gu,
+        )) {
+          const declaration = match[2].trim();
+          const project = declaration.match(
+            /^project\(\s*['"]:([^'"]+)['"]\s*\)$/u,
+          );
+          if (project) {
+            const selected = byDirectoryName.get(project[1]);
+            const nested = subprojects.get(project[1]);
+            const external = registeredExternalNative(
+              item,
+              item.manifest,
+              "androidProjects",
+              project[1],
+            );
+            if (!selected && !nested && !external)
+              throw Error("Unregistered native Gradle project: " + project[1]);
+            dependencies.push({
+              configuration: match[1],
+              project: ":" + project[1],
+              selected: external ?? {
+                name: (selected ?? nested.owner).name,
+                version: (selected ?? nested.owner).version,
+              },
+              ...(nested ? { subproject: nested.directory } : {}),
+              versionSource: external
+                ? "explicit-npm-native-project-pair"
+                : "BOM-local-project-not-Maven-published-version",
+            });
+            continue;
+          }
+          const artifact = declaration.match(/^['"]([^'"]+)['"]$/u)?.[1];
+          if (!artifact)
+            throw Error(
+              "Unsupported Gradle dependency expression: " +
+                file +
+                ":" +
+                declaration,
+            );
+          const pieces = artifact.split(":");
+          if (
+            pieces.length !== 3 &&
+            artifact !== "com.facebook.react:react-android"
+          )
+            throw Error("Unpinned Maven dependency: " + artifact);
+          if (pieces.length === 3 && !exact.test(pieces[2]))
+            throw Error("Non-exact Maven dependency: " + artifact);
           dependencies.push({
             configuration: match[1],
-            project: ":" + project[1],
-            selected: { name: selected.name, version: selected.version },
-            versionSource: "BOM-local-project-not-Maven-published-version",
+            artifact,
+            versionSource:
+              pieces.length === 3
+                ? "literal-build-declaration"
+                : "host-React-Native-Gradle-plugin",
           });
-          continue;
         }
-        const artifact = declaration.match(/^['"]([^'"]+)['"]$/u)?.[1];
-        if (!artifact)
-          throw Error(
-            "Unsupported Gradle dependency expression: " +
-              file +
-              ":" +
-              declaration,
-          );
-        const pieces = artifact.split(":");
-        if (
-          pieces.length !== 3 &&
-          artifact !== "com.facebook.react:react-android"
-        )
-          throw Error("Unpinned Maven dependency: " + artifact);
-        if (pieces.length === 3 && !exact.test(pieces[2]))
-          throw Error("Non-exact Maven dependency: " + artifact);
-        dependencies.push({
-          configuration: match[1],
-          artifact,
-          versionSource:
-            pieces.length === 3
-              ? "literal-build-declaration"
-              : "host-React-Native-Gradle-plugin",
-        });
+        return { buildFile: file, dependencies };
       }
-      p.native.android = { buildFile: file, dependencies };
+      p.native.android = gradle(p.directory + "/android/build.gradle");
+      const nested = [...subprojects].filter(([, entry]) => entry.owner === p);
+      if (nested.length)
+        p.native.android.subprojects = nested.map(([name, entry]) => ({
+          name,
+          ...gradle(p.directory + "/" + entry.directory + "/build.gradle"),
+        }));
     }
     if (p.native.ios) {
       const source = read(p.native.ios.podspec);
-      for (const line of source
-        .split("\n")
-        .filter((line) => /^\s*s\.dependency\b/u.test(line))) {
-        const match = line
-          .trim()
-          .match(/^s\.dependency\s+(['"])([^'"]+)\1(?:,\s*(.+))?$/u);
-        if (!match) throw Error("Unsupported Pod dependency: " + line);
-        const name = match[2],
-          expression = match[3] ?? null,
-          selected = pods.get(name);
-        if (!selected && name !== "React-Core")
+      for (const declaration of readPodDeclarations(
+        source,
+        p.native.ios.podspec,
+      ).dependencies) {
+        const { name, expression, subspec } = declaration;
+        const [baseName, targetSubspec, ...extra] = name.split("/");
+        const selected = pods.get(baseName);
+        const external = registeredExternalNative(
+          item,
+          item.manifest,
+          "iosPods",
+          name,
+        );
+        const host = ["React-Core", "ReactCodegen"].includes(name);
+        if (
+          extra.length ||
+          (targetSubspec &&
+            !selected?.native.ios.subspecs?.includes(targetSubspec)) ||
+          (!selected && !host && !external)
+        )
           throw Error("Unregistered Pod dependency: " + name);
         let requested = null;
+        if (external && !expression)
+          throw Error("External Pod requires exact native pin: " + name);
         if (expression) {
-          const metadata = expression.match(
-            /^"= #\{metadata\["dependencies"\]\["([^"]+)"\]\}"$/u,
-          );
-          requested = metadata
-            ? p.npm.dependencies[metadata[1]]
-            : expression
-                .match(/^['"](=?\s*[^'"]+)['"]$/u)?.[1]
-                ?.replace(/^=\s*/u, "");
+          requested = podRequestedVersion(expression, p.npm.dependencies);
           if (
             !requested ||
             !exact.test(requested) ||
-            !selected ||
-            requested !== selected.version
+            !(selected ?? external) ||
+            requested !== (selected ?? external).version
           )
             throw Error(
               "Pod/BOM dependency version mismatch: " + p.name + ":" + name,
@@ -330,16 +379,16 @@ export function buildBom({ base = root } = {}) {
         }
         p.native.ios.dependencies.push({
           name,
+          ...(subspec ? { subspec } : {}),
           requested,
           selected: selected
             ? { name: selected.name, version: selected.version }
-            : null,
-          versionSource:
-            name === "React-Core"
-              ? "host-React-Native-CocoaPods"
-              : expression
-                ? "podspec-pin"
-                : "BOM-local-Pod-not-an-upstream-pin",
+            : external,
+          versionSource: host
+            ? "host-React-Native-CocoaPods"
+            : expression
+              ? "podspec-pin"
+              : "BOM-local-Pod-not-an-upstream-pin",
           expression,
         });
       }

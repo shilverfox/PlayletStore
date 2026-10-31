@@ -89,6 +89,7 @@
     "packages/foundation-session/delivery-contract.test.ts",
     "packages/foundation-native-boot/tests/mobile-preservation.test.mjs",
     "packages/foundation-native-boot/tests/release-execution-gate.test.mjs",
+    "tools/delivery/native-declarations.test.mjs",
     "apps/harmony/tooling/native-boot-library.test.cjs",
     "packages/foundation-release-contracts/contracts.test.ts",
     "packages/foundation-boot/boot.test.ts",
