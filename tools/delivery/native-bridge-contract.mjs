@@ -270,11 +270,21 @@ export function extractObjCBridges(source) {
         tokens.slice(i + 2, i + 3),
         "implementation name",
       );
-      if (classNames.has(className))
-        fail("Duplicate implementation " + className);
-      classNames.add(className);
+      let identity = className;
+      const category = tokens[i + 3]?.value === "(";
+      let end = i + 2;
+      if (category) {
+        const name = group(tokens, i + 3);
+        identity +=
+          "(" + singleIdentifier(name.contents, "category name") + ")";
+        end = name.end;
+      }
+      if (classNames.has(identity))
+        fail("Duplicate implementation " + identity);
+      classNames.add(identity);
       current = { implementation: className, declarations: [] };
-      i += 2;
+      if (category) current.category = identity;
+      i = end;
       continue;
     }
     if (v === "@" && tokens[i + 1]?.value === "end") {
@@ -288,6 +298,10 @@ export function extractObjCBridges(source) {
     if (!declarationLike.test(v)) continue;
     if (!supported.has(v)) fail("Unsupported RN declaration macro " + v);
     if (!current) fail("RN declaration outside implementation: " + v);
+    if (current.category)
+      fail(
+        "RN declarations in categories are unsupported: " + current.category,
+      );
     const body = group(tokens, i + 1);
     current.declarations.push(declaration(v, splitArguments(body.contents)));
     i = body.end;

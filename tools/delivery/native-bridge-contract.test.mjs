@@ -13,6 +13,49 @@ import {
 
 const wrap = (declarations) =>
   `@implementation Example\nRCT_EXPORT_MODULE(Example)\n${declarations}\n@end`;
+
+test("non-bridge Objective-C categories do not duplicate the primary implementation", () => {
+  const primary = wrap("RCT_EXPORT_METHOD(run) {}");
+  const categories = `
+@implementation Example (Files)
+- (void)closeFiles {}
+@end
+@implementation Example (Script)
+- (void)executeScript {}
+@end`;
+  assert.deepEqual(
+    extractObjCBridges(primary + categories),
+    extractObjCBridges(primary),
+  );
+  assert.throws(
+    () => extractObjCBridges(primary + primary),
+    /Duplicate implementation Example/,
+  );
+  assert.throws(
+    () => extractObjCBridges(categories + categories),
+    /Duplicate implementation Example\(Files\)/,
+  );
+});
+
+test("category bridge declarations and malformed categories cannot escape review", () => {
+  for (const declaration of [
+    "RCT_EXPORT_MODULE(Example)",
+    "RCT_EXPORT_METHOD(run) {}",
+    "RCT_EXPORT_UNSUPPORTED(run)",
+  ])
+    assert.throws(
+      () =>
+        extractObjCBridges(
+          `@implementation Example (Files)\n${declaration}\n@end`,
+        ),
+      /categories are unsupported|Unsupported RN declaration/,
+    );
+  for (const name of ["", "Files Extra", "Files, Extra"])
+    assert.throws(
+      () => extractObjCBridges(`@implementation Example (${name})\n@end`),
+      /category name/,
+    );
+});
 const baseline = () => JSON.parse(fs.readFileSync(baselinePath, "utf8"));
 const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
 // These inputs contain declaration tokens only, never literals or bodies.
