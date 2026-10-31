@@ -18,6 +18,8 @@
   "excludedPrefixes": [
     "release-readiness-20261026/",
     "deeplink-host-integration-20261031/",
+    "debug-v3-qualification/",
+    "production-mf-20261031/",
     "harmony-native-health-20261031/",
     "harmony-health-qualification-20261031/",
     "storage-v3-20261031-ios-r1/",
