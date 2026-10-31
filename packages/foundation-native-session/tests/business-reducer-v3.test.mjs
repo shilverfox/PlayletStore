@@ -379,3 +379,192 @@ test('production A/I business reducers retain bounded history, preserve replay a
  }
  assert.equal(android.iterations,600);assert.ok(android.retained<=224);
 });
+
+const firstEnrollmentObjC = String.raw`#import "FoundationSessionBusinessReducerV3.h"
+static NSMutableDictionary *Seed(NSDictionary *f, NSNumber *generation, NSUInteger mode) {
+  NSMutableDictionary *v = FSLV3Copy(f[@"cases"][0][@"ios"]);
+  v[@"fence"][@"generation"] = generation;
+  v[@"lifecycle"][@"enrollment"] = [NSMutableDictionary new];
+  v[@"lifecycle"][@"producerClosedThrough"] = @(-1);
+  v[@"lifecycle"][@"migration"] = NSNull.null;
+  v[@"lifecycleReceipts"] = [NSMutableArray new];
+  v[@"receipts"] = [NSMutableDictionary new];
+  v[@"order"] = [NSMutableArray new];
+  for (NSString *d in @[ @"debug", @"network" ]) {
+    NSMutableDictionary *h = v[[d stringByAppendingString:@"Head"]];
+    h[@"environments"] = [NSMutableDictionary new];
+    h[@"live"] = [NSMutableArray new];
+    h[@"legacy"] = [NSMutableArray new];
+    h[@"revision"] = @0;
+    if (mode) {
+      h[@"environments"][@"development"] = @{
+        @"coverageId" : [@"old-" stringByAppendingString:d],
+        @"startGeneration" : @0,
+        @"retiredThrough" : @(-1)
+      };
+      if (mode == 2)
+        v[@"lifecycle"][@"enrollment"][d] = @{
+          @"coverageId" : [@"old-" stringByAppendingString:d],
+          @"environment" : @"development",
+          @"startGeneration" : @0
+        };
+    }
+  }
+  if (mode == 3) {
+    NSMutableDictionary *previous = FSLV3Copy(FSBV3Public(v));
+    previous[@"fence"][@"generation"] = @([generation longLongValue] - 1);
+    v[@"phase"] = @"transitioning";
+    v[@"pending"] = @{
+      @"ticket" : @"preserved-native-ticket",
+      @"intent" : @"restore",
+      @"cleanupPrevious" : previous,
+      @"acked" : @NO,
+      @"bootId" : v[@"fence"][@"bootId"],
+      @"realmId" : v[@"fence"][@"realmId"]
+    };
+  }
+  FSC3Validate(v, f[@"appId"], f[@"installation"]);
+  return v;
+}
+static NSDictionary *Command(NSDictionary *v, NSString *domain, NSString *coverage, NSString *app) {
+  return @{
+    @"kind" : @"native-embedded-domain-command",
+    @"domain" : domain,
+    @"command" : @{@"kind" : @"enroll", @"coverageId" : coverage},
+    @"admittedAt" : @1234,
+    @"context" : @{
+      @"kind" : @"enrollment",
+      @"identity" : FSLV3StateIdentity(FSBV3Public(v), app),
+      @"fence" : v[@"fence"],
+      @"ticket" : NSNull.null
+    }
+  };
+}
+int main(int argc, char **argv) {
+  @autoreleasepool {
+    NSDictionary *f =
+        [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(argv[1])]
+                                        options:NSJSONReadingMutableContainers
+                                          error:nil];
+    NSString *app = f[@"appId"], *installation = f[@"installation"];
+    NSUInteger positives = 0, negatives = 0;
+    for (NSString *domain in @[ @"debug", @"network" ])
+      for (NSNumber *generation in @[ @0, @1, @7 ])
+        for (NSUInteger mode = 0; mode < 4; mode++) {
+          if (mode == 3 && [generation isEqual:@0])
+            continue;
+          NSMutableDictionary *source = Seed(f, generation, mode);
+          NSData *before = FSC3JSON(source);
+          NSString *name = [domain stringByAppendingString:@"Head"],
+                   *other = [[domain isEqual:@"debug"] ? @"network" : @"debug"
+                       stringByAppendingString:@"Head"];
+          NSString *coverage = mode ? [@"old-" stringByAppendingString:domain] : @"native-coverage";
+          NSDictionary *request = Command(source, domain, coverage, app);
+          NSDictionary *result = FSBV3EmbeddedDomainFact(source, request, app, installation),
+                       *target = result[@"payload"];
+          FSC3Validate(target, app, installation);
+          FSLV3Require([before isEqual:FSC3JSON(source)] &&
+                           [FSC3JSON(source[other]) isEqual:FSC3JSON(target[other])] &&
+                           [source[@"pending"] isEqual:target[@"pending"]],
+                       @"TEST_SOURCE_OTHER_DOMAIN_PENDING_PRESERVED");
+          FSLV3Require(
+              [target[@"lifecycle"][@"enrollment"][domain][@"coverageId"] isEqual:coverage] &&
+                  [target[name][@"environments"][@"development"][@"startGeneration"]
+                      isEqual:mode ? @0 : generation],
+              @"TEST_EXACT_NATIVE_ENROLLMENT");
+          FSLV3Require([target[@"lifecycle"][@"producerClosedThrough"] longLongValue] ==
+                               (mode == 2 ? -1 : [generation longLongValue] - 1) &&
+                           [target[@"lifecycle"][@"candidates"] count] == 0 &&
+                           target[@"lifecycle"][@"candidateAuthorization"] == NSNull.null &&
+                           target[@"lifecycle"][@"cleanupConfirmation"] == NSNull.null,
+                       @"TEST_NO_INVENTED_AUTHORITY");
+          FSLV3Require(![FSBV3EmbeddedDomainFact(target, request, app, installation)[@"changed"]
+                           boolValue] &&
+                           [FSC3JSON(target)
+                               isEqual:FSC3JSON(FSBV3EmbeddedDomainFact(source, request, app,
+                                                                        installation)[@"payload"])],
+                       @"TEST_EXACT_REPLAY");
+          NSDictionary *confirmation =
+              FSBV3EnrollmentFactAt(target, domain, target[name], app, installation, @1234);
+          FSLV3Require([confirmation[@"admittedAt"] isEqual:@1234] &&
+                           ![FSBV3ApplyEnrollmentFact(target, confirmation, app,
+                                                      installation)[@"changed"] boolValue],
+                       @"TEST_NATIVE_READBACK_CONFIRMATION_IDEMPOTENT");
+          positives++;
+        }
+    NSMutableDictionary *source = Seed(f, @1, 0);
+    NSDictionary *request = Command(source, @"debug", @"native-coverage", app);
+    NSDictionary *target = FSBV3EmbeddedDomainFact(source, request, app, installation)[@"payload"];
+    for (NSUInteger mode = 0; mode < 9; mode++) {
+      NSData *before = FSC3JSON(target);
+      BOOL rejected = NO;
+      @try {
+        if (mode < 5) {
+          NSMutableDictionary *bad = FSLV3Copy(request);
+          switch (mode) {
+          case 0:
+            bad[@"command"][@"coverageId"] = @"wrong-coverage";
+            break;
+          case 1:
+            bad[@"context"][@"fence"][@"revision"] = @999;
+            break;
+          case 2:
+            bad[@"domain"] = @"storage";
+            break;
+          case 3:
+            bad[@"context"][@"kind"] = @"current";
+            break;
+          default:
+            bad[@"admittedAt"] = @0;
+            break;
+          }
+          FSBV3EmbeddedDomainFact(target, bad, app, installation);
+        } else {
+          NSMutableDictionary *bad = FSLV3Copy(FSBV3EnrollmentFactAt(
+              target, @"debug", target[@"debugHead"], app, installation, @1234));
+          switch (mode) {
+          case 5:
+            bad[@"headRevision"] = @999;
+            break;
+          case 6:
+            bad[@"headDigest"] = [@"0" stringByPaddingToLength:64
+                                                    withString:@"0"
+                                               startingAtIndex:0];
+            break;
+          case 7:
+            bad[@"head"][@"revision"] = @999;
+            bad[@"headRevision"] = @999;
+            bad[@"headDigest"] = FSBV3Hash(bad[@"head"]);
+            break;
+          default:
+            bad[@"enrollment"][@"coverageId"] = @"wrong-native-coverage";
+            break;
+          }
+          FSBV3ApplyEnrollmentFact(target, bad, app, installation);
+        }
+      } @catch (NSException *) {
+        rejected = YES;
+      }
+      FSLV3Require(rejected && [before isEqual:FSC3JSON(target)],
+                   @"TEST_REJECTED_INPUT_HAS_NO_MUTATION");
+      negatives++;
+    }
+    NSData *out = FSC3JSON(@{
+      @"positiveCases" : @(positives),
+      @"negativeCases" : @(negatives),
+      @"generations" : @[ @0, @1, @7 ],
+      @"domains" : @[ @"debug", @"network" ],
+      @"pendingAndExistingCoverage" : @YES,
+      @"sealedTimeReplay" : @YES
+    });
+    fwrite(out.bytes, 1, out.length, stdout);
+    puts("");
+    return 0;
+  }
+}
+`;
+test('iOS first embedded enrollment publishes head and native fact atomically at generation zero and above',{skip:!enabled||process.platform!=='darwin'},()=>{
+ const source=path.join(work,'first-enrollment.mm'),binary=path.join(work,'first-enrollment');writeFileSync(source,firstEnrollmentObjC);
+ run('xcrun',['clang++','-std=c++20','-fobjc-arc','-framework','Foundation','-I',path.join(root,'packages/foundation-native-session/ios'),source,'-o',binary]);
+ const result=JSON.parse(run(binary,[input]));assert.equal(result.positiveCases,22);assert.equal(result.negativeCases,9);assert.equal(result.pendingAndExistingCoverage,true);assert.equal(result.sealedTimeReplay,true);
+});

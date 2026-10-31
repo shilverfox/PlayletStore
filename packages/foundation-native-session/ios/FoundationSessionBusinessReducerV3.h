@@ -224,10 +224,13 @@ static void FSBV3MigrationDigests(NSMutableDictionary *value) {
     value[@"lifecycle"][@"migration"][@"targetDigests"] =
         @{@"debug" : FSBV3Hash(value[@"debugHead"]), @"network" : FSBV3Hash(value[@"networkHead"])};
 }
-static NSDictionary *FSBV3EnrollmentFact(NSDictionary *source, NSString *domain, NSDictionary *head,
-                                         NSString *app, NSString *installation) {
+static NSDictionary *FSBV3EnrollmentFactAt(NSDictionary *source, NSString *domain,
+                                           NSDictionary *head, NSString *app,
+                                           NSString *installation, NSNumber *admittedAt) {
   FSC3Validate(source, app, installation);
   FSLV3Require([FSLV3Domains() containsObject:domain], @"E_INVALID_REQUEST");
+  FSLV3Require(FSLV3Integer(admittedAt) && [admittedAt unsignedLongLongValue] > 0,
+               @"E_INVALID_REQUEST");
   NSDictionary *state = FSBV3Public(source), *fence = state[@"fence"],
                *coverage = head[@"environments"][fence[@"environment"]];
   FSLV3Require(coverage != nil, @"E_MIGRATION_REQUIRED");
@@ -249,11 +252,16 @@ static NSDictionary *FSBV3EnrollmentFact(NSDictionary *source, NSString *domain,
     @"enrollment" : entry,
     @"headDigest" : FSBV3Hash(head),
     @"headRevision" : head[@"revision"],
-    @"admittedAt" : @((uint64_t)(NSDate.date.timeIntervalSince1970 * 1000))
+    @"admittedAt" : admittedAt
   } mutableCopy];
   if ([@[ @"debug", @"network" ] containsObject:domain])
     fact[@"head"] = FSLV3Copy(head);
   return fact;
+}
+static NSDictionary *FSBV3EnrollmentFact(NSDictionary *source, NSString *domain, NSDictionary *head,
+                                         NSString *app, NSString *installation) {
+  return FSBV3EnrollmentFactAt(source, domain, head, app, installation,
+                               @((uint64_t)(NSDate.date.timeIntervalSince1970 * 1000)));
 }
 static NSDictionary *FSBV3ApplyEnrollmentFact(NSDictionary *source, NSDictionary *fact,
                                               NSString *app, NSString *installation) {
@@ -274,6 +282,10 @@ static NSDictionary *FSBV3ApplyEnrollmentFact(NSDictionary *source, NSDictionary
                    FSLV3Integer(fact[@"admittedAt"]) &&
                    [fact[@"admittedAt"] unsignedLongLongValue] > 0,
                @"E_INVALID_REQUEST");
+  if (embedded)
+    FSLV3Require([fact[@"head"][@"revision"] isEqual:fact[@"headRevision"]] &&
+                     [FSBV3Hash(fact[@"head"]) isEqual:fact[@"headDigest"]],
+                 @"E_CANDIDATE_MISMATCH");
   NSDictionary *state = FSBV3Public(source), *fence = state[@"fence"];
   FSLV3Require([fence isEqual:fact[@"fence"]], @"E_STALE_FENCE");
   NSMutableDictionary *life = FSLV3Copy(source[@"lifecycle"]), *projected = FSLV3Copy(life);
@@ -291,6 +303,9 @@ static NSDictionary *FSBV3ApplyEnrollmentFact(NSDictionary *source, NSDictionary
                @"E_INVALID_REQUEST");
   if (life[@"enrollment"][domain]) {
     FSLV3Require([life[@"enrollment"][domain] isEqual:entry], @"E_CANDIDATE_MISMATCH");
+    if (embedded)
+      FSLV3Require([source[[domain stringByAppendingString:@"Head"]] isEqual:fact[@"head"]],
+                   @"E_CANDIDATE_MISMATCH");
     return @{@"payload" : FSLV3Copy(source), @"reply" : @{}, @"changed" : @NO};
   }
   life[@"enrollment"][domain] = FSLV3Copy(entry);
@@ -851,6 +866,19 @@ static NSDictionary *FSBV3EmbeddedDomainFact(NSDictionary *source, NSDictionary 
   NSDictionary *old = source[[domain stringByAppendingString:@"Head"]];
   NSDictionary *head =
       FSERV3Apply(FSLV3Copy(old), FSLV3Copy(fact[@"command"]), FSLV3Copy(expected));
+  if ([fact[@"command"][@"kind"] isEqual:@"enroll"]) {
+    // The embedded head and its native enrollment live in this SAME Session WAL.
+    // Publish their existing enrollment fact atomically, before full validation
+    // can observe new coverage against the old producer-closed floor.
+    NSDictionary *enrollment =
+        FSBV3EnrollmentFactAt(source, domain, head, app, installation, fact[@"admittedAt"]);
+    NSDictionary *applied = FSBV3ApplyEnrollmentFact(source, enrollment, app, installation);
+    return @{
+      @"payload" : applied[@"payload"],
+      @"reply" : FSLV3Copy(head),
+      @"changed" : applied[@"changed"]
+    };
+  }
   FSC3Validator(app, installation).head(head, domain, source[@"lifecycle"], FSBV3Public(source));
   if ([head isEqual:old])
     return @{@"payload" : FSLV3Copy(source), @"reply" : FSLV3Copy(old), @"changed" : @NO};
