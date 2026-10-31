@@ -149,6 +149,17 @@ test("runtime read failures do not fall back to JS identity or leak native detai
     readNativeRuntimeCompatibility(
       {
         getRuntimeCompatibility: async () => {
+          throw { code: "E_UNSUPPORTED" };
+        },
+      },
+      "ios",
+    ),
+    { code: "unsupported" },
+  );
+  await assert.rejects(
+    readNativeRuntimeCompatibility(
+      {
+        getRuntimeCompatibility: async () => {
           throw Error("private-path");
         },
       },

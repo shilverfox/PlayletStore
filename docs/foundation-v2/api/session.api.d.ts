@@ -1,4 +1,107 @@
 // fenced-v2.d.ts
+export declare const LIFECYCLE_DOMAINS_V3: readonly [
+    "debug",
+    "image",
+    "storage",
+    "network"
+];
+export type LifecycleDomainV3 = (typeof LIFECYCLE_DOMAINS_V3)[number];
+export type LifecycleEnvironmentV3 = "development" | "staging" | "production";
+export type LifecycleFenceV3 = Readonly<Omit<SessionFence, "environment"> & {
+    environment: LifecycleEnvironmentV3;
+}>;
+export type LifecycleIdentityV3 = Readonly<{
+    installation: string;
+    appId: string;
+    environment: LifecycleEnvironmentV3;
+    accountId: string | null;
+    generation: number;
+}>;
+export type LifecycleCurrentV3 = Readonly<{
+    protocolVersion: 3;
+    identity: LifecycleIdentityV3;
+    fence: LifecycleFenceV3;
+}>;
+export type LifecycleCandidateV3 = Readonly<{
+    protocolVersion: 3;
+    identity: LifecycleIdentityV3;
+    currentFence: LifecycleFenceV3;
+    transitionTicket: string;
+}>;
+export type LifecycleCleanupV3 = Readonly<{
+    protocolVersion: 3;
+    previousIdentity: LifecycleIdentityV3;
+    currentFence: LifecycleFenceV3;
+    cleanupTicket: string;
+}>;
+export type QuerySettlementV3 = Readonly<{
+    realmId: string;
+    cleanupTicket: string;
+    previousIdentity: LifecycleIdentityV3;
+    status: "settled";
+    mode: "old-realm-settled" | "cold-realm-absent";
+}>;
+/** Raw bridge replies stay unknown until the coordinator validates exact keys,
+ * request association and the complete public state. No TS cast grants authority. */
+export interface NativeSessionLifecycleV3 {
+    getLifecycleCapabilitiesV3(input: {
+        protocolVersion: 3;
+    }): Promise<unknown>;
+    ensureLifecycleV3(input: {
+        protocolVersion: 3;
+        operationId: string;
+        fence: SessionFence;
+    }): Promise<unknown>;
+    prepareCandidateV3(input: LifecycleCandidateV3 & {
+        operationId: string;
+        credentials: SessionSecrets | null;
+    }): Promise<unknown>;
+    acknowledgeCleanupV3(input: LifecycleCleanupV3 & {
+        operationId: string;
+        query: QuerySettlementV3;
+    }): Promise<unknown>;
+    inspectLifecycleOperationV3(input: {
+        protocolVersion: 3;
+        bootId: string;
+        environment: string;
+        operationId: string;
+    }): Promise<unknown>;
+}
+export interface NativeDomainLifecycleV3 {
+    getLifecycleCapabilitiesV3(input: {
+        protocolVersion: 3;
+    }): Promise<unknown>;
+    admitIdentityV3(input: {
+        protocolVersion: 3;
+        domain: LifecycleDomainV3;
+        target: "candidate";
+        candidate: LifecycleCandidateV3;
+    }): Promise<unknown>;
+    beginIdentityCleanupV3(input: LifecycleCleanupV3 & {
+        domain: LifecycleDomainV3;
+    }): Promise<unknown>;
+    completeIdentityCleanupV3(input: LifecycleCleanupV3 & {
+        domain: LifecycleDomainV3;
+    }): Promise<unknown>;
+    inspectRetiredIdentityV3(input: {
+        protocolVersion: 3;
+        domain: LifecycleDomainV3;
+        fence: SessionFence;
+        generation: number;
+    }): Promise<unknown>;
+    compactIdentityMetadataV3(input: {
+        protocolVersion: 3;
+        domain: LifecycleDomainV3;
+        fence: SessionFence;
+    }): Promise<unknown>;
+}
+export type LifecycleV3Options = Readonly<{
+    appId: string;
+    domains: Readonly<Record<LifecycleDomainV3, NativeDomainLifecycleV3>>;
+    /** Host must really cancel/clear/settle its Query heap. A timeout is not a
+     * settlement, and different realm IDs alone do not prove a fresh heap. */
+    settleQuery(context: FencedCleanupContext): Promise<QuerySettlementV3>;
+}>;
 import { ModuleScope } from "@foundation/core";
 import { type Options as ScopedStorageOptions, type Json } from "@foundation/scoped-storage";
 import type { SessionSecrets, SessionAuthProvider } from "./restoration.js";
@@ -85,6 +188,9 @@ export type SessionV2Request = {
 };
 /** Proposed native contract; no implementation is implied by this binding. Receipts NEVER persist candidate/token. */
 export type NativeSessionV2 = {
+    /** Read-only installed-binary configuration, never a JavaScript authorization grant. */
+    readonly resourceProtocol?: 2 | 3;
+    readonly authenticationMode?: "anonymous-only" | "trusted-provider" | "unconfigured";
     getCapabilities(input: {
         protocolVersion: 2;
     }): Promise<unknown>;
@@ -134,6 +240,12 @@ export type FencedSessionOptions = {
     timeoutMs?: number;
     now?: () => number;
 };
+/** Explicit V3 opt-in. The four legacy cleanup hooks/preCommit producers are
+ * replaced by native domain confirmations and candidate-only admission. */
+export type FencedSessionV3Options = Omit<FencedSessionOptions, "native" | "cleanup" | "cleanupMode" | "requireDurableIdentity" | "preCommitIdentity" | "preCommitAnonymousIdentity"> & {
+    native: NativeSessionV2 & NativeSessionLifecycleV3;
+    lifecycleV3: LifecycleV3Options;
+};
 /** Host-only coordinator. Native capabilities MUST already supply cross-process CAS and durable tombstones. */
 export declare class FencedSessionCoordinator {
     private state;
@@ -148,9 +260,12 @@ export declare class FencedSessionCoordinator {
     private listeners;
     private timer;
     private ids;
+    private lifecycle;
     private constructor();
     private readonly options;
     static create(options: FencedSessionOptions): Promise<FencedSessionCoordinator>;
+    static createV3(options: FencedSessionV3Options): Promise<FencedSessionCoordinator>;
+    private static createResolved;
     private newScope;
     snapshot(): Readonly<{
         fence: SessionFence;
@@ -175,6 +290,9 @@ export declare class FencedSessionCoordinator {
     private now;
     private guard;
     isCurrent(fence: SessionFence): boolean;
+    /** A local dispatch snapshot only. Every native resource operation still
+     * authorizes this full fence against its real Session ledger. */
+    currentV3(): LifecycleCurrentV3;
     getAuthorization(): string | null;
     private arm;
     refresh(): Promise<void>;
@@ -183,6 +301,80 @@ export declare class FencedSessionCoordinator {
 /** Resume-only hook: host must durably start the target ScopedStorage cleanup under its session ticket.
  * Never open+clear here: replaying an ACK after cleanup succeeded must not clear a new epoch. */
 export declare function scopedStorageResumeCleanup<T extends Record<string, Json>>(resolve: (previous: PublicSessionV2) => ScopedStorageOptions<T>): (context: FencedCleanupContext) => Promise<void>;
+
+// host-v3.d.ts
+import type { FencedSessionV3Options, LifecycleCurrentV3, LifecycleIdentityV3, NativeDomainLifecycleV3, PublicSessionV2 } from "./fenced-v2.js";
+import type { SessionSecrets } from "./restoration.js";
+import type { NetworkClient } from "@foundation/network";
+import type { FencedNativeSessionNetworkProviderV3, NetworkRuntimeV3 } from "@foundation/native-network/v3";
+import { ScopedStorageV3 } from "@foundation/scoped-storage/v3";
+import type { Json, NativeStorageBindingV3, Schema } from "@foundation/scoped-storage/v3";
+/** The host supplies a new, empty Query client, not a global account-independent cache. */
+export interface HostQueryClientV3 {
+    cancelQueries(): Promise<unknown>;
+    clear(): void;
+    getQueryCache(): {
+        getAll(): readonly unknown[];
+    };
+    getMutationCache(): {
+        getAll(): readonly unknown[];
+    };
+}
+export type HostSessionSnapshotV3 = Readonly<{
+    error?: string;
+    identityKey: string;
+    session: PublicSessionV2;
+    status: "blocked" | "disposed" | "ready" | "restoring" | "transitioning";
+}>;
+export type HostStorageOptionsV3<T extends Record<string, Json>> = Readonly<{
+    moduleId: string;
+    schema: Schema<T>;
+    maxBytes?: number;
+    maxEntries?: number;
+}>;
+export type HostResourcesV3<Q extends HostQueryClientV3> = Readonly<{
+    resourceProtocol: 3;
+    identity: LifecycleIdentityV3;
+    identityKey: string;
+    signal: AbortSignal;
+    query: Q;
+    network: NetworkClient;
+    transfers: Pick<NetworkRuntimeV3, "downloader" | "uploader" | "releaseTransfer">;
+    captureFence(): LifecycleCurrentV3["fence"];
+    captureCurrent(): LifecycleCurrentV3;
+    ownNetwork(provider: FencedNativeSessionNetworkProviderV3): Promise<NetworkRuntimeV3>;
+    openStorage<T extends Record<string, Json>>(options: HostStorageOptionsV3<T>): Promise<ScopedStorageV3<T>>;
+}>;
+export type HostSessionV3<Q extends HostQueryClientV3> = Readonly<{
+    resourceProtocol: 3;
+    snapshot(): HostSessionSnapshotV3;
+    subscribe(listener: () => void): () => void;
+    resources(): HostResourcesV3<Q>;
+    restore(): Promise<void>;
+    logout(): Promise<void>;
+    refresh(): Promise<void>;
+    switchAccount(accountId: string, credentials: SessionSecrets): Promise<void>;
+    runMutation<T>(work: (input: {
+        network: NetworkClient;
+        query: Q;
+        signal: AbortSignal;
+    }) => Promise<T>): Promise<T>;
+    dispose(): Promise<void>;
+}>;
+export type HostSessionOptionsV3<Q extends HostQueryClientV3> = Omit<FencedSessionV3Options, "lifecycleV3"> & Readonly<{
+    appId: string;
+    signal?: AbortSignal;
+    domains: Readonly<Record<"debug" | "image" | "storage" | "network", NativeDomainLifecycleV3>>;
+    network: FencedNativeSessionNetworkProviderV3;
+    storage: NativeStorageBindingV3;
+    digest(value: string): Promise<string>;
+    createQuery(): Q;
+    /** Close the actual JS Debug controllers. Native lifecycle cleanup remains independent. */
+    settleDebug(identity: LifecycleIdentityV3, signal: AbortSignal): Promise<void>;
+    beforeRestore?(state: PublicSessionV2): void | Promise<void>;
+}>;
+/** Shared runtime kernel. Native V3 admission is mandatory; no V2 cleanup adapter or fallback. */
+export declare function createHostSessionV3<Q extends HostQueryClientV3>(options: HostSessionOptionsV3<Q>): Promise<HostSessionV3<Q>>;
 
 // image-cleanup.d.ts
 import { type ImageIdentityBinding } from "@foundation/image/identity";
@@ -235,6 +427,35 @@ export declare class SessionManager {
     private transition;
     refresh(): Promise<Credentials>;
 }
+
+// lifecycle-v3.d.ts
+import type { FencedCleanupContext, PublicSessionV2, SessionV2Code, LifecycleV3Options, LifecycleIdentityV3, LifecycleCurrentV3, NativeSessionLifecycleV3 } from "./fenced-v2.js";
+import type { SessionSecrets } from "./restoration.js";
+export declare const LIFECYCLE_DOMAINS_V3: readonly ["debug", "image", "storage", "network"];
+type Fail = (code: SessionV2Code) => never;
+export declare function claimLifecycleAttachV3(native: object, fail: Fail): void;
+/** Internal driver used by the existing coordinator. It never opens a business
+ * resource for a candidate and never substitutes JS receipts for native facts. */
+export declare class SessionLifecycleDriverV3 {
+    private readonly options;
+    private readonly native;
+    private readonly timeout;
+    private readonly nextId;
+    private readonly fail;
+    private readonly publicState;
+    constructor(native: NativeSessionLifecycleV3, options: LifecycleV3Options, timeout: number, nextId: () => string, fail: Fail, publicState: (raw: unknown) => PublicSessionV2);
+    private call;
+    private guard;
+    negotiate(): Promise<void>;
+    identity(state: PublicSessionV2, accountId?: string | null): LifecycleIdentityV3;
+    current(state: PublicSessionV2): LifecycleCurrentV3;
+    private mutation;
+    ensure(state: PublicSessionV2): Promise<void>;
+    private cleanupReply;
+    cleanup(context: FencedCleanupContext): Promise<PublicSessionV2>;
+    prepare(state: PublicSessionV2, ticket: string, accountId: string | null, credentials: SessionSecrets | null, signal: AbortSignal): Promise<void>;
+}
+export {};
 
 // restoration.d.ts
 import { ModuleScope } from "@foundation/core";

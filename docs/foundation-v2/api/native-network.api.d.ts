@@ -234,3 +234,129 @@ export declare function createNativeUploader(binding: NativeUploadBinding, optio
     upload: (input: UploadInput) => Promise<NativeUploadResult>;
     dispose(): Promise<void>;
 };
+
+// v3.d.ts
+import { NetworkClient, type AuthProvider } from "@foundation/network";
+import { type NativeNetworkBinding, type NativeNetworkRequest, type NetworkOwner } from "./index.js";
+import type { NetworkSessionIdentity, NetworkSessionFence } from "./session-contract.js";
+import type { UploadBody, NativeUploadResult } from "./upload.js";
+import type { NativeDownloadResult } from "./download.js";
+export type NetworkCurrentV3 = Readonly<{
+    protocolVersion: 3;
+    identity: NetworkSessionIdentity;
+    fence: NetworkSessionFence;
+}>;
+export type NativeNetworkRequestV3 = Omit<NativeNetworkRequest, "protocolVersion"> & {
+    protocolVersion: 3;
+    current: NetworkCurrentV3;
+    authentication: "native-session" | "none" | "host-control";
+};
+export type NativeNetworkDownloadV3 = Omit<NativeNetworkRequestV3, "method" | "body" | "maxResponseBytes" | "authentication"> & {
+    expectedSize: number;
+    maxBytes: number;
+    authentication: "native-session" | "none";
+};
+export type NativeNetworkUploadV3 = Omit<NativeNetworkRequestV3, "body" | "authentication"> & {
+    method: "POST" | "PUT" | "PATCH";
+    authentication: "native-session" | "none";
+    sourceHandle: string;
+    expectedSize: number;
+    expectedSha256: string;
+    body: UploadBody;
+    maxBytes: number;
+};
+/** These are lifecycle commands, never alternative request/token authority. Pass
+ * the actual native binding to Session's domain coordinator for validated replies. */
+export interface NativeNetworkLifecycleV3 {
+    getLifecycleCapabilitiesV3(input: {
+        protocolVersion: 3;
+    }): Promise<unknown>;
+    admitIdentityV3(input: unknown): Promise<unknown>;
+    beginIdentityCleanupV3(input: unknown): Promise<unknown>;
+    completeIdentityCleanupV3(input: unknown): Promise<unknown>;
+    inspectRetiredIdentityV3(input: unknown): Promise<unknown>;
+    compactIdentityMetadataV3(input: unknown): Promise<unknown>;
+}
+export type NativeNetworkBindingV3 = NativeNetworkLifecycleV3 & Pick<NativeNetworkBinding, "cancel" | "cancelScope"> & {
+    requestV3(input: NativeNetworkRequestV3): Promise<unknown>;
+    downloadV3(input: NativeNetworkDownloadV3): Promise<unknown>;
+    pickUploadV3(input: NetworkOwner & {
+        protocolVersion: 3;
+        current: NetworkCurrentV3;
+        requestId: string;
+        taskId: string;
+        maxBytes: number;
+        mimeTypes: readonly string[];
+    }): Promise<unknown>;
+    uploadV3(input: NativeNetworkUploadV3): Promise<unknown>;
+    releaseTransferV3(input: NetworkOwner & {
+        protocolVersion: 3;
+        current: NetworkCurrentV3;
+        handle: string;
+    }): Promise<unknown>;
+};
+export type NetworkDownloadInputV3 = {
+    url: string;
+    expectedSize: number;
+    signal: AbortSignal;
+    authentication?: "native-session" | "none";
+    headers?: Readonly<Record<string, string>>;
+};
+export type NetworkFilePickerInputV3 = {
+    signal: AbortSignal;
+    maxBytes?: number;
+    mimeTypes?: readonly string[];
+};
+export type NetworkUploadInputV3 = NetworkDownloadInputV3 & {
+    sourceHandle: string;
+    expectedSha256: string;
+    method?: "POST" | "PUT" | "PATCH";
+    body: UploadBody;
+};
+export type NetworkProviderOptionsV3 = {
+    appId: string;
+    environment: NetworkSessionIdentity["environment"];
+    baseUrl: string;
+    moduleId: string;
+    /** Exact native Debug/ModuleScope owner correlation; not identity authority.
+     * Captured once per provider. Use a unique scope lifetime. */
+    sessionId?: string;
+    credentialMode?: "session" | "host-control";
+    digest(value: string): Promise<string>;
+    allowInsecureHttp?: boolean;
+    timeoutMs?: number;
+    maxResponseBytes?: number;
+    maxTransferBytes?: number;
+};
+export type NetworkRuntimeInputV3 = {
+    identity: NetworkSessionIdentity;
+    fence: NetworkSessionFence;
+    captureCurrent(): NetworkCurrentV3;
+    auth: AuthProvider;
+    signal: AbortSignal;
+};
+export type NetworkRuntimeV3 = {
+    client: NetworkClient;
+    downloader: {
+        download(input: NetworkDownloadInputV3): Promise<string>;
+        downloadWithResult(input: NetworkDownloadInputV3): Promise<NativeDownloadResult>;
+    };
+    uploader: {
+        pickFile(input: NetworkFilePickerInputV3): Promise<NativeDownloadResult>;
+        upload(input: NetworkUploadInputV3): Promise<NativeUploadResult>;
+    };
+    releaseTransfer(handle: string): Promise<void>;
+    dispose(): Promise<void>;
+};
+export type FencedNativeSessionNetworkProviderV3 = {
+    readonly lifecycle: NativeNetworkLifecycleV3;
+    readonly capabilities: {
+        nativeRequestFence: 1;
+        durableIdentityRetirement: 1;
+        controlledTransfers: 1;
+    };
+    create(input: NetworkRuntimeInputV3): Promise<NetworkRuntimeV3>;
+};
+/** Full Current is captured per operation; creating the runtime never calls the
+ * getter. Native does the authoritative check at enqueue and publication. */
+export declare function createFencedNativeSessionNetworkProviderV3(binding: NativeNetworkBindingV3, options: NetworkProviderOptionsV3): Promise<FencedNativeSessionNetworkProviderV3>;

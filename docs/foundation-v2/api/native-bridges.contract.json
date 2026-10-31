@@ -70,6 +70,24 @@
               "synchronous": false
             },
             {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getRuntimeCompatibility",
+              "selector": "getRuntimeCompatibility:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
               "kind": "module",
               "macro": "RCT_EXPORT_MODULE",
               "name": "FoundationAppInfo"

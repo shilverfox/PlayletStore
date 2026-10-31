@@ -24,7 +24,9 @@ export async function readNativeRuntimeCompatibility(
   let raw: unknown;
   try {
     raw = await binding.getRuntimeCompatibility({ protocolVersion: 1 });
-  } catch {
+  } catch (error) {
+    if ((error as { code?: string })?.code === "E_UNSUPPORTED")
+      throw new AppInfoError("unsupported");
     throw new AppInfoError("native-unavailable");
   }
   const keys = [
