@@ -1,0 +1,313 @@
+{
+  "cases": [
+    {
+      "fact": {
+        "admittedAt": 1234,
+        "kind": "native-embedded-domain-command",
+        "domain": "debug",
+        "context": {
+          "ticket": null,
+          "kind": "enrollment",
+          "identity": {
+            "generation": 0,
+            "accountId": null,
+            "environment": "development",
+            "installation": "installation-a",
+            "appId": "com.boilerplate"
+          },
+          "fence": {
+            "generation": 0,
+            "environment": "development",
+            "realmId": "realm-a",
+            "bootId": "boot-a",
+            "installation": "installation-a",
+            "revision": 3
+          }
+        },
+        "command": {
+          "coverageId": "native-coverage",
+          "kind": "enroll"
+        }
+      },
+      "domain": "debug",
+      "canonicalTargetSHA256": "01fbd7dffc8da4f5fadfe28783909e6ba92db2cde754b02d733a4c09c280a9c8",
+      "source": {
+        "schema": 3,
+        "lifecycle": {
+          "candidates": [],
+          "cleanupConfirmation": null,
+          "producerClosedThrough": -1,
+          "migration": null,
+          "candidateAuthorization": null,
+          "formatVersion": 3,
+          "enrollment": {}
+        },
+        "networkHead": {
+          "legacy": [],
+          "references": {
+            "legacyNegative": null
+          },
+          "environments": {},
+          "domain": "network",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 0
+        },
+        "receipts": [],
+        "credentials": null,
+        "lifecycleReceipts": [],
+        "pending": null,
+        "debugHead": {
+          "legacy": [],
+          "references": {
+            "handoffEscrow": null
+          },
+          "environments": {},
+          "domain": "debug",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 0
+        },
+        "state": {
+          "phase": "anonymous",
+          "accountId": null,
+          "cleanupPending": false,
+          "fence": {
+            "generation": 0,
+            "environment": "development",
+            "realmId": "realm-a",
+            "bootId": "boot-a",
+            "installation": "installation-a",
+            "revision": 3
+          },
+          "expiresAt": null
+        }
+      },
+      "target": {
+        "schema": 3,
+        "lifecycle": {
+          "candidates": [],
+          "cleanupConfirmation": null,
+          "producerClosedThrough": -1,
+          "migration": null,
+          "candidateAuthorization": null,
+          "formatVersion": 3,
+          "enrollment": {}
+        },
+        "networkHead": {
+          "legacy": [],
+          "references": {
+            "legacyNegative": null
+          },
+          "environments": {},
+          "domain": "network",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 0
+        },
+        "receipts": [],
+        "credentials": null,
+        "lifecycleReceipts": [],
+        "pending": null,
+        "debugHead": {
+          "legacy": [],
+          "references": {
+            "handoffEscrow": null
+          },
+          "environments": {
+            "development": {
+              "coverageId": "native-coverage",
+              "retiredThrough": -1,
+              "startGeneration": 0
+            }
+          },
+          "domain": "debug",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 1
+        },
+        "state": {
+          "phase": "anonymous",
+          "accountId": null,
+          "cleanupPending": false,
+          "fence": {
+            "generation": 0,
+            "environment": "development",
+            "realmId": "realm-a",
+            "bootId": "boot-a",
+            "installation": "installation-a",
+            "revision": 3
+          },
+          "expiresAt": null
+        }
+      }
+    },
+    {
+      "fact": {
+        "admittedAt": 1234,
+        "kind": "native-embedded-domain-command",
+        "domain": "network",
+        "context": {
+          "ticket": null,
+          "kind": "enrollment",
+          "identity": {
+            "generation": 0,
+            "accountId": null,
+            "environment": "development",
+            "installation": "installation-a",
+            "appId": "com.boilerplate"
+          },
+          "fence": {
+            "generation": 0,
+            "environment": "development",
+            "realmId": "realm-a",
+            "bootId": "boot-a",
+            "installation": "installation-a",
+            "revision": 3
+          }
+        },
+        "command": {
+          "coverageId": "native-coverage",
+          "kind": "enroll"
+        }
+      },
+      "domain": "network",
+      "canonicalTargetSHA256": "cd04cc424f236052db434c2add907e39657fc198a04712d3a939d1b4658dde49",
+      "source": {
+        "schema": 3,
+        "lifecycle": {
+          "candidates": [],
+          "cleanupConfirmation": null,
+          "producerClosedThrough": -1,
+          "migration": null,
+          "candidateAuthorization": null,
+          "formatVersion": 3,
+          "enrollment": {}
+        },
+        "networkHead": {
+          "legacy": [],
+          "references": {
+            "legacyNegative": null
+          },
+          "environments": {},
+          "domain": "network",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 0
+        },
+        "receipts": [],
+        "credentials": null,
+        "lifecycleReceipts": [],
+        "pending": null,
+        "debugHead": {
+          "legacy": [],
+          "references": {
+            "handoffEscrow": null
+          },
+          "environments": {},
+          "domain": "debug",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 0
+        },
+        "state": {
+          "phase": "anonymous",
+          "accountId": null,
+          "cleanupPending": false,
+          "fence": {
+            "generation": 0,
+            "environment": "development",
+            "realmId": "realm-a",
+            "bootId": "boot-a",
+            "installation": "installation-a",
+            "revision": 3
+          },
+          "expiresAt": null
+        }
+      },
+      "target": {
+        "schema": 3,
+        "lifecycle": {
+          "candidates": [],
+          "cleanupConfirmation": null,
+          "producerClosedThrough": -1,
+          "migration": null,
+          "candidateAuthorization": null,
+          "formatVersion": 3,
+          "enrollment": {}
+        },
+        "networkHead": {
+          "legacy": [],
+          "references": {
+            "legacyNegative": null
+          },
+          "environments": {
+            "development": {
+              "coverageId": "native-coverage",
+              "retiredThrough": -1,
+              "startGeneration": 0
+            }
+          },
+          "domain": "network",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 1
+        },
+        "receipts": [],
+        "credentials": null,
+        "lifecycleReceipts": [],
+        "pending": null,
+        "debugHead": {
+          "legacy": [],
+          "references": {
+            "handoffEscrow": null
+          },
+          "environments": {},
+          "domain": "debug",
+          "installation": "installation-a",
+          "appId": "com.boilerplate",
+          "formatVersion": 3,
+          "live": [],
+          "revision": 0
+        },
+        "state": {
+          "phase": "anonymous",
+          "accountId": null,
+          "cleanupPending": false,
+          "fence": {
+            "generation": 0,
+            "environment": "development",
+            "realmId": "realm-a",
+            "bootId": "boot-a",
+            "installation": "installation-a",
+            "revision": 3
+          },
+          "expiresAt": null
+        }
+      }
+    }
+  ],
+  "purpose": "Synthetic retained old kind gen0 head-only target from actual pre-fix production reducer; no OS authority",
+  "appId": "com.boilerplate",
+  "installation": "installation-a",
+  "formatVersion": 1,
+  "historicalSource": {
+    "commit": "b132964",
+    "path": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionBusinessReducerV3.kt",
+    "sha256": "cd86336f29cb122b8d14e2e7870d8f81bb9762841ad4bbb5b363222a169bab31"
+  }
+}

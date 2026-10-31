@@ -15,16 +15,18 @@ const old=readFileSync(path.join(ROOT,'tests/native/mobile-host/metadata/ios-com
 const s=readFileSync(path.join(ROOT, 'packages/foundation-native-session/ios/FoundationSession.mm'),'utf8'),i=readFileSync(path.join(process.cwd(),'packages/foundation-native-image/ios/FoundationImage.mm'),'utf8'),s3=readFileSync(path.join(ROOT,'tests/native/mobile-host/metadata/ios-session-v3-persistence.test.mjs'),'utf8'),s3functions=s3.slice(s3.indexOf('static NSString *S3SavedSource'),s3.indexOf('int main(int argc',s3.indexOf('static NSString *S3SavedSource')));
 const boot=readFileSync(path.join(ROOT,'packages/foundation-native-boot/ios/FoundationBoot.mm'),'utf8'),bootFunctions=boot.slice(boot.indexOf('static const NSUInteger BootLimit'),boot.indexOf('@implementation FoundationBootLedger')),bootLedger=boot.slice(boot.indexOf('@implementation FoundationBootLedger'),boot.indexOf('+ (UIViewController *)recoveryController'))+'@end\n',sessionMethods=s.slice(s.indexOf('static void FSBump('));
 const source=prefix+String.raw`
-typedef void (^FoundationNativeBootPreflight)(void);
+#import "FoundationBootConfiguration.h"
 @interface FoundationBootLedger:NSObject
-+ (NSDictionary *)beginHostBoot;+ (NSDictionary *)snapshot;+ (id)withSessionGate:(NSString *)bootId work:(id (^)(void))work;+ (NSDictionary *)prepareReload;+ (NSDictionary *)retryHostBoot:(NSString *)bootId error:(NSError **)error;
++ (void)configureReleaseFailureJournal:(BOOL)enabled;+ (NSDictionary *)beginHostBoot;+ (NSDictionary *)snapshot;+ (id)withSessionGate:(NSString *)bootId work:(id (^)(void))work;+ (id)withReleaseLaunchGate:(NSString *)bootId scopeKey:(NSString *)scopeKey releaseId:(NSString *)releaseId launchId:(NSString *)launchId generation:(NSNumber *)generation work:(id (^)(void))work;+ (NSDictionary *)prepareReload;+ (NSDictionary *)retryHostBoot:(NSString *)bootId error:(NSError **)error;
 @end
 @interface FoundationSession:NSObject
+@property(nonatomic,strong) id moduleRegistry;
 @end
 typedef void (^RCTPromiseResolveBlock)(id);
 typedef void (^RCTPromiseRejectBlock)(NSString *,NSString *,NSError *);
 #define RCT_EXPORT_MODULE(name)
 #define RCT_EXPORT_METHOD(method) - (void)method
+#define RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(method) - (id)method
 #import "FoundationNetworkFenceGuard.h"
 static NSDictionary *GConfiguration(){NSString *mode=NSProcessInfo.processInfo.environment[@"GATE_MODE"];if([mode isEqual:@"bundle"])return NSBundle.mainBundle.infoDictionary;if([mode isEqual:@"disabled"])return @{};NSMutableDictionary *c=[@{@"FoundationCandidateKeyProviderEnabled":@YES,@"FoundationCandidateKeyAccessGroup":[@"LOCALTEST." stringByAppendingString:NSBundle.mainBundle.bundleIdentifier],@"FoundationCandidateKeyAppIdentifierPrefix":@"LOCALTEST",@"FoundationCandidateKeySigningPolicyHash":[@"1" stringByPaddingToLength:64 withString:@"1" startingAtIndex:0]}mutableCopy];if([mode isEqual:@"partial"])[c removeObjectForKey:@"FoundationCandidateKeyAccessGroup"];if([mode isEqual:@"bad-boolean"])c[@"FoundationCandidateKeyProviderEnabled"]=@1;if([mode isEqual:@"bad-policy"])c[@"FoundationCandidateKeySigningPolicyHash"]=@"bad";return c;}
 #define FOUNDATION_CANDIDATE_GATE_TEST_CONFIGURATION GConfiguration
@@ -129,7 +131,119 @@ static id EOperation(NSString *action){return FSLocked(^id(NSString *root){NSDat
  });}
 #import "FoundationSessionAttachV3.h"
 static NSDictionary *ARejects(void (^work)(void)){BOOL rejected=NO;@try{work();}@catch(NSException *e){rejected=YES;}return @{@"rejected":@(rejected)};}
-static id GOperation(NSString *action){
+// These unrelated Release/Debug ports are intentionally unavailable in this
+// persistence-only harness. No successful resource, transport or JS grant is modeled.
+void FSR3Require(BOOL ok, NSString *code) {
+  @throw [NSException exceptionWithName:@"UnexercisedReleasePort"
+                                 reason:@"E_UNEXERCISED_PORT"
+                               userInfo:nil];
+}
+FoundationInstalledModulePolicyV3 *FoundationSessionReleaseRequiredPolicyV3(void) {
+  @throw [NSException exceptionWithName:@"UnexercisedReleasePort"
+                                 reason:@"E_UNEXERCISED_PORT"
+                               userInfo:nil];
+}
+@implementation FoundationReleaseCurrentV3
++ (instancetype)parse:(NSDictionary *)input {
+  @throw [NSException exceptionWithName:@"UnexercisedReleasePort"
+                                 reason:@"E_UNEXERCISED_PORT"
+                               userInfo:nil];
+}
+@end
+@implementation FoundationReleaseRuntimeV3
+- (instancetype)init {
+  @throw [NSException exceptionWithName:@"UnexercisedReleasePort"
+                                 reason:@"E_UNEXERCISED_PORT"
+                               userInfo:nil];
+}
+- (instancetype)initWithCaller:(id)caller checkCaller:(void (^)(FoundationResourceFenceV3 *))check {
+  @throw [NSException exceptionWithName:@"UnexercisedReleasePort"
+                                 reason:@"E_UNEXERCISED_PORT"
+                               userInfo:nil];
+}
+@end
+@implementation FoundationNetworkReleaseDownloadV3
+- (instancetype)init {
+  @throw [NSException exceptionWithName:@"UnexercisedReleasePort"
+                                 reason:@"E_UNEXERCISED_PORT"
+                               userInfo:nil];
+}
+@end
+@implementation FoundationSessionDebugDomainV3
+- (instancetype)init {
+  @throw [NSException exceptionWithName:@"UnexercisedDebugPort"
+                                 reason:@"E_UNEXERCISED_PORT"
+                               userInfo:nil];
+}
+@end
+static id GOperation(NSString *action) {
+  if ([action isEqual:@"gate-business-guest-zero"]) {
+    return FSLocked(^id(NSString *root) {
+      NSData *key = nil;
+      NSMutableDictionary *v = FSLoad(root, &key);
+      v[@"fence"][@"generation"] = @0;
+      v[@"phase"] = @"anonymous";
+      v[@"accountId"] = NSNull.null;
+      v[@"expiresAt"] = NSNull.null;
+      v[@"credentials"] = NSNull.null;
+      v[@"pending"] = NSNull.null;
+      v[@"refresh"] = NSNull.null;
+      v[@"debugRegistry"] =
+          @{@"schemaVersion" : @2,
+            @"records" : @[],
+            @"handoffEscrow" : NSNull.null};
+      v[@"networkRetirements"] = @[];
+      FSSave(root, key, v, YES);
+      return @{};
+    });
+  }
+  if ([action hasPrefix:@"gate-business-wal-"]) {
+    return FSLocked(^id(NSString *root) {
+      NSData *key = FSRead([root stringByAppendingPathComponent:@"installation.secret"]);
+      FSCK1BuildContext ctx = FCG1Build();
+      ctx.installation = FSHash(key);
+      FSAV3Store owner(root, key, ctx, YES);
+      FSAV3Files files(root, key, YES);
+      if ([action hasSuffix:@"plan"]) {
+        NSDictionary *body = FSAV3Open(files.read(), root, key, YES);
+        return @{
+          @"kind" : body[@"request"][@"kind"],
+          @"targetHash" : body[@"inner"][@"candidateHash"],
+          @"targetTx" : body[@"inner"][@"transactionId"]
+        };
+      }
+      if ([action hasSuffix:@"legacy"] || [action hasSuffix:@"atomic"]) {
+        BOOL legacy = [action hasSuffix:@"legacy"];
+        owner.commitBusiness(^NSDictionary *(NSDictionary *before) {
+          return @{
+            @"kind" : legacy ? @"native-embedded-domain-command"
+                             : @"native-embedded-domain-enrollment",
+            @"domain" : @"debug",
+            @"command" : @{@"kind" : @"enroll", @"coverageId" : @"native-wal-coverage"},
+            @"admittedAt" : @1234,
+            @"context" : @{
+              @"kind" : @"enrollment",
+              @"identity" : FSLV3StateIdentity(FSBV3Public(before), ctx.appId),
+              @"fence" : before[@"fence"],
+              @"ticket" : NSNull.null
+            }
+          };
+        });
+      } else {
+        FMCRequire([action hasSuffix:@"recover"]);
+        owner.recover();
+      }
+      NSDictionary *v = FSAV3Payload(FSKeychainRead(ctx.installation), key);
+      return @{
+        @"activeHash" : FSHash(FSKeychainRead(ctx.installation)),
+        @"protectedTx" : FSCommitFloor(ctx.installation)[@"transactionId"],
+        @"enrollmentCount" : @([v[@"lifecycle"][@"enrollment"] count]),
+        @"headCoveragePresent" : @(v[@"debugHead"][@"environments"][@"development"] != nil),
+        @"closed" : v[@"lifecycle"][@"producerClosedThrough"],
+        @"walPresent" : @(files.read() != nil)
+      };
+    });
+  }
  if([action hasPrefix:@"gate-seed-v3-"]){return FSLocked(^id(NSString *root){NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]);FSCK1BuildContext ctx=FCG1Build();ctx.installation=FSHash(key);FSCE1Sidecars side(root,key);NSDictionary *maps=side.formalBindingMappings(),*t=FSCE1PossessionTarget(maps[@"binding"]);NSData *h=FCG1Tag(maps[@"binding"][@"possessionTag"]);FSCK1Provider provider(ctx);NSDictionary *l=provider.discoverApp()[@"latch"];return provider.withFinalSessionSuccessor(l,t,h,^(NSDictionary *v,NSDictionary *,NSData *){FCG1StableFinal(root,key,v,maps);},^id{FSP3Store store(root,key);FMCConfig c=store.configForEnrollmentStableSuccessor();NSMutableDictionary *p=FSP3Clone(FSAV3Payload(c.readActive(),key));if([action hasSuffix:@"refresh"])p[@"refresh"]=@{@"ticket":@"old-refresh",@"deadline":@123456,@"bootId":@"former-boot",@"realmId":@"former-realm"};else if([action hasSuffix:@"nine"]){}else{BOOL acked=[action hasSuffix:@"acked"];NSDictionary *previous=FSP3Clone(FSPublic(p));p[@"fence"][@"generation"]=@([p[@"fence"][@"generation"]unsignedLongLongValue]+1);p[@"fence"][@"revision"]=@([p[@"fence"][@"revision"]unsignedLongLongValue]+1);p[@"phase"]=@"transitioning";p[@"accountId"]=NSNull.null;p[@"expiresAt"]=NSNull.null;p[@"credentials"]=NSNull.null;p[@"pending"]=@{@"ticket":@"old-transition",@"intent":@"switch",@"cleanupPrevious":previous,@"acked":@(acked),@"bootId":@"former-boot",@"realmId":@"former-realm"};p[@"lifecycle"][@"producerClosedThrough"]=previous[@"fence"][@"generation"];if(acked){NSDictionary *identity=@{@"appId":ctx.appId,@"installation":ctx.installation,@"environment":p[@"fence"][@"environment"],@"accountId":@"orphan-candidate",@"generation":p[@"fence"][@"generation"]};p[@"lifecycle"][@"candidates"]=@[@{@"ticket":@"old-transition",@"identity":identity}];p[@"lifecycle"][@"candidateAuthorization"]=@{@"ticket":@"old-transition",@"identity":identity,@"credentialCommitment":[@"1" stringByPaddingToLength:64 withString:@"1" startingAtIndex:0],@"admitted":@{}};}}
  NSUInteger count=[action hasSuffix:@"nine"]?9-[p[@"fence"][@"revision"]unsignedLongLongValue]:1;for(NSUInteger i=0;i<count;i++){if([action hasSuffix:@"nine"])p[@"fence"][@"revision"]=@([p[@"fence"][@"revision"]unsignedLongLongValue]+1);NSError *e=nil;NSData *candidate=[FSSessionCrypto seal:FSC3Encode(p,ctx.appId,ctx.installation)key:key aad:FSAAD(ctx.installation)error:&e];NSDictionary *floor=FSCommitFloor(ctx.installation);FMCCommit(c,candidate,@[@{@"version":@([floor[@"version"]unsignedLongLongValue]+1),@"digest":FSHash(candidate)},@{@"version":p[@"fence"][@"revision"],@"digest":FSHash(candidate)}]);}return @{};},^(NSDictionary *v,NSDictionary *,NSData *){FCG1StableFinal(root,key,v,maps);});});}
  if([action hasPrefix:@"gate-ordinary-"]){return FSLocked(^id(NSString *root){NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]);FSCK1BuildContext context=FCG1Build();context.installation=FSHash(key);FSAV3Store next(root,key,context);
@@ -219,3 +333,14 @@ native('short witness writes complete through the real write loop; disk-full par
 native('formal-plus-temp or wrong-tx witness artifacts block preBoot and recovery without guessing or deleting a slot',()=>{for(const kind of ['duplicate','foreign-name','bad-prefix']){const f=stage('final');ok(f.dir,'gate-ordinary-prepare');const raw=readFileSync(path.join(f.root,'session-attach-prepare.enc'));const name=kind==='bad-prefix'?'session-attach-prepare.other':'.foundation-session-attach-10000000-0000-4000-8000-000000000000.part';writeFileSync(path.join(f.root,name),raw,{mode:0o600});if(kind==='foreign-name')rmSync(path.join(f.root,'session-attach-prepare.enc'));blocked(f.dir,'gate-ordinary-recover');assert.equal(ok(f.dir,'gate-boot').recoveryRequired,true);assertNoBootIdentity(f);}});
 native('FIFO/symlink witness artifacts fail promptly without following outside bytes or hanging Boot',()=>{for(const kind of ['fifo','symlink']){const f=stage('final'),outside=path.join(f.dir,'outside.bin');writeFileSync(outside,'outside',{mode:0o600});const file=path.join(f.root,'session-attach-prepare.enc');if(kind==='fifo')cmd('mkfifo',[file]);else symlinkSync(outside,file);const started=performance.now();assert.equal(ok(f.dir,'gate-boot').recoveryRequired,true);assert.ok(performance.now()-started<3000);assertNoBootIdentity(f);assert.equal(readFileSync(outside,'utf8'),'outside');}});
 native('captured Session and immutable-asset parent identities reject actual replacement after witness rename before further publication',()=>{for(const kind of ['source','engine','symlink']){const f=stage('final');assert.equal(run(f.dir,'gate-ordinary-prepare',{PARENT_REPLACE_PHASE:'witness-rename',PARENT_REPLACE_KIND:kind}).status,2,kind);assert.equal(ok(f.dir,'gate-boot').recoveryRequired,true,kind);assertNoBootIdentity(f);assert.equal(existsSync(path.join(f.dir,'displaced-parent')),true);}});
+
+native('legacy gen0 head-only and versioned atomic enrollment survive actual sealed-WAL process death without reinterpretation',()=>{
+ for(const kind of ['legacy','atomic']){
+  const f=bare();mkdirSync(path.join(f.dir,'support'),{mode:0o700});ok(f.dir,'init',{GATE_MODE:'disabled'});ok(f.dir,'gate-business-guest-zero',{GATE_MODE:'disabled'});ok(f.dir,'enroll-resume');
+  const protectedBefore=readFileSync(path.join(f.dir,'candidate-os-model.json'));
+  assert.equal(run(f.dir,'gate-business-wal-'+kind,{ENROLLMENT_CUT:'witness-rename'}).signal,'SIGKILL');
+  const plan=ok(f.dir,'gate-business-wal-plan');assert.equal(plan.kind,kind==='legacy'?'native-embedded-domain-command':'native-embedded-domain-enrollment');
+  const recovered=ok(f.dir,'gate-business-wal-recover');assert.equal(recovered.activeHash,plan.targetHash);assert.equal(recovered.protectedTx,plan.targetTx);assert.equal(recovered.enrollmentCount,kind==='legacy'?0:1);assert.equal(recovered.headCoveragePresent,true);assert.equal(recovered.closed,-1);assert.equal(recovered.walPresent,false);
+  assert.deepEqual(ok(f.dir,'gate-business-wal-recover'),recovered);assert.deepEqual(readFileSync(path.join(f.dir,'candidate-os-model.json')),protectedBefore);
+ }
+});

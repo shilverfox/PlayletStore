@@ -62,9 +62,19 @@ internal class FoundationSessionBusinessReducerV3(
       FoundationDebugIdentityRegistry.canonical(a) == FoundationDebugIdentityRegistry.canonical(b)
 
   /** Produces only bounded, native-validated enrollment facts, not a JS proof. */
-  fun enrollmentFact(source: JSONObject, domain: String, head: JSONObject): JSONObject {
+  fun enrollmentFact(source: JSONObject, domain: String, head: JSONObject): JSONObject =
+      enrollmentFactAt(source, domain, head, System.currentTimeMillis())
+
+  /** Embedded replay uses only the admitted time already sealed in its typed WAL fact. */
+  internal fun enrollmentFactAt(
+      source: JSONObject,
+      domain: String,
+      head: JSONObject,
+      admittedAt: Long
+  ): JSONObject {
     FoundationSessionPayloadCodecV3.validate(source, app, installation)
     requireNative(domain in setOf("debug", "image", "storage", "network"))
+    uint(admittedAt, 1)
     val state = source.getJSONObject("state")
     val fence = state.getJSONObject("fence")
     val life = copy(source.getJSONObject("lifecycle"))
@@ -88,7 +98,7 @@ internal class FoundationSessionBusinessReducerV3(
         .put("enrollment", enrollment)
         .put("headDigest", hash(head))
         .put("headRevision", head.getLong("revision"))
-        .put("admittedAt", System.currentTimeMillis())
+        .put("admittedAt", admittedAt)
         .also {
           if (domain in setOf("debug", "network")) it.put("head", copy(head))
         }
@@ -1065,7 +1075,8 @@ internal class FoundationSessionBusinessReducerV3(
   fun embeddedDomainFact(source: JSONObject, fact: JSONObject): Result {
     requireNative(
         objectKeys(fact) == setOf("kind", "domain", "command", "context", "admittedAt") &&
-            fact.getString("kind") == "native-embedded-domain-command")
+            fact.getString("kind") in
+                setOf("native-embedded-domain-command", "native-embedded-domain-enrollment"))
     val domain = fact.getString("domain")
     val context = fact.getJSONObject("context")
     val expected =
@@ -1087,6 +1098,18 @@ internal class FoundationSessionBusinessReducerV3(
     val nextHead =
         FoundationSessionEmbeddedDomainReducerV3.apply(
             copy(oldHead), copy(fact.getJSONObject("command")), copy(expected))
+    if (fact.getString("kind") == "native-embedded-domain-enrollment") {
+      requireNative(
+          fact.getJSONObject("command").getString("kind") == "enroll" &&
+              context.getString("kind") == "enrollment")
+      if (source.getJSONObject("lifecycle").getJSONObject("enrollment").has(domain))
+          requireNative(same(oldHead, nextHead), "E_CANDIDATE_MISMATCH")
+      // This embedded head and its native enrollment share the SAME Session WAL.
+      // Do not validate new coverage against the old producer-closed floor.
+      val enrollment = enrollmentFactAt(source, domain, nextHead, uint(fact.get("admittedAt"), 1))
+      val applied = applyEnrollmentFact(source, enrollment)
+      return Result(applied.payload, copy(nextHead), applied.changed)
+    }
     FoundationSessionPayloadCodecV3.validateDomainHead(
         nextHead,
         domain,

@@ -386,3 +386,32 @@ for (const kind of [
     },
   );
 }
+
+
+for (const legacy of [true, false]) {
+  t(`retained ${legacy ? "legacy head-only" : "versioned atomic"} enrollment WAL survives interruption with exact candidate`, () => {
+    const f = fixture({action:"init-first-zero"});
+    for (const action of ["enroll-prepare", "enroll-bind", "enroll-publish"]) {
+      const r = run({root:f.root, action, enabled:false});
+      assert.equal(r.ok, true, JSON.stringify(r));
+    }
+    const prepared = run({root:f.root, action:"embedded-enroll-persist", legacy, cut:"witness-renamed", enabled:false});
+    assert.ok(prepared.error, JSON.stringify(prepared));
+    const witness = run({root:f.root, action:"embedded-enroll-witness", enabled:false});
+    assert.equal(witness.ok, true, JSON.stringify(witness));
+    assert.equal(witness.requestKind, legacy ? "native-embedded-domain-command" : "native-embedded-domain-enrollment");
+    assert.equal(witness.nativeEntry, !legacy);
+    assert.equal(witness.headCoverage, true);
+    assert.notEqual(prepared.hash, witness.candidateHash);
+    const recovered = run({root:f.root, action:"embedded-enroll-recover", enabled:false});
+    assert.equal(recovered.ok, true, JSON.stringify(recovered));
+    assert.equal(recovered.hash, witness.candidateHash);
+    assert.equal(recovered.nativeEntry, !legacy);
+    assert.equal(recovered.headCoverage, true);
+    assert.equal(recovered.businessWitness, false);
+    const replay = run({root:f.root, action:"embedded-enroll-recover", enabled:false});
+    assert.equal(replay.ok, true, JSON.stringify(replay));
+    assert.equal(replay.hash, witness.candidateHash);
+    assert.equal(replay.nativeEntry, !legacy);
+  });
+}

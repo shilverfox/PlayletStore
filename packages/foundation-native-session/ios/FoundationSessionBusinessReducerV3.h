@@ -282,10 +282,6 @@ static NSDictionary *FSBV3ApplyEnrollmentFact(NSDictionary *source, NSDictionary
                    FSLV3Integer(fact[@"admittedAt"]) &&
                    [fact[@"admittedAt"] unsignedLongLongValue] > 0,
                @"E_INVALID_REQUEST");
-  if (embedded)
-    FSLV3Require([fact[@"head"][@"revision"] isEqual:fact[@"headRevision"]] &&
-                     [FSBV3Hash(fact[@"head"]) isEqual:fact[@"headDigest"]],
-                 @"E_CANDIDATE_MISMATCH");
   NSDictionary *state = FSBV3Public(source), *fence = state[@"fence"];
   FSLV3Require([fence isEqual:fact[@"fence"]], @"E_STALE_FENCE");
   NSMutableDictionary *life = FSLV3Copy(source[@"lifecycle"]), *projected = FSLV3Copy(life);
@@ -303,9 +299,6 @@ static NSDictionary *FSBV3ApplyEnrollmentFact(NSDictionary *source, NSDictionary
                @"E_INVALID_REQUEST");
   if (life[@"enrollment"][domain]) {
     FSLV3Require([life[@"enrollment"][domain] isEqual:entry], @"E_CANDIDATE_MISMATCH");
-    if (embedded)
-      FSLV3Require([source[[domain stringByAppendingString:@"Head"]] isEqual:fact[@"head"]],
-                   @"E_CANDIDATE_MISMATCH");
     return @{@"payload" : FSLV3Copy(source), @"reply" : @{}, @"changed" : @NO};
   }
   life[@"enrollment"][domain] = FSLV3Copy(entry);
@@ -850,12 +843,17 @@ static NSDictionary *FSBV3EmbeddedContext(NSDictionary *source, NSString *domain
 static NSDictionary *FSBV3EmbeddedDomainFact(NSDictionary *source, NSDictionary *fact,
                                              NSString *app, NSString *installation) {
   FSLV3Exact(fact, @[ @"kind", @"domain", @"command", @"context", @"admittedAt" ]);
-  FSLV3Require([fact[@"kind"] isEqual:@"native-embedded-domain-command"] &&
+  BOOL atomicEnrollment = [fact[@"kind"] isEqual:@"native-embedded-domain-enrollment"];
+  FSLV3Require(([fact[@"kind"] isEqual:@"native-embedded-domain-command"] || atomicEnrollment) &&
                    FSLV3Integer(fact[@"admittedAt"]) &&
                    [fact[@"admittedAt"] unsignedLongLongValue] > 0,
                @"E_INVALID_REQUEST");
   NSString *domain = fact[@"domain"];
   NSDictionary *context = fact[@"context"];
+  if (atomicEnrollment)
+    FSLV3Require([fact[@"command"][@"kind"] isEqual:@"enroll"] &&
+                     [context[@"kind"] isEqual:@"enrollment"],
+                 @"E_RESOURCE_AUTHORITY_KIND");
   NSDictionary *expected = FSBV3EmbeddedContext(
       source, domain, context[@"kind"], context[@"identity"], context[@"fence"],
       context[@"ticket"] == NSNull.null ? nil : context[@"ticket"],
@@ -866,12 +864,14 @@ static NSDictionary *FSBV3EmbeddedDomainFact(NSDictionary *source, NSDictionary 
   NSDictionary *old = source[[domain stringByAppendingString:@"Head"]];
   NSDictionary *head =
       FSERV3Apply(FSLV3Copy(old), FSLV3Copy(fact[@"command"]), FSLV3Copy(expected));
-  if ([fact[@"command"][@"kind"] isEqual:@"enroll"]) {
+  if (atomicEnrollment) {
     // The embedded head and its native enrollment live in this SAME Session WAL.
     // Publish their existing enrollment fact atomically, before full validation
     // can observe new coverage against the old producer-closed floor.
     NSDictionary *enrollment =
         FSBV3EnrollmentFactAt(source, domain, head, app, installation, fact[@"admittedAt"]);
+    if (source[@"lifecycle"][@"enrollment"][domain])
+      FSLV3Require([head isEqual:old], @"E_CANDIDATE_MISMATCH");
     NSDictionary *applied = FSBV3ApplyEnrollmentFact(source, enrollment, app, installation);
     return @{
       @"payload" : applied[@"payload"],
@@ -993,7 +993,8 @@ static NSDictionary *FSBV3ApplyBusiness(NSDictionary *source, NSDictionary *requ
 
   if ([kind isEqual:@"native-refresh"])
     return FSBV3Refresh(source, request, app, installation);
-  if ([kind isEqual:@"native-embedded-domain-command"])
+  if ([@[ @"native-embedded-domain-command", @"native-embedded-domain-enrollment" ]
+          containsObject:kind])
     return FSBV3EmbeddedDomainFact(source, request, app, installation);
   if ([kind isEqual:@"native-commit-candidate"])
     return FSBV3CommitCandidate(source, request, app, installation);

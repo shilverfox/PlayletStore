@@ -921,7 +921,8 @@ public:
     return commitBusiness(^NSDictionary *(NSDictionary *source) {
       uint64_t now = FSNow();
       return @{
-        @"kind" : @"native-embedded-domain-command",
+        @"kind" : [command[@"kind"] isEqual:@"enroll"] ? @"native-embedded-domain-enrollment"
+                                                       : @"native-embedded-domain-command",
         @"domain" : domain,
         @"command" : FSLV3Copy(command),
         @"admittedAt" : @(now),

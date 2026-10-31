@@ -77,6 +77,17 @@ private constructor(
         inventory: FoundationSessionCandidateEnrollmentBudgetV1.Inventory,
         cut: (String) -> Unit = {}
     ) = FoundationSessionAttachV3(context, store, factory, files, inventory, cut)
+
+    internal fun forNativeBusinessTesting(
+        context: Context,
+        store: FoundationSessionStore,
+        factory:
+            (
+                FoundationSessionCandidateKeyProviderV1.NativeProofValidator) -> FoundationSessionCandidateKeyProviderV1,
+        files: Files,
+        inventory: FoundationSessionCandidateEnrollmentBudgetV1.Inventory,
+        cut: (String) -> Unit = {}
+    ) = FoundationSessionAttachV3(context, store, factory, files, inventory, cut, Mode.Business)
   }
 
   constructor(
@@ -401,7 +412,8 @@ private constructor(
           val reduced =
               when (request.optString("kind")) {
                 "native-negative-transition" -> reducer.negativeTransitionFact(original, request)
-                "native-embedded-domain-command" -> reducer.embeddedDomainFact(original, request)
+                "native-embedded-domain-command",
+                "native-embedded-domain-enrollment" -> reducer.embeddedDomainFact(original, request)
                 "native-refresh" -> reducer.refresh(original, request)
                 "native-commit-candidate" -> reducer.commitCandidate(original, request)
                 "native-prepare-candidate" -> reducer.prepareCandidate(original, request)
@@ -1031,11 +1043,16 @@ private constructor(
       fence: JSONObject,
       ticket: String?
   ): JSONObject {
+    val enrollment = command.optString("kind") == "enroll"
+    check(!enrollment || kind == "enrollment") { "E_INVALID_REQUEST" }
     return commitBusiness { source ->
       val now = System.currentTimeMillis()
       val reducer = FoundationSessionBusinessReducerV3(app, installation)
       JSONObject()
-          .put("kind", "native-embedded-domain-command")
+          .put(
+              "kind",
+              if (enrollment) "native-embedded-domain-enrollment"
+              else "native-embedded-domain-command")
           .put("domain", domain)
           .put("command", clone(command))
           .put("admittedAt", now)
@@ -1212,7 +1229,8 @@ private constructor(
           val reduced =
               when (request.optString("kind")) {
                 "native-negative-transition" -> reducer.negativeTransitionFact(before, request)
-                "native-embedded-domain-command" -> reducer.embeddedDomainFact(before, request)
+                "native-embedded-domain-command",
+                "native-embedded-domain-enrollment" -> reducer.embeddedDomainFact(before, request)
                 "native-refresh" -> reducer.refresh(before, request)
                 "native-commit-candidate" -> reducer.commitCandidate(before, request)
                 "native-prepare-candidate" -> reducer.prepareCandidate(before, request)

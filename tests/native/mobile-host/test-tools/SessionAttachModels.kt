@@ -10,7 +10,7 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.*
 import java.nio.file.attribute.PosixFilePermissions
 /** Actual typed helper/Store/WAL, with host FS and explicit KeyStore models. */
-internal fun typedAttachModel(context:Context,store:FoundationSessionStore,base:File):FoundationSessionAttachV3 {
+internal fun typedAttachModel(context:Context,store:FoundationSessionStore,base:File,business:Boolean=false):FoundationSessionAttachV3 {
  val root=store.candidateEnrollmentRootExisting()
  val initial=Files.getAttribute(root.toPath(),"unix:ino",NOFOLLOW_LINKS)
  val io=object:FoundationSessionAttachV3.Files {
@@ -26,6 +26,7 @@ internal fun typedAttachModel(context:Context,store:FoundationSessionStore,base:
   override fun available()=File(base,"test-available-bytes").takeIf{it.exists()}?.readText()?.toLong()?:100L*1024*1024
   override fun scan()=root.walkTopDown().filter{it.isFile}.map{f->check(!Files.isSymbolicLink(f.toPath()));FoundationSessionCandidateEnrollmentBudgetV1.Entry(f.relativeTo(root).invariantSeparatorsPath,f.length(),FoundationRecoverableCommit.hash(f.readBytes()))}.toList()
  }
+ if(business)return FoundationSessionAttachV3.forNativeBusinessTesting(context,store,{v->publicationProviderModel(context,base,v)},io,inventory){ModelAndroidKeyStore.fault(it)}
  return FoundationSessionAttachV3.forNativeTesting(context,store,{v->publicationProviderModel(context,base,v)},io,inventory){ModelAndroidKeyStore.fault(it)}
 }
 

@@ -428,7 +428,7 @@ static NSMutableDictionary *Seed(NSDictionary *f, NSNumber *generation, NSUInteg
 }
 static NSDictionary *Command(NSDictionary *v, NSString *domain, NSString *coverage, NSString *app) {
   return @{
-    @"kind" : @"native-embedded-domain-command",
+    @"kind" : @"native-embedded-domain-enrollment",
     @"domain" : domain,
     @"command" : @{@"kind" : @"enroll", @"coverageId" : coverage},
     @"admittedAt" : @1234,
@@ -520,27 +520,22 @@ int main(int argc, char **argv) {
           }
           FSBV3EmbeddedDomainFact(target, bad, app, installation);
         } else {
-          NSMutableDictionary *bad = FSLV3Copy(FSBV3EnrollmentFactAt(
-              target, @"debug", target[@"debugHead"], app, installation, @1234));
+          NSMutableDictionary *bad = FSLV3Copy(request);
           switch (mode) {
           case 5:
             bad[@"headRevision"] = @999;
             break;
           case 6:
-            bad[@"headDigest"] = [@"0" stringByPaddingToLength:64
-                                                    withString:@"0"
-                                               startingAtIndex:0];
+            bad[@"headDigest"] = @"untrusted-head-proof";
             break;
           case 7:
-            bad[@"head"][@"revision"] = @999;
-            bad[@"headRevision"] = @999;
-            bad[@"headDigest"] = FSBV3Hash(bad[@"head"]);
+            bad[@"command"][@"revision"] = @999;
             break;
           default:
-            bad[@"enrollment"][@"coverageId"] = @"wrong-native-coverage";
+            bad[@"context"][@"identity"][@"generation"] = @0;
             break;
           }
-          FSBV3ApplyEnrollmentFact(target, bad, app, installation);
+          FSBV3EmbeddedDomainFact(target, bad, app, installation);
         }
       } @catch (NSException *) {
         rejected = YES;
@@ -549,13 +544,64 @@ int main(int argc, char **argv) {
                    @"TEST_REJECTED_INPUT_HAS_NO_MUTATION");
       negatives++;
     }
+    // Generated with the actual pre-atomic reducer at f789b60, never rewritten from new behavior.
+    NSDictionary *legacySource = Seed(f, @0, 0);
+    NSMutableDictionary *legacyFact =
+        FSLV3Copy(Command(legacySource, @"debug", @"native-coverage", app));
+    legacyFact[@"kind"] = @"native-embedded-domain-command";
+    NSDictionary *legacy =
+        FSBV3ApplyBusiness(legacySource, legacyFact, app, installation, ^NSString * {
+          FSLV3Require(NO, @"TEST_NO_TICKET_MINT");
+          return nil;
+        });
+    FSLV3Require(
+        [FSBV3Hash(legacySource)
+            isEqual:@"ca86b6094f206d6bfe5bcfc87e2b1f19c8b0f610562d78005baa0e589bab659e"] &&
+            [FSBV3Hash(legacy[@"payload"])
+                isEqual:@"dac5ee59710a5c181f86468f97da162325c7053ca523fefee93a4e34a13de670"] &&
+            [legacy[@"payload"][@"lifecycle"][@"enrollment"] count] == 0 &&
+            [legacy[@"payload"][@"lifecycle"][@"producerClosedThrough"] longLongValue] == -1,
+        @"TEST_OLD_WAL_TARGET_EXACT");
+    FSLV3Require(![FSBV3ApplyBusiness(legacy[@"payload"], legacyFact, app, installation,
+                                      ^NSString * {
+                                        return @"unused";
+                                      })[@"changed"] boolValue],
+                 @"TEST_OLD_WAL_REPEAT_HEAD_ONLY");
+    NSDictionary *newFact = Command(legacySource, @"debug", @"native-coverage", app);
+    NSDictionary *atomic =
+        FSBV3ApplyBusiness(legacySource, newFact, app, installation, ^NSString * {
+          return @"unused";
+        });
+    FSLV3Require([atomic[@"payload"][@"lifecycle"][@"enrollment"] count] == 1 &&
+                     ![FSBV3Hash(atomic[@"payload"]) isEqual:FSBV3Hash(legacy[@"payload"])],
+                 @"TEST_NEW_KIND_SEPARATE_TARGET");
+    BOOL oldPositiveRejected = NO, newNonEnrollRejected = NO;
+    @try {
+      NSMutableDictionary *old =
+          FSLV3Copy(Command(Seed(f, @1, 0), @"debug", @"native-coverage", app));
+      old[@"kind"] = @"native-embedded-domain-command";
+      FSBV3EmbeddedDomainFact(Seed(f, @1, 0), old, app, installation);
+    } @catch (NSException *) {
+      oldPositiveRejected = YES;
+    } @
+    try {
+      NSMutableDictionary *bad = FSLV3Copy(newFact);
+      bad[@"command"] = @{@"kind" : @"register"};
+      FSBV3EmbeddedDomainFact(legacySource, bad, app, installation);
+    } @catch (NSException *) {
+      newNonEnrollRejected = YES;
+    }
+    FSLV3Require(oldPositiveRejected && newNonEnrollRejected, @"TEST_NO_LEGACY_REINTERPRETATION");
     NSData *out = FSC3JSON(@{
       @"positiveCases" : @(positives),
       @"negativeCases" : @(negatives),
       @"generations" : @[ @0, @1, @7 ],
       @"domains" : @[ @"debug", @"network" ],
       @"pendingAndExistingCoverage" : @YES,
-      @"sealedTimeReplay" : @YES
+      @"sealedTimeReplay" : @YES,
+      @"legacyGen0TargetStable" : @YES,
+      @"legacyPositiveStillRejected" : @YES,
+      @"newKindDiscriminatesTarget" : @YES
     });
     fwrite(out.bytes, 1, out.length, stdout);
     puts("");
@@ -566,5 +612,321 @@ int main(int argc, char **argv) {
 test('iOS first embedded enrollment publishes head and native fact atomically at generation zero and above',{skip:!enabled||process.platform!=='darwin'},()=>{
  const source=path.join(work,'first-enrollment.mm'),binary=path.join(work,'first-enrollment');writeFileSync(source,firstEnrollmentObjC);
  run('xcrun',['clang++','-std=c++20','-fobjc-arc','-framework','Foundation','-I',path.join(root,'packages/foundation-native-session/ios'),source,'-o',binary]);
- const result=JSON.parse(run(binary,[input]));assert.equal(result.positiveCases,22);assert.equal(result.negativeCases,9);assert.equal(result.pendingAndExistingCoverage,true);assert.equal(result.sealedTimeReplay,true);
+ const result=JSON.parse(run(binary,[input]));assert.equal(result.positiveCases,22);assert.equal(result.negativeCases,9);assert.equal(result.pendingAndExistingCoverage,true);assert.equal(result.sealedTimeReplay,true);assert.equal(result.legacyGen0TargetStable,true);assert.equal(result.legacyPositiveStillRejected,true);assert.equal(result.newKindDiscriminatesTarget,true);
 });
+
+const firstEnrollmentKotlin = String.raw`package org.foundation.session
+
+import java.io.File
+import org.json.JSONObject
+import org.json.JSONArray
+
+fun main(args: Array<String>) {
+  val fixture = JSONObject(File(args[0]).readText())
+  val app = fixture.getString("appId")
+  val installation = fixture.getString("installation")
+  val reducer = FoundationSessionBusinessReducerV3(app, installation) { "unused-native-ticket" }
+  fun copy(v: JSONObject) = JSONObject(v.toString())
+  fun canonical(v: JSONObject) = FoundationDebugIdentityRegistry.canonical(v)
+  fun seed(generation: Long, mode: Int): JSONObject {
+    val v = copy(fixture.getJSONArray("cases").getJSONObject(0).getJSONObject("android"))
+    val state = v.getJSONObject("state")
+    state.getJSONObject("fence").put("generation", generation)
+    val life = v.getJSONObject("lifecycle")
+    life
+        .put("enrollment", JSONObject())
+        .put("producerClosedThrough", -1)
+        .put("migration", JSONObject.NULL)
+    v.put("lifecycleReceipts", JSONArray()).put("receipts", JSONArray())
+    for (domain in listOf("debug", "network")) {
+      val head = v.getJSONObject(domain + "Head")
+      head
+          .put("environments", JSONObject())
+          .put("live", JSONArray())
+          .put("legacy", JSONArray())
+          .put("revision", 0)
+      if (mode != 0) {
+        head
+            .getJSONObject("environments")
+            .put(
+                "development",
+                JSONObject()
+                    .put("coverageId", "old-" + domain)
+                    .put("startGeneration", 0)
+                    .put("retiredThrough", -1))
+        if (mode == 2)
+            life
+                .getJSONObject("enrollment")
+                .put(
+                    domain,
+                    JSONObject()
+                        .put("coverageId", "old-" + domain)
+                        .put("environment", "development")
+                        .put("startGeneration", 0))
+      }
+    }
+    if (mode == 3) {
+      val previous = copy(state)
+      previous.getJSONObject("fence").put("generation", generation - 1)
+      state.put("phase", "transitioning").put("cleanupPending", true)
+      v.put(
+          "pending",
+          JSONObject()
+              .put("kind", "transition")
+              .put("ticket", "preserved-native-ticket")
+              .put("intent", "restore")
+              .put("cleanupPrevious", previous)
+              .put("acknowledged", false)
+              .put("ownerBoot", state.getJSONObject("fence").get("bootId"))
+              .put("ownerRealm", state.getJSONObject("fence").get("realmId")))
+    }
+    FoundationSessionPayloadCodecV3.validate(v, app, installation)
+    return v
+  }
+  fun command(v: JSONObject, domain: String, coverage: String): JSONObject {
+    val state = v.getJSONObject("state")
+    val fence = state.getJSONObject("fence")
+    val identity =
+        JSONObject()
+            .put("installation", installation)
+            .put("appId", app)
+            .put("environment", fence.get("environment"))
+            .put("accountId", state.get("accountId"))
+            .put("generation", fence.get("generation"))
+    return JSONObject()
+        .put("kind", "native-embedded-domain-enrollment")
+        .put("domain", domain)
+        .put("command", JSONObject().put("kind", "enroll").put("coverageId", coverage))
+        .put("admittedAt", 1234)
+        .put(
+            "context",
+            JSONObject()
+                .put("kind", "enrollment")
+                .put("identity", identity)
+                .put("fence", copy(fence))
+                .put("ticket", JSONObject.NULL))
+  }
+  var positives = 0
+  for (domain in listOf("debug", "network")) for (generation in listOf(0L, 1L, 7L)) for (mode in
+      0..3) {
+    if (mode == 3 && generation == 0L) continue
+    val source = seed(generation, mode)
+    val before = canonical(source)
+    val name = domain + "Head"
+    val other = if (domain == "debug") "networkHead" else "debugHead"
+    val coverage = if (mode == 0) "native-coverage" else "old-" + domain
+    val request = command(source, domain, coverage)
+    val result = reducer.embeddedDomainFact(source, request)
+    val target = result.payload
+    FoundationSessionPayloadCodecV3.validate(target, app, installation)
+    check(
+        before == canonical(source) &&
+            canonical(source.getJSONObject(other)) == canonical(target.getJSONObject(other)))
+    check(source.get("pending").toString() == target.get("pending").toString())
+    check(
+        target
+            .getJSONObject("lifecycle")
+            .getJSONObject("enrollment")
+            .getJSONObject(domain)
+            .getString("coverageId") == coverage)
+    check(
+        target
+            .getJSONObject(name)
+            .getJSONObject("environments")
+            .getJSONObject("development")
+            .getLong("startGeneration") == if (mode == 0) generation else 0L)
+    val life = target.getJSONObject("lifecycle")
+    check(life.getLong("producerClosedThrough") == if (mode == 2) -1L else generation - 1)
+    check(
+        life.getJSONArray("candidates").length() == 0 &&
+            life.isNull("candidateAuthorization") &&
+            life.isNull("cleanupConfirmation"))
+    check(
+        !reducer.embeddedDomainFact(target, request).changed &&
+            canonical(target) == canonical(reducer.embeddedDomainFact(source, request).payload))
+    val confirmation = reducer.enrollmentFactAt(target, domain, target.getJSONObject(name), 1234)
+    check(
+        confirmation.getLong("admittedAt") == 1234L &&
+            !reducer.applyEnrollmentFact(target, confirmation).changed)
+    positives++
+  }
+  val source = seed(1, 0)
+  val request = command(source, "debug", "native-coverage")
+  val target = reducer.embeddedDomainFact(source, request).payload
+  var negatives = 0
+  for (mode in 0..8) {
+    val before = canonical(target)
+    var rejected = false
+    try {
+      if (mode < 5) {
+        val bad = copy(request)
+        when (mode) {
+          0 -> bad.getJSONObject("command").put("coverageId", "wrong-coverage")
+          1 -> bad.getJSONObject("context").getJSONObject("fence").put("revision", 999)
+          2 -> bad.put("domain", "storage")
+          3 -> bad.getJSONObject("context").put("kind", "current")
+          else -> bad.put("admittedAt", 0)
+        }
+        reducer.embeddedDomainFact(target, bad)
+      } else {
+        val bad = copy(request)
+        when (mode) {
+          5 -> bad.put("headRevision", 999)
+          6 -> bad.put("headDigest", "0".repeat(64))
+          7 -> bad.getJSONObject("command").put("revision", 999)
+          else -> bad.getJSONObject("context").getJSONObject("identity").put("generation", 999)
+        }
+        reducer.embeddedDomainFact(target, bad)
+      }
+    } catch (_: Exception) {
+      rejected = true
+    }
+    check(rejected && before == canonical(target))
+    negatives++
+  }
+  val legacyFixture = JSONObject(File(args[1]).readText())
+  var legacyCases = 0
+  for (index in 0 until legacyFixture.getJSONArray("cases").length()) {
+    val old = legacyFixture.getJSONArray("cases").getJSONObject(index)
+    val retained = old.getJSONObject("source")
+    val retainedBytes = canonical(retained)
+    val fact = old.getJSONObject("fact")
+    val result = reducer.embeddedDomainFact(retained, fact)
+    val bytes = canonical(result.payload).toByteArray()
+    val digest =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+          "%02x".format(it)
+        }
+    check(
+        digest == old.getString("canonicalTargetSHA256") &&
+            canonical(result.payload) == canonical(old.getJSONObject("target")))
+    check(
+        canonical(retained) == retainedBytes &&
+            result.payload.getJSONObject("lifecycle").getJSONObject("enrollment").length() == 0)
+    check(!reducer.embeddedDomainFact(result.payload, fact).changed)
+    val atomic = copy(fact).put("kind", "native-embedded-domain-enrollment")
+    check(
+        reducer
+            .embeddedDomainFact(retained, atomic)
+            .payload
+            .getJSONObject("lifecycle")
+            .getJSONObject("enrollment")
+            .has(fact.getString("domain")))
+    for (generation in listOf(1L, 7L)) {
+      val changed = seed(generation, 0)
+      val legacy =
+          command(changed, fact.getString("domain"), "native-coverage")
+              .put("kind", "native-embedded-domain-command")
+      val before = canonical(changed)
+      var refused = false
+      try {
+        reducer.embeddedDomainFact(changed, legacy)
+      } catch (_: Exception) {
+        refused = true
+      }
+      check(refused && canonical(changed) == before)
+    }
+    legacyCases++
+  }
+  println(
+      JSONObject()
+          .put("positiveCases", positives)
+          .put("negativeCases", negatives)
+          .put("legacyCases", legacyCases)
+          .put("legacyFixedTargetSHA", true)
+          .put("legacyHeadOnlyReplay", true)
+          .put("generations", JSONArray(listOf(0, 1, 7)))
+          .put("domains", JSONArray(listOf("debug", "network")))
+          .put("pendingAndExistingCoverage", true)
+          .put("sealedTimeReplay", true))
+}
+`;
+test(
+  "Android first embedded enrollment publishes head and native fact atomically at generation zero and above",
+  { skip: !enabled },
+  () => {
+    const cache = path.join(homedir(), ".gradle/caches/modules-2/files-2.1");
+    const jars = [
+      "org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20",
+      "org.jetbrains.kotlin/kotlin-stdlib/2.1.20",
+      "org.jetbrains.kotlin/kotlin-script-runtime/2.1.20",
+      "org.jetbrains.kotlin/kotlin-reflect/1.6.10",
+      "org.jetbrains.intellij.deps/trove4j/1.0.20181211",
+      "org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0",
+      "org.jetbrains/annotations/13.0",
+    ].map((p) => jar(path.join(cache, p)));
+    const json = jar(path.join(cache, "org.json/json/20180813"));
+    assert.ok(jars.every(Boolean) && json);
+    const session = path.join(
+      root,
+      "packages/foundation-native-session/android/src/main/java/org/foundation/session",
+    );
+    const storage = path.join(
+      root,
+      "packages/foundation-native-storage/android/src/main/java/org/foundation/storage",
+    );
+    const files = [
+      "FoundationSessionBusinessReducerV3.kt",
+      "FoundationSessionEmbeddedDomainReducerV3.kt",
+      "FoundationSessionDebugCommandsV3.kt",
+      "FoundationSessionPayloadCodecV3.kt",
+      "FoundationSessionLifecyclePolicyV3.kt",
+      "FoundationSessionCandidateCommitmentV3.kt",
+      "FoundationSessionPersistenceV3.kt",
+      "FoundationDebugIdentityRegistry.kt",
+      "FoundationSessionReferenceGraphV3.kt",
+      "SessionAuthentication.kt",
+      "FoundationSessionAnonymousPolicyV3.kt",
+      "FoundationSessionDebugTransitionV3.kt",
+    ].map((p) => path.join(session, p));
+    files.push(
+      ...[
+        "CommitContracts.kt",
+        "ResourceSessionAuthorityV3.kt",
+        "FoundationResourceJsonV3.kt",
+      ].map((p) => path.join(storage, p)),
+      path.join(
+        root,
+        "packages/foundation-native-http/android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt",
+      ),
+    );
+    const runner = path.join(work, "FirstEnrollmentRunner.kt");
+    writeFileSync(runner, firstEnrollmentKotlin);
+    const classes = path.join(work, "first-enrollment-classes");
+    const cp = [jars[1], jars.at(-1), json].join(":");
+    const java =
+      "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home/bin/java";
+    run(java, [
+      "-cp",
+      jars.join(":"),
+      "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+      "-no-stdlib",
+      "-no-reflect",
+      "-classpath",
+      cp,
+      "-d",
+      classes,
+      ...files,
+      runner,
+    ]);
+    const result = JSON.parse(
+      run(java, [
+        "-cp",
+        classes + ":" + cp,
+        "org.foundation.session.FirstEnrollmentRunnerKt",
+        input,
+        path.join(
+          root,
+          "tests/fixtures/session-legacy-embedded-enrollment-v3.json",
+        ),
+      ]),
+    );
+    assert.equal(result.positiveCases, 22);
+    assert.equal(result.negativeCases, 9);
+    assert.equal(result.pendingAndExistingCoverage, true);
+    assert.equal(result.sealedTimeReplay, true);
+    assert.equal(result.legacyCases, 2);
+    assert.equal(result.legacyFixedTargetSHA, true);
+    assert.equal(result.legacyHeadOnlyReplay, true);
+  },
+);
