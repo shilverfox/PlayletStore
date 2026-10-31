@@ -243,14 +243,20 @@ static void FMCConfigCheck(FMCConfig &c) {
   for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:c.root error:nil])
     if ([name hasPrefix:@"metadata-prepare"] && ![name isEqual:@"metadata-prepare.enc"])
       FMCRequire(NO);
-  FMCRequire(c.root.length && c.appId.length && c.installation.length &&
-             [@[ @"session", @"image" ] containsObject:c.domain] && c.floorNames.count > 0 &&
-             c.floorNames.count <= 4 &&
+  FMCRequire(c.root.length && c.appId.length && c.installation.length && [@[
+               @"session", @"image", @"image-domain-head-v3", @"storage-domain-head-v3",
+               @"storage-scope-v3"
+             ] containsObject:c.domain] &&
+             c.floorNames.count > 0 && c.floorNames.count <= 4 &&
              [NSSet setWithArray:c.floorNames].count == c.floorNames.count && c.cipherLimit > 0 &&
              c.cipherLimit <= FMCCipherLimit);
-  FMCRequire([c.floorNames
-      isEqual:([c.domain isEqual:@"session"] ? @[ @"session-protected", @"session-file-anchor" ]
-                                             : @[ @"image-protected", @"image-legacy-floor" ])]);
+  NSArray *requiredFloors =
+      [c.domain isEqual:@"session"] ? @[ @"session-protected", @"session-file-anchor" ]
+      : [c.domain isEqual:@"image"] ? @[ @"image-protected", @"image-legacy-floor" ]
+      : [c.domain isEqual:@"image-domain-head-v3"]   ? @[ @"image-head-v3" ]
+      : [c.domain isEqual:@"storage-domain-head-v3"] ? @[ @"storage-head-v3" ]
+                                                     : @[ @"storage-scope-v3" ];
+  FMCRequire([c.floorNames isEqual:requiredFloors]);
 }
 static NSDictionary *FMCDecode(FMCConfig &c, NSData *raw) {
   id outer = FMCParse(raw, FMCJournalLimit);
