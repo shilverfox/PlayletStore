@@ -6,7 +6,9 @@
 
 当前代码检查点：Production 页面已接公共发布控制器，实际 V3 JS IO 也已抽入公开 `@foundation/release-runtime/native-io-v3`，主工程只保留原生绑定（`b349334`）；原生 scoped failure journal 为 `a55869b`，健康后的当前启动懒加载门禁为 `d3bbf28`。可复用扫码 UI、Debug 工具及生成器 opt-in 已进入现有 SDK（`1e32b1f`）。旧登录态 Source2 验证／恢复与双端原生发布 IO 已合并提交（`762f858`／`e700c93`），生成器显式 Release 接线为 `62d784b`。iOS Release／Production 整包构建、链接及模拟器签名检查已重新通过，仍不等于真实 Production Source3 端上资格。
 
-同安装调试已定位业务日志误用 64 KiB 侧车发布上限；修复 `1c300e2` 保留侧车限制，并按 Attach 2 MiB／业务 4 MiB 的类型化边界发布。新批次 Android 同安装保留数据恢复已通过：原 66,850 字节临时日志恢复，四域进入 schema3 ready，真实 restore 结束为 anonymous／cleanupPending=false；新业务 WAL 82,590 字节已持久化。同 APK 真实 SDK 文件发布边界 6 项、相机预览、用户取消及程序主动取消／排空已通过。最新冷恢复为 174.668 秒，既有基线为 156.670／168.119 秒，另有超过 180 秒预算的失败；局部重复解析优化尚未证明性能改善，目前进行有界方法采样，未通过延长超时处理。密钥库存实测 17 个，枚举／读取约 5 毫秒，未发现历史 floor 堆积。二维码解码、多模块下载执行及健康闭环仍待验。
+同安装调试已定位业务日志误用 64 KiB 侧车发布上限；修复 `1c300e2` 保留侧车限制，并按 Attach 2 MiB／业务 4 MiB 的类型化边界发布。新批次 Android 同安装保留数据恢复已通过：原 66,850 字节临时日志恢复，四域进入 schema3 ready，真实 restore 结束为 anonymous／cleanupPending=false；新业务 WAL 82,590 字节已持久化。新批次已通过真实 SDK 文件发布边界 6 项、原生相机预览及用户取消；最新包的程序主动取消／排空复核通过。
+
+常量 Regex 预编译后，最新 Android 无采样冷启动的 Session 恢复为 **160.480 秒**、Host ready 为 **160.524 秒**，保持原预算、应用身份、数据、密钥和签名策略。较优化前观察值缩短约 14.1 秒，但各轮保留状态与回执规模不同，**不是同一 payload 的受控对照，恢复性能仍不达标**。密钥库存实测 17 个，枚举／读取约 5 毫秒，未发现历史 floor 堆积。二维码解码、真实下载／验签、多 bundle 执行及健康闭环仍待验；iOS 完整组合资格未验。[本轮结果](../../artifacts/foundation-v2/revalidation-20261031T2345/debug-v3-qualification/android-r5/result.json)。
 
 ## 当前交付维护约束
 
@@ -41,10 +43,10 @@
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Harmony 正式 release 执行        | 原生 Image/Text/render、健康提交／ACK／outbox、真实 Production 消费者已提交；独立模拟器保留数据冷启动通过，能力常量已启用，默认业务配置 disabled | 真实业务签名／服务／受控账号与物理设备验收；不能将独立测试签名资格扩大为正式分发                                   |
 | Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                   | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                                                   |
-| NativeSession candidate／schema3 | 双端业务 reducer、可信来源认证、类型化 WAL、清理确认／候选提交／刷新及有界回执已落地；Android 已实际恢复                                         | 完成冷恢复凭据链、四域真实 producer、SDK／Host 接线，以及完整故障与迁移验收                                        |
+| NativeSession candidate／schema3 | 双端业务 reducer、可信来源认证、类型化 WAL、清理确认／候选提交／刷新及有界回执已落地；Android 保留数据的四域 schema3 恢复与 Host ready 已验证    | Android 恢复性能仍不达标；真实认证凭据恢复、iOS Source3 组合端上资格及完整故障与迁移验收仍待完成                     |
 | Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                     | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝                        |
 | Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例               | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复                                      |
-| Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及同步脚本执行和消费者已提交，双端原生编译通过                               | Android 保留旧 WAL 完整 restore 与 Host ready 已通过，约 156.67 秒；完整执行／健康、身份切换、扫码取消及冷恢复待验 |
+| Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及同步脚本执行和消费者已提交；Android 相机预览、用户取消及程序取消／排空已验证 | 二维码解码→真实下载／验签→多 bundle 执行／健康、身份切换及模块冷恢复仍待验；iOS 完整组合资格未验                     |
 | Production OTA 资格              | 已有真实构建输入 profile、固定 descriptor 和只读 SDK；两端 bundle 已实际初始化 Federation／单一 Core，原生 App 编译链接通过                      | 生产页面／公共 controller／V3 JS 适配已接通；双端原生端口、完整下载加载／组合健康／回退与正式分发尚待闭合          |
 
 这里的 schema3 指原生 Session 业务状态；module-only candidate／健康回退已有独立合同，不能混为同一能力。

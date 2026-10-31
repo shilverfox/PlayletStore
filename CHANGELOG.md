@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 当前开发候选 — 2026-11-01（尚未封版）
+
+- 交付目录增加 NativeDeepLink，共 42 个公开包；原 RC3 的 41 包归档保持不变。变更包及精确依赖闭包使用新坐标，npm／Pod 与 Harmony HAR 分别记录版本，未变内容不以旧坐标重新发行。
+- Boot／Session 新增 Android／iOS candidate3 和 schema3 恢复、Source2 原生认证迁入接口、四资源域准入和清理回执。迁入需接入方提供真实只读认证 provider；缺少 provider 的登录态默认拒绝。Harmony 保留协议2，不声明 candidate3 或 V3 资源域等价。
+- 公开 Release 控制器、V3 原生 IO 适配与 NativeSession 类型声明；双端原生实现受控下载、同步执行、取消排空和当前启动健康后的懒加载。主宿主使用公开接口；生成器通过显式 `--release-runtime true` 接线，接入方仍需配置可信服务、身份及公钥。
+- 公开原生扫码与 Debug 工具；Debug／Release 共用 ScriptManager 路由，避免两个加载钩子互相截获。正式包与调试依赖分别准入。
+- 修复业务 WAL 被错误限制为侧车 64 KiB 的发布问题，保留各类型的独立边界。减少 Attach 同次证明的重复解析并预编译恒定正则；Android 保留数据冷恢复仍约 160.5 秒，性能未达标。
+- 原生公开 API 校验覆盖同时提供 JS 与原生实现的包；Session 类型入口、源码白名单和有界包体预算分别验证。新 SDK 的封包、仓库外升级和完整端上下载／执行／健康／回退仍待完成。
+
+升级须重建原生宿主并使用匹配的 BOM；这些开发候选不能以 RC3 的历史通过记录作为完整验收。长期包源和远端 CI 按用户要求暂不部署。
+
 ## Lifecycle 版本化交付 — 2026-10-25
 
 - 完整三端 Lifecycle 原生能力抽为独立 `.0` 库，移除宿主重复实现，保留原有协议、平台差异和鸿蒙 owner／stage／page／generation 准入。
