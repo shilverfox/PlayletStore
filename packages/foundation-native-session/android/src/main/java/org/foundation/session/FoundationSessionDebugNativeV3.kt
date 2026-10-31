@@ -11,8 +11,19 @@ object FoundationSessionDebugNativeV3 {
         ?: error("E_DEBUG_OWNER_CONFIGURATION")
   }
 
-  fun lifecycle(context: Context, operation: String, request: JSONObject): JSONObject =
-      owner(context).lifecycle(operation, request)
+  fun lifecycle(context: Context, operation: String, request: JSONObject): JSONObject {
+    val selected =
+        if (operation == "capabilities") {
+          // Discovery precedes the first native attach/enrollment. Only compiled
+          // configuration and the real frozen owner are capabilities, never IO authority.
+          check(FoundationSessionHost.configuration().candidateKeyProviderEnabled) {
+            "E_DEBUG_V3_REQUIRED"
+          }
+          FoundationSessionHost.domainOwner(context, "debug") as? FoundationSessionDebugDomainV3
+              ?: error("E_DEBUG_OWNER_CONFIGURATION")
+        } else owner(context)
+    return selected.lifecycle(operation, request)
+  }
 
   private fun caller(context: Context, request: JSONObject): () -> Unit {
     val module =

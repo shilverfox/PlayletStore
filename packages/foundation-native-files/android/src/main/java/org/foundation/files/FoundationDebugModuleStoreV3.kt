@@ -464,9 +464,14 @@ class FoundationDebugModuleStoreV3(context: Context) {
                       OsConstants.O_NOFOLLOW or
                       OsConstants.O_CLOEXEC,
                   384)
-          FileOutputStream(fd).use {
-            it.write(bytes)
-            it.fd.sync()
+          try {
+            FileOutputStream(fd).use {
+              it.write(bytes)
+              it.fd.sync()
+            }
+          } finally {
+            // FileOutputStream(FileDescriptor) borrows this Os.open descriptor.
+            if (fd.valid()) Os.close(fd)
           }
           paths.target(path)
           Os.rename(temp.path, to.path)
@@ -527,6 +532,7 @@ class FoundationDebugModuleStoreV3(context: Context) {
     val thread = Thread.currentThread()
     var active = true
     var targetIdentity: Pair<Long, Long>? = null
+    val digest = MessageDigest.getInstance("SHA-256")
     try {
       val fd =
           Os.open(
@@ -537,25 +543,29 @@ class FoundationDebugModuleStoreV3(context: Context) {
                   OsConstants.O_NOFOLLOW or
                   OsConstants.O_CLOEXEC,
               384)
-      val digest = MessageDigest.getInstance("SHA-256")
       var count = 0L
-      FileOutputStream(fd).use { out ->
-        val snapshot = Os.fstat(out.fd)
-        targetIdentity = snapshot.st_dev to snapshot.st_ino
-        val buffer = ByteArray(65536)
-        while (true) {
-          assertHeld()
-          val n = input.read(buffer)
-          if (n < 0) break
-          count += n
-          check(count <= size) { "E_DEBUG_TRANSFER_SIZE" }
-          out.write(buffer, 0, n)
-          digest.update(buffer, 0, n)
+      try {
+        FileOutputStream(fd).use { out ->
+          val snapshot = Os.fstat(out.fd)
+          targetIdentity = snapshot.st_dev to snapshot.st_ino
+          val buffer = ByteArray(65536)
+          while (true) {
+            assertHeld()
+            val n = input.read(buffer)
+            if (n < 0) break
+            count += n
+            check(count <= size) { "E_DEBUG_TRANSFER_SIZE" }
+            out.write(buffer, 0, n)
+            digest.update(buffer, 0, n)
+          }
+          check(count == size && digest.digest().joinToString("") { "%02x".format(it) } == hash) {
+            "E_DEBUG_TRANSFER_HASH"
+          }
+          out.fd.sync()
         }
-        check(count == size && digest.digest().joinToString("") { "%02x".format(it) } == hash) {
-          "E_DEBUG_TRANSFER_HASH"
-        }
-        out.fd.sync()
+      } finally {
+        // Keep the actual borrowed FD lifetime bounded on success and all failures.
+        if (fd.valid()) Os.close(fd)
       }
       val commit = {
         check(Thread.currentThread() === thread && active && !committed) { "E_DEBUG_STAGE_PUBLISH" }

@@ -2,7 +2,14 @@ const React = require('react');
 const { act, create } = require('react-test-renderer');
 const { createHash } = require('node:crypto');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let mockHealthWait;
+let mockHealthWait,
+  mockV3Exercise = false,
+  mockLoadHook,
+  mockBoundURL,
+  mockTransferWait,
+  mockInstallerHost,
+  mockLocalFiles,
+  mockReloadWait;
 let mockServices,
   mockSessionDocument,
   mockEnvelope,
@@ -32,6 +39,7 @@ jest.mock('react-native', () => ({
       cancel: jest.fn(async () => true),
       cancelScope: jest.fn(async () => 0),
     },
+    FoundationAppInfo: { getRuntimeCompatibility: jest.fn() },
     FoundationSecurity: {},
     FoundationFiles: {
       acquireModuleLock: jest.fn(async () => 'lock'),
@@ -51,22 +59,41 @@ jest.mock('react-native', () => ({
 }));
 jest.mock(
   '@callstack/repack/client',
-  () => ({ ScriptManager: { shared: {} } }),
+  () => ({
+    ScriptManager: {
+      shared: {
+        hooks: {
+          load: (fn) => {
+            mockLoadHook = fn;
+          },
+        },
+      },
+    },
+  }),
   { virtual: true },
 );
 jest.mock(
   '@module-federation/enhanced/runtime',
   () => ({
-    loadRemote: jest.fn(async () => ({
-      default: ({ onFoundationReady }) => {
-        React.useEffect(
-          () => onFoundationReady('demo_a:v1'),
-          [onFoundationReady],
-        );
-        return React.createElement('Remote');
-      },
-      foundationModuleIdentity: 'demo_a:v1',
-    })),
+    loadRemote: jest.fn(async () => {
+      if (mockV3Exercise)
+        await mockLoadHook({
+          script: { locator: { url: mockBoundURL } },
+          loadScript: async () => {
+            throw Error('raw-loader-unexpected');
+          },
+        });
+      return {
+        default: ({ onFoundationReady }) => {
+          React.useEffect(
+            () => onFoundationReady('demo_a:v1'),
+            [onFoundationReady],
+          );
+          return React.createElement('Remote');
+        },
+        foundationModuleIdentity: 'demo_a:v1',
+      };
+    }),
     registerPlugins: jest.fn(),
     registerRemotes: jest.fn(),
   }),
@@ -104,7 +131,11 @@ jest.mock('@foundation/security', () => ({
   createNativeFileInspector: () => ({ inspectFile: jest.fn() }),
   createNativeSignatureVerifier: () => ({ verify: jest.fn(async () => true) }),
 }));
-jest.mock('../../../packages/foundation-native-network/src/index.ts', () => ({
+jest.mock('@foundation/native-network', () => ({
+  createNativeDownloader: jest.fn((_binding, options) => ({
+    owner: options.owner(),
+    dispose: jest.fn(async () => mockTrace.push('downloads-disposed')),
+  })),
   createNativeNetworkTransport: jest.fn((_binding, options) => {
     const transport = jest.fn(async ({ url }, signal) => {
       mockTrace.push('http');
@@ -123,42 +154,47 @@ jest.mock('../../../packages/foundation-native-network/src/index.ts', () => ({
     return transport;
   }),
 }));
-jest.mock(
-  '../../../packages/foundation-native-network/src/download.ts',
-  () => ({
-    createNativeDownloader: jest.fn((_binding, options) => ({
-      owner: options.owner(),
-      dispose: jest.fn(async () => mockTrace.push('downloads-disposed')),
-    })),
-  }),
-);
-jest.mock(
-  '../../../packages/foundation-module-runtime/src/portable-validator.ts',
-  () => ({ createPortableManifestValidator: () => async (v) => v }),
-);
-jest.mock(
-  '../../../packages/foundation-module-runtime/src/repack-local.ts',
-  () => ({
-    RepackLocalRuntime: class {
-      async bind() {
-        mockTrace.push('bind');
-      }
-    },
-  }),
-);
-jest.mock('../../../packages/foundation-module-runtime/src/index.ts', () => ({
-  ...jest.requireActual(
-    '../../../packages/foundation-module-runtime/src/index.ts',
-  ),
+jest.mock('@foundation/module-runtime/portable-validator', () => ({
+  createPortableManifestValidator: () => async (v) => v,
+}));
+jest.mock('@foundation/module-runtime/repack-local', () => ({
+  RepackLocalRuntime: class {
+    constructor(options) {
+      this.options = options;
+      mockLocalFiles = options.files;
+    }
+    async bind(manifest, directory) {
+      mockTrace.push('bind');
+      if (mockV3Exercise)
+        mockBoundURL = await this.options.files.fileUrl(
+          `${directory}/${manifest.entry}`,
+        );
+    }
+  },
+}));
+jest.mock('@foundation/module-runtime', () => ({
+  ...jest.requireActual('@foundation/module-runtime'),
   ModuleInstaller: class {
     constructor(options) {
+      mockInstallerHost = options.host;
       this.storage = options.storage;
+      this.downloader = options.downloader;
       mockTrace.push('installer');
     }
     async install(_artifact, _base, options) {
       const namespace = `debug/${options.debugSessionId}/demo_a`;
       await this.storage.withExclusiveLock(async () => {
-        await this.storage.createStage(namespace, 'sha256:' + 'a'.repeat(64));
+        const stage = await this.storage.createStage(
+          namespace,
+          'sha256:' + 'a'.repeat(64),
+        );
+        if (mockV3Exercise)
+          await this.downloader.download({
+            url: 'http://localhost:9100/android/demo_a/entry.bundle',
+            destinationHandle: stage + '/entry.bundle',
+            expectedSize: 16,
+            signal: options.signal,
+          });
         if (mockInstallWait) await mockInstallWait.promise;
       });
       return namespace;
@@ -183,14 +219,10 @@ const DebugHost = require('../src/foundation/DebugHost').default;
 const {
   createDurableHostSessionDebugProvider,
 } = require('../src/foundation/host-session-debug');
-const {
-  NativeDebugError,
-} = require('../../../packages/foundation-native-debug/src/index.ts');
+const { NativeDebugError } = require('@foundation/native-debug');
 const { Linking, NativeModules } = require('react-native');
 const security = require('@foundation/security');
-const {
-  createNativeNetworkTransport,
-} = require('../../../packages/foundation-native-network/src/index.ts');
+const { createNativeNetworkTransport } = require('@foundation/native-network');
 const fixture = require('../src/foundation/installationFixture.json');
 const link =
   'foundation-debug://session?url=' +
@@ -268,6 +300,7 @@ async function services({
     scan: jest.fn(async () => link),
     reload: jest.fn(async () => {
       mockTrace.push('reload');
+      if (mockReloadWait) await mockReloadWait.promise;
       if (mockReloadError) throw mockReloadError;
       return { accepted: true };
     }),
@@ -382,7 +415,7 @@ async function services({
     },
   };
   const result = {
-    appInfo: { appId: 'app' },
+    appInfo: { appId: 'app', apiVersion: '35', capabilities: ['native-http'] },
     profile,
     sessionRequired: required,
     session,
@@ -446,9 +479,24 @@ async function paste(tree, value = link) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockTrace = [];
+  mockInstallerHost = undefined;
+  NativeModules.FoundationAppInfo.getRuntimeCompatibility.mockResolvedValue({
+    schemaVersion: 1,
+    platform: 'android',
+    engineId: 'actual-engine',
+    bundleFormat: 'repack-federation-js',
+    runtimeId: 'android:sha256:' + 'f'.repeat(64),
+    basePackageFingerprint: 'e'.repeat(64),
+    profile: 'module-acceptance',
+    runtimeScope: 'build-inputs',
+  });
+  mockV3Exercise = false;
+  mockTransferWait = undefined;
   mockInstallWait = undefined;
   mockHealthWait = undefined;
   mockReloadError = undefined;
+  mockReloadWait = undefined;
+  mockLocalFiles = undefined;
   mockClearWait = undefined;
   delete globalThis.demo_a;
   Linking.getInitialURL.mockResolvedValue(null);
@@ -478,6 +526,7 @@ afterEach(async () => {
   mockInstallWait?.resolve();
   mockHealthWait?.resolve();
   mockClearWait?.resolve();
+  mockReloadWait?.resolve();
   await act(async () => {
     for (const tree of trees) tree.unmount();
     await flush();
@@ -583,6 +632,8 @@ test('unconfirmed clear stays pending, disables new opens and retries exact clea
   });
   mockClearWait = undefined;
   mockReloadError = undefined;
+  mockReloadWait = undefined;
+  mockLocalFiles = undefined;
   await press(tree, 'Exit module debug');
   expect(mockNative.clearIdentityHandoff).toHaveBeenCalledTimes(2);
   expect(mockNative.reload).toHaveBeenCalledTimes(2);
@@ -724,4 +775,226 @@ test('native same-realm execution refusal remains restart-required and does not 
   expect(mockTrace).not.toContain('bind');
   expect(text(tree)).not.toContain('"Remote"');
   expect(mockNative.completeIdentityCleanup).not.toHaveBeenCalled();
+});
+
+/** JS consumer integration only: native Scope/IO proof is covered by the OS probes. */
+async function managedV3() {
+  const setup = await services();
+  const resources = setup.resources;
+  resources.resourceProtocol = 3;
+  mockSessionDocument.runtimeId = 'android:sha256:' + 'f'.repeat(64);
+  resources.captureCurrent = () => ({
+    protocolVersion: 3,
+    identity: resources.identity,
+    fence: resources.captureFence(),
+  });
+  resources.ownNetwork = (provider) =>
+    provider.create({
+      identity: resources.identity,
+      fence: resources.captureFence(),
+      captureCurrent: resources.captureCurrent,
+      signal: resources.signal,
+      auth: {
+        capture: () => ({ scopeId: 'fixture', generation: 1 }),
+        isCurrent: () => true,
+        refresh: async () => {
+          throw Error('unused');
+        },
+      },
+    });
+  const network = NativeModules.FoundationNetwork;
+  network.getLifecycleCapabilitiesV3 = jest.fn(async () => ({
+    protocolVersion: 3,
+    domain: 'network',
+    coverageRetirement: 1,
+    recoverableCommit: 1,
+    nativeProducerGate: true,
+  }));
+  for (const name of [
+    'admitIdentityV3',
+    'beginIdentityCleanupV3',
+    'completeIdentityCleanupV3',
+    'inspectRetiredIdentityV3',
+    'compactIdentityMetadataV3',
+    'requestV3',
+    'pickUploadV3',
+    'uploadV3',
+  ])
+    network[name] = jest.fn(async () => {
+      throw Error('unexpected ' + name);
+    });
+  network.downloadV3 = jest.fn(async (input) => {
+    mockTrace.push('v3-download');
+    if (mockTransferWait) await mockTransferWait.promise;
+    return {
+      requestId: input.requestId,
+      handle: 'net3:11111111-1111-1111-1111-111111111111',
+      size: 16,
+      sha256: 'b'.repeat(64),
+    };
+  });
+  network.releaseTransferV3 = jest.fn(async (input) => ({
+    protocolVersion: 3,
+    current: input.current,
+    handle: input.handle,
+    released: true,
+  }));
+  NativeModules.FoundationFiles.acquireModuleLock.mockResolvedValue(
+    '22222222-2222-2222-2222-222222222222',
+  );
+  mockNative.moduleFileV3 = jest.fn(async (input) => {
+    mockTrace.push('module-file:' + input.operation);
+    if (input.operation === 'fileUrl')
+      return 'file:///app/files/foundation/' + input.path;
+    return undefined;
+  });
+  mockNative.receiveTransferV3 = jest.fn(async (input) => {
+    mockTrace.push('v3-copy');
+    return {
+      protocolVersion: 3,
+      path: input.stage + '/' + input.relativePath,
+      size: 16,
+      sha256: 'b'.repeat(64),
+    };
+  });
+  mockNative.evaluateScriptV3 = jest.fn((input) => {
+    mockTrace.push('native-eval');
+    return true;
+  });
+  mockEnvelope.manifest.entry = 'entry.bundle';
+  mockV3Exercise = true;
+  setup.handoff.expiresAt = mockSessionDocument.expiresAt;
+  mockConsumed = setup.handoff;
+  mockServices = setup.result;
+  return setup;
+}
+test('managed V3 downloads only opaque transfers, borrows the real module token and executes through the native Repack hook', async () => {
+  const setup = await managedV3();
+  const tree = await mount();
+  expect(text(tree)).toContain('Remote');
+  expect(mockNative.receiveTransferV3).toHaveBeenCalledTimes(1);
+  const request = mockNative.receiveTransferV3.mock.calls[0][0];
+  expect(request).toMatchObject({
+    protocolVersion: 3,
+    identity: setup.resources.identity,
+    fence: setup.resources.captureFence(),
+    debugSessionId: 'session-1',
+    moduleId: 'demo_a',
+    namespace: 'debug/session-1/demo_a',
+    relativePath: 'entry.bundle',
+    transferHandle: 'net3:11111111-1111-1111-1111-111111111111',
+    moduleLockToken: '22222222-2222-2222-2222-222222222222',
+  });
+  expect(
+    NativeModules.FoundationNetwork.downloadV3.mock.calls[0][0].sessionId,
+  ).toBe(mockNative.registerIdentitySession.mock.calls[0][0].owner.sessionId);
+  expect(mockNative.evaluateScriptV3).toHaveBeenCalledWith(
+    expect.objectContaining({
+      protocolVersion: 3,
+      identity: setup.resources.identity,
+      namespace: 'debug/session-1/demo_a',
+      artifactId: 'sha256:' + 'a'.repeat(64),
+      relativePath: 'entry.bundle',
+    }),
+  );
+  expect(mockTrace.indexOf('v3-copy')).toBeLessThan(
+    mockTrace.indexOf('native-eval'),
+  );
+  expect(NativeModules.FoundationFiles.mkdir).not.toHaveBeenCalled();
+  expect(NativeModules.FoundationFiles.fileUrl).not.toHaveBeenCalled();
+  const staleURL = mockBoundURL;
+  await act(async () => {
+    tree.unmount();
+    await flush();
+  });
+  const raw = jest.fn();
+  await expect(
+    mockLoadHook({ script: { locator: { url: staleURL } }, loadScript: raw }),
+  ).rejects.toThrow('debug-native-script-unregistered');
+  expect(raw).not.toHaveBeenCalled();
+});
+test('managed V3 identity retirement rejects a late transfer before the controlled copy endpoint', async () => {
+  const setup = await managedV3();
+  mockTransferWait = deferred();
+  await mount();
+  expect(NativeModules.FoundationNetwork.downloadV3).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    setup.abort.abort();
+    mockTransferWait.resolve();
+    await flush();
+  });
+  expect(mockNative.receiveTransferV3).not.toHaveBeenCalled();
+  expect(mockNative.evaluateScriptV3).not.toHaveBeenCalled();
+});
+
+test('managed V3 compatibility comes from the installed native descriptor and actual host declaration', async () => {
+  await managedV3();
+  const tree = await mount();
+  expect(text(tree)).toContain('Remote');
+  expect(
+    NativeModules.FoundationAppInfo.getRuntimeCompatibility,
+  ).toHaveBeenCalledWith({ protocolVersion: 1 });
+  expect(mockInstallerHost).toEqual({
+    platform: 'android',
+    engineId: 'actual-engine',
+    bundleFormat: 'repack-federation-js',
+    runtimeId: 'android:sha256:' + 'f'.repeat(64),
+    runtimeScope: 'build-inputs',
+    basePackageFingerprint: 'e'.repeat(64),
+    sdkVersion: '1.0.0',
+    sdkCapabilities: ['native-http'],
+    modules: {},
+    osApi: 35,
+  });
+  expect(mockInstallerHost.runtimeId).not.toBe(fixture.android.host.runtimeId);
+});
+test.each(['unsupported', 'malformed'])(
+  'managed V3 refuses %s native compatibility without fixture fallback',
+  async (mode) => {
+    await managedV3();
+    if (mode === 'unsupported')
+      NativeModules.FoundationAppInfo.getRuntimeCompatibility.mockRejectedValue(
+        { code: 'E_UNSUPPORTED' },
+      );
+    else
+      NativeModules.FoundationAppInfo.getRuntimeCompatibility.mockResolvedValue(
+        { ...fixture.android.host, schemaVersion: 1 },
+      );
+    const tree = await mount();
+    expect(text(tree)).not.toContain('Remote');
+    expect(mockInstallerHost).toBeUndefined();
+    expect(mockNative.receiveTransferV3).not.toHaveBeenCalled();
+    expect(mockNative.evaluateScriptV3).not.toHaveBeenCalled();
+  },
+);
+
+test('managed V3 lazy chunks retain the live namespace owner while another link awaits realm reload', async () => {
+  await managedV3();
+  const tree = await mount();
+  expect(text(tree)).toContain('Remote');
+  const files = mockLocalFiles;
+  globalThis.demo_a = {};
+  mockSessionDocument = { ...mockSessionDocument, sessionId: 'session-2' };
+  mockReloadWait = deferred();
+  const nextLink =
+    'foundation-debug://session?url=' +
+    encodeURIComponent('http://127.0.0.1:9300/session/two');
+  await paste(tree, nextLink);
+  expect(mockNative.reload).toHaveBeenCalledTimes(1);
+  const chunk =
+    'installed/debug/session-1/demo_a/' + 'a'.repeat(64) + '/lazy.bundle';
+  const url = await files.fileUrl(chunk);
+  const raw = jest.fn();
+  await expect(
+    mockLoadHook({ script: { locator: { url } }, loadScript: raw }),
+  ).resolves.toBe(true);
+  expect(mockNative.evaluateScriptV3).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      debugSessionId: 'session-1',
+      namespace: 'debug/session-1/demo_a',
+      relativePath: 'lazy.bundle',
+    }),
+  );
+  expect(raw).not.toHaveBeenCalled();
+  mockReloadWait.resolve();
 });

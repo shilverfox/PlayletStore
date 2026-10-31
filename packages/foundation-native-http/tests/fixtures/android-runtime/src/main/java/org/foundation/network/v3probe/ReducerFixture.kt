@@ -16,6 +16,8 @@ internal object FoundationDebugIdentityRegistry {
 }
 
 internal object FoundationSessionDebugCommandsV3 {
+  fun admit(head: JSONObject, context: JSONObject): Nothing = error("Debug is outside this network probe")
+  fun canFinish(head: JSONObject, row: JSONObject): Nothing = error("Debug is outside this network probe")
   fun apply(head: JSONObject, command: JSONObject, context: JSONObject, row: JSONObject): Nothing =
       error("Debug is outside this network probe")
 }

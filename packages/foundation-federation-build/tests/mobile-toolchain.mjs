@@ -31,8 +31,13 @@ for (const remote of [false, true]) {
   });
   assert.equal(config.plugins[0], before);
   assert.ok(config.plugins[1] instanceof Repack.RepackPlugin);
-  assert.equal(config.plugins[2], after);
-  const mf = config.plugins[3];
+  const globals = config.plugins.filter(
+    (plugin) =>
+      plugin.constructor.name === "ReactNativeGlobalsBeforeFederationPlugin",
+  );
+  assert.equal(globals.length, remote ? 0 : 1);
+  assert.equal(config.plugins[remote ? 2 : 3], after);
+  const mf = config.plugins[remote ? 3 : 4];
   assert.ok(mf instanceof Repack.plugins.ModuleFederationPluginV2);
   assert.equal(
     mf.config.shared["@foundation/core"].import,

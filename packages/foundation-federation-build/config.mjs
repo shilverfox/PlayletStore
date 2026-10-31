@@ -51,6 +51,68 @@ function peerVersion(entry, name, expected) {
   }
 }
 
+/** Module Federation can execute refresh/runtime modules before NativeEntry's
+ * InitializeCore entry. Run RN's own dependency-free globals setup first; its
+ * later normal InitializeCore require is a cache hit. */
+class ReactNativeGlobalsBeforeFederationPlugin {
+  constructor(setupGlobals) {
+    this.setupGlobals = setupGlobals;
+  }
+  apply(compiler) {
+    const setupGlobals = this.setupGlobals;
+    compiler.hooks.entryOption.tap(
+      { name: "FoundationNativeGlobals", before: "RepackNativeEntryPlugin" },
+      (_context, entries) => {
+        if (typeof entries === "function")
+          throw Error("Foundation host requires fixed native entries");
+        for (const [name, entry] of Object.entries(entries)) {
+          new compiler.webpack.EntryPlugin(compiler.context, setupGlobals, {
+            name: entry.runtime || name,
+          }).apply(compiler);
+        }
+      },
+    );
+    compiler.hooks.compilation.tap("FoundationNativeGlobals", (compilation) => {
+      compilation.hooks.additionalTreeRuntimeRequirements.tap(
+        "FoundationNativeGlobals",
+        (chunk, requirements) => {
+          const { RuntimeGlobals, RuntimeModule } = compiler.webpack;
+          requirements.add(RuntimeGlobals.require);
+          requirements.add(RuntimeGlobals.moduleFactories);
+          requirements.add(RuntimeGlobals.global);
+          compilation.addRuntimeModule(
+            chunk,
+            new (class extends RuntimeModule {
+              constructor() {
+                super("foundation/native-globals", RuntimeModule.STAGE_BASIC);
+              }
+              generate() {
+                const members = new Set(
+                  this.compilation.chunkGraph.getChunkModules(this.chunk),
+                );
+                for (const module of this.compilation.modules)
+                  if (module.resource === setupGlobals && members.has(module)) {
+                    const id = this.compilation.chunkGraph.getModuleId(module);
+                    if (id === null || id === undefined)
+                      throw Error(
+                        "Native globals entry has no module identity",
+                      );
+                    return `${RuntimeGlobals.require}(${JSON.stringify(id)});`;
+                  }
+                if (this.chunk.canBeInitial())
+                  throw Error(
+                    "Native globals missing from initial host runtime",
+                  );
+                return "";
+              }
+            })(),
+          );
+        },
+      );
+    });
+  }
+}
+
 /** Resolve explicitly installed contextual build tools only when the factory is called. */
 export function createFederationConfig(options) {
   if (!object(options)) throw Error("Federation config options required");
@@ -190,6 +252,13 @@ export function createFederationConfig(options) {
     plugins: [
       ...beforePlugins,
       new Repack.RepackPlugin(),
+      ...(!remote
+        ? [
+            new ReactNativeGlobalsBeforeFederationPlugin(
+              require.resolve("react-native/Libraries/Core/setUpGlobals.js"),
+            ),
+          ]
+        : []),
       ...plugins,
       new Repack.plugins.ModuleFederationPluginV2({
         name,

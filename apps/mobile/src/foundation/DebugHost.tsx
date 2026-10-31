@@ -34,6 +34,7 @@ import {
   View,
 } from 'react-native';
 
+import { readNativeRuntimeCompatibility } from '@foundation/app-info';
 import { ModuleScope } from '@foundation/core';
 import {
   DebugControllerError,
@@ -96,6 +97,8 @@ const LOCK_SCOPE_CHARS = 60;
 const PENDING_LOCK_MS = 10_000;
 const HTTP_SUCCESS_MIN = 200;
 const HTTP_SUCCESS_MAX = 300;
+// Public SDK contract version supported by this compiled host; unrelated to App version.
+const HOST_SDK_VERSION = '1.0.0';
 const SESSION_ORIGINS = ['http://localhost:9300', 'http://127.0.0.1:9300'];
 const ARTIFACT_ORIGINS = [
   'http://localhost:9200',
@@ -373,13 +376,16 @@ export default function DebugHost({
             path,
           );
         if (!match) throw new Error('debug-script-namespace');
-        const entry = executing;
-        if (
-          !entry ||
-          entry.session?.sessionId !== match[2] ||
-          entry.session.moduleId !== match[3]
-        )
-          throw new Error('debug-script-owner');
+        const candidates = [...entries].filter(
+          (entry) =>
+            !entry.stopped &&
+            entry.namespace === match[1] &&
+            entry.session?.sessionId === match[2] &&
+            entry.session.moduleId === match[3],
+        );
+        const entry = candidates.length === 1 ? candidates[0] : undefined;
+        if (!entry) throw new Error('debug-script-owner');
+        check(entry);
         const currentResources = resources;
         installNativeDebugLoadHook();
         nativeDebugScriptLoads.set(url, {
@@ -530,8 +536,12 @@ export default function DebugHost({
       appId: hostServices.appInfo.appId,
       enabled: false,
       platform: Platform.OS,
-      runtimeId: configuration.host.runtimeId,
-      sdkVersion: configuration.host.sdkVersion,
+      runtimeId:
+        resources?.resourceProtocol === 3 ? '' : configuration.host.runtimeId,
+      sdkVersion:
+        resources?.resourceProtocol === 3
+          ? HOST_SDK_VERSION
+          : configuration.host.sdkVersion,
     };
     const storage = new NativeModuleStorage(
       {
@@ -560,15 +570,53 @@ export default function DebugHost({
           }
         : {},
     );
-    const installer = new ModuleInstaller({
-      downloader: downloads,
-      host: configuration.host as HostCompatibility,
-      storage,
-      validate: createPortableManifestValidator(digest),
-      verifier: createNativeSignatureVerifier(security, {
-        'diagnostic-only': configuration.publicKey,
-      }),
-    });
+    let installer: ModuleInstaller;
+    const initializeInstaller = async () => {
+      let compatibility: HostCompatibility;
+      if (resources?.resourceProtocol === 3) {
+        if (Platform.OS !== 'android' && Platform.OS !== 'ios')
+          throw new Error('debug-platform-unsupported');
+        const descriptor = await readNativeRuntimeCompatibility(
+          NativeModules.FoundationAppInfo,
+          Platform.OS,
+        );
+        const api = hostServices.appInfo.apiVersion;
+        if (Platform.OS === 'android' && !/^[1-9][0-9]*$/.test(api))
+          throw new Error('debug-native-api-unavailable');
+        const osApi = Platform.OS === 'android' ? Number(api) : undefined;
+        if (osApi !== undefined && !Number.isSafeInteger(osApi))
+          throw new Error('debug-native-api-unavailable');
+        compatibility = {
+          platform: descriptor.platform,
+          engineId: descriptor.engineId,
+          bundleFormat:
+            descriptor.bundleFormat as HostCompatibility['bundleFormat'],
+          runtimeId: descriptor.runtimeId,
+          runtimeScope: descriptor.runtimeScope,
+          basePackageFingerprint: descriptor.basePackageFingerprint,
+          sdkVersion: HOST_SDK_VERSION,
+          sdkCapabilities: [...hostServices.appInfo.capabilities],
+          // This host declares no preloaded remote module dependencies.
+          modules: {},
+          ...(osApi === undefined ? {} : { osApi }),
+        };
+      } else {
+        // Source2 diagnostic hosts retain their explicitly fixed fixture identity.
+        compatibility = configuration.host as HostCompatibility;
+      }
+      if (!isAlive() || ownerEnded()) return false;
+      host.runtimeId = compatibility.runtimeId;
+      installer = new ModuleInstaller({
+        downloader: downloads,
+        host: compatibility,
+        storage,
+        validate: createPortableManifestValidator(digest),
+        verifier: createNativeSignatureVerifier(security, {
+          'diagnostic-only': configuration.publicKey,
+        }),
+      });
+      return true;
+    };
     const local = new RepackLocalRuntime({
       federation: { registerPlugins, registerRemotes },
       files: {
@@ -1138,6 +1186,7 @@ export default function DebugHost({
       });
     });
     const start = async () => {
+      if (!(await initializeInstaller())) return;
       const capabilities = await debug.capabilities();
       if (!isAlive() || ownerEnded()) return;
       admission = createHostModuleAdmission(hostServices, {

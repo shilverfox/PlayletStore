@@ -947,8 +947,21 @@ static FoundationSessionDebugDomainV3 *FSDV3NativeOwner(void) {
   return owner;
 }
 NSDictionary *FoundationSessionDebugLifecycleV3(NSString *operation, NSDictionary *input) {
-  return [FSDV3NativeOwner() lifecycle:operation input:input];
+  FoundationSessionDebugDomainV3 *owner;
+  if ([operation isEqual:@"capabilities"]) {
+    FDCheck([FoundationSessionRequiredHostConfiguration()
+                    .candidateBuildConfiguration[@"FoundationCandidateKeyProviderEnabled"]
+                isEqual:@YES],
+            @"E_DEBUG_V3_REQUIRED");
+    id actual = FoundationSessionRequiredDomainOwnerV3(@"debug");
+    FDCheck([actual isKindOfClass:FoundationSessionDebugDomainV3.class],
+            @"E_DEBUG_OWNER_CONFIGURATION");
+    owner = actual;
+  } else
+    owner = FSDV3NativeOwner();
+  return [owner lifecycle:operation input:input];
 }
+
 id FoundationSessionDebugModuleFileV3(id callerSession, NSDictionary *input) {
   FoundationResourceFenceV3 *fence = FSDV3Fence(input[@"fence"]);
   dispatch_block_t check = ^{
