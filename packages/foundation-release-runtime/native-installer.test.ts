@@ -251,6 +251,12 @@ test("controlled transfer ports install verified files with isolated grants and 
       assert(Object.isFrozen(context));
       assert(Object.isFrozen(context.grant.headers));
       assert(Object.isFrozen(context.file));
+      assert(Object.isFrozen(context.signedArtifact));
+      assert(Object.isFrozen(context.signedArtifact.manifest.files));
+      assert.equal(
+        context.signedArtifact.manifest.artifactId,
+        context.artifactId,
+      );
       return {
         async download(request) {
           assert.equal(request.url, context.grant.url);

@@ -303,6 +303,8 @@ import type { NetworkOwner } from "@foundation/native-network";
 export type ReleaseDownloadContext = Readonly<{
     moduleId: string;
     artifactId: string;
+    /** Full signed inventory for native authorization before an artifact exists on disk. */
+    signedArtifact: SignedArtifact;
     file: Readonly<SignedArtifact["manifest"]["files"][number]>;
     grant: Readonly<{
         url: string;

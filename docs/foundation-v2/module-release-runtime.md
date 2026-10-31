@@ -27,6 +27,16 @@
 
 实际装配可参考移动主宿主的 `host-configuration.ts`、`host-control-runtime.ts` 和鸿蒙 `HarmonyReleasePreparation.ts`。这些是应用配置／端口示例，能力实现位于上述公开 SDK；接口细节见 `api/module-runtime.api.d.ts`、`api/release-runtime.api.d.ts`。
 
+## 开发分支的 Production 消费入口（未封版）
+
+移动双端已接 `ProductionApp → ModuleReleaseBoundary → @foundation/release-runtime/host-controller`。控制器复用已有组合发布、安装、策略门禁及原生账本；内部 `ReleaseHost` 只提供 fixture／故障观察器，Production 入口不导入这些测试配置。此路径未包含在已归档 RC3 中，原生 V3 端口与完整 OTA 系统验收仍在收口。
+
+接入方通过编译配置 `productionHostConfiguration.release` 提供逻辑服务 scope、HTTPS origin、制品／发布公钥、预期模块身份及真实 `credentials(signal, get)`。scope 的 appId 是服务身份，不要求等于原生包名；environment 必须与宿主一致。还须在原生清单声明 `host-release`、`controlServices.release` 的 scope／origin／provisionOrigin 和可信制品公钥，并启用经过评审的资源协议 3。JS 配置不能代替原生准入，缺少原生端口时拒绝启动，不退回旧 Files／下载接口。
+
+`release-host-preparation.ts` 读取安装包中的 runtime descriptor，组合公开 SDK 与平台 IO。`release-native-io-v3.ts` 将外部控制面凭据与 Session bearer 分开，以原生 runtimeToken／sessionId 关联下载、借用文件句柄、stage 接收和同步脚本执行。每次下载向原生交付完整签名库存；脚本经真实 Boot launch、当前身份和原生文件校验后执行。关闭同时等待真实原生任务、借用句柄和执行引用排空；JS Promise 或逻辑取消回执不作为完成证明。
+
+Source3 的配置／升级请求使用实际安装身份，不在编译源码中嵌入待计算的同一个 runtimeId。旧 Source2 fixture.runtimeIds 仅保留给明确的内部兼容分支。应用整体二进制固定版本的可选 pin 仍由 Production 配置独立校验。
+
 ## 自部署边界
 
 Release API 提供上传、不可变制品与发布组合、渠道代际 CAS、灰度／停止／回退、下载授权、健康回执和审计。它使用公开 ModuleContracts，数据落本地 SQLite／文件或私有 S3 兼容对象存储。部署说明见 [服务 README](../../services/release-api/README.md)。包源和 CI 模板分别见 [包源指南](package-registry.md)、`ci/Jenkinsfile.sdk-delivery`、`ci/Jenkinsfile.package-registry`；用户要求暂不实际部署。

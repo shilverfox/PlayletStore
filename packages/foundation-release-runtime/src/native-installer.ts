@@ -18,6 +18,8 @@ import type { RuntimeOptions } from "./index.ts";
 export type ReleaseDownloadContext = Readonly<{
   moduleId: string;
   artifactId: string;
+  /** Full signed inventory for native authorization before an artifact exists on disk. */
+  signedArtifact: SignedArtifact;
   file: Readonly<SignedArtifact["manifest"]["files"][number]>;
   grant: Readonly<{
     url: string;
@@ -48,6 +50,13 @@ export type NativeReleaseInstallerOptions = {
       owner?: never;
     }
 );
+function frozenJson<T>(value: T): T {
+  if (value && typeof value === "object") {
+    for (const child of Object.values(value)) frozenJson(child);
+    Object.freeze(value);
+  }
+  return value;
+}
 export function createNativeReleaseInstaller(
   options: NativeReleaseInstallerOptions,
 ) {
@@ -118,6 +127,9 @@ export function createNativeReleaseInstaller(
               Object.freeze({
                 moduleId: artifact.manifest.moduleId,
                 artifactId: artifact.manifest.artifactId,
+                signedArtifact: frozenJson(
+                  JSON.parse(JSON.stringify(artifact)),
+                ),
                 file: Object.freeze({ ...file }),
                 grant: capturedGrant,
                 signal: controller.signal,

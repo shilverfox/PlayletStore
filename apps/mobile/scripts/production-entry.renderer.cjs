@@ -10,6 +10,20 @@ let mockBusinessUnmounts;
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'android' },
+  NativeModules: {
+    FoundationAppInfo: {
+      getRuntimeCompatibility: jest.fn(async () => ({
+        schemaVersion: 1,
+        platform: 'android',
+        engineId: 'hermes-config:production',
+        bundleFormat: 'repack-federation-js',
+        runtimeId: 'android:sha256:' + 'a'.repeat(64),
+        basePackageFingerprint: 'c'.repeat(64),
+        profile: 'production',
+        runtimeScope: 'build-inputs',
+      })),
+    },
+  },
   View: 'View',
   Text: function MockNativeText(props) {
     const React = require('react');
@@ -23,6 +37,12 @@ jest.mock('react-native', () => ({
     }, []);
     return React.createElement('Text', props);
   },
+}));
+jest.mock('@callstack/repack/client', () => ({
+  ScriptManager: { shared: { hooks: { load: jest.fn() } } },
+}));
+jest.mock('@module-federation/enhanced/runtime', () => ({
+  loadRemote: jest.fn(), registerPlugins: jest.fn(), registerRemotes: jest.fn(),
 }));
 jest.mock('../src/production/host-config', () => ({
   get productionHostConfiguration() {
@@ -180,4 +200,22 @@ test('missing business configuration does not boot or mount business', async () 
   expect(mockBootCalls).toBe(0);
   expect(mockBusinessMounts).toBe(0);
   expect(renderedText()).toContain('Host configuration required');
+});
+test('configured Production modules enter the release consumer and refuse missing native ports', async () => {
+  const current = upgrade(true);
+  mockHost.upgrade = current.value;
+  const keys = require('../src/foundation/releaseFixture.json').releasePublicKeys;
+  mockConfiguration.release = {
+    enabled: true,
+    scope: {appId: 'production-logical-service', environment: 'production', channel: 'stable'},
+    origin: 'https://release.example.test',
+    artifactPublicKeys: keys,
+    releasePublicKeys: keys,
+    expectedIdentities: {demo_a: 'demo_a:v1'},
+    credentials: async () => {throw Error('No production fixture credentials');},
+  };
+  await mount();
+  expect(mockBootCalls).toBe(1);
+  expect(mockBusinessMounts).toBe(0);
+  expect(JSON.stringify(tree.toJSON())).toContain('Modules unavailable');
 });

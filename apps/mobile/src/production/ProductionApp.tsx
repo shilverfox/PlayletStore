@@ -1,5 +1,5 @@
 import { NativeModules, Platform, Text, View } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   readNativeRuntimeCompatibility,
   type NativeRuntimeCompatibility,
@@ -10,6 +10,28 @@ import { useHostServices } from '../foundation/HostContext';
 import UpgradeBoundary from '../foundation/UpgradeBoundary';
 import { productionHostConfiguration } from './host-config';
 import { validateProductionHostConfiguration } from './host-configuration';
+import type { NativeReleaseConfiguration } from '../foundation/release-host-preparation';
+import { createReleaseHostPreparation } from '../foundation/release-host-preparation';
+import ModuleReleaseBoundary from '../foundation/ModuleReleaseBoundary';
+
+function ProductionContent({
+  release,
+}: {
+  readonly release?: NativeReleaseConfiguration;
+}) {
+  const prepare = useMemo(
+    () =>
+      release?.enabled ? createReleaseHostPreparation(release) : undefined,
+    [release],
+  );
+  return prepare ? (
+    <ModuleReleaseBoundary prepare={prepare}>
+      <ReadyHost />
+    </ModuleReleaseBoundary>
+  ) : (
+    <ReadyHost />
+  );
+}
 
 function ReadyHost() {
   const host = useHostServices();
@@ -63,7 +85,7 @@ export default function ProductionApp() {
     <HostSiteProvider profile="business" site={config.site}>
       <BootHostRuntime runtimeId={runtimeId}>
         <UpgradeBoundary>
-          <ReadyHost />
+          <ProductionContent release={config.release} />
         </UpgradeBoundary>
       </BootHostRuntime>
     </HostSiteProvider>
