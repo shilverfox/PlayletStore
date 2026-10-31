@@ -119,10 +119,18 @@ test(
     const end = source.indexOf("static NSString *BootRoot(void)", start);
     assert.ok(start >= 0 && end > start);
     const native = source.slice(start, end);
+    const configureStart = source.indexOf(
+        "+ (void)configureReleaseFailureJournal:",
+      ),
+      configureEnd = source.indexOf("+ (id)withSessionGate:", configureStart);
+    assert(configureStart >= 0 && configureEnd > configureStart);
+    const failureConfiguration = source.slice(configureStart, configureEnd);
     const file = path.join(ownedWork(), "configuration.mm");
     fs.writeFileSync(
       file,
-      '#import <Foundation/Foundation.h>\n#import "FoundationBootConfiguration.h"\n@interface FoundationBootLedger:NSObject\n@end\n@implementation FoundationBootLedger\n@end\n' +
+      '#import <Foundation/Foundation.h>\n#import "FoundationBootConfiguration.h"\nstatic BOOL BootFailureJournalConfigured, BootFailureJournalEnabled;\nstatic void BootRequire(BOOL condition);\n@interface FoundationBootLedger:NSObject\n+ (void)configureReleaseFailureJournal:(BOOL)enabled;\n@end\n@implementation FoundationBootLedger\n' +
+        failureConfiguration +
+        "\n@end\n" +
         native +
         String.raw`
 static void Assert(BOOL value){if(!value)abort();}

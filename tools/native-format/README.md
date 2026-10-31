@@ -33,3 +33,20 @@ ETS 使用当前根依赖 Prettier 3.8.1 的 TypeScript parser，再由 DevEco S
 `preservation.mjs` 和 `fixtures/preservation-format-pairs.json` 仅服务旧源码保留测试，不进入发布包。26 项仅覆盖确实需要的 Boot/Session/Permissions/Lifecycle/Connectivity 文件，保存原文/原 SHA、格式后 SHA 与本轮实际 Kotlin PSI/Clang 证明。当前整文件 SHA 必须精确等于已证明格式后字节（或原字节），才返回原文并继续执行原来的 extraction adaptations。它不是通用语义比较器，不删除任意空白；未知变更直接失败，已有 AAD/门禁 mutant 与新增标识符、未登记空白 mutant 均保留拒绝。
 
 后续若改变格式规则，必须重新跑实际语言证明，新增明确的格式迁移记录；不能直接改 afterSHA 让测试变绿。既有 extraction 原始 capture 和历史运行 source snapshots 始终不改。测试 fixture 的格式化也不能追溯为此前设备执行的是新源码。
+
+## 新增能力之后的保留边界
+
+`beforeNativeFormatting()` 仍只接受上述26份历史 before/after 的准确 SHA，不接受后来新增行为的整份源码。`preservation.test.mjs` 现在通过固定的真实 formatter 从原 capture 重建历史 after 并核对原 SHA；不会把 current SHA 写进历史 fixture。后续源码不在旧 allowlist 时必须明确拒绝，不能借此反推“全部旧 body 未变”。
+
+Boot 的保留测试改为显式声明列表：Android 的旧 crypto/storage/boot recovery 方法及11个原桥方法；iOS 的旧 crypto/storage/recovery UI 方法及9个原桥方法。iOS 两个 begin-release 方法、两端 validator/failure transition 已因 failure journal 新能力发生变化，改走 `release-failure-journal.test.mjs` 的实际原生方法和显式 authenticated-state/clock/lock ports，验证默认关闭兼容、启用后的 prepare/read/ACK/重入和未 ACK 拒绝。新的 lazy execution gate 继续由 `release-execution-gate.test.mjs` 实际方法验证；Source2 的新来源认证由 Session 的专项与持久化测试验证。它们均不冒充设备密钥或 OS 持久化验收。
+
+范围比较仍读取原始 fixture 并核验原 SHA：Kotlin 使用同一固定 ktfmt 的真实 PSI 获取具名声明，比较声明的语言树；ObjC 使用 Xcode Clang raw-token 获取完整具名函数/方法，比较非空白和非注释 token 的种类及原拼写。常量、密钥 alias、AAD、控制流和字符串内部空格均进入比较；未列出的新增/改动方法不宣称已保留。范围列表不得仅因失败自动删项，必须解释行为改动并有对应运行测试。工具不修改生产源码。
+
+新平台端口用例显式执行：
+
+```sh
+JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
+FOUNDATION_NATIVE_BOOT_PORTS=1 tools/with-node24.sh node --test packages/foundation-native-boot/tests/*.test.mjs tools/native-format/preservation.test.mjs
+```
+
+需要已安装 JDK17、固定 ktfmt、Xcode 工具，以及 Gradle 共享缓存中的 Kotlin compiler/org.json；不会自动下载工具或复制构建缓存。

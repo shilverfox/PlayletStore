@@ -1,13 +1,18 @@
-import { beforeNativeFormatting } from "../../../tools/native-format/preservation.mjs";
+import {
+  assertPreservedNativeDeclarations,
+  assertPreservedNativeTokens,
+} from "../../../tools/native-format/preservation.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import {
-  legacyEquivalentIOSBoot,
-  legacyEquivalentAndroidLedger,
-  legacyEquivalentAndroidPackage,
+  preserveAndroidBootStorage,
+  preserveAndroidBootBridge,
+  preserveIOSBootStorageAndBridge,
+  originalBootBridgeMethods,
+  failureJournalBridgeMethods,
 } from "./source-locations.mjs";
 
 import {
@@ -35,67 +40,109 @@ const original = (suffix) => {
   return rows[0].utf8Source;
 };
 
-test("entire Android Boot ledger and all11 bridge bodies preserve the captured original", () => {
-  assert.equal(
-    legacyEquivalentAndroidLedger(
-      read(path.join(android, "FoundationBootLedger.kt")),
-    ),
-    original("/FoundationBootLedger.kt"),
-  );
+test("original Android crypto/storage/boot recovery and all original bridge bodies remain unchanged; failure journal is additive", () => {
+  const ledger = read(path.join(android, "FoundationBootLedger.kt"));
+  preserveAndroidBootStorage(ledger, original("/FoundationBootLedger.kt"));
   const source = read(path.join(android, "FoundationBootPackage.kt"));
-  assert.equal(
-    legacyEquivalentAndroidPackage(source),
-    original("/FoundationBootPackage.kt"),
+  preserveAndroidBootBridge(source, original("/FoundationBootPackage.kt"));
+  const methods = [...source.matchAll(/@ReactMethod\s+fun\s+(\w+)/g)].map(
+    (m) => m[1],
   );
   assert.deepEqual(
-    [...source.matchAll(/@ReactMethod\s+fun\s+(\w+)/g)].map((m) => m[1]),
-    [
-      "getState",
-      "markHostReady",
-      "beginRelease",
-      "beginReleaseScoped",
-      "getPolicyCancellation",
-      "ackPolicyCancellation",
-      "prepareReleaseHealth",
-      "getReleaseHealth",
-      "ackReleaseHealth",
-      "cancelRelease",
-      "markRelease",
-    ],
+    methods.filter((n) => !failureJournalBridgeMethods.includes(n)),
+    originalBootBridgeMethods,
+  );
+  assert.deepEqual(
+    methods.filter((n) => failureJournalBridgeMethods.includes(n)),
+    failureJournalBridgeMethods,
   );
 });
-
-test("entire iOS ledger, recovery UI and all11 bridge bodies preserve the captured original", () => {
+test("original iOS crypto/storage/recovery UI and nine bridge bodies remain unchanged; begin-release guards and failure methods are explicit changes", () => {
   const source = read(path.join(library, "ios/FoundationBoot.mm"));
-  assert.equal(legacyEquivalentIOSBoot(source), original("/FoundationBoot.mm"));
-  assert.equal([...source.matchAll(/RCT_EXPORT_METHOD\(/g)].length, 11);
-  assert.equal(
-    read(path.join(library, "ios/FoundationBoot.h")),
-    '#pragma once\n#import "FoundationBootConfiguration.h"\n' +
-      original("/FoundationBoot.h"),
+  preserveIOSBootStorageAndBridge(source, original("/FoundationBoot.mm"));
+  const methods = [...source.matchAll(/RCT_EXPORT_METHOD\((\w+)/g)].map(
+    (m) => m[1],
   );
+  assert.deepEqual(
+    methods.filter((n) => !failureJournalBridgeMethods.includes(n)),
+    originalBootBridgeMethods,
+  );
+  assert.deepEqual(
+    methods.filter((n) => failureJournalBridgeMethods.includes(n)),
+    failureJournalBridgeMethods,
+  );
+  const header = read(path.join(library, "ios/FoundationBoot.h"));
+  assert.match(header, /#import "FoundationBootConfiguration.h"/);
+  // Existing methods are preserved; the new native-only configure/gate APIs
+  // deliberately extend this header, so it no longer claims whole-byte identity.
+  for (const method of [
+    "beginHostBoot",
+    "snapshot",
+    "prepareReload",
+    "retryHostBoot",
+    "recoveryControllerWithRetry",
+    "recoveryControllerWithSnapshot",
+  ])
+    assert.match(header, new RegExp("\\b" + method + "\\b"));
 });
 
 test("original enrollment authority is single-owned by Session library and reached by thin host adapters", () => {
   for (const record of baseline.authorityHashes) {
+    const file = path.basename(record.path);
+    const previous = originalSource(record.path);
     assert.equal(
-      hash(
-        legacyEquivalent(
-          path.basename(record.path),
-          read(
-            path.join(
-              root,
-              "packages/foundation-native-session",
-              record.path.endsWith(".kt")
-                ? "android/src/main/java/org/foundation/session"
-                : "ios",
-              path.basename(record.path),
-            ),
-          ),
-        ),
-      ),
+      hash(previous),
       record.sha256,
+      "Original authority fixture must remain intact",
     );
+    const current = read(
+      path.join(
+        root,
+        "packages/foundation-native-session",
+        file.endsWith(".kt")
+          ? "android/src/main/java/org/foundation/session"
+          : "ios",
+        file,
+      ),
+    );
+    if (file === "FoundationSessionPackage.kt")
+      assertPreservedNativeDeclarations(
+        file,
+        current,
+        previous,
+        [
+          "root",
+          "alias",
+          "key",
+          "hasKey",
+          "file",
+          "atomic",
+          "installation",
+          "crypt",
+          "compositeCrypt",
+          "sealExisting",
+        ].map((n) => "FoundationSessionStore." + n),
+      );
+    else if (file === "FoundationSession.mm")
+      assertPreservedNativeDeclarations(file, current, previous, [
+        "FSRandom",
+        "FSRead",
+        "FSWrite",
+        "FSHash",
+        "FSAAD",
+        "FSKeychainRead",
+        "FSKeychainWrite",
+        "FSCommitQuery",
+      ]);
+    else
+      assertPreservedNativeDeclarations(file, current, previous, [
+        "FCG1Require",
+        "FCG1Root",
+        "FCG1RootExists",
+        "FCG1Tag",
+        "FCG1Plain",
+        "FCG1Final",
+      ]);
   }
   for (const suffix of [
     "/FoundationCandidateEnrollmentGateV1.kt",
@@ -110,10 +157,27 @@ test("original enrollment authority is single-owned by Session library and reach
         : "ios",
       path.basename(before.path),
     );
-    assert.equal(
-      legacyEquivalent(path.basename(target), read(target)),
-      before.utf8Source,
-    );
+    const current = legacyEquivalent(path.basename(target), read(target));
+    if (suffix.endsWith(".kt"))
+      assertPreservedNativeDeclarations(
+        path.basename(target),
+        current,
+        before.utf8Source,
+        [
+          "configured",
+          "access",
+          "preBootCheck",
+          "beforeSessionLock",
+          "beforeLegacyAccess",
+          "beforeFreshMaterial",
+        ].map((n) => "FoundationCandidateEnrollmentGateV1." + n),
+      );
+    else
+      assertPreservedNativeTokens(
+        path.basename(target),
+        current,
+        before.utf8Source,
+      );
   }
   assert.equal(
     fs.existsSync(path.join(host, "FoundationBootPackage.kt")),
@@ -131,21 +195,15 @@ test("original enrollment authority is single-owned by Session library and reach
 });
 
 test("native preflight stays after each OS lock before original work; host config precedes early begin", () => {
-  const ledger = beforeNativeFormatting(
-    "FoundationBootLedger.kt",
-    read(path.join(android, "FoundationBootLedger.kt")),
-  );
+  const ledger = read(path.join(android, "FoundationBootLedger.kt"));
   assert.match(
     ledger,
-    /acquired\.use \{ FoundationBootHost\.preflight\(context\); work\(\) \}/,
+    /acquired\.use\s*\{\s*FoundationBootHost\.preflight\(context\)\s+work\(\)/,
   );
-  const ios = beforeNativeFormatting(
-    "FoundationBoot.mm",
-    read(path.join(library, "ios/FoundationBoot.mm")),
-  );
+  const ios = read(path.join(library, "ios/FoundationBoot.mm"));
   assert.match(
     ios,
-    /while\(flock\(fd,LOCK_EX\|LOCK_NB\)[^]*?BootPreflightCheck\(\);return work\(\);/,
+    /while\s*\(flock\(fd, LOCK_EX \| LOCK_NB\)[^]*?BootPreflightCheck\(\);\s*return work\(\);/,
   );
   const main = read(path.join(host, "MainApplication.kt"));
   assert.ok(

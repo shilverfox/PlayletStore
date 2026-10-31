@@ -12,6 +12,12 @@ import java.util.List;
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtImportDirective;
+import org.jetbrains.kotlin.psi.KtNamedDeclaration;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 
 /** Formatter adapter; the real Kotlin PSI is checked before the caller writes any source. */
 public final class KotlinFormat {
@@ -58,7 +64,29 @@ public final class KotlinFormat {
     }
     return output;
   }
+  /** Test-only named declaration fingerprints. Real PSI parses the complete source;
+   * unrelated additive declarations are not represented as preserved old bodies. */
+  private static void declarations(String source) throws Exception {
+    KtFile file = Parser.INSTANCE.parse(source);
+    for (KtNamedDeclaration declaration : PsiTreeUtil.collectElementsOfType(file, KtNamedDeclaration.class)) {
+      if (!(declaration instanceof KtNamedFunction) && !(declaration instanceof KtProperty)) continue;
+      String name = declaration.getName();
+      if (name == null) continue;
+      boolean local = false;
+      for (PsiElement parent = declaration.getParent(); parent != null; parent = parent.getParent()) {
+        if (parent instanceof KtNamedFunction) { local = true; break; }
+        if (parent instanceof KtClassOrObject) {
+          String owner = ((KtClassOrObject) parent).getName();
+          name = (owner == null ? "Companion" : owner) + "." + name;
+        }
+      }
+      if (!local) System.out.println(name + "\t" + sha(semantic(declaration.getText())));
+    }
+  }
   public static void main(String[] args) throws Exception {
+    if (args.length == 2 && args[0].equals("--declarations")) {
+      declarations(Files.readString(Path.of(args[1]))); return;
+    }
     String before = Files.readString(Path.of(args[0]));
     FormattingOptions options = Formatter.META_FORMAT.toBuilder().maxWidth(100)
         .removeUnusedImports(false)
