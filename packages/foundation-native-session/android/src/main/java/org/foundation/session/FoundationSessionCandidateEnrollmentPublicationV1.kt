@@ -60,6 +60,15 @@ private constructor(
     fun templateFromComposite(facts: FoundationNetworkLegacyComposite.PreparedEnvelope): JSONObject
 
     fun validateStableFinal(intent: JSONObject, binding: JSONObject)
+
+    fun authenticationPayload(
+        facts: FoundationNetworkLegacyComposite.PreparedEnvelope
+    ): JSONObject = templateFromComposite(facts)
+
+    fun validateStableAuthentication(intent: JSONObject) {
+      // Native test seams must provide a real stable reader if no C is retained.
+      error("E_AUTHENTICATION_PROVIDER_REQUIRED")
+    }
   }
 
   internal class StoreSession(
@@ -107,8 +116,26 @@ private constructor(
     override fun templateFromComposite(facts: FoundationNetworkLegacyComposite.PreparedEnvelope) =
         store.candidateEnrollmentTemplateFromComposite(facts)
 
-    override fun validateStableFinal(intent: JSONObject, binding: JSONObject) =
-        store.candidateEnrollmentValidateStableFinal(intent, binding)
+    override fun validateStableFinal(intent: JSONObject, binding: JSONObject) {
+      store.candidateEnrollmentValidateStableFinal(intent, binding)
+      validateStableAuthentication(intent)
+    }
+
+    override fun authenticationPayload(facts: FoundationNetworkLegacyComposite.PreparedEnvelope) =
+        store.candidateEnrollmentAuthenticationPayload(facts)
+
+    override fun validateStableAuthentication(intent: JSONObject) {
+      val source = intent.getJSONObject("source")
+      val old = source.getJSONObject("fullFloors")
+      val before = if (old.isNull("commit")) 0L else old.getJSONObject("commit").getLong("version")
+      val actual = store.attachV3Floors().getJSONObject("commit").getLong("version")
+      check(actual >= before + 1) { "E_SESSION_UNAVAILABLE" }
+      FoundationSessionSource2Authentication.validateStable(
+          source.optJSONObject("authentication"),
+          store.attachV3Payload(store.attachV3Active()),
+          source.getString("sessionCipherHash"),
+          actual == before + 1)
+    }
   }
 
   constructor(
@@ -217,6 +244,10 @@ private constructor(
       check(
           s.getString("sessionCipherHash") == source.getString("sourceSessionCipherHash") &&
               sameJSON(s.getJSONObject("fullFloors"), source.getJSONObject("sourceFloors")))
+      FoundationSessionSource2Authentication.validateCandidate(
+          s.optJSONObject("authentication"),
+          session.authenticationPayload(f),
+          s.getString("sessionCipherHash"))
     }
   }
 
@@ -373,7 +404,28 @@ private constructor(
    * Read-only source/OS mapping check for early Boot/legacy barriers. R temp is first-window
    * existing TAG evidence only; no key or latch is created.
    */
+  fun hasIntentReadOnly(): Boolean = sidecars.read(intentKind) != null
+
+  fun retainedTemplateReadOnly(): JSONObject? =
+      stage().pendingRaw()?.let {
+        session.templateFromComposite(engine.inspectPreparedEnvelope(it))
+      }
+
+  fun assertSourceAuthenticationReadOnly() {
+    val p = sidecars.read(intentKind) ?: return
+    val raw = stage().pendingRaw()
+    if (raw != null) {
+      val facts = engine.inspectPreparedEnvelope(raw)
+      val source = p.body().getJSONObject("source")
+      FoundationSessionSource2Authentication.validateCandidate(
+          source.optJSONObject("authentication"),
+          session.authenticationPayload(facts),
+          source.getString("sessionCipherHash"))
+    } else session.validateStableAuthentication(p.body())
+  }
+
   fun observeExisting() {
+    assertSourceAuthenticationReadOnly()
     val os = provider.discover()
     val p = sidecars.read(intentKind)
     val r = sidecars.read(bindingKind)
@@ -437,7 +489,10 @@ private constructor(
    * Pure template validation precedes discovery/recovery/write. Fresh first source normalization is
    * allowed only before P/OS INTENT exists.
    */
-  fun prepareFirst(value: JSONObject) {
+  fun prepareFirst(
+      value: JSONObject,
+      authentication: FoundationSessionSource2Authentication.Binding? = null
+  ) {
     val template = session.preflightTemplate(value)
     val observed = provider.discover()
     session.preflightSource(template)
@@ -452,6 +507,10 @@ private constructor(
       sidecars.persist(intentKind, existing.body())
       return
     }
+    if (authentication == null)
+        check(FoundationSessionSource2Authentication.mode(template) == "anonymous") {
+          "E_AUTHENTICATION_PROVIDER_REQUIRED"
+        }
     check(
         observed.candidateScopeHash == null &&
             observed.intentHash == null &&
@@ -468,8 +527,16 @@ private constructor(
           session.normalizeBeforeFirst()
           session.build(template)
         }
-    stage().stage(f.rawBytes())
     val source = f.plan().getJSONObject("source")
+    val authPayload = session.authenticationPayload(f)
+    val authBinding =
+        authentication
+            ?: FoundationSessionSource2Authentication.anonymousForCandidate(
+                authPayload, source.getString("sourceSessionCipherHash"))
+    val marker = authBinding.forCandidate(authPayload, source.getString("sourceSessionCipherHash"))
+    // An unmarked historical auth C never gains P by inference. New auth C with
+    // no P must revalidate the exact surviving Source2 through the real provider.
+    stage().stage(f.rawBytes())
     val challenge = ByteArray(32).also { SecureRandom().nextBytes(it) }
     val p =
         JSONObject()
@@ -487,7 +554,8 @@ private constructor(
                 JSONObject()
                     .put("sessionSchema", 2)
                     .put("sessionCipherHash", source.get("sourceSessionCipherHash"))
-                    .put("fullFloors", source.get("sourceFloors")))
+                    .put("fullFloors", source.get("sourceFloors"))
+                    .put("authentication", marker))
             .put("compositePrepareCipherHash", f.cipherHash)
             .put("sessionTransactionId", f.sessionTransactionId)
             .put("sessionCandidateCipherHash", f.sessionCandidateCipherHash)

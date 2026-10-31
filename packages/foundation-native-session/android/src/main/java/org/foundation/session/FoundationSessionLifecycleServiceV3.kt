@@ -107,64 +107,168 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
             "ensure3:" + phase + ":" + android.os.SystemClock.elapsedRealtime())
   }
 
-  private fun bootstrapEnrollment(f: JSONObject) {
-    capabilities()
+  private fun <T> enrollmentLocked(
+      f: JSONObject,
+      controlBoot: String = f.getString("bootId"),
+      work: () -> T
+  ): T {
     val host = FoundationSessionHost.configuration()
-    host.moduleStorage.withExclusiveLock(context) {
-      FoundationBootLedger.withSessionGate(context, f.getString("bootId")) {
-        store.locked {
-          val enrolled = FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)
-          var source = store.candidateEnrollmentPayloadExisting()
-          if (enrolled &&
-              source.getInt("schema") == 3 &&
-              FoundationCandidateEnrollmentGateV1.finalizedEnrollment(context, store))
-              return@locked
-          check(same(source.getJSONObject("state").getJSONObject("fence"), f)) { "E_STALE_FENCE" }
-          FoundationSessionHost.assertAnonymousSource(source)
-          val publication = FoundationSessionCandidateEnrollmentPublicationV1(context, store)
-          if (enrolled) {
-            // Only the already authenticated exact C/P/R/OS plan may resume.
-            publication.resumeExisting()
-          } else {
-            source = store.persistedPayload()
-            check(
-                source.getInt("schema") == 2 &&
-                    same(source.getJSONObject("state").getJSONObject("fence"), f)) {
-                  "E_STALE_FENCE"
-                }
-            FoundationSessionHost.assertAnonymousSource(source)
-            check(
-                source.isNull("pending") &&
-                    source.getJSONObject("state").getString("phase") in
-                        setOf("anonymous", "authenticated") &&
-                    !source.getJSONObject("state").getBoolean("cleanupPending")) {
-                  "E_LIFECYCLE_NOT_READY"
-                }
-            if (source.isNull("debugRegistry")) {
-              host.moduleStorage.validateEmptyLegacyInventory(context)
-              source.put("debugRegistry", FoundationDebugIdentityRegistry.newRegistry())
-              store.writeDebug(source)
-              source = store.persistedPayload()
-            }
-            val policy =
-                FoundationSessionPersistenceV3(context.packageName, f.getString("installation"))
-            val template =
-                policy.partialMigrationTarget(source, "initial-" + java.util.UUID.randomUUID())
-            publication.prepareFirst(template)
-            publication.bindFirst()
-            publication.publishOrResume()
-          }
-          check(
-              store.candidateEnrollmentPayloadExisting().getInt("schema") == 3 &&
-                  FoundationCandidateEnrollmentGateV1.finalizedEnrollment(context, store)) {
-                "E_SESSION_UNAVAILABLE"
-              }
-        }
-      }
+    return host.moduleStorage.withExclusiveLock(context) {
+      FoundationBootLedger.withSessionGate(context, controlBoot) { store.locked(work) }
     }
   }
 
-  fun ensure(request: JSONObject): JSONObject {
+  private fun sourceCapture(): FoundationSessionSource2Authentication.Capture {
+    val root = store.candidateEnrollmentRootExisting()
+    // Ordinary V2 attach must recover its WAL first. Source validation is read-only;
+    // it cannot normalize an unknown pending writer before the provider accepts.
+    check(
+        FoundationNetworkLegacyFiles.read(java.io.File(root, "commit.prepare"), 4194304) == null &&
+            FoundationNetworkLegacyFiles.read(
+                java.io.File(root, "network-legacy-v3/outer.prepare"), 4194304) == null) {
+          "E_RECOVERY_REQUIRED"
+        }
+    val raw = store.attachV3Active()
+    return FoundationSessionSource2Authentication.Capture.read(
+        context.packageName, raw, store.candidateEnrollmentSourcePayload(raw))
+  }
+
+  fun needsSource2AttachRecovery(): Boolean {
+    if (!FoundationSessionHost.configuration().candidateKeyProviderEnabled) return false
+    val names =
+        java.io
+            .File(context.noBackupFilesDir.canonicalFile, "foundation-session-v2")
+            .list()
+            ?.toSet() ?: return false
+    return names.any {
+      it in setOf("candidate-key-composite.enc", ".candidate-key-composite.enc.part")
+    } && names.none { it in setOf("candidate-key-intent.enc", ".candidate-key-intent.enc.part") }
+  }
+
+  fun recoverSourceBeforeAttach(boot: String, environment: String, cancelled: () -> Boolean) {
+    if (!needsSource2AttachRecovery()) return
+    val control = JSONObject().put("bootId", boot)
+    val sourceFence =
+        enrollmentLocked(control, boot) {
+          check(!cancelled()) { "E_DISPOSED" }
+          FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)
+          val publication = FoundationSessionCandidateEnrollmentPublicationV1(context, store)
+          if (publication.hasIntentReadOnly() || publication.retainedTemplateReadOnly() == null)
+              return@enrollmentLocked null
+          val source = store.candidateEnrollmentPayloadExisting()
+          check(
+              source.getInt("schema") == 2 &&
+                  source.getJSONObject("state").getJSONObject("fence").getString("environment") ==
+                      environment) {
+                "E_STALE_FENCE"
+              }
+          copy(source.getJSONObject("state").getJSONObject("fence"))
+        }
+    if (sourceFence != null) bootstrapEnrollment(sourceFence, boot, cancelled)
+  }
+
+  private fun bootstrapEnrollment(
+      f: JSONObject,
+      controlBoot: String = f.getString("bootId"),
+      cancelled: () -> Boolean = { false }
+  ) {
+    capabilities()
+    val host = FoundationSessionHost.configuration()
+    val captured =
+        enrollmentLocked(f, controlBoot) {
+          check(!cancelled()) { "E_DISPOSED" }
+          val enrolled = FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)
+          val source = store.candidateEnrollmentPayloadExisting()
+          val publication = FoundationSessionCandidateEnrollmentPublicationV1(context, store)
+          FoundationSessionHost.assertAnonymousSource(source)
+          if (enrolled &&
+              source.getInt("schema") == 3 &&
+              FoundationCandidateEnrollmentGateV1.finalizedEnrollment(context, store)) {
+            publication.assertSourceAuthenticationReadOnly()
+            return@enrollmentLocked null
+          }
+          check(same(source.getJSONObject("state").getJSONObject("fence"), f)) { "E_STALE_FENCE" }
+          if (publication.hasIntentReadOnly()) {
+            publication.assertSourceAuthenticationReadOnly()
+            return@enrollmentLocked null
+          }
+          // A staged C without P is not authentication. Capture its surviving exact
+          // source and obtain a fresh provider decision before creating an auth P.
+          check(source.getInt("schema") == 2) { "E_RECOVERY_REQUIRED" }
+          sourceCapture()
+        }
+    val approval =
+        if (captured == null) null
+        else {
+          // Both provider invocation and waiting are outside ModuleStorage/Boot/Session.
+          // This is read-only validation, never refresh, reissue or a fabricated ticket.
+          try {
+            FoundationSessionSource2Authentication.authorize(host.authenticationProvider, captured)
+                .get(30, java.util.concurrent.TimeUnit.SECONDS)
+          } catch (error: Exception) {
+            val cause = error.cause ?: error
+            val code =
+                cause.message?.takeIf {
+                  it in setOf("E_AUTHENTICATION_PROVIDER_REQUIRED", "E_AUTHENTICATION_REJECTED")
+                } ?: "E_AUTHENTICATION_REJECTED"
+            throw IllegalStateException(code)
+          }
+        }
+    enrollmentLocked(f, controlBoot) {
+      check(!cancelled()) { "E_DISPOSED" }
+      val source = store.candidateEnrollmentPayloadExisting()
+      FoundationSessionHost.assertAnonymousSource(source)
+      val publication = FoundationSessionCandidateEnrollmentPublicationV1(context, store)
+      if (source.getInt("schema") == 3 &&
+          FoundationCandidateEnrollmentGateV1.finalizedEnrollment(context, store)) {
+        check(captured == null) { "E_STALE_FENCE" }
+        publication.assertSourceAuthenticationReadOnly()
+        return@enrollmentLocked
+      }
+      check(same(source.getJSONObject("state").getJSONObject("fence"), f)) { "E_STALE_FENCE" }
+      if (captured == null) {
+        check(publication.hasIntentReadOnly()) { "E_STALE_FENCE" }
+        publication.resumeExisting()
+      } else {
+        check(!publication.hasIntentReadOnly()) { "E_STALE_FENCE" }
+        val claim = checkNotNull(approval).claim(sourceCapture())
+        val retained = publication.retainedTemplateReadOnly()
+        val template: JSONObject
+        if (retained != null) template = retained
+        else {
+          var normalized = store.persistedPayload()
+          check(
+              normalized.getInt("schema") == 2 &&
+                  normalized.isNull("pending") &&
+                  !normalized.getJSONObject("state").getBoolean("cleanupPending")) {
+                "E_LIFECYCLE_NOT_READY"
+              }
+          if (normalized.isNull("debugRegistry")) {
+            host.moduleStorage.validateEmptyLegacyInventory(context)
+            normalized.put("debugRegistry", FoundationDebugIdentityRegistry.newRegistry())
+            store.writeDebug(normalized)
+            normalized = store.persistedPayload()
+          }
+          val policy =
+              FoundationSessionPersistenceV3(context.packageName, f.getString("installation"))
+          template =
+              policy.partialMigrationTarget(normalized, "initial-" + java.util.UUID.randomUUID())
+        }
+        check(!cancelled()) { "E_DISPOSED" }
+        val binding = claim.normalized(sourceCapture())
+        publication.prepareFirst(template, binding)
+        publication.bindFirst()
+        publication.publishOrResume()
+      }
+      check(
+          store.candidateEnrollmentPayloadExisting().getInt("schema") == 3 &&
+              FoundationCandidateEnrollmentGateV1.finalizedEnrollment(context, store)) {
+            "E_SESSION_UNAVAILABLE"
+          }
+    }
+  }
+
+  fun ensure(request: JSONObject, cancelled: () -> Boolean = { false }): JSONObject {
     check(
         request.keys().asSequence().toSet() == setOf("protocolVersion", "operationId", "fence") &&
             FoundationResourceJsonV3.uint(request.get("protocolVersion")) == 3L &&
@@ -175,7 +279,7 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
     val f = request.getJSONObject("fence")
     FoundationResourceJsonV3.fence(f) // Validate the whole new input before cutover IO.
     traceEnsure("start")
-    bootstrapEnrollment(f)
+    bootstrapEnrollment(f, f.getString("bootId"), cancelled)
     traceEnsure("publication-final")
     val cached = locked(f, false) { owner, _ -> owner.retainedReply(request, true) }
     if (cached != null) return cached
@@ -185,11 +289,16 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
     // Each owner validates app/installation and reads back its real durable
     // head before publishing; no returned success boolean grants enrollment.
     for (owner in owners()) {
+      check(!cancelled()) { "E_DISPOSED" }
       traceEnsure("domain-" + owner.domain)
       owner.enrollCurrent(target, fence(f))
       traceEnsure("domain-complete-" + owner.domain)
     }
-    val result = locked(f) { owner, _ -> owner.commitLifecycle("native-ensure-lifecycle", request) }
+    val result =
+        locked(f) { owner, _ ->
+          check(!cancelled()) { "E_DISPOSED" }
+          owner.commitLifecycle("native-ensure-lifecycle", request)
+        }
     traceEnsure(if (result.optString("status") == "ready") "ready" else "blocked")
     return result
   }

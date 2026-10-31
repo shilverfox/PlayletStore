@@ -1,5 +1,6 @@
 #pragma once
 #import "FoundationSessionAuthenticationInternal.h"
+#import "FoundationSessionSource2AuthenticationInternal.h"
 
 static id FSLSV3Locked(NSDictionary *fence, id (^work)(FSAV3Store *, NSDictionary *),
                        BOOL exactFence = YES) {
@@ -53,12 +54,13 @@ static NSDictionary *FSLSV3Capabilities(void) {
 // First ensure adopts only the authenticated existing V2 installation. The
 // resource ModuleStorage lock precedes Boot/Session and is released before the
 // four resource owners are asked to persist actual enrollment heads.
-static void FSLSV3BootstrapEnrollment(NSDictionary *fence) {
-  FSLV3Fence(fence);
-  FSLSV3Capabilities();
-  FoundationSessionWithModuleStorageLock(^id {
+static id FSLSV3EnrollmentLocked(NSDictionary *fence,
+                                 id (^work)(NSString *, NSData *, NSString *, NSData *,
+                                            NSDictionary *, BOOL, BOOL),
+                                 NSString *controlBoot = nil) {
+  return FoundationSessionWithModuleStorageLock(^id {
     return [FoundationBootLedger
-        withSessionGate:fence[@"bootId"]
+        withSessionGate:controlBoot ?: fence[@"bootId"]
                    work:^id {
                      return FSLocked(^id(NSString *root) {
                        FCG1Observation observation = FCG1Observe();
@@ -79,76 +81,194 @@ static void FSLSV3BootstrapEnrollment(NSDictionary *fence) {
                          FSC3Decode(plain, NSBundle.mainBundle.bundleIdentifier, installation);
                        else
                          FSCheckState(source);
-                       id latch = observation.discovery[@"latch"];
-                       if (observation.enrollment && schema3 &&
-                           [latch isKindOfClass:NSDictionary.class] &&
-                           latch[@"final"] != NSNull.null)
-                         return NSNull.null;
-                       FSLV3Require([source[@"fence"] isEqual:fence], @"E_STALE_FENCE");
                        FoundationSessionAssertAnonymousSourceV3(source);
-                       FSCK1BuildContext context = FCG1Build();
-                       context.installation = installation;
-                       FSLV3Require(context.configurationEnabled, @"E_LIFECYCLE_NOT_READY");
-                       FSCEP1Publication publication(root, key, context);
-                       if (observation.enrollment) {
-                         // Never rescan or choose a new candidate after P/C/OS INTENT exists.
-                         publication.resume();
-                       } else {
-                         FSP3Store persisted(root, key);
-                         source = persisted.persistedPayload();
-                         FSLV3Require([source[@"formatVersion"] isEqual:@2] &&
-                                          [source[@"fence"] isEqual:fence],
-                                      @"E_STALE_FENCE");
-                         FoundationSessionAssertAnonymousSourceV3(source);
-                         FSLV3Require(source[@"pending"] == NSNull.null &&
-                                          source[@"refresh"] == NSNull.null &&
-                                          [@[ @"anonymous", @"authenticated" ]
-                                              containsObject:source[@"phase"]],
-                                      @"E_LIFECYCLE_NOT_READY");
-                         if (source[@"debugRegistry"] == NSNull.null) {
-                           FSDebugLegacyKeychain();
-                           FoundationSessionValidateModuleInventory(source[@"debugRegistry"]);
-                           NSMutableDictionary *normalized = FSP3Clone(source);
-                           normalized[@"debugRegistry"] = @{
-                             @"schemaVersion" : @2,
-                             @"records" : @[],
-                             @"handoffEscrow" : NSNull.null
-                           };
-                           FSSave(root, key, normalized, YES);
-                           FSP3Store refreshed(root, key);
-                           source = refreshed.persistedPayload();
-                         }
-                         NSDictionary *target = FSP3PartialMigrationTarget(
-                             source,
-                             [@"initial-"
-                                 stringByAppendingString:NSUUID.UUID.UUIDString.lowercaseString]);
-                         publication.resume(target);
-                       }
-                       FCG1Observation final = FCG1Observe();
-                       FSLV3Require(
-                           final.enrollment &&
-                               [final.discovery[@"latch"] isKindOfClass:NSDictionary.class] &&
-                               final.discovery[@"latch"][@"final"] != NSNull.null,
-                           @"E_SESSION_UNAVAILABLE");
-                       NSData *finalPlain = [FSSessionCrypto open:FSKeychainRead(installation)
-                                                              key:key
-                                                              aad:FSAAD(installation)
-                                                            error:nil];
-                       FSLV3Require(finalPlain != nil, @"E_SESSION_UNAVAILABLE");
-                       FSC3Decode(finalPlain, NSBundle.mainBundle.bundleIdentifier, installation);
-                       return NSNull.null;
+                       id latch = observation.discovery[@"latch"];
+                       BOOL final = observation.enrollment && schema3 &&
+                                    [latch isKindOfClass:NSDictionary.class] &&
+                                    latch[@"final"] != NSNull.null;
+                       return work(root, key, installation, cipher, source, observation.enrollment,
+                                   final);
                      });
                    }];
   });
 }
+static FoundationSessionSource2Capture *FSLSV3SourceCapture(NSString *root, NSData *key,
+                                                            NSString *installation, NSData *cipher,
+                                                            NSDictionary *source) {
+  // Old attach owns ordinary WAL recovery. Validation cannot normalize an
+  // unknown writer before a trusted provider has accepted the existing source.
+  FMCConfig c = FSCommitConfig(root, key, installation, NO);
+  FNCConfig composite{};
+  composite.session = c;
+  FSLV3Require(!FMCRead(FMCJournalPath(c), FMCJournalLimit) &&
+                   !FNCRead(FNCPath(composite, @"outer.prepare"), FNCOuterLimit),
+               @"E_RECOVERY_REQUIRED");
+  return [FoundationSessionSource2Capture captureApplicationId:NSBundle.mainBundle.bundleIdentifier
+                                                        cipher:cipher
+                                                        source:source];
+}
+static void FSLSV3BootstrapEnrollment(NSDictionary *fence, NSString *controlBoot = nil,
+                                      BOOL (^cancelled)(void) = nil) {
+  void (^checkOpen)(void) = ^{
+    FSLV3Require(!cancelled || !cancelled(), @"E_DISPOSED");
+  };
+  FSLV3Fence(fence);
+  FSLSV3Capabilities();
+  id captured = FSLSV3EnrollmentLocked(
+      fence,
+      ^id(NSString *root, NSData *key, NSString *installation, NSData *cipher, NSDictionary *source,
+          BOOL enrolled, BOOL final) {
+        checkOpen();
+        FSCK1BuildContext context = FCG1Build();
+        context.installation = installation;
+        FSLV3Require(context.configurationEnabled, @"E_LIFECYCLE_NOT_READY");
+        FSCEP1Publication publication(root, key, context);
+        if (final) {
+          publication.assertSourceAuthenticationReadOnly();
+          return NSNull.null;
+        }
+        FSLV3Require([source[@"fence"] isEqual:fence], @"E_STALE_FENCE");
+        if (publication.hasIntentReadOnly()) {
+          publication.assertSourceAuthenticationReadOnly();
+          return NSNull.null;
+        }
+        FSLV3Require([source[@"formatVersion"] isEqual:@2], @"E_RECOVERY_REQUIRED");
+        return FSLSV3SourceCapture(root, key, installation, cipher, source);
+      },
+      controlBoot);
+  FoundationSessionSource2Approval *approval = nil;
+  if (captured != NSNull.null) {
+    // No ModuleStorage/Boot/Session lock is held during real backend IO or wait.
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    NSObject *resultLock = [NSObject new];
+    __block FoundationSessionSource2Approval *result = nil;
+    __block NSString *code = nil;
+    dispatch_block_t cancel = FoundationSessionSource2Authorize(
+        FoundationSessionRequiredHostConfiguration().authenticationProvider, captured,
+        ^(FoundationSessionSource2Approval *value, NSString *error) {
+          @synchronized(resultLock) {
+            result = value;
+            code = error;
+          }
+          dispatch_semaphore_signal(done);
+        });
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 31 * NSEC_PER_SEC)) != 0)
+      cancel();
+    @synchronized(resultLock) {
+      approval = result;
+    }
+    FSLV3Require(approval != nil && code == nil, code ?: @"E_AUTHENTICATION_REJECTED");
+  }
+  FSLSV3EnrollmentLocked(
+      fence,
+      ^id(NSString *root, NSData *key, NSString *installation, NSData *cipher, NSDictionary *source,
+          BOOL enrolled, BOOL final) {
+        checkOpen();
+        FSCK1BuildContext context = FCG1Build();
+        context.installation = installation;
+        FSCEP1Publication publication(root, key, context);
+        if (final) {
+          FSLV3Require(captured == NSNull.null, @"E_STALE_FENCE");
+          publication.assertSourceAuthenticationReadOnly();
+          return NSNull.null;
+        }
+        FSLV3Require([source[@"fence"] isEqual:fence], @"E_STALE_FENCE");
+        if (captured == NSNull.null) {
+          FSLV3Require(publication.hasIntentReadOnly(), @"E_STALE_FENCE");
+          publication.resume();
+        } else {
+          FSLV3Require(!publication.hasIntentReadOnly(), @"E_STALE_FENCE");
+          FoundationSessionSource2Claim *claim =
+              [approval claimCurrent:FSLSV3SourceCapture(root, key, installation, cipher, source)];
+          NSDictionary *target = publication.retainedTemplateReadOnly(), *normalized = source;
+          if (!target) {
+            FSP3Store persisted(root, key);
+            normalized = persisted.persistedPayload();
+            FSLV3Require([normalized[@"formatVersion"] isEqual:@2] &&
+                             normalized[@"pending"] == NSNull.null &&
+                             normalized[@"refresh"] == NSNull.null,
+                         @"E_LIFECYCLE_NOT_READY");
+            if (normalized[@"debugRegistry"] == NSNull.null) {
+              FSDebugLegacyKeychain();
+              FoundationSessionValidateModuleInventory(normalized[@"debugRegistry"]);
+              NSMutableDictionary *updated = FSP3Clone(normalized);
+              updated[@"debugRegistry"] =
+                  @{@"schemaVersion" : @2,
+                    @"records" : @[],
+                    @"handoffEscrow" : NSNull.null};
+              FSSave(root, key, updated, YES);
+              FSP3Store refreshed(root, key);
+              normalized = refreshed.persistedPayload();
+            }
+            target = FSP3PartialMigrationTarget(
+                normalized,
+                [@"initial-" stringByAppendingString:NSUUID.UUID.UUIDString.lowercaseString]);
+          }
+          checkOpen();
+          NSData *normalizedCipher = FSKeychainRead(installation);
+          FoundationSessionSource2Binding *binding =
+              [claim normalized:FSLSV3SourceCapture(root, key, installation, normalizedCipher,
+                                                    normalized)];
+          publication.resume(target, binding);
+        }
+        FCG1Observation after = FCG1Observe();
+        FSLV3Require(after.enrollment &&
+                         [after.discovery[@"latch"] isKindOfClass:NSDictionary.class] &&
+                         after.discovery[@"latch"][@"final"] != NSNull.null,
+                     @"E_SESSION_UNAVAILABLE");
+        NSData *plain = [FSSessionCrypto open:FSKeychainRead(installation)
+                                          key:key
+                                          aad:FSAAD(installation)
+                                        error:nil];
+        FSLV3Require(plain != nil, @"E_SESSION_UNAVAILABLE");
+        FSC3Decode(plain, NSBundle.mainBundle.bundleIdentifier, installation);
+        return NSNull.null;
+      },
+      controlBoot);
+}
 
-static NSDictionary *FSLSV3Ensure(NSDictionary *request) {
+static BOOL FSLSV3NeedsSource2AttachRecovery(void) {
+  if (!FoundationCandidateEnrollmentGateEnabled())
+    return NO;
+  NSString *root = [FMCCanonicalContainerBase(
+      NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES)
+          .firstObject) stringByAppendingPathComponent:@"foundation-session-v2"];
+  NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:nil];
+  return ([names containsObject:@"candidate-key-composite.enc"] ||
+          [names containsObject:@".candidate-key-composite.enc.part"]) &&
+         ![names containsObject:@"candidate-key-intent.enc"] &&
+         ![names containsObject:@".candidate-key-intent.enc.part"];
+}
+static void FSLSV3RecoverSourceBeforeAttach(NSString *boot, NSString *environment,
+                                            BOOL (^cancelled)(void)) {
+  if (!FSLSV3NeedsSource2AttachRecovery())
+    return;
+  NSDictionary *fence = FSLSV3EnrollmentLocked(
+      @{@"bootId" : boot},
+      ^id(NSString *root, NSData *key, NSString *installation, NSData *, NSDictionary *source, BOOL,
+          BOOL) {
+        FSLV3Require(!cancelled || !cancelled(), @"E_DISPOSED");
+        FSCK1BuildContext context = FCG1Build();
+        context.installation = installation;
+        FSCEP1Publication publication(root, key, context);
+        if (publication.hasIntentReadOnly() || !publication.retainedTemplateReadOnly())
+          return nil;
+        FSLV3Require([source[@"formatVersion"] isEqual:@2] &&
+                         [source[@"fence"][@"environment"] isEqual:environment],
+                     @"E_STALE_FENCE");
+        return FSLV3Copy(source[@"fence"]);
+      },
+      boot);
+  if (fence)
+    FSLSV3BootstrapEnrollment(fence, boot, cancelled);
+}
+static NSDictionary *FSLSV3Ensure(NSDictionary *request, BOOL (^cancelled)(void) = nil) {
   FSLV3Exact(request, @[ @"protocolVersion", @"operationId", @"fence" ]);
   FSLV3Require(FSLV3Integer(request[@"protocolVersion"]) &&
                    [request[@"protocolVersion"] isEqual:@3] && FSLV3Id(request[@"operationId"]),
                @"E_INVALID_REQUEST");
   FSLV3Fence(request[@"fence"]);
-  FSLSV3BootstrapEnrollment(request[@"fence"]);
+  FSLSV3BootstrapEnrollment(request[@"fence"], nil, cancelled);
   NSDictionary *cached = FSLSV3Locked(
       request[@"fence"],
       ^id(FSAV3Store *owner, NSDictionary *) {
@@ -171,9 +291,12 @@ static NSDictionary *FSLSV3Ensure(NSDictionary *request) {
                 generation:[raw[@"generation"] unsignedLongLongValue]
                   revision:[raw[@"revision"] unsignedLongLongValue]];
   // Never hold Boot/Session while taking any domain OS lock.
-  for (id<FoundationResourceDomainOwnerV3> owner in FSLSV3Owners())
+  for (id<FoundationResourceDomainOwnerV3> owner in FSLSV3Owners()) {
+    FSLV3Require(!cancelled || !cancelled(), @"E_DISPOSED");
     [owner enrollCurrentIdentity:identity fence:fence];
+  }
   return FSLSV3Locked(raw, ^id(FSAV3Store *owner, NSDictionary *) {
+    FSLV3Require(!cancelled || !cancelled(), @"E_DISPOSED");
     return owner->commitLifecycle(@"native-ensure-lifecycle", request);
   });
 }

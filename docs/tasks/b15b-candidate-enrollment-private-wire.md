@@ -4,7 +4,7 @@ Root 批准的实施输入，接续 [入主决策](b15b-candidate-key-enrollment
 
 ## P/R 格式
 
-P body 沿初始提案 exact 13 字段，R body 沿初始提案 exact 15 字段（包括 `possessionTag`）。禁止扩展字段、JS key/locator 或添加自引用；所有新原生 UUID 为小写36字符，历史 `source.fullFloors` 的旧事务大小写、anchor payload/tag 原样保留。普通 Id、Hex32、UInt 沿既有规范；native NSNumber/BigDecimal 原值必须在任何 clone/序列化前验证，不能舍入后再校验。
+P body 沿初始提案 exact 13 字段，R body 沿初始提案 exact 15 字段（包括 `possessionTag`）。除下述受约束的 `source.authentication` 扩展外禁止额外字段、JS key/locator 或自引用；所有新原生 UUID 为小写36字符，历史 `source.fullFloors` 的旧事务大小写、anchor payload/tag 原样保留。普通 Id、Hex32、UInt 沿既有规范；native NSNumber/BigDecimal 原值必须在任何 clone/序列化前验证，不能舍入后再校验。
 
 两份新文件共同使用 exact envelope：
 
@@ -32,6 +32,28 @@ native proof 必须逐项确认：
 - R.possessionTag 是冻结 possession canonical 的32B HMAC；OS INTENT 固定 SHA256(Praw)，BOUND 固定 SHA256(Rraw)。
 
 codec、AEAD 和文件读回成功只证明格式/材料一致，不能替代当前源、四域资源或业务授权。
+
+## Source2 来源认证扩展
+
+新 P 的 `source` 在原 `sessionSchema/sessionCipherHash/fullFloors` 之外增加 typed `authentication`，原 R 和 OS FINAL 仍绑定整份 P 的原始摘要；不增加 journal。该字段只有以下七项：
+
+```text
+{formatVersion:1, purpose:"session-source2-authentication-v1",
+ mode:"anonymous"|"authenticated", originalCipherHash:Hex32,
+ normalizedCipherHash:Hex32, authenticationDigest:Hex32, fullFenceDigest:Hex32}
+```
+
+`normalizedCipherHash` 必须等于 `source.sessionCipherHash`。认证摘要编码 `{accountId, credentials}`，fence 摘要编码完整原生 fence，两端都使用严格共享 canonical JSON。摘要不携带明文凭据。
+
+宿主已有的 native authentication provider 可选择实现 Android `SessionSource2AuthenticationProvider` / iOS `FoundationSessionSource2AuthenticationProvider`。新增方法只读验证捕获的旧账号、原 token 和有效期，返回完全一致的 verified credentials；不得刷新、重发、换账号或接受 JS 声明。未提供此扩展、拒绝、超时或已过期时，旧登录数据保持原状并拒迁；匿名来源由 native 锁内核对无账号/凭据后生成 `anonymous` marker，不要求后端。
+
+顺序固定为：ModuleStorage→Boot→Session 锁内捕获原 ciphertext/SHA、完整 fence、凭据；释放全部锁及 Bridge instance monitor；锁外调用真实 provider（最多30秒、一次终态、迟到结果丢弃）；回锁精确重查原值并消耗一次性 approval；仅执行既有不改变身份/认证的确定性 normalization；再次核对 auth/fence，绑定 normalized cipher SHA，写原 C/P/R/FINAL。Bridge 退出及 boot/fence 改变均不能重用旧批准。
+
+若已留下 C 而 P 尚未落盘，冷 attach 先在真实当前 Boot 控制锁下捕获仍存的旧 Source2 fence，锁外重新验证；回锁沿用同一 C、migration id、事务和 candidate，不产生第二套 UUID。完成原 publication 后才走既有 native attach 的 boot/realm 更新。只有 P/C/FINAL 完整可信映射才能免除再次验证。
+
+来源 marker 证明首次准入。首次 protected commit floor 必须匹配原 candidate 的 auth/fence；后续已通过原生业务事务的登录、账号切换及 token 更新，不要求当前凭据再等于首次来源，因此新匿名安装后登录和新旧 token 刷新均不会锁死冷恢复。旧无 marker 的 P：仍保留 C 且可证明原 candidate 无认证，或当前仍可证明匿名时兼容；旧 authenticated candidate 或 C 已清而当前 authenticated、无法证明来源时拒绝并保留原数据。不得由 P 存在、floor 增长或 auth 字段非空推断来源已获批准。
+
+此扩展只授予来源迁入资格，不生成 Candidate 票据、Current、模块授权或四域 completion。实际业务登录仍需原生 provider、domain enrollment/cleanup/admission 和既有 typed reducer/WAL。
 
 ## 准确 C staging 与保留提交
 

@@ -1,5 +1,6 @@
 #pragma once
 #import "FoundationSessionPersistenceV3.h"
+#import "FoundationSessionSource2AuthenticationInternal.h"
 #import "FoundationSessionCandidateKeyProviderV1.h"
 
 // Native-private P/R and staged-C persistence only. Include after the real FS*
@@ -43,8 +44,27 @@ static void FSCE1IntentShape(NSDictionary *p, NSString *app, NSString *installat
        @[ @"challenge", @"compositePrepareCipherHash", @"sessionCandidateCipherHash" ])
     FSCE1Require(FSCK1Hex(p[k]));
   NSDictionary *source = p[@"source"];
-  FSCK1Exact(source, @[ @"sessionSchema", @"sessionCipherHash", @"fullFloors" ]);
+  FSCK1Exact(source,
+             source[@"authentication"]
+                 ? @[ @"sessionSchema", @"sessionCipherHash", @"fullFloors", @"authentication" ]
+                 : @[ @"sessionSchema", @"sessionCipherHash", @"fullFloors" ]);
   FSCE1Require(FSCK1UInt(source[@"sessionSchema"]) == 2 && FSCK1Hex(source[@"sessionCipherHash"]));
+  if (source[@"authentication"]) {
+    NSDictionary *a = source[@"authentication"];
+    FSCK1Exact(a, @[
+      @"formatVersion", @"purpose", @"mode", @"originalCipherHash", @"normalizedCipherHash",
+      @"authenticationDigest", @"fullFenceDigest"
+    ]);
+    FSCE1Require(FSCK1UInt(a[@"formatVersion"]) == 1 &&
+                 [a[@"purpose"] isEqual:@"session-source2-authentication-v1"] &&
+                 [@[ @"anonymous", @"authenticated" ] containsObject:a[@"mode"]]);
+    for (NSString *k in @[
+           @"originalCipherHash", @"normalizedCipherHash", @"authenticationDigest",
+           @"fullFenceDigest"
+         ])
+      FSCE1Require(FSCK1Hex(a[k]));
+    FSCE1Require([a[@"normalizedCipherHash"] isEqual:source[@"sessionCipherHash"]]);
+  }
   // Reuse the frozen complete native iOS source-floor SHAPE, not an invented
   // source authority. HMAC/current-cipher authentication happens in the store.
   FNCConfig c{};
@@ -343,6 +363,9 @@ class FSCE1Sidecars {
         [plan[@"sessionCandidateHash"] isEqual:p[@"sessionCandidateCipherHash"]] &&
         [plan[@"source"][@"sourceSessionCipherHash"] isEqual:p[@"source"][@"sessionCipherHash"]] &&
         [plan[@"source"][@"sourceFloors"] isEqual:p[@"source"][@"fullFloors"]]);
+    FoundationSessionSource2ValidateCandidate(p[@"source"][@"authentication"],
+                                              authenticationCandidateForComposite(c),
+                                              p[@"source"][@"sessionCipherHash"]);
   }
   void rMapsP(NSDictionary *r, NSDictionary *p, NSData *pRaw) {
     FSCE1BindingShape(r, app, installation);
@@ -567,12 +590,43 @@ public:
                  requiredPeak(c) <= FNCDiskLimit);
     writeOnce(@"candidate-key-binding.enc", raw, FSCE1BindingLimit, @"r");
   }
+  NSDictionary *authenticationCandidateForComposite(NSData *raw) {
+    NSDictionary *plan = decodeC(raw);
+    NSError *error = nil;
+    NSData *plain = [FSSessionCrypto open:FNCBase64(plan[@"sessionCandidateCipher"], FSLimit)
+                                      key:key
+                                      aad:FSAAD(installation)
+                                    error:&error];
+    FSCE1Require(plain && error == nil);
+    return FSC3Decode(plain, app, installation);
+  }
+  void assertStableAuthentication(NSDictionary *p) {
+    NSData *cipher = FSKeychainRead(installation);
+    NSError *error = nil;
+    NSData *plain = [FSSessionCrypto open:cipher key:key aad:FSAAD(installation) error:&error];
+    FSCE1Require(plain && error == nil);
+    NSDictionary *payload = FSC3Decode(plain, app, installation);
+    NSDictionary *before = p[@"source"][@"fullFloors"][@"sessionProtected"],
+                 *actual = FSCommitFloor(installation);
+    uint64_t version = (id)before == NSNull.null ? 0 : FSCK1UInt(before[@"version"]);
+    FSCE1Require(version < 9007199254740991ULL && actual &&
+                 FSCK1UInt(actual[@"version"]) >= version + 1);
+    FoundationSessionSource2ValidateStable(p[@"source"][@"authentication"], payload,
+                                           p[@"source"][@"sessionCipherHash"],
+                                           FSCK1UInt(actual[@"version"]) == version + 1);
+  }
   NSDictionary *stableBindingMappings() {
     guard();
     NSData *pRaw = intentBytes(), *rRaw = bindingBytes();
     FSCE1Require(pRaw && rRaw);
     NSDictionary *p = intent(pRaw), *r = binding(rRaw);
     rMapsP(r, p, pRaw);
+    FNCConfig c = bare();
+    NSData *retained = stagedComposite() ?: FNCRead(FNCPath(c, @"outer.prepare"), FNCOuterLimit);
+    if (retained)
+      pMapsC(p, decodeC(retained), retained);
+    else
+      assertStableAuthentication(p);
     return @{
       @"intent" : p,
       @"binding" : r,
@@ -599,6 +653,12 @@ public:
     FSCE1Require(rRaw != nil);
     NSDictionary *p = intent(pRaw), *r = binding(rRaw);
     rMapsP(r, p, pRaw);
+    FNCConfig c = bare();
+    NSData *retained = stagedComposite() ?: FNCRead(FNCPath(c, @"outer.prepare"), FNCOuterLimit);
+    if (retained)
+      pMapsC(p, decodeC(retained), retained);
+    else
+      assertStableAuthentication(p);
     return @{
       @"intent" : p,
       @"binding" : r,

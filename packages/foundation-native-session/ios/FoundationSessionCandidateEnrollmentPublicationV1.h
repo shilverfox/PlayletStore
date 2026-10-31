@@ -167,13 +167,42 @@ public:
         files(nativeRoot, existingKey), store(nativeRoot, existingKey), provider(trustedBuild) {
     FMCRequire([trustedBuild.installation isEqual:installation]);
   }
-  NSDictionary *prepareFirst(NSDictionary *nativeTemplate) {
+  BOOL hasIntentReadOnly() {
+    return files.intentBytes() != nil;
+  }
+  NSDictionary *retainedTemplateReadOnly() {
+    NSData *raw = files.stagedComposite();
+    if (!raw)
+      return nil;
+    files.validateInitialComposite(raw);
+    NSMutableDictionary *value = FSP3Clone(files.authenticationCandidateForComposite(raw));
+    value[@"networkHead"][@"references"][@"legacyNegative"] = NSNull.null;
+    value[@"lifecycle"][@"migration"][@"legacyNetworkAsset"] = NSNull.null;
+    FSC3Validate(value, NSBundle.mainBundle.bundleIdentifier, installation);
+    return value;
+  }
+  void assertSourceAuthenticationReadOnly() {
+    NSData *pRaw = files.intentBytes();
+    if (!pRaw)
+      return;
+    NSDictionary *p = files.intent(pRaw);
+    NSData *c = compositeBytes();
+    if (c)
+      FoundationSessionSource2ValidateCandidate(p[@"source"][@"authentication"],
+                                                files.authenticationCandidateForComposite(c),
+                                                p[@"source"][@"sessionCipherHash"]);
+    else
+      files.assertStableAuthentication(p);
+  }
+  NSDictionary *prepareFirst(NSDictionary *nativeTemplate,
+                             FoundationSessionSource2Binding *authentication = nil) {
     // Invalid new data cannot trigger any recovery/key/latch side effects.
     FSC3Encode(nativeTemplate, NSBundle.mainBundle.bundleIdentifier, installation);
     NSDictionary *d = provider.discoverApp();
     NSData *existingP = files.intentBytes(), *existingR = files.bindingBytes();
     NSData *raw = files.stagedComposite();
     if (existingP) {
+      assertSourceAuthenticationReadOnly();
       FMCRequire(raw);
       NSDictionary *v = intentLatch();
       intentProof(v, NO);
@@ -182,6 +211,8 @@ public:
       files.recoverExactTemp(@"p", existingP);
       return v;
     }
+    if (!authentication)
+      FMCRequire([FoundationSessionSource2Mode(nativeTemplate) isEqual:@"anonymous"]);
     FMCRequire(!existingR && d[@"latch"] == NSNull.null && d[@"keyScope"] == NSNull.null);
     if (raw) {
       files.validateInitialComposite(raw);
@@ -193,6 +224,14 @@ public:
     }
     FNCConfig c = store.configForExactPreparedOuter(raw);
     NSDictionary *plan = FNCDecode(c, raw);
+    NSDictionary *candidate = files.authenticationCandidateForComposite(raw);
+    FoundationSessionSource2Binding *sourceAuthentication =
+        authentication
+            ?: FoundationSessionSource2AnonymousCandidate(
+                   candidate, plan[@"source"][@"sourceSessionCipherHash"]);
+    NSDictionary *marker =
+        [sourceAuthentication markerForCandidate:candidate
+                                      sourceHash:plan[@"source"][@"sourceSessionCipherHash"]];
     NSDictionary *p = @{
       @"formatVersion" : @1,
       @"purpose" : FSCE1IntentPurpose,
@@ -206,7 +245,8 @@ public:
       @"source" : @{
         @"sessionSchema" : @2,
         @"sessionCipherHash" : plan[@"source"][@"sourceSessionCipherHash"],
-        @"fullFloors" : plan[@"source"][@"sourceFloors"]
+        @"fullFloors" : plan[@"source"][@"sourceFloors"],
+        @"authentication" : marker
       },
       @"compositePrepareCipherHash" : FSHash(raw),
       @"sessionTransactionId" : plan[@"sessionTransactionId"],
@@ -247,12 +287,14 @@ public:
       bindingProof(v, t, h, compositeBytes());
     });
   }
-  NSDictionary *resume(NSDictionary *initialNativeTemplate = nil) {
+  NSDictionary *resume(NSDictionary *initialNativeTemplate = nil,
+                       FoundationSessionSource2Binding *authentication = nil) {
+    assertSourceAuthenticationReadOnly();
     NSDictionary *d = provider.discoverApp();
     id latch = d[@"latch"];
     if (latch == NSNull.null) {
       FMCRequire(initialNativeTemplate != nil);
-      prepareFirst(initialNativeTemplate);
+      prepareFirst(initialNativeTemplate, authentication);
       bindFirst();
     } else if (latch[@"bound"] == NSNull.null) {
       bindFirst();
