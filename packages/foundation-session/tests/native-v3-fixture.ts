@@ -35,6 +35,7 @@ export function fixture(authenticated = false) {
   };
   const trace: string[] = [];
   const receipts = new Map<string, unknown>();
+  const businessReplies = new Map<string, unknown>();
   const life = new Map<string, unknown>();
   const completed = new Set<string>(),
     admitted = new Set<string>();
@@ -97,6 +98,17 @@ export function fixture(authenticated = false) {
     inspect: async (r: any) => {
       trace.push("inspect-v2");
       return copy(receipts.get(r.operationId));
+    },
+    inspectSessionOperationV3: async (r: any) => {
+      trace.push("inspect-business-v3");
+      assert.equal(r.bootId, state.fence.bootId);
+      assert.equal(r.environment, state.fence.environment);
+      return {
+        protocolVersion: 3,
+        operationId: r.operationId,
+        status: businessReplies.has(r.operationId) ? "recorded" : "unknown",
+        result: copy(businessReplies.get(r.operationId) ?? null),
+      };
     },
     execute: async (request: SessionV2Request) => {
       fence(request.fence);
@@ -185,6 +197,12 @@ export function fixture(authenticated = false) {
           : {}),
         ...(restore ? { restoreCandidate: restore } : {}),
       };
+      businessReplies.set(request.operationId, {
+        receipt: copy(receipt),
+        ...(request.kind === "begin"
+          ? { cleanupPrevious: copy(previous!) }
+          : {}),
+      });
       return reply;
     },
     ensureLifecycleV3: async (r: any) => {

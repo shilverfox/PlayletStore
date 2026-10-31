@@ -1,5 +1,6 @@
 #import "FoundationSessionHostInternal.h"
 #import "FoundationSessionAnonymousPolicyV3.h"
+#import <FoundationNativeBoot/FoundationBootConfiguration.h>
 
 static FoundationSessionHostConfiguration *SessionConfiguration;
 static BOOL SessionConfigurationUsed;
@@ -82,6 +83,11 @@ BOOL FoundationSessionConfigureHost(FoundationSessionHostConfiguration *configur
       return YES;
     if (SessionConfiguration != nil || SessionConfigurationUsed)
       return NO;
+    id enabled =
+        configuration.candidateBuildConfiguration[@"FoundationCandidateKeyProviderEnabled"];
+    BOOL compiled3 = enabled && CFGetTypeID((__bridge CFTypeRef)enabled) == CFBooleanGetTypeID() &&
+                     [enabled boolValue];
+    FoundationConfigureReleaseFailureJournal(compiled3);
     SessionConfiguration = configuration;
     return YES;
   }

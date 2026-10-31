@@ -57,6 +57,76 @@ internal class FoundationSessionPersistenceV3(
     }
   }
 
+  /**
+   * Native-only partial migration: preserves the authenticated V2 source and creates no coverage,
+   * candidate, cleanup confirmation or producer rows.
+   */
+  fun partialMigrationTarget(source: JSONObject, migrationId: String): JSONObject {
+    check(migrationId.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+    check(source.getInt("schema") == 2 && !source.isNull("debugRegistry"))
+    val registry = source.getJSONObject("debugRegistry")
+    val legacy = JSONArray()
+    val records = registry.getJSONArray("records")
+    val debugDigest = digest(registry)
+    for (i in 0 until records.length()) {
+      val row = records.getJSONObject(i)
+      legacy.put(
+          JSONObject()
+              .put("identity", row.get("identity"))
+              .put("status", row.get("status"))
+              .put("payload", JSONObject().put("sessions", row.get("sessions")))
+              .put("sourceVersion", 2)
+              .put("sourceDigest", debugDigest))
+    }
+    fun head(domain: String) =
+        JSONObject()
+            .put("formatVersion", 3)
+            .put("domain", domain)
+            .put("installation", installation)
+            .put("appId", app)
+            .put("revision", 0)
+            .put("environments", JSONObject())
+            .put("live", JSONArray())
+            .put("legacy", if (domain == "debug") legacy else JSONArray())
+            .put(
+                "references",
+                if (domain == "debug")
+                    JSONObject().put("handoffEscrow", registry.get("handoffEscrow"))
+                else JSONObject().put("legacyNegative", JSONObject.NULL))
+    val debug = head("debug")
+    val network = head("network")
+    val target = JSONObject().put("schema", 3)
+    for (k in listOf("state", "credentials", "pending", "receipts")) target.put(k, source.get(k))
+    target.put("lifecycleReceipts", JSONArray()).put("debugHead", debug).put("networkHead", network)
+    target.put(
+        "lifecycle",
+        JSONObject()
+            .put("formatVersion", 3)
+            .put("producerClosedThrough", -1)
+            .put("enrollment", JSONObject())
+            .put("candidates", JSONArray())
+            .put("candidateAuthorization", JSONObject.NULL)
+            .put("cleanupConfirmation", JSONObject.NULL)
+            .put(
+                "migration",
+                JSONObject()
+                    .put("id", migrationId)
+                    .put("phase", "preparing")
+                    .put(
+                        "sourceDigests",
+                        JSONObject()
+                            .put("debug", debugDigest)
+                            .put("network", digest(source.getJSONArray("networkRetirements"))))
+                    .put(
+                        "targetDigests",
+                        JSONObject().put("debug", digest(debug)).put("network", digest(network)))
+                    .put("completedDomains", JSONArray())
+                    .put("legacyNetworkAsset", JSONObject.NULL)))
+    val validated = FoundationSessionPayloadCodecV3.decode(encode(target), app, installation)
+    migrationFacts(source, validated)
+    return validated
+  }
+
   fun migrationFacts(source: JSONObject, input: JSONObject) {
     migrationPreflight(input)
     check(source.getInt("schema") == 2 && !source.isNull("debugRegistry")) {

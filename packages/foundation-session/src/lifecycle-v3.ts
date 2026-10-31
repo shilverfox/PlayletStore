@@ -28,13 +28,14 @@ function object(
   value: unknown,
   keys: readonly string[],
   fail: Fail,
+  optionalKeys: readonly string[] = [],
 ): RecordValue {
   if (!value || typeof value !== "object" || Array.isArray(value))
     return fail("invalid-protocol");
   const raw = value as RecordValue;
   if (
     keys.some((k) => !Object.hasOwn(raw, k)) ||
-    Object.keys(raw).some((k) => !keys.includes(k))
+    Object.keys(raw).some((k) => !keys.includes(k) && !optionalKeys.includes(k))
   )
     return fail("invalid-protocol");
   return raw;
@@ -147,6 +148,7 @@ export class SessionLifecycleDriverV3 {
       "prepareCandidateV3",
       "acknowledgeCleanupV3",
       "inspectLifecycleOperationV3",
+      "inspectSessionOperationV3",
     ] as const)
       if (typeof this.native[key] !== "function") this.fail("unsupported");
     for (const domain of LIFECYCLE_DOMAINS_V3)
@@ -216,6 +218,31 @@ export class SessionLifecycleDriverV3 {
           this.fail("unsupported");
       }),
     );
+  }
+  async inspectBusiness(
+    bootId: string,
+    environment: string,
+    operationId: string,
+  ): Promise<unknown> {
+    const raw = object(
+      await this.call(
+        this.native.inspectSessionOperationV3({
+          protocolVersion: 3,
+          bootId,
+          environment,
+          operationId,
+        }),
+      ),
+      ["protocolVersion", "operationId", "status", "result"],
+      this.fail,
+    );
+    associated(raw, { protocolVersion: 3, operationId }, this.fail);
+    if (raw.status !== "recorded" || raw.result === null)
+      return this.fail("outcome-unknown");
+    // Durable business receipts cannot recover a transient restore credential.
+    // The coordinator validates the complete receipt and previous state below.
+    object(raw.result, ["receipt"], this.fail, ["cleanupPrevious"]);
+    return raw.result;
   }
   identity(
     state: PublicSessionV2,

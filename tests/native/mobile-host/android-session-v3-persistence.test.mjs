@@ -215,6 +215,7 @@ fun main(args:Array<String>){
  fun hash(b:ByteArray)=FoundationRecoverableCommit.hash(b)
  fun sourceState()=JSONObject(old.readText())
  fun target(v:JSONObject):JSONObject {
+  if(x.optBoolean("nativeBuilder"))return policy(v).partialMigrationTarget(v,"native-initial-migration")
   val reg=if(v.isNull("debugRegistry"))FoundationDebugIdentityRegistry.newRegistry()else v.getJSONObject("debugRegistry");val p=policy(v);val installation=v.getJSONObject("state").getJSONObject("fence").getString("installation");val life=JSONObject().put("formatVersion",3).put("producerClosedThrough",-1).put("enrollment",JSONObject()).put("candidates",JSONArray()).put("candidateAuthorization",JSONObject.NULL).put("cleanupConfirmation",JSONObject.NULL).put("migration",JSONObject().put("id","migration-a").put("phase","preparing").put("sourceDigests",JSONObject()).put("targetDigests",JSONObject()).put("completedDomains",JSONArray()).put("legacyNetworkAsset",JSONObject.NULL))
   fun head(n:String)=JSONObject().put("formatVersion",3).put("domain",n).put("installation",installation).put("appId",context.packageName).put("revision",0).put("environments",JSONObject()).put("live",JSONArray()).put("legacy",JSONArray()).put("references",if(n=="debug")JSONObject().put("handoffEscrow",reg.get("handoffEscrow"))else JSONObject().put("legacyNegative",JSONObject.NULL))
   val debug=head("debug");val rows=reg.getJSONArray("records");for(i in 0 until rows.length()){val r=rows.getJSONObject(i);debug.getJSONArray("legacy").put(JSONObject().put("identity",r.get("identity")).put("status",r.get("status")).put("payload",JSONObject().put("sessions",r.get("sessions"))).put("sourceVersion",2).put("sourceDigest",p.digest(reg)))}
@@ -687,6 +688,22 @@ t(
         ),
         sourceBefore,
       );
+    }
+  },
+);
+
+t(
+  "native initial partial-target builder preserves anonymous/authenticated V2 and cannot create producer facts",
+  () => {
+    for (const auth of [false, true]) {
+      const f = fixture({ auth });
+      const r = run({ root: f.root, action: "migrate", nativeBuilder: true });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.schema, 3);
+      assert.equal(r.publicPreserved, true);
+      assert.equal(r.secretPreserved, true);
+      assert.equal(r.receiptsPreserved, true);
+      assert.deepEqual(r.heads, { debug: 0, network: 0 });
     }
   },
 );

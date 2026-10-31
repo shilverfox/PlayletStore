@@ -2,6 +2,7 @@
 
 ## 开发中（未发布）
 
+- V3 普通事务失回包时使用原 UUID 完整持久回复查询，保留 cleanupPrevious；未知不重发，持久查询拒绝恢复秘密。
 - V3 增加独立有界 bootstrapTimeoutMs，覆盖能力协商、初始 attach、ensure 及原 UUID 查询；普通操作超时和 V2 行为不变。
 - 新增公开 host-v3 内核，持有身份隔离的 Query／Network／Storage 与控制面子客户端；实际 Query 清理后才继续原生 ACK。
 - ownDisposable 将发布 controller 等实际任务纳入 Host 退役，等待真实 drain；失败不会注销任务或产生清理确认。

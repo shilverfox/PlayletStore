@@ -80,6 +80,9 @@ function prepare() {
     prefix +
     String.raw`
 #import <FoundationNativeHttp/FoundationNetworkFenceGuard.h>
+#import <FoundationNativeBoot/FoundationBootConfiguration.h>
+// Explicit Boot configuration port model; this harness has no enabled journal.
+void FoundationConfigureReleaseFailureJournal(BOOL enabled){FMCRequire(!enabled);}
 // Persistence-only Boot port model. No producer/attach acceptance is claimed;
 // methods merely provide the same gate shape for otherwise unused SDK classes.
 @interface FoundationBootLedger:NSObject

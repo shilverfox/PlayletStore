@@ -87,7 +87,12 @@ object FoundationSessionDebugGateway {
       sessionId: String,
       cancelAndDrain: () -> Unit
   ): FoundationSessionDebugTaskV3? {
-    if (!usesV3(context)) return null
+    if (!usesV3(context)) {
+      check(!FoundationSessionHost.configuration().candidateKeyProviderEnabled) {
+        "E_LIFECYCLE_NOT_READY"
+      }
+      return null
+    }
     val caller =
         (context as? com.facebook.react.bridge.ReactApplicationContext)?.getNativeModule(
             FoundationSessionModule::class.java) ?: error("E_DEBUG_CALLER_REALM")

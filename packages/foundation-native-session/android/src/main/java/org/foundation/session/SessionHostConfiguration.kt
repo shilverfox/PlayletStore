@@ -44,6 +44,8 @@ object FoundationSessionHost {
     require(!configuration.anonymousOnly || configuration.authenticationProvider == null) {
       "E_SESSION_AUTHENTICATION_MODE"
     }
+    org.foundation.boot.FoundationBootLedger.configureReleaseFailureJournal(
+        configuration.candidateKeyProviderEnabled)
     current = configuration
   }
 

@@ -525,6 +525,24 @@ internal class FoundationSessionBusinessReducerV3(
         value, JSONObject().put("receipt", copy(receipt)).put("cleanupPrevious", previous), true)
   }
 
+  /**
+   * Read-only lookup. Missing/pruned UUID means unknown, never safe retry. Only already durable
+   * public reply fields can leave the native ledger.
+   */
+  fun inspectSessionOperation(source: JSONObject, operation: String): JSONObject? {
+    FoundationSessionPayloadCodecV3.validate(source, app, installation)
+    requireNative(operation.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+    val rows = source.getJSONArray("receipts")
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      if (row.getJSONObject("receipt").getString("operationId") == operation)
+          return JSONObject().put("receipt", copy(row.getJSONObject("receipt"))).also { reply ->
+            row.optJSONObject("cleanupPrevious")?.let { reply.put("cleanupPrevious", copy(it)) }
+          }
+    }
+    return null
+  }
+
   fun retainedLegacyReply(source: JSONObject, request: JSONObject): JSONObject? {
     val operation = request.getString("operationId")
     val commitment = hash(request)

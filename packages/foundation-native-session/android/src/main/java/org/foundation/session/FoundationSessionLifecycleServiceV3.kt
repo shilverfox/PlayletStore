@@ -95,13 +95,88 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
         .put("publicSessionProtocol", 2)
   }
 
+  /**
+   * First trusted cutover is explicit ensure, after ordinary attach has made the existing V2
+   * installation. ModuleStorage precedes Boot/Session; no domain locks or JS authorization claims
+   * participate in Candidate enrollment.
+   */
+  private fun traceEnsure(phase: String) {
+    if (FoundationSessionHost.configuration().internalHost)
+        android.util.Log.i(
+            "FoundationSession",
+            "ensure3:" + phase + ":" + android.os.SystemClock.elapsedRealtime())
+  }
+
+  private fun bootstrapEnrollment(f: JSONObject) {
+    capabilities()
+    val host = FoundationSessionHost.configuration()
+    host.moduleStorage.withExclusiveLock(context) {
+      FoundationBootLedger.withSessionGate(context, f.getString("bootId")) {
+        store.locked {
+          val enrolled = FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)
+          var source = store.candidateEnrollmentPayloadExisting()
+          if (enrolled &&
+              source.getInt("schema") == 3 &&
+              FoundationCandidateEnrollmentGateV1.finalizedEnrollment(context, store))
+              return@locked
+          check(same(source.getJSONObject("state").getJSONObject("fence"), f)) { "E_STALE_FENCE" }
+          FoundationSessionHost.assertAnonymousSource(source)
+          val publication = FoundationSessionCandidateEnrollmentPublicationV1(context, store)
+          if (enrolled) {
+            // Only the already authenticated exact C/P/R/OS plan may resume.
+            publication.resumeExisting()
+          } else {
+            source = store.persistedPayload()
+            check(
+                source.getInt("schema") == 2 &&
+                    same(source.getJSONObject("state").getJSONObject("fence"), f)) {
+                  "E_STALE_FENCE"
+                }
+            FoundationSessionHost.assertAnonymousSource(source)
+            check(
+                source.isNull("pending") &&
+                    source.getJSONObject("state").getString("phase") in
+                        setOf("anonymous", "authenticated") &&
+                    !source.getJSONObject("state").getBoolean("cleanupPending")) {
+                  "E_LIFECYCLE_NOT_READY"
+                }
+            if (source.isNull("debugRegistry")) {
+              host.moduleStorage.validateEmptyLegacyInventory(context)
+              source.put("debugRegistry", FoundationDebugIdentityRegistry.newRegistry())
+              store.writeDebug(source)
+              source = store.persistedPayload()
+            }
+            val policy =
+                FoundationSessionPersistenceV3(context.packageName, f.getString("installation"))
+            val template =
+                policy.partialMigrationTarget(source, "initial-" + java.util.UUID.randomUUID())
+            publication.prepareFirst(template)
+            publication.bindFirst()
+            publication.publishOrResume()
+          }
+          check(
+              store.candidateEnrollmentPayloadExisting().getInt("schema") == 3 &&
+                  FoundationCandidateEnrollmentGateV1.finalizedEnrollment(context, store)) {
+                "E_SESSION_UNAVAILABLE"
+              }
+        }
+      }
+    }
+  }
+
   fun ensure(request: JSONObject): JSONObject {
     check(
         request.keys().asSequence().toSet() == setOf("protocolVersion", "operationId", "fence") &&
-            request.getInt("protocolVersion") == 3) {
+            FoundationResourceJsonV3.uint(request.get("protocolVersion")) == 3L &&
+            request.get("operationId") is String &&
+            request.getString("operationId").matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}"))) {
           "E_INVALID_REQUEST"
         }
     val f = request.getJSONObject("fence")
+    FoundationResourceJsonV3.fence(f) // Validate the whole new input before cutover IO.
+    traceEnsure("start")
+    bootstrapEnrollment(f)
+    traceEnsure("publication-final")
     val cached = locked(f, false) { owner, _ -> owner.retainedReply(request, true) }
     if (cached != null) return cached
     val snapshot = locked(f) { _, value -> copy(value) }
@@ -109,8 +184,14 @@ internal class FoundationSessionLifecycleServiceV3(context: Context) {
     val target = currentIdentity(state)
     // Each owner validates app/installation and reads back its real durable
     // head before publishing; no returned success boolean grants enrollment.
-    for (owner in owners()) owner.enrollCurrent(target, fence(f))
-    return locked(f) { owner, _ -> owner.commitLifecycle("native-ensure-lifecycle", request) }
+    for (owner in owners()) {
+      traceEnsure("domain-" + owner.domain)
+      owner.enrollCurrent(target, fence(f))
+      traceEnsure("domain-complete-" + owner.domain)
+    }
+    val result = locked(f) { owner, _ -> owner.commitLifecycle("native-ensure-lifecycle", request) }
+    traceEnsure(if (result.optString("status") == "ready") "ready" else "blocked")
+    return result
   }
 
   fun acknowledge(request: JSONObject): JSONObject {

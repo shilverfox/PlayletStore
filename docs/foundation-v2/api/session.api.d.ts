@@ -66,6 +66,14 @@ export interface NativeSessionLifecycleV3 {
         environment: string;
         operationId: string;
     }): Promise<unknown>;
+    /** Exact retained business reply, including cleanupPrevious but never secrets.
+     * Missing/pruned operations are unknown, not proof that a mutation did not run. */
+    inspectSessionOperationV3(input: {
+        protocolVersion: 3;
+        bootId: string;
+        environment: string;
+        operationId: string;
+    }): Promise<unknown>;
 }
 export interface NativeDomainLifecycleV3 {
     getLifecycleCapabilitiesV3(input: {
@@ -460,6 +468,7 @@ export declare class SessionLifecycleDriverV3 {
     private call;
     private guard;
     negotiate(): Promise<void>;
+    inspectBusiness(bootId: string, environment: string, operationId: string): Promise<unknown>;
     identity(state: PublicSessionV2, accountId?: string | null): LifecycleIdentityV3;
     current(state: PublicSessionV2): LifecycleCurrentV3;
     private mutation;

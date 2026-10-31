@@ -39,6 +39,10 @@ fun main(args:Array<String>) {
  val begin=JSONObject().put("protocolVersion",2).put("kind","begin").put("operationId","begin-1").put("fence",JSONObject(fence.toString())).put("intent","switch").put("nextEnvironment",fence.getString("environment"))
  val transition=reducer.negativeTransition(value,begin);value=transition.payload
  check(value.isNull("credentials") && value.getJSONObject("state").getBoolean("cleanupPending"))
+ val retainedBytes=value.toString();val inspected=reducer.inspectSessionOperation(value,"begin-1")!!
+ check(inspected.has("cleanupPrevious") && !inspected.has("restoreCandidate") && !inspected.toString().contains("credentials"))
+ inspected.getJSONObject("cleanupPrevious").put("accountId","mutated-read-only-copy")
+ check(value.toString()==retainedBytes && reducer.inspectSessionOperation(value,"not-retained")==null)
  check(!reducer.negativeTransition(value,begin).changed)
  check(!reducer.ensureLifecycle(value,latest).changed)
  val after=value.getJSONObject("state").getJSONObject("fence")
@@ -218,6 +222,11 @@ int main(int argc,char **argv){@autoreleasepool{
  @try{FSBV3Ensure(value,changed,app,installation);}@catch(NSException *e){mismatch=[e.reason isEqual:@"E_CANDIDATE_MISMATCH"];}FSLV3Require(mismatch,@"TEST");
  NSDictionary *begin=@{@"protocolVersion":@2,@"kind":@"begin",@"operationId":@"begin-1",@"fence":fence,@"intent":@"switch",@"nextEnvironment":fence[@"environment"]};
  NSDictionary *transition=FSBV3NegativeTransition(value,begin,app,installation,^NSString *(NSDictionary *r){return FSBV3LegacyRequestHash(r);},^NSString *{return @"native-ticket";});value=FSLV3Copy(transition[@"payload"]);
+ NSData *retainedBytes=FSC3JSON(value);NSMutableDictionary *inspected=FSLV3Copy(FSBV3InspectSessionOperation(value,@"begin-1",app,installation));
+ FSLV3Require(inspected[@"cleanupPrevious"]!=nil && inspected[@"restoreCandidate"]==nil && ![[[NSString alloc]initWithData:FSC3JSON(inspected)encoding:NSUTF8StringEncoding]containsString:@"credentials"],@"TEST_FULL_RETAINED_PUBLIC_REPLY");
+ inspected[@"cleanupPrevious"][@"accountId"]=@"mutated-read-only-copy";
+ FSLV3Require([FSC3JSON(value)isEqual:retainedBytes] && FSBV3InspectSessionOperation(value,@"not-retained",app,installation)==nil,@"TEST_READ_ONLY_UNKNOWN_INSPECTION");
+
  FSLV3Require(value[@"credentials"]==NSNull.null && [FSBV3Public(value)[@"cleanupPending"] boolValue],@"TEST");
  FSLV3Require(![FSBV3NegativeTransition(value,begin,app,installation,^NSString *(NSDictionary *r){return FSBV3LegacyRequestHash(r);},^NSString *{return @"different-ticket";})[@"changed"] boolValue],@"TEST");
  FSLV3Require(![FSBV3Ensure(value,latest,app,installation)[@"changed"] boolValue],@"TEST");

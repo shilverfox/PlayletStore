@@ -530,6 +530,9 @@ internal class FoundationSessionStore(private val context: Context) {
    * Read-only gate peek, deliberately not the creating root()/read() path. Ordinary pre-enrollment
    * WAL remains the old loader's responsibility.
    */
+  /** Authenticated native existing payload only; no loader recovery or minting. */
+  fun candidateEnrollmentPayloadExisting(): JSONObject = rawPayload(attachV3Active())
+
   fun candidateEnrollmentInspectLegacyExisting() {
     val directory = File(context.noBackupFilesDir.canonicalFile, "foundation-session-v2")
     val active = File(directory, "state.enc")
@@ -1460,6 +1463,33 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
       } catch (_: FoundationCandidateEnrollmentGateV1.BusinessUnavailable) {
         promise.reject("E_SESSION_UNAVAILABLE", "Session v3 business capability unavailable")
       } catch (error: Exception) {
+        if (runCatching { FoundationSessionHost.configuration().internalHost }
+            .getOrDefault(false)) {
+          // Internal native diagnosis only: never Throwable.toString/message,
+          // cause strings, request/payload bytes, credentials or file contents.
+          val safeCodes =
+              setOf(
+                  "E_INVALID_REQUEST",
+                  "E_STALE_FENCE",
+                  "E_CANDIDATE_MISMATCH",
+                  "E_SESSION_UNAVAILABLE",
+                  "E_LIFECYCLE_NOT_READY",
+                  "E_RECOVERY_REQUIRED",
+                  "E_IDENTITY_METADATA_CAPACITY",
+                  "E_KEY_ENROLLMENT_BLOCKED",
+                  "E_NETWORK_V3_DRAIN_PENDING",
+                  "E_STORAGE_V3_REQUIRED",
+                  "E_RESOURCE_AUTHORITY_KIND",
+                  "E_AUTHENTICATION_PROVIDER_REQUIRED",
+                  "E_DEBUG_MIGRATION_REQUIRED")
+          val safeCode = error.message?.takeIf { it in safeCodes } ?: "E_SESSION_NATIVE_FAILURE"
+          val frames =
+              error.stackTrace.take(20).joinToString("\n") {
+                "${it.className}.${it.methodName}(${it.fileName}:${it.lineNumber})"
+              }
+          android.util.Log.e(
+              "FoundationSession", error.javaClass.simpleName + ":" + safeCode + "\n" + frames)
+        }
         val code =
             when (error.message) {
               "E_LIFECYCLE_V3_REQUIRED" -> "E_LIFECYCLE_V3_REQUIRED"
@@ -1581,6 +1611,54 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
         val request = lifecycleInput(raw)
         check(attachedBoot == request.getString("bootId")) { "E_STALE_FENCE" }
         lifecycleV3.inspect(request)
+      }
+
+  /** Full retained Source3 business result, without changing the V2 inspect wire. */
+  @ReactMethod
+  fun inspectSessionOperationV3(raw: ReadableMap, promise: Promise) =
+      perform(promise) {
+        val x = lifecycleInput(raw)
+        exact(x, setOf("protocolVersion", "bootId", "environment", "operationId"))
+        check(listOf("bootId", "environment", "operationId").all { x.get(it) is String }) {
+          "E_INVALID_REQUEST"
+        }
+        check(FoundationResourceJsonV3.uint(x.get("protocolVersion")) == 3L) { "E_INVALID_REQUEST" }
+        val boot = x.getString("bootId")
+        val env = x.getString("environment")
+        val operation = x.getString("operationId")
+        store.id(boot)
+        store.id(operation)
+        store.environment(env)
+        check(attachedBoot == boot) { "E_STALE_FENCE" }
+        val result =
+            gate(boot) {
+              check(FoundationCandidateEnrollmentGateV1.hasSchema3(context, store)) {
+                "E_LIFECYCLE_V3_REQUIRED"
+              }
+              val owner = FoundationSessionAttachV3.forBusiness(context, store)
+              owner.recoverPendingExact()
+              check(!owner.inspectReadOnly()) { "E_RECOVERY_REQUIRED" }
+              val value = store.attachV3Payload(store.attachV3Active())
+              val actual = fence(value)
+              check(
+                  actual.getString("bootId") == boot &&
+                      actual.getString("realmId") == realm &&
+                      actual.getString("environment") == env) {
+                    "E_STALE_FENCE"
+                  }
+              FoundationSessionBusinessReducerV3(
+                      context.packageName, actual.getString("installation"))
+                  .inspectSessionOperation(value, operation)
+            }
+        if (FoundationSessionHost.configuration().internalHost)
+            android.util.Log.i(
+                "FoundationSession",
+                "inspect-session-ready:" + android.os.SystemClock.elapsedRealtime())
+        JSONObject()
+            .put("protocolVersion", 3)
+            .put("operationId", operation)
+            .put("status", if (result == null) "unknown" else "recorded")
+            .put("result", result ?: JSONObject.NULL)
       }
 
   @ReactMethod
@@ -1758,6 +1836,10 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
       perform(promise) {
         val x = input(raw)
         val kind = x.getString("kind")
+        if (kind == "begin" && FoundationSessionHost.configuration().internalHost)
+            android.util.Log.i(
+                "FoundationSession",
+                "business-begin-start:" + android.os.SystemClock.elapsedRealtime())
         val fields =
             setOf("protocolVersion", "kind", "operationId", "fence") +
                 when (kind) {
@@ -1791,7 +1873,13 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
             check(fence(actual).getString("realmId") == realm) { "E_STALE_FENCE" }
             return@gate when (kind) {
               "begin",
-              "fail" -> owner.commitNegative(x)
+              "fail" ->
+                  owner.commitNegative(x).also {
+                    if (kind == "begin" && FoundationSessionHost.configuration().internalHost)
+                        android.util.Log.i(
+                            "FoundationSession",
+                            "business-begin-ready:" + android.os.SystemClock.elapsedRealtime())
+                  }
               "commit" -> owner.commitCandidate(x)
               "beginRefresh" -> owner.refresh(x)
               "acknowledgeCleanup" -> error("E_LIFECYCLE_V3_REQUIRED")

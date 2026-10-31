@@ -581,6 +581,22 @@ static NSMutableDictionary *FSLoad(NSString *root, NSData **material) {
         FSJSON(FSAnchor(key, installation, floor[@"revision"], floor[@"digest"], @"committed")));
   return state;
 }
+static void FSDebugLegacyKeychain(void) {
+  NSDictionary *q = @{
+    (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
+    (__bridge id)kSecAttrService : [NSString
+        stringWithFormat:@"foundation.secure.%@.debug-host", NSBundle.mainBundle.bundleIdentifier],
+    (__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitAll,
+    (__bridge id)kSecReturnAttributes : @YES
+  };
+  CFTypeRef raw = NULL;
+  OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)q, &raw);
+  if (raw)
+    CFRelease(raw);
+  FDCheck(status == errSecItemNotFound, status == errSecSuccess ? @"E_DEBUG_MIGRATION_REQUIRED"
+                                                                : @"E_DEBUG_IDENTITY_UNAVAILABLE");
+}
+
 // Candidate enrollment native gate implementation uses the original FS helpers.
 #import "FoundationSessionCandidateEnrollmentGateV1.h"
 #import "FoundationSessionResourceAuthorityV3Internal.h"
@@ -693,21 +709,6 @@ static void FSDebugSave(NSString *root, NSData *key, NSMutableDictionary *state)
   FDCheck(FDJSON(state).length + 28 <= FSLimit, @"E_DEBUG_CAPACITY");
   FSSave(root, key, state, YES);
 }
-static void FSDebugLegacyKeychain(void) {
-  NSDictionary *q = @{
-    (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
-    (__bridge id)kSecAttrService : [NSString
-        stringWithFormat:@"foundation.secure.%@.debug-host", NSBundle.mainBundle.bundleIdentifier],
-    (__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitAll,
-    (__bridge id)kSecReturnAttributes : @YES
-  };
-  CFTypeRef raw = NULL;
-  OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)q, &raw);
-  if (raw)
-    CFRelease(raw);
-  FDCheck(status == errSecItemNotFound, status == errSecSuccess ? @"E_DEBUG_MIGRATION_REQUIRED"
-                                                                : @"E_DEBUG_IDENTITY_UNAVAILABLE");
-}
 BOOL FoundationSessionDebugUsesV3(void) {
   NSString *boot = [FoundationBootLedger snapshot][@"bootId"];
   return [[FoundationBootLedger
@@ -750,8 +751,10 @@ BOOL FoundationSessionDebugUsesV3(void) {
 FoundationSessionDebugTaskV3 *
 FoundationSessionDebugAdmitHostTaskV3(NSString *module, NSString *session,
                                       dispatch_block_t cancelAndDrain) {
-  if (!FoundationSessionDebugUsesV3())
+  if (!FoundationSessionDebugUsesV3()) {
+    FDCheck(!FoundationCandidateEnrollmentGateEnabled(), @"E_LIFECYCLE_NOT_READY");
     return nil;
+  }
   id domain = FoundationSessionRequiredDomainOwnerV3(@"debug");
   FSRequire([domain isKindOfClass:FoundationSessionDebugDomainV3.class]);
   return [(FoundationSessionDebugDomainV3 *)domain admitHostModule:module
@@ -993,6 +996,52 @@ RCT_EXPORT_METHOD(inspectLifecycleOperationV3 : (NSDictionary *)input resolver :
             return FSLSV3Inspect(input);
           }];
 }
+RCT_EXPORT_METHOD(inspectSessionOperationV3 : (NSDictionary *)input resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject) {
+  [self
+      result:resolve
+      reject:reject
+        work:^id {
+          FSLV3Exact(input, @[ @"protocolVersion", @"bootId", @"environment", @"operationId" ]);
+          FSLV3Require(FSLV3Integer(input[@"protocolVersion"]) &&
+                           [input[@"protocolVersion"] isEqual:@3] && FSLV3Id(input[@"bootId"]) &&
+                           FSLV3Id(input[@"operationId"]) &&
+                           [input[@"bootId"] isEqual:self->_boot] &&
+                           [input[@"environment"] isEqual:self->_environment],
+                       @"E_STALE_FENCE");
+          id reply = [FoundationBootLedger
+              withSessionGate:input[@"bootId"]
+                         work:^id {
+                           return FSLocked(^id(NSString *root) {
+                             FCG1Observation observation = FCG1Observe();
+                             FSLV3Require(observation.enabled && observation.enrollment &&
+                                              observation.key != nil,
+                                          @"E_LIFECYCLE_V3_REQUIRED");
+                             FSCK1BuildContext context = FCG1Build();
+                             context.installation = FSHash(observation.key);
+                             FSAV3Store owner(root, observation.key, context, YES);
+                             owner.recover();
+                             FSLV3Require(!owner.inspectReadOnly(), @"E_RECOVERY_REQUIRED");
+                             NSDictionary *value = FSAV3Payload(
+                                 FSKeychainRead(context.installation), observation.key);
+                             [self owner:value];
+                             return FSBV3InspectSessionOperation(
+                                        value, input[@"operationId"],
+                                        NSBundle.mainBundle.bundleIdentifier, context.installation)
+                                        ?: NSNull.null;
+                           });
+                         }];
+          if ([NSBundle.mainBundle.infoDictionary[@"FoundationInternalHost"] isEqual:@"YES"])
+            NSLog(@"FoundationSession inspect-session-ready:%llu", FSMonotonic());
+          return @{
+            @"protocolVersion" : @3,
+            @"operationId" : input[@"operationId"],
+            @"status" : reply == NSNull.null ? @"unknown" : @"recorded",
+            @"result" : reply
+          };
+        }];
+}
+
 RCT_EXPORT_METHOD(prepareCandidateV3 : (NSDictionary *)input resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject) {
   NSString *operation = NSUUID.UUID.UUIDString;
@@ -1250,8 +1299,20 @@ RCT_EXPORT_METHOD(execute : (NSDictionary *)input resolver : (RCTPromiseResolveB
                                NSDictionary *actual = FSAV3Payload(
                                    FSKeychainRead(context.installation), observation.key);
                                [self owner:actual];
-                               if ([@[ @"begin", @"fail" ] containsObject:kind])
-                                 return owner.commitNegative(input);
+                               if ([@[ @"begin", @"fail" ] containsObject:kind]) {
+                                 BOOL trace =
+                                     [kind isEqual:@"begin"] &&
+                                     [NSBundle.mainBundle.infoDictionary[@"FoundationInternalHost"]
+                                         isEqual:@"YES"];
+                                 if (trace)
+                                   NSLog(@"FoundationSession business-begin-start:%llu",
+                                         FSMonotonic());
+                                 NSDictionary *reply = owner.commitNegative(input);
+                                 if (trace)
+                                   NSLog(@"FoundationSession business-begin-ready:%llu",
+                                         FSMonotonic());
+                                 return reply;
+                               }
                                if ([kind isEqual:@"commit"])
                                  return owner.commitCandidate(input);
                                if ([kind isEqual:@"beginRefresh"])

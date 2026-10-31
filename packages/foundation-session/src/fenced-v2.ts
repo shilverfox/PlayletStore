@@ -72,6 +72,14 @@ export interface NativeSessionLifecycleV3 {
     environment: string;
     operationId: string;
   }): Promise<unknown>;
+  /** Exact retained business reply, including cleanupPrevious but never secrets.
+   * Missing/pruned operations are unknown, not proof that a mutation did not run. */
+  inspectSessionOperationV3(input: {
+    protocolVersion: 3;
+    bootId: string;
+    environment: string;
+    operationId: string;
+  }): Promise<unknown>;
 }
 export interface NativeDomainLifecycleV3 {
   getLifecycleCapabilitiesV3(input: { protocolVersion: 3 }): Promise<unknown>;
@@ -715,17 +723,23 @@ export class FencedSessionCoordinator {
         return error("authentication-failed");
       // Never resend a mutation after timeout: native may already have committed.
       try {
-        raw = {
-          receipt: await bounded(
-            this.options.native.inspect({
-              protocolVersion: 2,
-              bootId: this.options.bootId,
-              environment: this.state.fence.environment,
+        raw = this.lifecycle
+          ? await this.lifecycle.inspectBusiness(
+              this.options.bootId,
+              this.state.fence.environment,
               operationId,
-            }),
-            this.options.timeoutMs!,
-          ),
-        };
+            )
+          : {
+              receipt: await bounded(
+                this.options.native.inspect({
+                  protocolVersion: 2,
+                  bootId: this.options.bootId,
+                  environment: this.state.fence.environment,
+                  operationId,
+                }),
+                this.options.timeoutMs!,
+              ),
+            };
       } catch {
         this.blocked = true;
         this.cancelLocal();

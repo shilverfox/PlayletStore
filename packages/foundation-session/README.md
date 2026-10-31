@@ -50,6 +50,8 @@ V3 在单次既有 attach 后、任何 begin 之前调用 `ensureLifecycleV3`；
 
 V3 的 `bootstrapTimeoutMs` 为能力协商、初始 attach 和首次 ensure 提供独立的逐次调用预算，默认 60000 毫秒，允许 1～180000 的整数；系统密钥和持久状态恢复可能超过普通 RPC 延迟。ensure 超时仍只查询原 UUID，查询也受此预算限制，不重发迁入操作。日常操作、清理和恢复事务继续使用 `timeoutMs`（默认 5000 毫秒，最高 60000），V2 行为不变。预算耗尽或缺少原生回执不能作为已完成证明。
 
+V3 普通事务超时通过 `inspectSessionOperationV3` 查询原 operationId 的完整持久业务回复，保留 `cleanupPrevious`，不退回 V2 的 receipt-only 查询。原生不持久化或重返 `restoreCandidate`；登录态恢复的首次秘密回复丢失后需要显式重新认证。未知、裁剪、错误关联或带秘密的查询结果均不能授权重放操作。
+
 首次 restore 可使用旧 begin 回复中仅存于内存的 restoreCandidate；历史收据不重发凭据。缺失恢复候选时不默默提交 anonymous，可显式 `switchAccount` 重新认证或 `logout`。V3 变更丢回复只查询原 operationId；查询 missing／not-recorded 代表 unknown，保持阻塞，不自动换 UUID 重发。SDK 只保留 256 个近期 ID 诊断记录，不承诺安装终生 UUID 去重。
 
 `createV3` 只有在原生 Session 与全部域提供完整能力时才能使用。双端 Storage 原生负向接管及独立系统探针已完成，四域实际宿主接线和完整 Session 联调仍在收口；本分支专项通过不代表整套 V3 已验收，也不改变已归档 RC3 SDK。

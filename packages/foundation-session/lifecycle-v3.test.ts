@@ -120,6 +120,80 @@ test("V3 requires all domain capabilities before attaching", async () => {
   assert.equal(f.trace.includes("begin"), false);
 });
 
+test("V3 recovers a lost begin reply with its durable cleanupPrevious and never resends", async (t) => {
+  const f = fixture();
+  const execute = f.native.execute;
+  f.native.execute = async (request) => {
+    const reply = await execute(request);
+    if (request.kind === "begin") throw Error("lost native begin response");
+    return reply;
+  };
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  await manager.restore();
+  assert.equal(manager.currentV3().identity.accountId, null);
+  assert.equal(f.trace.filter((x) => x === "begin").length, 1);
+  assert.equal(f.trace.filter((x) => x === "inspect-business-v3").length, 1);
+  assert.equal(f.trace.includes("inspect-v2"), false);
+  assert(f.trace.includes("native-ack"));
+  assert(f.trace.includes("commit"));
+});
+
+test("V3 retained begin replies never recover transient authenticated credentials", async (t) => {
+  const f = fixture(true);
+  const execute = f.native.execute;
+  f.native.execute = async (request) => {
+    const reply = await execute(request);
+    if (request.kind === "begin") throw Error("lost restore response");
+    return reply;
+  };
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  await assert.rejects(manager.restore(), /restore-required/);
+  assert.equal(f.trace.includes("native-ack"), true);
+  assert.equal(f.trace.includes("commit"), false);
+  assert.equal(manager.snapshot().phase, "blocked");
+});
+
+test("V3 unknown, foreign or secret-bearing retained business replies block without replay", async (t) => {
+  for (const mode of ["unknown", "foreign", "secret"] as const) {
+    const f = fixture();
+    const execute = f.native.execute;
+    f.native.execute = async (request) => {
+      const reply = await execute(request);
+      if (request.kind === "begin") throw Error("lost begin response");
+      return reply;
+    };
+    const inspect = f.native.inspectSessionOperationV3;
+    f.native.inspectSessionOperationV3 = async (request) => {
+      const response = await inspect(request);
+      if (mode === "unknown")
+        return { ...response, status: "unknown", result: null };
+      if (mode === "foreign")
+        return { ...response, operationId: "different-operation" };
+      return {
+        ...response,
+        result: {
+          ...(response.result as object),
+          restoreCandidate: {
+            accountId: "account",
+            credentials: { accessToken: "secret" },
+          },
+        },
+      };
+    };
+    const manager = await FencedSessionCoordinator.createV3(f.options);
+    t.after(() => manager.dispose());
+    await assert.rejects(manager.restore(), /outcome-unknown/);
+    const count = f.trace.length;
+    await assert.rejects(manager.logout(), /outcome-unknown/);
+    assert.equal(f.trace.length, count);
+    assert.equal(f.trace.filter((x) => x === "begin").length, 1);
+    assert.equal(f.trace.includes("native-ack"), false);
+    assert.equal(f.trace.includes("commit"), false);
+  }
+});
+
 test("V3 lost ensure reply queries same operation and never adds a second attach", async (t) => {
   const f = fixture();
   f.modes.loseEnsure = true;
@@ -315,7 +389,8 @@ test("V3 ambiguous refresh outcome inspects the original UUID and blocks without
   const begins = f.trace.filter((x) => x === "begin").length;
   f.modes.unknownRefresh = true;
   await assert.rejects(manager.refresh(), /authentication-failed/);
-  assert.equal(f.trace.includes("inspect-v2"), true);
+  assert.equal(f.trace.includes("inspect-business-v3"), true);
+  assert.equal(f.trace.includes("inspect-v2"), false);
   assert.equal(f.trace.filter((x) => x === "begin").length, begins);
   assert.throws(() => manager.currentV3(), /outcome-unknown/);
 });

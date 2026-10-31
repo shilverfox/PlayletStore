@@ -72,6 +72,21 @@ static NSString *FSBV3LegacyRequestHash(NSDictionary *request) {
     [digest appendFormat:@"%02x", hash[i]];
   return digest;
 }
+// Read-only public result projection. No restoreCandidate/token is persisted or
+// reconstructed; absence is unknown rather than permission to execute again.
+static NSDictionary *FSBV3InspectSessionOperation(NSDictionary *source, NSString *operation,
+                                                  NSString *app, NSString *installation) {
+  FSC3Validate(source, app, installation);
+  FSLV3Require(FSLV3Id(operation), @"E_INVALID_REQUEST");
+  NSDictionary *row = source[@"receipts"][operation];
+  if (!row)
+    return nil;
+  NSMutableDictionary *reply = [@{@"receipt" : FSLV3Copy(row[@"receipt"])} mutableCopy];
+  if (row[@"cleanupPrevious"])
+    reply[@"cleanupPrevious"] = FSLV3Copy(row[@"cleanupPrevious"]);
+  return reply;
+}
+
 static NSDictionary *FSBV3RetainedLegacyReply(NSDictionary *source, NSDictionary *request) {
   NSString *operation = request[@"operationId"];
   FSLV3Require(FSLV3Id(operation), @"E_INVALID_REQUEST");

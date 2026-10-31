@@ -95,6 +95,12 @@ internal object FoundationCandidateEnrollmentGateV1 {
   fun hasSchema3(context: Context, store: FoundationSessionStore): Boolean =
       observe(context, store).second
 
+  /** Read-only actual OS FINAL observation; never substitutes for its proof. */
+  fun finalizedEnrollment(context: Context, store: FoundationSessionStore): Boolean {
+    val (access, enrollment) = observe(context, store)
+    return enrollment && checkNotNull(access).discover().finalHash != null
+  }
+
   /** Old business load/save/recover may NEVER consume retained enrollment. */
   fun beforeLegacyAccess(context: Context) {
     check(!observe(context).second) { "E_KEY_ENROLLMENT_BLOCKED" }
