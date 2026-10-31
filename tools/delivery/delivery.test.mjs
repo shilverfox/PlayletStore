@@ -267,6 +267,50 @@ test("native publication requires explicit files and rejects development/build l
   );
 });
 
+test("registered native wire types may ship at root without opening a JS or arbitrary-root publication path", () => {
+  const item = {
+    name: "@foundation/native-example",
+    nativeOnly: true,
+    nativeFiles: ["wire.d.ts"],
+    nativeApiFiles: ["wire.d.ts"],
+    nativeTypeExports: { "./wire": "wire.d.ts" },
+    manifest: {
+      files: ["wire.d.ts"],
+      exports: {
+        "./package.json": "./package.json",
+        "./wire": { types: "./wire.d.ts" },
+      },
+    },
+  };
+  const archive = {
+    size: 100,
+    unpackedSize: 100,
+    files: [{ path: "wire.d.ts" }, { path: "package.json" }],
+  };
+  validatePublishedFiles(item, archive);
+  for (const changed of [
+    { ...item, nativeOnly: false },
+    { ...item, nativeApiFiles: [] },
+    { ...item, nativeTypeExports: {} },
+    {
+      ...item,
+      manifest: {
+        ...item.manifest,
+        exports: { "./wire": { types: "./wire.d.ts", default: "./wire.js" } },
+      },
+    },
+    {
+      ...item,
+      nativeFiles: ["wire.js"],
+      nativeTypeExports: { "./wire": "wire.js" },
+    },
+  ])
+    assert.throws(
+      () => validatePublishedFiles(changed, archive),
+      /Invalid native/,
+    );
+});
+
 test("legacy delivery bridge only rewrites declared imports, not strings, comments or local logic", () => {
   const source =
     'import type { A } from "../../old/src/index.ts";\n// ../../old/src/index.ts\nconst text = "../../old/src/index.ts";\n';

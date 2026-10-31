@@ -49,6 +49,21 @@ export function publishArchive(candidate, target) {
 export function validatePublishedFiles(item, archive) {
   const nativeFiles = item.nativeFiles ?? [];
   const vendorFiles = item.vendorFiles ?? [];
+  const nativeTypes = new Set();
+  for (const [entry, file] of Object.entries(item.nativeTypeExports ?? {})) {
+    if (
+      !item.nativeOnly ||
+      !/^\.\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entry) ||
+      typeof file !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]*\.d\.ts$/.test(file) ||
+      !nativeFiles.includes(file) ||
+      !item.nativeApiFiles?.includes(file) ||
+      JSON.stringify(item.manifest.exports?.[entry]) !==
+        JSON.stringify({ types: "./" + file })
+    )
+      throw Error("Invalid native type publication: " + entry);
+    nativeTypes.add(file);
+  }
   if (
     !Array.isArray(nativeFiles) ||
     new Set(nativeFiles).size !== nativeFiles.length
@@ -61,9 +76,10 @@ export function validatePublishedFiles(item, archive) {
       typeof file !== "string" ||
       file.includes("\\") ||
       file.split("/").some((part) => !part || part === "." || part === "..") ||
-      !/^(?:(?:android|ios|harmony)\/|[^/]+\.podspec$|react-native\.config\.(?:js|cjs)$)/.test(
-        file,
-      ) ||
+      (!nativeTypes.has(file) &&
+        !/^(?:(?:android|ios|harmony)\/|[^/]+\.podspec$|react-native\.config\.(?:js|cjs)$)/.test(
+          file,
+        )) ||
       development.test(file) ||
       !item.manifest.files.includes(file)
     )
