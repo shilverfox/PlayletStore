@@ -45,6 +45,26 @@ export default Repack.defineRspackConfig(({ mode, platform }) => {
         "demo_b@http://127.0.0.1:9100/" + platform + "/demo_b/mf-manifest.json",
     },
     beforePlugins: [
+      ...(fixture.debugFlowObserver === true
+        ? [
+            new NormalModuleReplacementPlugin(/^react-native$/, (resource) => {
+              const relative = path.relative(
+                path.join(context, "src/foundation"),
+                resource.context,
+              );
+              if (
+                relative === ".." ||
+                relative.startsWith(".." + path.sep) ||
+                path.isAbsolute(relative)
+              )
+                return;
+              resource.request = path.join(
+                repository,
+                "tools/runtime-acceptance/debug-v3/react-native-observer.cjs",
+              );
+            }),
+          ]
+        : []),
       new DefinePlugin({
         __FOUNDATION_ACCEPTANCE_BASELINE__: "undefined",
         __FOUNDATION_DEBUG_QUALIFICATION__: JSON.stringify(fixture),

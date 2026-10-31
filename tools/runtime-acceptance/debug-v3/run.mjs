@@ -55,6 +55,8 @@ function checkedEntry(directory, value, platform, runId, moduleIds, snapshots) {
     value.runtimeId !== primary.descriptor.runtimeId ||
     value.controlPlane !== "signed-config" ||
     value.timingOnly !== false ||
+    (value.debugFlowObserver !== undefined &&
+      value.debugFlowObserver !== true) ||
     canonicalJson(value.moduleIds) !== canonicalJson(moduleIds) ||
     canonicalJson(value.artifactIds) !==
       canonicalJson(
@@ -72,7 +74,16 @@ export function prepareRuntimeRun(
   runId,
   moduleIds,
   snapshots,
+  options = {},
 ) {
+  if (
+    Object.keys(options).some((key) => key !== "debugFlowObserver") ||
+    (options.debugFlowObserver !== undefined &&
+      options.debugFlowObserver !== true)
+  )
+    throw Error(
+      "Only the explicit private debugFlowObserver:true option is supported",
+    );
   const first = snapshots.get(moduleIds[0]);
   const value = checkedEntry(
     directory,
@@ -86,6 +97,9 @@ export function prepareRuntimeRun(
       runtimeId: first.descriptor.runtimeId,
       timingOnly: false,
       controlPlane: "signed-config",
+      ...(options.debugFlowObserver === true
+        ? { debugFlowObserver: true }
+        : {}),
       moduleIds,
       artifactIds: Object.fromEntries(
         moduleIds.map((id) => [id, snapshots.get(id).manifest.artifactId]),
@@ -153,6 +167,8 @@ export function readEntryFixture(directory, relative = "qualification.json") {
     if (
       compiled.enabled !== true ||
       value.controlPlane !== "signed-config" ||
+      (value.debugFlowObserver !== undefined &&
+        value.debugFlowObserver !== true) ||
       value.runId !== match[1] ||
       value.timingOnly !== false ||
       value.runtimeId !== descriptor.runtimeId

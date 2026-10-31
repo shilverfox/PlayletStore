@@ -656,3 +656,61 @@ test("named service run preserves timing fixture and rejects disabled compiled c
   );
   assert.deepEqual(fs.readFileSync(timing), original);
 });
+
+test("explicit private observer opt-in preserves normal immutable runs and rejects false/unknown options", (t) => {
+  const f = fixture(t);
+  signedSnapshot(f);
+  const snapshots = new Map([["demo_a", readQualificationArtifact(f.options)]]);
+  const original = prepareRuntimeRun(
+    f.directory,
+    "android",
+    "normal-r1",
+    ["demo_a"],
+    snapshots,
+  );
+  const before = fs.readFileSync(path.join(original.directory, "entry.json"));
+  assert.equal(Object.hasOwn(original.value, "debugFlowObserver"), false);
+  const observed = prepareRuntimeRun(
+    f.directory,
+    "android",
+    "observe-r2",
+    ["demo_a"],
+    snapshots,
+    { debugFlowObserver: true },
+  );
+  assert.equal(observed.value.debugFlowObserver, true);
+  assert.equal(
+    readEntryFixture(f.directory, observed.fixture).debugFlowObserver,
+    true,
+  );
+  assert.throws(
+    () =>
+      prepareRuntimeRun(
+        f.directory,
+        "android",
+        "bad-r3",
+        ["demo_a"],
+        snapshots,
+        { debugFlowObserver: false },
+      ),
+    /explicit private/,
+  );
+  assert.throws(
+    () =>
+      prepareRuntimeRun(
+        f.directory,
+        "android",
+        "bad-r4",
+        ["demo_a"],
+        snapshots,
+        { observer: true },
+      ),
+    /explicit private/,
+  );
+  assert.deepEqual(
+    fs.readFileSync(path.join(original.directory, "entry.json")),
+    before,
+  );
+  assert.equal(fs.existsSync(path.join(f.directory, "runs/bad-r3")), false);
+  assert.equal(fs.existsSync(path.join(f.directory, "runs/bad-r4")), false);
+});
