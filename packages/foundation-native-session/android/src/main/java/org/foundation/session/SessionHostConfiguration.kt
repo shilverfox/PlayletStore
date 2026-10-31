@@ -46,6 +46,39 @@ object FoundationSessionHost {
     }
     org.foundation.boot.FoundationBootLedger.configureReleaseFailureJournal(
         configuration.candidateKeyProviderEnabled)
+    if (current == null)
+        org.foundation.files.FoundationReleaseModuleFilesGuardV3.configure(
+            configuration.applicationId) {
+              configuration.candidateKeyProviderEnabled
+            }
+    if (current == null)
+        FoundationSessionCandidateKeyProviderV1.configureDiagnostics(
+            if (configuration.internalHost)
+                { error ->
+                  val codes =
+                      setOf(
+                          "E_INVALID_REQUEST",
+                          "E_STALE_FENCE",
+                          "E_CANDIDATE_MISMATCH",
+                          "E_SESSION_UNAVAILABLE",
+                          "E_LIFECYCLE_NOT_READY",
+                          "E_RECOVERY_REQUIRED",
+                          "E_IDENTITY_METADATA_CAPACITY",
+                          "E_KEY_ENROLLMENT_BLOCKED",
+                          "E_CANDIDATE_KEY_BLOCKED",
+                          "E_CANDIDATE_ENROLLMENT_BLOCKED",
+                          "E_AUTHENTICATION_PROVIDER_REQUIRED",
+                          "E_DEBUG_MIGRATION_REQUIRED")
+                  val code = error.message?.takeIf { it in codes } ?: "E_PROVIDER_NATIVE_FAILURE"
+                  val frames =
+                      error.stackTrace.take(24).joinToString("\n") {
+                        "${it.className}.${it.methodName}(${it.fileName}:${it.lineNumber})"
+                      }
+                  android.util.Log.e(
+                      "FoundationSessionProvider",
+                      error.javaClass.simpleName + ":" + code + "\n" + frames)
+                }
+            else null)
     current = configuration
   }
 

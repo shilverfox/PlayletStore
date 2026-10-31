@@ -1,4 +1,5 @@
 #import "FoundationSessionHostInternal.h"
+#import <FoundationNativeFiles/FoundationReleaseModuleFilesGuardV3.h>
 #import "FoundationSessionAnonymousPolicyV3.h"
 #import <FoundationNativeBoot/FoundationBootConfiguration.h>
 
@@ -88,6 +89,9 @@ BOOL FoundationSessionConfigureHost(FoundationSessionHostConfiguration *configur
     BOOL compiled3 = enabled && CFGetTypeID((__bridge CFTypeRef)enabled) == CFBooleanGetTypeID() &&
                      [enabled boolValue];
     FoundationConfigureReleaseFailureJournal(compiled3);
+    FoundationReleaseModuleFilesConfigureV3(NSBundle.mainBundle.bundleIdentifier, ^BOOL {
+      return compiled3;
+    });
     SessionConfiguration = configuration;
     return YES;
   }

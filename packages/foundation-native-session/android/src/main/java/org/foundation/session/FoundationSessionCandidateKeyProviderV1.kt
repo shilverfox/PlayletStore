@@ -320,7 +320,9 @@ private constructor(
   private fun <T> locked(work: () -> T): T =
       try {
         locking.locked(work)
-      } catch (_: Exception) {
+      } catch (error: Exception) {
+        // Observer cannot change authorization or recovery semantics.
+        runCatching { diagnosticObserver?.invoke(error) }
         blocked()
       }
 
@@ -638,6 +640,12 @@ private constructor(
   }
 
   companion object {
+    @Volatile private var diagnosticObserver: ((Exception) -> Unit)? = null
+
+    internal fun configureDiagnostics(observer: ((Exception) -> Unit)?) {
+      diagnosticObserver = observer
+    }
+
     internal fun forTesting(
         appId: String,
         validator: NativeProofValidator,
