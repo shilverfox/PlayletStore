@@ -107,7 +107,7 @@ export declare class ScopedImageLoader {
     private listeners;
     private bridge;
     readonly owner: ImageOwner;
-    constructor(bridge: NativeImageBridge, owner: ImageOwner);
+    constructor(bridge: NativeImageBridge, owner: ImageOwner, initialAccountV3?: ImageAccount);
     get capabilities(): Readonly<Record<string, unknown>>;
     get currentAccount(): {
         appId: string;
@@ -252,3 +252,27 @@ export declare function createNativeImageIdentityService(): {
         status: "prepared" | "completed";
     }>>;
 };
+/** Public context only. NativeSession independently authorizes every producer;
+ * returning an object from this callback never grants resource authority. */
+export type NativeImageCurrentV3 = Readonly<{
+    protocolVersion: 3;
+    identity: Readonly<{
+        installation: string;
+        appId: string;
+        environment: "development" | "staging" | "production";
+        accountId: string | null;
+        generation: number;
+    }>;
+    fence: Readonly<{
+        installation: string;
+        bootId: string;
+        realmId: string;
+        environment: "development" | "staging" | "production";
+        generation: number;
+        revision: number;
+    }>;
+}>;
+/** Create one loader per coordinator identity. The callback must read its live
+ * Current snapshot; stale loaders reject new-account requests before transport.
+ * Ordinary account clearing remains cache clearing, not lifecycle retirement. */
+export declare function createScopedNativeImageLoaderV3(owner: ImageOwner, readCurrent: () => NativeImageCurrentV3): Promise<ScopedImageLoader>;

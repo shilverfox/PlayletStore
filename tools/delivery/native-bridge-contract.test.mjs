@@ -165,7 +165,7 @@ export function mutatedContract(item) {
 test("actual public catalog declarations match independent baseline", () => {
   const actual = collectNativeBridgeContract();
   assertNativeBridgeContract(actual, baseline());
-  assert.equal(actual.sources.length, 12);
+  assert.equal(actual.sources.length, 13);
   const session = actual.sources.find(
     (source) => source.package === "@foundation/native-session",
   );
@@ -175,24 +175,39 @@ test("actual public catalog declarations match independent baseline", () => {
     session.implementations[0].declarations
       .filter((declaration) => declaration.kind === "method")
       .map((declaration) => [declaration.jsName, declaration.selector]),
-    ["attach", "execute", "getCapabilities", "inspect"].map((name) => [
-      name,
-      name + ":resolver:rejecter:",
-    ]),
+    [
+      ["evaluateReleaseScriptV3", "evaluateReleaseScriptV3:"],
+      ...[
+        "acknowledgeCleanupV3",
+        "attach",
+        "closeReleaseRuntimeV3",
+        "ensureLifecycleV3",
+        "execute",
+        "getCapabilities",
+        "getLifecycleCapabilitiesV3",
+        "inspect",
+        "inspectLifecycleOperationV3",
+        "inspectSessionOperationV3",
+        "openReleaseRuntimeV3",
+        "prepareCandidateV3",
+        "receiveReleaseTransferV3",
+        "releaseModuleFileV3",
+      ].map((name) => [name, name + ":resolver:rejecter:"]),
+    ],
   );
   assert.equal(
     actual.sources
       .find((s) => s.package === "@foundation/native-http")
       .implementations[0].declarations.filter((d) => d.kind === "method")
       .length,
-    8,
+    21,
   );
   assert.equal(
     actual.sources
       .find((s) => s.package === "@foundation/native-files")
       .implementations[0].declarations.filter((d) => d.kind === "method")
       .length,
-    16,
+    27,
   );
 });
 for (const item of mutationCases)

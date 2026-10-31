@@ -103,7 +103,7 @@ class FoundationRecoverableCommit(
   private val journalLimit = (maxCandidate.toLong() * 4 / 3 + 65536).toInt()
 
   init {
-    check(domain in setOf("session", "image"))
+    check(domain in setOf("session", "image", "storage"))
     check(names.isNotEmpty() && names.last() == "commit" && names.distinct() == names)
     check(maxCandidate in 1..1048576)
   }
@@ -844,14 +844,21 @@ static void FMCConfigCheck(FMCConfig &c) {
   for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:c.root error:nil])
     if ([name hasPrefix:@"metadata-prepare"] && ![name isEqual:@"metadata-prepare.enc"])
       FMCRequire(NO);
-  FMCRequire(c.root.length && c.appId.length && c.installation.length &&
-             [@[ @"session", @"image" ] containsObject:c.domain] && c.floorNames.count > 0 &&
-             c.floorNames.count <= 4 &&
+  FMCRequire(c.root.length && c.appId.length && c.installation.length && [@[
+               @"session", @"image", @"image-domain-head-v3", @"storage-domain-head-v3",
+               @"storage-scope-v3", @"storage-legacy-manifest-v3"
+             ] containsObject:c.domain] &&
+             c.floorNames.count > 0 && c.floorNames.count <= 4 &&
              [NSSet setWithArray:c.floorNames].count == c.floorNames.count && c.cipherLimit > 0 &&
              c.cipherLimit <= FMCCipherLimit);
-  FMCRequire([c.floorNames
-      isEqual:([c.domain isEqual:@"session"] ? @[ @"session-protected", @"session-file-anchor" ]
-                                             : @[ @"image-protected", @"image-legacy-floor" ])]);
+  NSArray *requiredFloors =
+      [c.domain isEqual:@"session"] ? @[ @"session-protected", @"session-file-anchor" ]
+      : [c.domain isEqual:@"image"] ? @[ @"image-protected", @"image-legacy-floor" ]
+      : [c.domain isEqual:@"image-domain-head-v3"]   ? @[ @"image-head-v3" ]
+      : [c.domain isEqual:@"storage-domain-head-v3"] ? @[ @"storage-head-v3" ]
+      : [c.domain isEqual:@"storage-scope-v3"]       ? @[ @"storage-scope-v3" ]
+                                                     : @[ @"storage-legacy-manifest-v3" ];
+  FMCRequire([c.floorNames isEqual:requiredFloors]);
 }
 static NSDictionary *FMCDecode(FMCConfig &c, NSData *raw) {
   id outer = FMCParse(raw, FMCJournalLimit);
@@ -1169,3 +1176,1740 @@ object FoundationCommitAndroidFiles {
 #import <Foundation/Foundation.h>
 // Swift underlying module excludes manual Objective-C ABI declarations and C++
 // commit primitives. Native consumers import those explicit public headers.
+
+// android/src/main/java/org/foundation/storage/ResourceSessionAuthorityV3.kt
+package org.foundation.storage
+
+import java.util.Collections
+
+/** Native-only cross-domain authority. No credentials or arbitrary signing key cross this API. */
+data class ResourceIdentityV3(
+    val installation: String,
+    val appId: String,
+    val environment: String,
+    val accountId: String?,
+    val generation: Long,
+) {
+  init {
+    resourceIdV3(installation)
+    resourceIdV3(appId)
+    require(environment in RESOURCE_ENVIRONMENTS_V3)
+    accountId?.let(::resourceIdV3)
+    resourceUIntV3(generation)
+  }
+}
+
+data class ResourceFenceV3(
+    val installation: String,
+    val bootId: String,
+    val realmId: String,
+    val environment: String,
+    val generation: Long,
+    val revision: Long,
+) {
+  init {
+    resourceIdV3(installation)
+    resourceIdV3(bootId)
+    resourceIdV3(realmId)
+    require(environment in RESOURCE_ENVIRONMENTS_V3)
+    resourceUIntV3(generation)
+    resourceUIntV3(revision)
+  }
+}
+
+data class ResourceEnrollmentV3(
+    val coverageId: String,
+    val environment: String,
+    val startGeneration: Long
+) {
+  init {
+    resourceIdV3(coverageId)
+    require(environment in RESOURCE_ENVIRONMENTS_V3)
+    resourceUIntV3(startGeneration)
+  }
+}
+
+data class StorageLeaseBindingV3(
+    val identity: ResourceIdentityV3,
+    val moduleId: String,
+    val accountEpoch: String,
+    val bootId: String,
+    val realmId: String,
+) {
+  val formatVersion: Int
+    get() = 1
+
+  val purpose: String
+    get() = "storage-lease-v3"
+
+  init {
+    resourceModuleV3(moduleId)
+    resourceIdV3(accountEpoch)
+    resourceIdV3(bootId)
+    resourceIdV3(realmId)
+  }
+}
+
+data class ResourceNativeConfirmationV3(
+    val coverageId: String,
+    val headRevision: Long,
+    val basis: String
+) {
+  init {
+    resourceIdV3(coverageId)
+    resourceUIntV3(headRevision)
+    require(basis in setOf("physical", "covered-empty", "retired-range"))
+  }
+}
+
+/** Implemented by Session's typed WAL writer; never by a JS callback. */
+interface ResourceSessionPublicationV3 {
+  fun readEmbeddedDomainHead(domain: String): String = error("E_RESOURCE_EMBEDDED_UNAVAILABLE")
+
+  fun applyEmbeddedDomainCommand(domain: String, commandJSON: String): String =
+      error("E_RESOURCE_EMBEDDED_UNAVAILABLE")
+
+  fun recordEnrollment(domain: String, durableHeadJSON: String)
+
+  fun recordAdmission(domain: String, durableHeadJSON: String)
+
+  fun recordCleanupConfirmation(domain: String, durableHeadJSON: String, basis: String)
+
+  fun cachedCleanupConfirmation(domain: String): ResourceNativeConfirmationV3?
+}
+
+/**
+ * Each implementation owns its real resource OS lock and calls the authority inside it, then
+ * publishes the durable/read-back head within that callback.
+ */
+interface ResourceDomainOwnerV3 {
+  val domain: String
+
+  fun inspectHead(installation: String): String?
+
+  fun enrollCurrent(identity: ResourceIdentityV3, fence: ResourceFenceV3)
+
+  fun admitCandidate(
+      identity: ResourceIdentityV3,
+      currentFence: ResourceFenceV3,
+      transitionTicket: String
+  )
+
+  fun closeAndConfirm(
+      previousIdentity: ResourceIdentityV3,
+      currentFence: ResourceFenceV3,
+      cleanupTicket: String
+  )
+}
+
+enum class ResourceAuthorizationKindV3 {
+  ENROLLMENT,
+  CURRENT,
+  CANDIDATE,
+  CLEANUP,
+  OBSERVATION
+}
+
+/**
+ * Implemented by NativeSession, configured by a compiled host before first use. A resource OS lock
+ * is already held; implementations then acquire Boot -> Session. The callback is synchronous,
+ * exactly once, and cannot escape the locked transaction. ENROLLMENT is a separate native lifecycle
+ * operation; it does not grant a producer.
+ */
+interface ResourceSessionAuthorityV3 {
+  fun <T> withObservation(fence: ResourceFenceV3, work: (ResourceSessionScopeV3) -> T): T
+
+  fun <T> withEnrollment(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      work: (ResourceSessionScopeV3) -> T
+  ): T
+
+  fun <T> withCurrent(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      work: (ResourceSessionScopeV3) -> T
+  ): T
+
+  fun <T> withCandidate(
+      identity: ResourceIdentityV3,
+      currentFence: ResourceFenceV3,
+      transitionTicket: String,
+      work: (ResourceSessionScopeV3) -> T
+  ): T
+
+  fun <T> withCleanup(
+      previousIdentity: ResourceIdentityV3,
+      currentFence: ResourceFenceV3,
+      cleanupTicket: String,
+      work: (ResourceSessionScopeV3) -> T
+  ): T
+}
+
+/**
+ * A dynamically scoped observation of an already validated native Session. Session must validate
+ * its real ledger, pending ticket, domain heads and native module manifest before constructing this
+ * scope. A caller boolean is insufficient.
+ */
+class ResourceSessionScopeV3
+private constructor(
+    val kind: ResourceAuthorizationKindV3,
+    val identity: ResourceIdentityV3,
+    val fence: ResourceFenceV3,
+    val ticket: String?,
+    val producerClosedThrough: Long,
+    enrollments: Map<String, ResourceEnrollmentV3>,
+    private val authorizeModule: (String) -> Unit,
+    private val leaseMinter: (StorageLeaseBindingV3) -> String,
+    private val enrollmentRecorder: (String, String) -> Unit,
+    private val publication: ResourceSessionPublicationV3?,
+    retainedPins: List<ResourceIdentityV3>?,
+) {
+  private val thread = Thread.currentThread()
+  private var active = true
+  private var recordedEnrollment = false
+  private var recordedAdmission = false
+  private var recordedCleanup = false
+  private val enrollmentSnapshot = Collections.unmodifiableMap(HashMap(enrollments))
+  private val pinSnapshot = retainedPins?.let { Collections.unmodifiableList(ArrayList(it)) }
+  val retainedPins: List<ResourceIdentityV3>
+    get() {
+      assertActive()
+      return checkNotNull(pinSnapshot) { "E_RESOURCE_PINS_UNAVAILABLE" }
+    }
+
+  init {
+    require(
+        identity.installation == fence.installation && identity.environment == fence.environment)
+    require(producerClosedThrough in -1..RESOURCE_MAX_V3)
+    if (pinSnapshot != null)
+        require(
+            pinSnapshot.size <= 512 &&
+                pinSnapshot.distinct().size == pinSnapshot.size &&
+                identity in pinSnapshot &&
+                pinSnapshot.all {
+                  it.installation == identity.installation && it.appId == identity.appId
+                }) {
+              "E_RESOURCE_PINS"
+            }
+    require(enrollments.keys.all { it in RESOURCE_DOMAINS_V3 })
+    require(enrollments.values.all { it.environment == identity.environment })
+    if (kind == ResourceAuthorizationKindV3.CLEANUP) require(identity.generation < fence.generation)
+    else require(identity.generation == fence.generation)
+    if (kind in setOf(ResourceAuthorizationKindV3.CANDIDATE, ResourceAuthorizationKindV3.CLEANUP))
+        resourceIdV3(requireNotNull(ticket))
+    else require(ticket == null)
+  }
+
+  fun assertActive() {
+    check(active && Thread.currentThread() === thread) { "E_RESOURCE_AUTHORITY_EXPIRED" }
+  }
+
+  fun enrollment(domain: String): ResourceEnrollmentV3? {
+    assertActive()
+    require(domain in RESOURCE_DOMAINS_V3)
+    return enrollmentSnapshot[domain]
+  }
+
+  fun requireCurrentProducer(domain: String, moduleId: String) {
+    assertActive()
+    require(kind == ResourceAuthorizationKindV3.CURRENT) { "E_RESOURCE_NOT_CURRENT" }
+    require(enrollmentSnapshot.keys == RESOURCE_DOMAINS_V3) { "E_LIFECYCLE_NOT_READY" }
+    val coverage = requireNotNull(enrollment(domain)) { "E_DOMAIN_NOT_ENROLLED" }
+    require(
+        identity.generation >= coverage.startGeneration &&
+            identity.generation > producerClosedThrough) {
+          "E_RESOURCE_RETIRED"
+        }
+    resourceModuleV3(moduleId)
+    authorizeModule(moduleId)
+    assertActive()
+  }
+
+  /**
+   * Native producer calls only after its sealed head is durable and read back. NativeSession
+   * independently validates the complete head and writes its own typed enrollment WAL while the
+   * resource -> Boot -> Session locks are held.
+   */
+  fun recordEnrollment(domain: String, durableHead: String) {
+    assertActive()
+    check(kind == ResourceAuthorizationKindV3.ENROLLMENT && !recordedEnrollment) {
+      "E_RESOURCE_ENROLLMENT_CALLBACK"
+    }
+    require(domain in RESOURCE_DOMAINS_V3)
+    val parsed = FoundationResourceJsonV3.parse(FoundationResourceJsonV3.utf8(durableHead))
+    require(
+        parsed is org.json.JSONObject &&
+            parsed.get("domain") == domain &&
+            parsed.get("appId") == identity.appId &&
+            parsed.get("installation") == identity.installation) {
+          "E_RESOURCE_ENROLLMENT_HEAD"
+        }
+    recordedEnrollment = true
+    if (publication != null) publication.recordEnrollment(domain, durableHead)
+    else enrollmentRecorder(domain, durableHead)
+    assertActive()
+  }
+
+  private fun publicationHead(domain: String, durableHead: String) {
+    assertActive()
+    require(domain in RESOURCE_DOMAINS_V3)
+    val head = FoundationResourceJsonV3.parse(FoundationResourceJsonV3.utf8(durableHead))
+    require(
+        head is org.json.JSONObject &&
+            head.get("domain") == domain &&
+            head.get("appId") == identity.appId &&
+            head.get("installation") == identity.installation) {
+          "E_RESOURCE_PUBLICATION_HEAD"
+        }
+  }
+
+  fun recordAdmission(domain: String, durableHead: String) {
+    publicationHead(domain, durableHead)
+    check(kind == ResourceAuthorizationKindV3.CANDIDATE && !recordedAdmission) {
+      "E_RESOURCE_ADMISSION_CALLBACK"
+    }
+    recordedAdmission = true
+    checkNotNull(publication) { "E_RESOURCE_PUBLICATION_UNAVAILABLE" }
+        .recordAdmission(domain, durableHead)
+    assertActive()
+  }
+
+  fun recordCleanupConfirmation(domain: String, durableHead: String, basis: String) {
+    publicationHead(domain, durableHead)
+    check(kind == ResourceAuthorizationKindV3.CLEANUP && !recordedCleanup) {
+      "E_RESOURCE_CLEANUP_CALLBACK"
+    }
+    require(basis in setOf("physical", "covered-empty", "retired-range"))
+    recordedCleanup = true
+    checkNotNull(publication) { "E_RESOURCE_PUBLICATION_UNAVAILABLE" }
+        .recordCleanupConfirmation(domain, durableHead, basis)
+    assertActive()
+  }
+
+  fun cachedCleanupConfirmation(domain: String): ResourceNativeConfirmationV3? {
+    assertActive()
+    check(kind == ResourceAuthorizationKindV3.CLEANUP)
+    require(domain in RESOURCE_DOMAINS_V3)
+    return checkNotNull(publication) { "E_RESOURCE_PUBLICATION_UNAVAILABLE" }
+        .cachedCleanupConfirmation(domain)
+        .also { assertActive() }
+  }
+
+  /**
+   * Native-only fixed commands. Session's typed reducer validates command kind against this exact
+   * scope and persists through its own protected WAL.
+   */
+  fun readEmbeddedDomainHead(domain: String): String {
+    assertActive()
+    require(domain in setOf("debug", "network"))
+    val result =
+        checkNotNull(publication) { "E_RESOURCE_PUBLICATION_UNAVAILABLE" }
+            .readEmbeddedDomainHead(domain)
+    publicationHead(domain, result)
+    return result
+  }
+
+  fun applyEmbeddedDomainCommand(domain: String, commandJSON: String): String {
+    assertActive()
+    require(domain in setOf("debug", "network"))
+    val command = FoundationResourceJsonV3.parse(FoundationResourceJsonV3.utf8(commandJSON))
+    require(command is org.json.JSONObject && command.get("kind") is String) {
+      "E_RESOURCE_EMBEDDED_COMMAND"
+    }
+    val result =
+        checkNotNull(publication) { "E_RESOURCE_PUBLICATION_UNAVAILABLE" }
+            .applyEmbeddedDomainCommand(domain, commandJSON)
+    publicationHead(domain, result)
+    return result
+  }
+
+  fun mintStorageLease(moduleId: String, accountEpoch: String): String {
+    requireCurrentProducer("storage", moduleId)
+    val binding =
+        StorageLeaseBindingV3(identity, moduleId, accountEpoch, fence.bootId, fence.realmId)
+    return leaseMinter(binding).also {
+      resourceIdV3(it)
+      assertActive()
+    }
+  }
+
+  companion object {
+    /**
+     * Session calls this INSIDE its existing locks, after real authorization. Resource owners
+     * independently check the captured request and callback lifetime.
+     */
+    @JvmStatic
+    fun <T> runAuthorized(
+        kind: ResourceAuthorizationKindV3,
+        identity: ResourceIdentityV3,
+        fence: ResourceFenceV3,
+        ticket: String?,
+        producerClosedThrough: Long,
+        enrollments: Map<String, ResourceEnrollmentV3>,
+        authorizeModule: (String) -> Unit,
+        leaseMinter: (StorageLeaseBindingV3) -> String,
+        enrollmentRecorder: (String, String) -> Unit = { _, _ ->
+          error("E_RESOURCE_ENROLLMENT_UNAVAILABLE")
+        },
+        publication: ResourceSessionPublicationV3? = null,
+        retainedPins: List<ResourceIdentityV3>? = null,
+        work: (ResourceSessionScopeV3) -> T,
+    ): T {
+      val scope =
+          ResourceSessionScopeV3(
+              kind,
+              identity,
+              fence,
+              ticket,
+              producerClosedThrough,
+              enrollments,
+              authorizeModule,
+              leaseMinter,
+              enrollmentRecorder,
+              publication,
+              retainedPins)
+      try {
+        return work(scope)
+      } finally {
+        scope.active = false
+      }
+    }
+  }
+}
+
+const val RESOURCE_MAX_V3: Long = 9007199254740991L
+val RESOURCE_ENVIRONMENTS_V3: Set<String> =
+    Collections.unmodifiableSet(setOf("development", "staging", "production"))
+val RESOURCE_DOMAINS_V3: Set<String> =
+    Collections.unmodifiableSet(setOf("debug", "image", "storage", "network"))
+
+fun resourceUIntV3(value: Long) {
+  require(value in 0..RESOURCE_MAX_V3) { "E_RESOURCE_NUMBER" }
+}
+
+fun resourceIdV3(value: String) {
+  require(value.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}"))) { "E_RESOURCE_ID" }
+}
+
+fun resourceModuleV3(value: String) {
+  require(value.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}"))) { "E_RESOURCE_MODULE" }
+}
+
+// ios/ResourceSessionAuthorityV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+
+@interface FoundationResourceIdentityV3 : NSObject <NSCopying>
+@property(nonatomic, copy, readonly) NSString *installation;
+@property(nonatomic, copy, readonly) NSString *appId;
+@property(nonatomic, copy, readonly) NSString *environment;
+@property(nonatomic, copy, readonly, nullable) NSString *accountId;
+@property(nonatomic, readonly) uint64_t generation;
+- (instancetype)initWithInstallation:(NSString *)installation
+                               appId:(NSString *)appId
+                         environment:(NSString *)environment
+                           accountId:(nullable NSString *)accountId
+                          generation:(uint64_t)generation NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+@interface FoundationResourceFenceV3 : NSObject <NSCopying>
+@property(nonatomic, copy, readonly) NSString *installation;
+@property(nonatomic, copy, readonly) NSString *bootId;
+@property(nonatomic, copy, readonly) NSString *realmId;
+@property(nonatomic, copy, readonly) NSString *environment;
+@property(nonatomic, readonly) uint64_t generation;
+@property(nonatomic, readonly) uint64_t revision;
+- (instancetype)initWithInstallation:(NSString *)installation
+                              bootId:(NSString *)bootId
+                             realmId:(NSString *)realmId
+                         environment:(NSString *)environment
+                          generation:(uint64_t)generation
+                            revision:(uint64_t)revision NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+@interface FoundationResourceEnrollmentV3 : NSObject
+@property(nonatomic, copy, readonly) NSString *coverageId;
+@property(nonatomic, copy, readonly) NSString *environment;
+@property(nonatomic, readonly) uint64_t startGeneration;
+- (instancetype)initWithCoverageId:(NSString *)coverageId
+                       environment:(NSString *)environment
+                   startGeneration:(uint64_t)startGeneration NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+@interface FoundationStorageLeaseBindingV3 : NSObject
+@property(nonatomic, readonly) NSInteger formatVersion;
+@property(nonatomic, copy, readonly) NSString *purpose;
+@property(nonatomic, readonly) FoundationResourceIdentityV3 *identity;
+@property(nonatomic, copy, readonly) NSString *moduleId;
+@property(nonatomic, copy, readonly) NSString *accountEpoch;
+@property(nonatomic, copy, readonly) NSString *bootId;
+@property(nonatomic, copy, readonly) NSString *realmId;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+typedef NS_ENUM(NSInteger, FoundationResourceAuthorizationKindV3) {
+  FoundationResourceAuthorizationEnrollmentV3,
+  FoundationResourceAuthorizationCurrentV3,
+  FoundationResourceAuthorizationCandidateV3,
+  FoundationResourceAuthorizationCleanupV3,
+  FoundationResourceAuthorizationObservationV3,
+};
+@interface FoundationResourceNativeConfirmationV3 : NSObject
+@property(nonatomic, copy, readonly) NSString *coverageId;
+@property(nonatomic, readonly) uint64_t headRevision;
+@property(nonatomic, copy, readonly) NSString *basis;
+- (instancetype)initWithCoverageId:(NSString *)coverageId
+                      headRevision:(uint64_t)headRevision
+                             basis:(NSString *)basis NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+@protocol FoundationResourceSessionPublicationV3 <NSObject>
+- (void)recordEnrollmentForDomain:(NSString *)domain durableHeadJSON:(NSString *)head;
+- (void)recordAdmissionForDomain:(NSString *)domain durableHeadJSON:(NSString *)head;
+- (void)recordCleanupConfirmationForDomain:(NSString *)domain
+                           durableHeadJSON:(NSString *)head
+                                     basis:(NSString *)basis;
+- (nullable FoundationResourceNativeConfirmationV3 *)cachedCleanupConfirmationForDomain:
+    (NSString *)domain;
+/// Native-only fixed commands; Session validates exact scope/kind and writes WAL.
+- (NSString *)readEmbeddedDomainHeadForDomain:(NSString *)domain;
+- (NSString *)applyEmbeddedDomainCommandForDomain:(NSString *)domain
+                                      commandJSON:(NSString *)command;
+@end
+@protocol FoundationResourceDomainOwnerV3 <NSObject>
+@property(nonatomic, copy, readonly) NSString *domain;
+- (nullable NSString *)inspectHeadForInstallation:(NSString *)installation;
+- (void)enrollCurrentIdentity:(FoundationResourceIdentityV3 *)identity
+                        fence:(FoundationResourceFenceV3 *)fence;
+- (void)admitCandidateIdentity:(FoundationResourceIdentityV3 *)identity
+                  currentFence:(FoundationResourceFenceV3 *)fence
+              transitionTicket:(NSString *)ticket;
+- (void)closeAndConfirmIdentity:(FoundationResourceIdentityV3 *)previous
+                   currentFence:(FoundationResourceFenceV3 *)fence
+                  cleanupTicket:(NSString *)ticket;
+@end
+@class FoundationResourceSessionScopeV3;
+typedef id _Nullable (^FoundationResourceWorkV3)(FoundationResourceSessionScopeV3 *scope);
+typedef void (^FoundationResourceModuleAuthorizerV3)(NSString *moduleId);
+typedef void (^FoundationResourceEnrollmentRecorderV3)(NSString *domain, NSString *durableHeadJSON);
+typedef NSString *_Nonnull (^FoundationStorageLeaseMinterV3)(
+    FoundationStorageLeaseBindingV3 *binding);
+
+/// NativeSession implements this port and acquires Boot -> Session while the
+/// resource owner already holds its own OS lock. Callback: synchronous, once,
+/// on the same thread. Native enrollment does not grant a current producer.
+@protocol FoundationResourceSessionAuthorityV3 <NSObject>
+- (nullable id)withObservationFence:(FoundationResourceFenceV3 *)fence
+                               work:(FoundationResourceWorkV3)work;
+- (nullable id)withEnrollmentIdentity:(FoundationResourceIdentityV3 *)identity
+                                fence:(FoundationResourceFenceV3 *)fence
+                                 work:(FoundationResourceWorkV3)work;
+- (nullable id)withCurrentIdentity:(FoundationResourceIdentityV3 *)identity
+                             fence:(FoundationResourceFenceV3 *)fence
+                              work:(FoundationResourceWorkV3)work;
+- (nullable id)withCandidateIdentity:(FoundationResourceIdentityV3 *)identity
+                        currentFence:(FoundationResourceFenceV3 *)fence
+                    transitionTicket:(NSString *)ticket
+                                work:(FoundationResourceWorkV3)work;
+- (nullable id)withCleanupIdentity:(FoundationResourceIdentityV3 *)previousIdentity
+                      currentFence:(FoundationResourceFenceV3 *)fence
+                     cleanupTicket:(NSString *)ticket
+                              work:(FoundationResourceWorkV3)work;
+@end
+
+/// Short-lived native observation; no credentials, key or generic MAC API.
+/// Session must check its real ledger, pending ticket and installed native module
+/// manifest before runAuthorized. Resource owners independently bind the request
+/// and reject duplicate/late callback entry before performing any IO.
+@interface FoundationResourceSessionScopeV3 : NSObject
+@property(nonatomic, readonly) FoundationResourceAuthorizationKindV3 kind;
+@property(nonatomic, readonly) FoundationResourceIdentityV3 *identity;
+@property(nonatomic, readonly) FoundationResourceFenceV3 *fence;
+@property(nonatomic, copy, readonly, nullable) NSString *ticket;
+@property(nonatomic, readonly) int64_t producerClosedThrough;
+/// Throws when no complete native retained-reference snapshot was supplied.
+@property(nonatomic, copy, readonly) NSArray<FoundationResourceIdentityV3 *> *retainedPins;
+- (void)assertActive;
+- (nullable FoundationResourceEnrollmentV3 *)enrollmentForDomain:(NSString *)domain;
+- (void)requireCurrentProducerForDomain:(NSString *)domain moduleId:(NSString *)moduleId;
+- (void)recordEnrollmentForDomain:(NSString *)domain durableHeadJSON:(NSString *)durableHeadJSON;
+- (void)recordAdmissionForDomain:(NSString *)domain durableHeadJSON:(NSString *)head;
+- (void)recordCleanupConfirmationForDomain:(NSString *)domain
+                           durableHeadJSON:(NSString *)head
+                                     basis:(NSString *)basis;
+- (nullable FoundationResourceNativeConfirmationV3 *)cachedCleanupConfirmationForDomain:
+    (NSString *)domain;
+/// Native-only fixed commands; Session validates exact scope/kind and writes WAL.
+- (NSString *)readEmbeddedDomainHeadForDomain:(NSString *)domain;
+- (NSString *)applyEmbeddedDomainCommandForDomain:(NSString *)domain
+                                      commandJSON:(NSString *)command;
+- (NSString *)mintStorageLeaseForModule:(NSString *)moduleId accountEpoch:(NSString *)accountEpoch;
++ (nullable id)
+    runAuthorizedWithKind:(FoundationResourceAuthorizationKindV3)kind
+                 identity:(FoundationResourceIdentityV3 *)identity
+                    fence:(FoundationResourceFenceV3 *)fence
+                   ticket:(nullable NSString *)ticket
+    producerClosedThrough:(int64_t)closed
+              enrollments:(NSDictionary<NSString *, FoundationResourceEnrollmentV3 *> *)enrollments
+         moduleAuthorizer:(FoundationResourceModuleAuthorizerV3)authorizeModule
+              leaseMinter:(FoundationStorageLeaseMinterV3)leaseMinter
+                     work:(FoundationResourceWorkV3)work;
++ (nullable id)
+    runAuthorizedWithKind:(FoundationResourceAuthorizationKindV3)kind
+                 identity:(FoundationResourceIdentityV3 *)identity
+                    fence:(FoundationResourceFenceV3 *)fence
+                   ticket:(nullable NSString *)ticket
+    producerClosedThrough:(int64_t)closed
+              enrollments:(NSDictionary<NSString *, FoundationResourceEnrollmentV3 *> *)enrollments
+         moduleAuthorizer:(FoundationResourceModuleAuthorizerV3)authorizeModule
+              leaseMinter:(FoundationStorageLeaseMinterV3)leaseMinter
+       enrollmentRecorder:(nullable FoundationResourceEnrollmentRecorderV3)recorder
+                     work:(FoundationResourceWorkV3)work;
++ (nullable id)
+    runAuthorizedWithKind:(FoundationResourceAuthorizationKindV3)kind
+                 identity:(FoundationResourceIdentityV3 *)identity
+                    fence:(FoundationResourceFenceV3 *)fence
+                   ticket:(nullable NSString *)ticket
+    producerClosedThrough:(int64_t)closed
+              enrollments:(NSDictionary<NSString *, FoundationResourceEnrollmentV3 *> *)enrollments
+         moduleAuthorizer:(FoundationResourceModuleAuthorizerV3)authorizeModule
+              leaseMinter:(FoundationStorageLeaseMinterV3)leaseMinter
+              publication:(id<FoundationResourceSessionPublicationV3>)publication
+                     work:(FoundationResourceWorkV3)work;
++ (nullable id)
+    runAuthorizedWithKind:(FoundationResourceAuthorizationKindV3)kind
+                 identity:(FoundationResourceIdentityV3 *)identity
+                    fence:(FoundationResourceFenceV3 *)fence
+                   ticket:(nullable NSString *)ticket
+    producerClosedThrough:(int64_t)closed
+              enrollments:(NSDictionary<NSString *, FoundationResourceEnrollmentV3 *> *)enrollments
+         moduleAuthorizer:(FoundationResourceModuleAuthorizerV3)authorizeModule
+              leaseMinter:(FoundationStorageLeaseMinterV3)leaseMinter
+              publication:(id<FoundationResourceSessionPublicationV3>)publication
+             retainedPins:(NSArray<FoundationResourceIdentityV3 *> *)retainedPins
+                     work:(FoundationResourceWorkV3)work;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+NS_ASSUME_NONNULL_END
+
+// android/src/main/java/org/foundation/storage/FoundationStorageLifecycleOwnerV3.kt
+package org.foundation.storage
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
+
+/**
+ * Frozen native host dependency, never configured by JS. This domain owns the same process/OS lock
+ * for every operation; authorization occurs inside it.
+ */
+class FoundationStorageLifecycleOwnerV3(
+    context: Context,
+    private val authority: ResourceSessionAuthorityV3
+) : ResourceDomainOwnerV3 {
+  private val context = context.applicationContext
+  override val domain = "storage"
+
+  private fun codec(installation: String) =
+      FoundationStorageDomainHeadV3(context.packageName, installation)
+
+  private fun slot(base: File, installation: String): FoundationStorageProtectedSlotV3 {
+    val codec = codec(installation)
+    return FoundationStorageProtectedSlotV3(
+        context,
+        base,
+        installation,
+        "head",
+        "head.enc",
+        { codec.decode(it).getLong("revision") },
+        { codec.decode(it) })
+  }
+
+  private fun read(base: File, installation: String, recover: Boolean): JSONObject? {
+    val slot = slot(base, installation)
+    if (recover) slot.recover()
+    val head = slot.readOnly()?.let { codec(installation).decode(it) }
+    val manifest = FoundationStorageLegacyManifestV3(context, base, installation).read(recover)
+    if (head != null) FoundationStorageLegacyPlanV3.verifyHead(head, manifest)
+    return head
+  }
+
+  private fun save(base: File, installation: String, head: JSONObject): JSONObject {
+    slot(base, installation).write(codec(installation).encode(codec(installation).next(head)))
+    return checkNotNull(read(base, installation, false)) { "E_STORAGE_READBACK" }
+  }
+
+  private fun checkScope(
+      scope: ResourceSessionScopeV3,
+      kind: ResourceAuthorizationKindV3,
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      ticket: String? = null
+  ) {
+    scope.assertActive()
+    require(
+        scope.kind == kind &&
+            scope.identity == identity &&
+            scope.fence == fence &&
+            scope.ticket == ticket &&
+            identity.appId == context.packageName) {
+          "E_STORAGE_AUTHORITY"
+        }
+  }
+
+  private fun coverage(head: JSONObject, scope: ResourceSessionScopeV3): JSONObject {
+    val coverage =
+        head.getJSONObject("environments").optJSONObject(scope.identity.environment)
+            ?: error("E_DOMAIN_NOT_ENROLLED")
+    val actual = scope.enrollment(domain) ?: error("E_DOMAIN_NOT_ENROLLED")
+    require(
+        coverage.get("coverageId") == actual.coverageId &&
+            coverage.getLong("startGeneration") == actual.startGeneration) {
+          "E_STORAGE_COVERAGE"
+        }
+    return coverage
+  }
+
+  private fun row(head: JSONObject, identity: ResourceIdentityV3): JSONObject =
+      checkNotNull(codec(identity.installation).row(head, identity)) { "E_STORAGE_LEASE" }
+          .also {
+            require(it.getString("status") == "prepared") { "E_STORAGE_RETIRED" }
+          }
+
+  override fun inspectHead(installation: String): String? {
+    resourceIdV3(installation)
+    return FoundationStorageManagedLockV3.locked(context) { base ->
+      read(base, installation, false)?.let(FoundationResourceJsonV3::canonical)
+    }
+  }
+
+  override fun enrollCurrent(identity: ResourceIdentityV3, fence: ResourceFenceV3) {
+    FoundationStorageManagedLockV3.locked(context) { base ->
+      authority.withEnrollment(identity, fence) { scope ->
+        checkScope(scope, ResourceAuthorizationKindV3.ENROLLMENT, identity, fence)
+        var head = read(base, identity.installation, true)
+        if (head == null) {
+          require(scope.enrollment(domain) == null) { "E_STORAGE_LOST_HEAD" }
+          head =
+              FoundationStorageLegacyManifestV3(context, base, identity.installation).createHead(
+                  scope) {
+                    slot(base, identity.installation).ensureEnrollmentKey()
+                  }
+          head = save(base, identity.installation, head)
+        }
+        val environments = head.getJSONObject("environments")
+        val existing = environments.optJSONObject(identity.environment)
+        if (existing == null) {
+          require(scope.enrollment(domain) == null) { "E_STORAGE_LOST_COVERAGE" }
+          environments.put(
+              identity.environment,
+              JSONObject()
+                  .put("coverageId", UUID.randomUUID().toString())
+                  .put("startGeneration", identity.generation)
+                  .put("retiredThrough", identity.generation - 1))
+          head = save(base, identity.installation, head)
+        } else
+            scope.enrollment(domain)?.let {
+              require(
+                  it.coverageId == existing.getString("coverageId") &&
+                      it.startGeneration == existing.getLong("startGeneration")) {
+                    "E_STORAGE_COVERAGE"
+                  }
+            }
+        FoundationStorageLegacyManifestV3(context, base, identity.installation).collect(scope, head)
+        scope.recordEnrollment(domain, FoundationResourceJsonV3.canonical(head))
+      }
+    }
+  }
+
+  override fun admitCandidate(
+      identity: ResourceIdentityV3,
+      currentFence: ResourceFenceV3,
+      transitionTicket: String
+  ) {
+    FoundationStorageManagedLockV3.locked(context) { base ->
+      authority.withCandidate(identity, currentFence, transitionTicket) { scope ->
+        checkScope(
+            scope, ResourceAuthorizationKindV3.CANDIDATE, identity, currentFence, transitionTicket)
+        val head = read(base, identity.installation, true) ?: error("E_STORAGE_LOST_HEAD")
+        val coverage = coverage(head, scope)
+        require(
+            identity.generation >= coverage.getLong("startGeneration") &&
+                identity.generation > coverage.getLong("retiredThrough") &&
+                identity.generation > scope.producerClosedThrough) {
+              "E_STORAGE_RETIRED"
+            }
+        require(
+            codec(identity.installation).row(head, identity)?.getString("status") != "completed") {
+              "E_STORAGE_RETIRED"
+            }
+        scope.recordAdmission(domain, FoundationResourceJsonV3.canonical(head))
+      }
+    }
+  }
+
+  private fun <T> current(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      work: (File, ResourceSessionScopeV3, JSONObject) -> T
+  ): T =
+      FoundationStorageManagedLockV3.locked(context) { base ->
+        authority.withCurrent(identity, fence) { scope ->
+          checkScope(scope, ResourceAuthorizationKindV3.CURRENT, identity, fence)
+          val head = read(base, identity.installation, true) ?: error("E_STORAGE_LOST_HEAD")
+          val legacy = head.getJSONArray("legacy")
+          require(
+              (0 until legacy.length()).none {
+                FoundationResourceJsonV3.identity(
+                    legacy.getJSONObject(it).getJSONObject("identity")) == identity
+              }) {
+                "E_STORAGE_LEGACY_CLEANUP_REQUIRED"
+              }
+          require(identity.generation > coverage(head, scope).getLong("retiredThrough")) {
+            "E_STORAGE_RETIRED"
+          }
+          work(base, scope, head)
+        }
+      }
+
+  private fun lease(scope: ResourceSessionScopeV3, module: String, epoch: String): String {
+    val mac = scope.mintStorageLease(module, epoch)
+    require(mac.matches(Regex("[a-f0-9]{64}"))) { "E_STORAGE_LEASE" }
+    return "s3." +
+        FoundationStorageDomainHeadV3.hash(FoundationResourceJsonV3.utf8(module)) +
+        "." +
+        mac
+  }
+
+  fun openStorageLease(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      moduleId: String
+  ): JSONObject {
+    resourceModuleV3(moduleId)
+    return current(identity, fence) { base, scope, original ->
+      scope.requireCurrentProducer(domain, moduleId)
+      var head = original
+      if (head.getJSONArray("live").length() >= 224 && compactCompleted(head, scope))
+          head = save(base, identity.installation, head)
+      var row = codec(identity.installation).row(head, identity)
+      if (row == null) {
+        row =
+            JSONObject()
+                .put("identity", FoundationResourceJsonV3.json(identity))
+                .put("status", "prepared")
+                .put(
+                    "payload",
+                    JSONObject()
+                        .put("accountEpoch", UUID.randomUUID().toString())
+                        .put("scopes", JSONArray())
+                        .put("writes", JSONArray()))
+        head.getJSONArray("live").put(row)
+      }
+      require(row.getString("status") == "prepared") { "E_STORAGE_RETIRED" }
+      val payload = row.getJSONObject("payload")
+      val scopes = payload.getJSONArray("scopes")
+      if ((0 until scopes.length()).none {
+        scopes.getJSONObject(it).getString("moduleId") == moduleId
+      }) {
+        scopes.put(
+            JSONObject()
+                .put("moduleId", moduleId)
+                .put(
+                    "path",
+                    FoundationStorageDomainHeadV3.scopePath(
+                        identity, payload.getString("accountEpoch"), moduleId)))
+        head = save(base, identity.installation, head)
+      }
+      val epoch = row(head, identity).getJSONObject("payload").getString("accountEpoch")
+      JSONObject()
+          .put("leaseId", lease(scope, moduleId, epoch))
+          .put("accountEpoch", epoch)
+          .put("moduleId", moduleId)
+          .put("coverageId", coverage(head, scope).getString("coverageId"))
+          .put("headRevision", head.getLong("revision"))
+    }
+  }
+
+  private fun <T> withLease(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      leaseId: String,
+      work: (File, ResourceSessionScopeV3, JSONObject, String, FoundationStorageScopeV3) -> T
+  ): T =
+      current(identity, fence) { base, scope, head ->
+        require(leaseId.matches(Regex("s3\\.[a-f0-9]{64}\\.[a-f0-9]{64}"))) { "E_STORAGE_LEASE" }
+        val payload = row(head, identity).getJSONObject("payload")
+        val scopes = payload.getJSONArray("scopes")
+        val module =
+            (0 until scopes.length())
+                .map { scopes.getJSONObject(it).getString("moduleId") }
+                .singleOrNull {
+                  FoundationStorageDomainHeadV3.hash(FoundationResourceJsonV3.utf8(it)) ==
+                      leaseId.substring(3, 67)
+                } ?: error("E_STORAGE_LEASE")
+        val expected = lease(scope, module, payload.getString("accountEpoch"))
+        require(
+            MessageDigest.isEqual(
+                FoundationResourceJsonV3.utf8(expected), FoundationResourceJsonV3.utf8(leaseId))) {
+              "E_STORAGE_LEASE"
+            }
+        val data =
+            FoundationStorageScopeV3(
+                context, base, scope, module, payload.getString("accountEpoch"))
+        data.read() // Recover the actual scope WAL before releasing stale pins.
+        val writes = payload.getJSONArray("writes")
+        val retained = JSONArray()
+        for (i in 0 until writes.length()) if (writes.getJSONObject(i).getString("moduleId") !=
+            module)
+            retained.put(writes.getJSONObject(i))
+        val recovered =
+            if (retained.length() == writes.length()) head
+            else {
+              payload.put("writes", retained)
+              save(base, identity.installation, head)
+            }
+        // No active worker remains behind this flock. Removing a completed
+        // pin does not classify a missing UUID: inspect still returns unknown.
+        work(base, scope, recovered, module, data)
+      }
+
+  fun readStorage(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      leaseId: String
+  ): JSONObject = withLease(identity, fence, leaseId) { _, _, _, _, data -> data.read() }
+
+  fun inspectStorageWrite(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      leaseId: String,
+      operationId: String
+  ): JSONObject =
+      withLease(identity, fence, leaseId) { _, _, _, _, data -> data.inspect(operationId) }
+
+  fun writeStorage(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      leaseId: String,
+      operationId: String,
+      expectedRevision: Long,
+      value: String
+  ): JSONObject {
+    resourceIdV3(operationId)
+    resourceUIntV3(expectedRevision)
+    // Strict UTF8/JSON and business byte preflight precede any resource IO.
+    FoundationResourceJsonV3.parse(FoundationResourceJsonV3.utf8(value))
+    return withLease(identity, fence, leaseId) { base, _, original, module, data ->
+      var head = original
+      data.write(
+          operationId,
+          expectedRevision,
+          value,
+          beforePublish = {
+            val payload = row(head, identity).getJSONObject("payload")
+            val epoch = payload.getString("accountEpoch")
+            payload
+                .getJSONArray("writes")
+                .put(
+                    JSONObject()
+                        .put("id", operationId)
+                        .put("moduleId", module)
+                        .put(
+                            "temp",
+                            FoundationStorageDomainHeadV3.pendingPath(identity, epoch, module))
+                        .put(
+                            "target",
+                            FoundationStorageDomainHeadV3.scopePath(identity, epoch, module))
+                        .put("backup", JSONObject.NULL))
+            head = save(base, identity.installation, head)
+          },
+          afterPublish = {
+            val payload = row(head, identity).getJSONObject("payload")
+            val writes = payload.getJSONArray("writes")
+            val remaining = JSONArray()
+            for (i in 0 until writes.length()) if (writes.getJSONObject(i).getString("id") !=
+                operationId)
+                remaining.put(writes.getJSONObject(i))
+            if (remaining.length() != writes.length()) {
+              payload.put("writes", remaining)
+              head = save(base, identity.installation, head)
+            }
+          })
+    }
+  }
+
+  override fun closeAndConfirm(
+      previousIdentity: ResourceIdentityV3,
+      currentFence: ResourceFenceV3,
+      cleanupTicket: String
+  ) {
+    completeCleanup(previousIdentity, currentFence, cleanupTicket)
+  }
+
+  fun beginCleanup(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      ticket: String
+  ): JSONObject = cleanup(identity, fence, ticket, false)
+
+  fun completeCleanup(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      ticket: String
+  ): JSONObject = cleanup(identity, fence, ticket, true)
+
+  private fun cleanup(
+      previousIdentity: ResourceIdentityV3,
+      currentFence: ResourceFenceV3,
+      cleanupTicket: String,
+      finish: Boolean
+  ): JSONObject =
+      FoundationStorageManagedLockV3.locked(context) { base ->
+        authority.withCleanup(previousIdentity, currentFence, cleanupTicket) { scope ->
+          checkScope(
+              scope,
+              ResourceAuthorizationKindV3.CLEANUP,
+              previousIdentity,
+              currentFence,
+              cleanupTicket)
+          scope.cachedCleanupConfirmation(domain)?.let {
+            return@withCleanup JSONObject()
+                .put("status", "completed")
+                .put("coverageId", it.coverageId)
+                .put("headRevision", it.headRevision)
+                .put("basis", it.basis)
+          }
+          require(scope.producerClosedThrough >= previousIdentity.generation) {
+            "E_STORAGE_PRODUCER_OPEN"
+          }
+          var head = read(base, previousIdentity.installation, true) ?: error("E_STORAGE_LOST_HEAD")
+          val coverage = coverage(head, scope)
+          val row = codec(previousIdentity.installation).row(head, previousIdentity)
+          var basis = "covered-empty"
+          if (row == null) {
+            require(previousIdentity.generation >= coverage.getLong("startGeneration")) {
+              "E_HISTORY_PRUNED"
+            }
+            if (previousIdentity.generation <= coverage.getLong("retiredThrough"))
+                basis = "retired-range"
+          } else {
+            basis = "physical"
+            if (row.getString("status") != "completed") {
+              if (row.getString("status") != "retiring") {
+                row.put("status", "retiring")
+                head = save(base, previousIdentity.installation, head)
+              }
+              if (!finish)
+                  return@withCleanup JSONObject()
+                      .put("status", "pending")
+                      .put("basis", JSONObject.NULL)
+                      .put("coverageId", coverage.getString("coverageId"))
+                      .put("headRevision", head.getLong("revision"))
+              val actual =
+                  checkNotNull(codec(previousIdentity.installation).row(head, previousIdentity))
+              val payload = actual.getJSONObject("payload")
+              val scopes = payload.getJSONArray("scopes")
+              if (actual.has("sourceVersion")) {
+                FoundationStorageLegacyManifestV3(context, base, previousIdentity.installation)
+                    .erase(scope, actual)
+              } else
+                  for (i in 0 until scopes.length()) FoundationStorageScopeV3(
+                          context,
+                          base,
+                          scope,
+                          scopes.getJSONObject(i).getString("moduleId"),
+                          payload.getString("accountEpoch"))
+                      .erase()
+              payload.put("scopes", JSONArray()).put("writes", JSONArray())
+              actual.put("status", "completed")
+              head = save(base, previousIdentity.installation, head)
+            }
+          }
+          scope.recordCleanupConfirmation(domain, FoundationResourceJsonV3.canonical(head), basis)
+          JSONObject()
+              .put("status", "completed")
+              .put("basis", basis)
+              .put("coverageId", coverage.getString("coverageId"))
+              .put("headRevision", head.getLong("revision"))
+        }
+      }
+
+  fun admitCurrent(identity: ResourceIdentityV3, fence: ResourceFenceV3): JSONObject =
+      current(identity, fence) { _, scope, head ->
+        require(identity.generation > scope.producerClosedThrough) { "E_STORAGE_RETIRED" }
+        require(
+            codec(identity.installation).row(head, identity)?.getString("status") != "completed") {
+              "E_STORAGE_RETIRED"
+            }
+        JSONObject()
+            .put("status", "admitted")
+            .put("coverageId", coverage(head, scope).getString("coverageId"))
+            .put("headRevision", head.getLong("revision"))
+      }
+
+  fun admitCandidateReply(
+      identity: ResourceIdentityV3,
+      fence: ResourceFenceV3,
+      ticket: String
+  ): JSONObject {
+    // One transaction returns the exact head used for the durable Session
+    // admission. A second unlocked inspect is never substituted as evidence.
+    return FoundationStorageManagedLockV3.locked(context) { base ->
+      authority.withCandidate(identity, fence, ticket) { scope ->
+        checkScope(scope, ResourceAuthorizationKindV3.CANDIDATE, identity, fence, ticket)
+        val head = read(base, identity.installation, true) ?: error("E_STORAGE_LOST_HEAD")
+        val coverage = coverage(head, scope)
+        require(
+            identity.generation >= coverage.getLong("startGeneration") &&
+                identity.generation > coverage.getLong("retiredThrough") &&
+                identity.generation > scope.producerClosedThrough) {
+              "E_STORAGE_RETIRED"
+            }
+        require(
+            codec(identity.installation).row(head, identity)?.getString("status") != "completed") {
+              "E_STORAGE_RETIRED"
+            }
+        scope.recordAdmission(domain, FoundationResourceJsonV3.canonical(head))
+        JSONObject()
+            .put("status", "admitted")
+            .put("coverageId", coverage.getString("coverageId"))
+            .put("headRevision", head.getLong("revision"))
+      }
+    }
+  }
+
+  fun inspectRetired(fence: ResourceFenceV3, generation: Long): JSONObject {
+    resourceUIntV3(generation)
+    return observe(fence) { _, scope, head ->
+      val coverage = coverage(head, scope)
+      require(
+          generation >= coverage.getLong("startGeneration") &&
+              generation <= coverage.getLong("retiredThrough")) {
+            "E_STORAGE_NOT_RETIRED"
+          }
+      JSONObject()
+          .put("status", "retired-covered")
+          .put("coverageId", coverage.getString("coverageId"))
+          .put("startGeneration", coverage.getLong("startGeneration"))
+          .put("retiredThrough", coverage.getLong("retiredThrough"))
+    }
+  }
+
+  private fun <T> observe(
+      fence: ResourceFenceV3,
+      work: (File, ResourceSessionScopeV3, JSONObject) -> T
+  ): T =
+      FoundationStorageManagedLockV3.locked(context) { base ->
+        authority.withObservation(fence) { scope ->
+          checkScope(scope, ResourceAuthorizationKindV3.OBSERVATION, scope.identity, fence)
+          val head = read(base, fence.installation, false) ?: error("E_STORAGE_LOST_HEAD")
+          work(base, scope, head)
+        }
+      }
+
+  private fun compactCompleted(head: JSONObject, scope: ResourceSessionScopeV3): Boolean {
+    val coverage = coverage(head, scope)
+    val pins = scope.retainedPins.toSet()
+    var through = maxOf(coverage.getLong("retiredThrough"), scope.producerClosedThrough)
+    for (kind in listOf("live", "legacy")) {
+      val rows = head.getJSONArray(kind)
+      for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        val identity = FoundationResourceJsonV3.identity(row.getJSONObject("identity"))
+        if (identity.environment == scope.identity.environment &&
+            (row.getString("status") != "completed" || identity in pins))
+            through = minOf(through, identity.generation - 1)
+      }
+    }
+    through = maxOf(coverage.getLong("retiredThrough"), through)
+    var changed = through != coverage.getLong("retiredThrough")
+    coverage.put("retiredThrough", through)
+    for (kind in listOf("live", "legacy")) {
+      val rows = head.getJSONArray(kind)
+      val retained = JSONArray()
+      for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        val identity = FoundationResourceJsonV3.identity(row.getJSONObject("identity"))
+        if (identity.environment == scope.identity.environment &&
+            row.getString("status") == "completed" &&
+            identity !in pins &&
+            identity.generation <= through)
+            changed = true
+        else retained.put(row)
+      }
+      head.put(kind, retained)
+    }
+    return changed
+  }
+
+  fun compact(fence: ResourceFenceV3): JSONObject =
+      observe(fence) { base, scope, original ->
+        var head = original
+        val coverage = coverage(head, scope)
+        val changed = compactCompleted(head, scope)
+        if (changed) head = save(base, fence.installation, head)
+        FoundationStorageLegacyManifestV3(context, base, fence.installation).collect(scope, head)
+        JSONObject()
+            .put("status", "completed")
+            .put("coverageId", coverage.getString("coverageId"))
+            .put("retiredThrough", coverage.getLong("retiredThrough"))
+            .put("liveRecords", head.getJSONArray("live").length())
+            .put("legacyRecords", head.getJSONArray("legacy").length())
+            .put("headRevision", head.getLong("revision"))
+      }
+}
+
+// android/src/main/java/org/foundation/storage/FoundationStorageLegacyBarrierV3.kt
+package org.foundation.storage
+
+import android.content.Context
+import java.io.File
+import java.util.Locale
+
+/**
+ * Generic Files cannot become a back door to the old Storage namespaces once the protected V3 owner
+ * exists. The check and actual generic IO share its flock; absence of a host configuration or a
+ * deleted head does not disable the guard.
+ */
+object FoundationStorageLegacyBarrierV3 {
+  private val active = ThreadLocal<File>()
+  private val activeContext = ThreadLocal<Context>()
+  @Volatile private var sourceGuard: ((Context) -> Boolean)? = null
+
+  /** Native Session registers its authenticated read-only classifier before RN starts. */
+  @Synchronized
+  fun configureSourceGuard(guard: (Context) -> Boolean) {
+    check(sourceGuard == null || sourceGuard === guard) { "E_STORAGE_SOURCE_GUARD_CONFIGURED" }
+    sourceGuard = guard
+  }
+
+  fun <T> withTransaction(context: Context, work: () -> T): T =
+      FoundationStorageManagedLockV3.locked(context) { base ->
+        check(active.get() == null) { "E_STORAGE_LOCK_REENTRY" }
+        active.set(base)
+        activeContext.set(context.applicationContext)
+        try {
+          work()
+        } finally {
+          active.remove()
+          activeContext.remove()
+        }
+      }
+
+  fun checkAccess(path: String) {
+    val reservedPath = path.lowercase(Locale.ROOT)
+    val protected =
+        listOf("pointers/storage", "pointers/storage-accounts").any {
+          reservedPath == it || reservedPath.startsWith("$it/")
+        }
+    if (!protected) return
+    val base = checkNotNull(active.get()) { "E_STORAGE_LEGACY_LOCK_REQUIRED" }
+    val sourceManaged =
+        sourceGuard?.let { guard ->
+          try {
+            guard(checkNotNull(activeContext.get()))
+          } catch (_: Exception) {
+            true
+          }
+        } ?: false
+    check(!sourceManaged) { "E_STORAGE_V3_REQUIRED" }
+    check(!FoundationStorageManagedLockV3.managedPresent(base)) { "E_STORAGE_V3_REQUIRED" }
+  }
+}
+
+// android/src/main/java/org/foundation/storage/FoundationResourceJsonV3.kt
+package org.foundation.storage
+
+import java.math.BigDecimal
+import java.nio.ByteBuffer
+import java.nio.CharBuffer
+import java.nio.charset.CodingErrorAction
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Bounded JSON reader before Android's JSONObject parser can discard duplicate keys or round an
+ * invalid integer. No filesystem, key or authority operations.
+ */
+object FoundationResourceJsonV3 {
+  fun parse(bytes: ByteArray, limit: Int = 1048576): Any {
+    require(bytes.isNotEmpty() && bytes.size <= limit) { "E_RESOURCE_JSON_BUDGET" }
+    val text =
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
+    return Reader(text).read()
+  }
+
+  fun utf8(value: String): ByteArray {
+    val buffer =
+        Charsets.UTF_8.newEncoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .encode(CharBuffer.wrap(value))
+    return ByteArray(buffer.remaining()).also { buffer.get(it) }
+  }
+
+  fun bytes(value: Any, limit: Int = 1048576): ByteArray {
+    val encoded = utf8(canonical(value, limit))
+    require(encoded.isNotEmpty() && encoded.size <= limit) { "E_RESOURCE_JSON_BUDGET" }
+    return encoded
+  }
+
+  fun copy(value: JSONObject, limit: Int = 1048576): JSONObject =
+      parse(bytes(value, limit), limit) as JSONObject
+
+  fun exact(value: JSONObject, keys: Set<String>) {
+    require(value.keys().asSequence().toSet() == keys) { "E_RESOURCE_SCHEMA" }
+  }
+
+  fun uint(value: Any, minimum: Long = 0): Long {
+    require(value is Number) { "E_RESOURCE_NUMBER" }
+    val number = BigDecimal(value.toString())
+    val result =
+        try {
+          number.longValueExact()
+        } catch (_: ArithmeticException) {
+          error("E_RESOURCE_NUMBER")
+        }
+    require(result in minimum..RESOURCE_MAX_V3) { "E_RESOURCE_NUMBER" }
+    return result
+  }
+
+  fun identity(value: JSONObject): ResourceIdentityV3 {
+    exact(value, setOf("installation", "appId", "environment", "accountId", "generation"))
+    val account = value.get("accountId")
+    require(account === JSONObject.NULL || account is String) { "E_RESOURCE_IDENTITY" }
+    return ResourceIdentityV3(
+        string(value.get("installation")),
+        string(value.get("appId")),
+        string(value.get("environment")),
+        if (account === JSONObject.NULL) null else account as String,
+        uint(value.get("generation")))
+  }
+
+  fun json(identity: ResourceIdentityV3) =
+      JSONObject()
+          .put("installation", identity.installation)
+          .put("appId", identity.appId)
+          .put("environment", identity.environment)
+          .put("accountId", identity.accountId ?: JSONObject.NULL)
+          .put("generation", identity.generation)
+
+  fun fence(value: JSONObject): ResourceFenceV3 {
+    exact(
+        value, setOf("installation", "bootId", "realmId", "environment", "generation", "revision"))
+    return ResourceFenceV3(
+        string(value.get("installation")),
+        string(value.get("bootId")),
+        string(value.get("realmId")),
+        string(value.get("environment")),
+        uint(value.get("generation")),
+        uint(value.get("revision")))
+  }
+
+  fun string(value: Any): String {
+    require(value is String) { "E_RESOURCE_STRING" }
+    return value
+  }
+
+  fun canonical(value: Any?): String = canonical(value, 1048576)
+
+  fun canonical(value: Any?, limit: Int): String = Writer(limit).write(value)
+
+  /** Fixed cross-platform quoting with the same output budget as the writer. */
+  fun quote(value: String): String = Writer(1048576).quoted(value)
+
+  private class Writer(private val limit: Int) {
+    private val output = StringBuilder(minOf(limit.coerceAtLeast(0), 4096))
+    private val active = java.util.IdentityHashMap<Any, Boolean>()
+    private var byteCount = 0
+    private var nodes = 0
+
+    init {
+      require(limit in 1..4194304) { "E_RESOURCE_JSON_BUDGET" }
+    }
+
+    private fun append(char: Char, bytes: Int = 1) {
+      require(byteCount.toLong() + bytes <= limit.toLong()) { "E_RESOURCE_JSON_BUDGET" }
+      byteCount += bytes
+      output.append(char)
+    }
+
+    private fun ascii(text: String) {
+      require(byteCount.toLong() + text.length <= limit.toLong()) { "E_RESOURCE_JSON_BUDGET" }
+      byteCount += text.length
+      output.append(text)
+    }
+
+    private fun string(text: String) {
+      append('"')
+      var index = 0
+      while (index < text.length) {
+        val char = text[index++]
+        when (char.code) {
+          34 -> {
+            append('\\')
+            append('"')
+          }
+          92 -> {
+            append('\\')
+            append('\\')
+          }
+          8 -> {
+            append('\\')
+            append('b')
+          }
+          12 -> {
+            append('\\')
+            append('f')
+          }
+          10 -> {
+            append('\\')
+            append('n')
+          }
+          13 -> {
+            append('\\')
+            append('r')
+          }
+          9 -> {
+            append('\\')
+            append('t')
+          }
+          else ->
+              when {
+                char.code < 32 -> {
+                  append('\\')
+                  append('u')
+                  ascii(char.code.toString(16).padStart(4, '0'))
+                }
+                char.isHighSurrogate() -> {
+                  require(index < text.length && text[index].isLowSurrogate()) {
+                    "E_RESOURCE_JSON_UNICODE"
+                  }
+                  // Account for the complete code point before appending either half.
+                  require(byteCount.toLong() + 4 <= limit.toLong()) { "E_RESOURCE_JSON_BUDGET" }
+                  output.append(char).append(text[index++])
+                  byteCount += 4
+                }
+                char.isLowSurrogate() -> error("E_RESOURCE_JSON_UNICODE")
+                else -> append(char, if (char.code < 128) 1 else if (char.code < 2048) 2 else 3)
+              }
+        }
+      }
+      append('"')
+    }
+
+    private fun number(value: Number) {
+      val decimal = BigDecimal(value.toString())
+      require(decimal.toDouble().isFinite()) { "E_RESOURCE_NUMBER" }
+      if (decimal.signum() == 0) {
+        append('0')
+        return
+      }
+      val normalized = decimal.stripTrailingZeros()
+      val precision = normalized.precision().toLong()
+      val scale = normalized.scale().toLong()
+      val digits =
+          when {
+            scale <= 0 -> precision - scale
+            precision > scale -> precision + 1
+            else -> scale + 2
+          } + if (normalized.signum() < 0) 1 else 0
+      // Never expand an exponent (including native-created BigDecimal) before
+      // proving that its actual plain form fits. All arithmetic is wide.
+      require(digits <= limit.toLong() - byteCount) { "E_RESOURCE_JSON_BUDGET" }
+      ascii(normalized.toPlainString())
+    }
+
+    private fun value(value: Any?, depth: Int) {
+      require(depth <= 64 && ++nodes <= 131072) { "E_RESOURCE_JSON_COMPLEXITY" }
+      when (value) {
+        null,
+        JSONObject.NULL -> ascii("null")
+        is String -> string(value)
+        is Boolean -> ascii(value.toString())
+        is Number -> number(value)
+        is JSONObject -> {
+          require(value.length() <= 131072 && active.put(value, true) == null) {
+            "E_RESOURCE_JSON_COMPLEXITY"
+          }
+          try {
+            append('{')
+            val keys = value.keys().asSequence().toList().sorted()
+            for ((index, key) in keys.withIndex()) {
+              if (index != 0) append(',')
+              string(key)
+              append(':')
+              value(value.get(key), depth + 1)
+            }
+            append('}')
+          } finally {
+            active.remove(value)
+          }
+        }
+        is JSONArray -> {
+          require(value.length() <= 131072 && active.put(value, true) == null) {
+            "E_RESOURCE_JSON_COMPLEXITY"
+          }
+          try {
+            append('[')
+            for (index in 0 until value.length()) {
+              if (index != 0) append(',')
+              value(value.get(index), depth + 1)
+            }
+            append(']')
+          } finally {
+            active.remove(value)
+          }
+        }
+        else -> error("E_RESOURCE_JSON_TYPE")
+      }
+    }
+
+    fun write(value: Any?): String {
+      value(value, 0)
+      return output.toString()
+    }
+
+    fun quoted(value: String): String {
+      string(value)
+      return output.toString()
+    }
+  }
+
+  private class Reader(private val text: String) {
+    private var position = 0
+    private var items = 0
+
+    fun read(): Any {
+      val value = value(0)
+      space()
+      require(position == text.length) { "E_RESOURCE_JSON_TRAILING" }
+      return value
+    }
+
+    private fun space() {
+      while (position < text.length && text[position] in " \t\r\n") position++
+    }
+
+    private fun take(char: Char) {
+      space()
+      require(position < text.length && text[position++] == char) { "E_RESOURCE_JSON_SYNTAX" }
+    }
+
+    private fun value(depth: Int): Any {
+      require(depth <= 64 && ++items <= 131072) { "E_RESOURCE_JSON_COMPLEXITY" }
+      space()
+      require(position < text.length) { "E_RESOURCE_JSON_SYNTAX" }
+      return when (text[position]) {
+        '{' -> {
+          position++
+          val objectValue = JSONObject()
+          val names = HashSet<String>()
+          space()
+          if (position < text.length && text[position] == '}') {
+            position++
+            objectValue
+          } else {
+            while (true) {
+              space()
+              val name = string()
+              require(names.add(name)) { "E_RESOURCE_JSON_DUPLICATE" }
+              take(':')
+              objectValue.put(name, value(depth + 1))
+              space()
+              if (position < text.length && text[position] == '}') {
+                position++
+                break
+              }
+              take(',')
+            }
+            objectValue
+          }
+        }
+        '[' -> {
+          position++
+          val array = JSONArray()
+          space()
+          if (position < text.length && text[position] == ']') {
+            position++
+            array
+          } else {
+            while (true) {
+              array.put(value(depth + 1))
+              space()
+              if (position < text.length && text[position] == ']') {
+                position++
+                break
+              }
+              take(',')
+            }
+            array
+          }
+        }
+        '"' -> string()
+        't' -> literal("true", true)
+        'f' -> literal("false", false)
+        'n' -> literal("null", JSONObject.NULL)
+        else -> number()
+      }
+    }
+
+    private fun literal(token: String, value: Any): Any {
+      require(text.startsWith(token, position)) { "E_RESOURCE_JSON_SYNTAX" }
+      position += token.length
+      return value
+    }
+
+    private fun string(): String {
+      require(position < text.length && text[position++] == '"') { "E_RESOURCE_JSON_STRING" }
+      val output = StringBuilder()
+      while (position < text.length) {
+        val char = text[position++]
+        if (char == '"') {
+          var i = 0
+          while (i < output.length) {
+            val c = output[i++]
+            if (c.isHighSurrogate())
+                require(i < output.length && output[i++].isLowSurrogate()) {
+                  "E_RESOURCE_JSON_SURROGATE"
+                }
+            else require(!c.isLowSurrogate()) { "E_RESOURCE_JSON_SURROGATE" }
+          }
+          return output.toString()
+        }
+        require(char.code >= 0x20) { "E_RESOURCE_JSON_CONTROL" }
+        if (char != '\\') {
+          output.append(char)
+          continue
+        }
+        require(position < text.length) { "E_RESOURCE_JSON_ESCAPE" }
+        when (val escaped = text[position++]) {
+          '"',
+          '\\',
+          '/' -> output.append(escaped)
+          'b' -> output.append('\b')
+          'f' -> output.append('\u000c')
+          'n' -> output.append('\n')
+          'r' -> output.append('\r')
+          't' -> output.append('\t')
+          'u' -> {
+            require(position + 4 <= text.length) { "E_RESOURCE_JSON_ESCAPE" }
+            val hex = text.substring(position, position + 4)
+            require(hex.all { it in "0123456789abcdefABCDEF" }) { "E_RESOURCE_JSON_ESCAPE" }
+            output.append(hex.toInt(16).toChar())
+            position += 4
+          }
+          else -> error("E_RESOURCE_JSON_ESCAPE")
+        }
+      }
+      error("E_RESOURCE_JSON_STRING")
+    }
+
+    private fun number(): Number {
+      val start = position
+      while (position < text.length && text[position] in "0123456789eE+.-") position++
+      val token = text.substring(start, position)
+      require(
+          token.length in 1..128 &&
+              token.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))) {
+            "E_RESOURCE_JSON_NUMBER"
+          }
+      val value = BigDecimal(token)
+      require(value.scale() in -308..1024 && value.toDouble().isFinite()) {
+        "E_RESOURCE_JSON_NUMBER"
+      }
+      return value
+    }
+  }
+}
+
+// ios/FoundationResourceJsonV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+#import "ResourceSessionAuthorityV3.h"
+NS_ASSUME_NONNULL_BEGIN
+/// Strict native wire3 JSON. Parsing precedes any Foundation JSON conversion:
+/// duplicate keys, malformed Unicode and inexact UInt conversion are rejected.
+FOUNDATION_EXPORT id FoundationResourceParseJsonV3(NSData *data, NSUInteger limit);
+FOUNDATION_EXPORT NSData *FoundationResourceJsonBytesV3(id value, NSUInteger limit);
+FOUNDATION_EXPORT int64_t FoundationResourceUIntV3(id value, int64_t minimum);
+FOUNDATION_EXPORT void FoundationResourceExactV3(id value, NSArray<NSString *> *keys);
+FOUNDATION_EXPORT FoundationResourceIdentityV3 *
+FoundationResourceIdentityFromJsonV3(NSDictionary *value);
+FOUNDATION_EXPORT FoundationResourceFenceV3 *FoundationResourceFenceFromJsonV3(NSDictionary *value);
+FOUNDATION_EXPORT NSDictionary *
+FoundationResourceIdentityJsonV3(FoundationResourceIdentityV3 *identity);
+NS_ASSUME_NONNULL_END
+
+// ios/FoundationStorageLifecycleOwnerV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+#import "ResourceSessionAuthorityV3.h"
+NS_ASSUME_NONNULL_BEGIN
+/// Native-only managed Storage owner. All operations own the resource flock
+/// before entering the injected synchronous NativeSession authority.
+@interface FoundationStorageLifecycleOwnerV3 : NSObject <FoundationResourceDomainOwnerV3>
+- (instancetype)initWithAuthority:(id<FoundationResourceSessionAuthorityV3>)authority
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+- (NSDictionary *)admitCurrentIdentity:(FoundationResourceIdentityV3 *)identity
+                                 fence:(FoundationResourceFenceV3 *)fence;
+- (NSDictionary *)admitCandidateReplyForIdentity:(FoundationResourceIdentityV3 *)identity
+                                           fence:(FoundationResourceFenceV3 *)fence
+                                          ticket:(NSString *)ticket;
+- (NSDictionary *)openStorageLeaseForIdentity:(FoundationResourceIdentityV3 *)identity
+                                        fence:(FoundationResourceFenceV3 *)fence
+                                     moduleId:(NSString *)moduleId;
+- (NSDictionary *)readStorageForIdentity:(FoundationResourceIdentityV3 *)identity
+                                   fence:(FoundationResourceFenceV3 *)fence
+                                 leaseId:(NSString *)lease;
+- (NSDictionary *)writeStorageForIdentity:(FoundationResourceIdentityV3 *)identity
+                                    fence:(FoundationResourceFenceV3 *)fence
+                                  leaseId:(NSString *)lease
+                              operationId:(NSString *)operation
+                         expectedRevision:(uint64_t)revision
+                                     data:(NSString *)data;
+- (NSDictionary *)inspectStorageWriteForIdentity:(FoundationResourceIdentityV3 *)identity
+                                           fence:(FoundationResourceFenceV3 *)fence
+                                         leaseId:(NSString *)lease
+                                     operationId:(NSString *)operation;
+- (NSDictionary *)beginCleanupForIdentity:(FoundationResourceIdentityV3 *)identity
+                                    fence:(FoundationResourceFenceV3 *)fence
+                                   ticket:(NSString *)ticket;
+- (NSDictionary *)completeCleanupForIdentity:(FoundationResourceIdentityV3 *)identity
+                                       fence:(FoundationResourceFenceV3 *)fence
+                                      ticket:(NSString *)ticket;
+- (NSDictionary *)inspectRetiredWithFence:(FoundationResourceFenceV3 *)fence
+                               generation:(uint64_t)generation;
+- (NSDictionary *)compactWithFence:(FoundationResourceFenceV3 *)fence;
+@end
+NS_ASSUME_NONNULL_END
+
+// ios/FoundationStorageLegacyBarrierV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+/// Generic legacy IO and its protected-path check share the real Storage flock.
+FOUNDATION_EXPORT void FoundationStorageWithLegacyTransactionV3(dispatch_block_t work);
+FOUNDATION_EXPORT void FoundationStorageLegacyCheckAccessV3(NSString *path);
+/// Native-only, frozen before RN. Called under Storage -> Boot -> Session;
+/// exceptions deny legacy access and never count as lifecycle enrollment.
+FOUNDATION_EXPORT BOOL FoundationStorageConfigureLegacySourceGuardV3(BOOL (^guard)(void));
+NS_ASSUME_NONNULL_END

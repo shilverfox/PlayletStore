@@ -39,15 +39,15 @@
 
 以下需要开发或集成闭环，不能归为“只差真机／正式签名”。
 
-| 缺口                             | 当前行为                                                                                                                                         | 完成条件                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Harmony 正式 release 执行        | 原生 Image/Text/render、健康提交／ACK／outbox、真实 Production 消费者已提交；独立模拟器保留数据冷启动通过，能力常量已启用，默认业务配置 disabled | 真实业务签名／服务／受控账号与物理设备验收；不能将独立测试签名资格扩大为正式分发                                   |
-| Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                   | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                                                   |
-| NativeSession candidate／schema3 | 双端业务 reducer、可信来源认证、类型化 WAL、清理确认／候选提交／刷新及有界回执已落地；Android 保留数据的四域 schema3 恢复与 Host ready 已验证    | Android 恢复性能仍不达标；真实认证凭据恢复、iOS Source3 组合端上资格及完整故障与迁移验收仍待完成                     |
-| Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                     | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝                        |
-| Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例               | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复                                      |
-| Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及同步脚本执行和消费者已提交；Android 相机预览、用户取消及程序取消／排空已验证 | 二维码解码→真实下载／验签→多 bundle 执行／健康、身份切换及模块冷恢复仍待验；iOS 完整组合资格未验                     |
-| Production OTA 资格              | 已有真实构建输入 profile、固定 descriptor 和只读 SDK；两端 bundle 已实际初始化 Federation／单一 Core，原生 App 编译链接通过                      | 生产页面／公共 controller／V3 JS 适配已接通；双端原生端口、完整下载加载／组合健康／回退与正式分发尚待闭合          |
+| 缺口                             | 当前行为                                                                                                                                           | 完成条件                                                                                                  |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Harmony 正式 release 执行        | 原生 Image/Text/render、健康提交／ACK／outbox、真实 Production 消费者已提交；独立模拟器保留数据冷启动通过，能力常量已启用，默认业务配置 disabled   | 真实业务签名／服务／受控账号与物理设备验收；不能将独立测试签名资格扩大为正式分发                          |
+| Harmony controlled tokenView     | 已实现原生 PixelMap 视图、load/query/release、身份隔离与撤销；HAR／Production HAP 构建及 14 项定向端口用例通过                                     | 实际设备显示、取消竞态和身份退役验证；不能以端口用例代替系统验证                                          |
+| NativeSession candidate／schema3 | 双端业务 reducer、可信来源认证、类型化 WAL、清理确认／候选提交／刷新及有界回执已落地；Android 保留数据的四域 schema3 恢复与 Host ready 已验证      | Android 恢复性能仍不达标；真实认证凭据恢复、iOS Source3 组合端上资格及完整故障与迁移验收仍待完成          |
+| Storage／Image V3 资源域         | 双端 Storage 租约／CAS／WAL／清理／压缩、V2 protected manifest 接管和 Image 已提交；原生系统探针通过，使用编译测试 authority                       | 旧数据可信映射、三端支持范围、实际 Host／SDK 消费和系统级恢复闭环；不能只提供接口或永久拒绝               |
+| Network V3 producer              | 双端实际请求／上传下载／原生文件选择／取消与租约清理、独立 host-control 模式已提交，并有各端系统专项；共享 Host 已实际持有网络实例                 | 完成统一 Session／Debug／控制面原生宿主组合；单独 HTTP 探针不证明整套业务恢复                             |
+| Debug V3 producer                | 受保护 metadata／WAL、原生扫码 Task、受控 module 文件、net3 下载接收及同步脚本执行和消费者已提交；Android 相机预览、用户取消及程序取消／排空已验证 | 二维码解码→真实下载／验签→多 bundle 执行／健康、身份切换及模块冷恢复仍待验；iOS 完整组合资格未验          |
+| Production OTA 资格              | 已有真实构建输入 profile、固定 descriptor 和只读 SDK；两端 bundle 已实际初始化 Federation／单一 Core，原生 App 编译链接通过                        | 生产页面／公共 controller／V3 JS 适配已接通；双端原生端口、完整下载加载／组合健康／回退与正式分发尚待闭合 |
 
 这里的 schema3 指原生 Session 业务状态；module-only candidate／健康回退已有独立合同，不能混为同一能力。
 

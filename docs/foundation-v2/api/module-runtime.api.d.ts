@@ -170,6 +170,33 @@ export declare class ModuleInstaller {
     rollback(namespace: string): Promise<void>;
 }
 
+// native-script-router.d.ts
+/** One Re.Pack AsyncSeriesBailHook dispatcher for every managed namespace. */
+export type NativeScriptManager = {
+    hooks: {
+        load(hook: (input: {
+            script: {
+                locator: {
+                    url: string;
+                };
+            };
+            loadScript(): Promise<unknown>;
+        }) => Promise<boolean>): void;
+    };
+};
+export type NativeScriptRegistration = Readonly<{
+    owner: object;
+    run(): boolean;
+}>;
+export type NativeScriptRegistry = Readonly<{
+    protocolVersion: 1;
+    set(url: string, registration: NativeScriptRegistration): void;
+    releaseOwner(owner: object): void;
+}>;
+/** Registration supplies a real native evaluator. This does not grant authority;
+ * that evaluator must recheck Current, signed bytes and its actual lifetime. */
+export declare function getNativeScriptRegistry(manager: NativeScriptManager): NativeScriptRegistry;
+
 // native-storage.d.ts
 import { type RepairRegistration } from "./repair-transactions.js";
 import type { ModuleStorage, Pointer, SignedArtifact } from "./index.js";

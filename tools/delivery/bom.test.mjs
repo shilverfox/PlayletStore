@@ -20,10 +20,21 @@ function fixture(work) {
     path.join(os.tmpdir(), "foundation-bom-contract-"),
   );
   try {
-    for (const source of baseline.generation.sources) {
-      const destination = path.join(base, source.path);
+    // Catalog validation also requires the registered native API files to exist.
+    // They are contract inputs, not additional BOM dependency declarations.
+    const catalog = JSON.parse(
+      fs.readFileSync(path.join(root, "foundation.packages.json"), "utf8"),
+    );
+    const inputs = new Set(
+      baseline.generation.sources.map((source) => source.path),
+    );
+    for (const item of catalog.packages)
+      for (const file of item.nativeApiFiles ?? [])
+        inputs.add(path.posix.join(item.directory, file));
+    for (const source of inputs) {
+      const destination = path.join(base, source);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
-      fs.copyFileSync(path.join(root, source.path), destination);
+      fs.copyFileSync(path.join(root, source), destination);
     }
     return work(base);
   } finally {
@@ -37,19 +48,29 @@ function json(base, relative, change) {
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 }
 
-test("BOM regenerates deterministically from all41 actual manifests without altering products", () => {
+test("BOM regenerates deterministically from all42 actual manifests without altering products", () => {
   const actual = buildBom();
-  // The historical test name stays stable; P1 adds the 42nd candidate package.
   assert.equal(actual.packageCount, 42);
   assert.equal(actual.packages.length, 42);
   assert.equal(new Set(actual.packages.map((p) => p.name)).size, 42);
   assert.equal(serializeBom(actual), serializeBom(baseline));
   assert.equal(serializeBom(buildBom()), serializeBom(actual));
-  assert.equal(byName(actual, "@foundation/native-debug").kind, "js-sdk");
-  assert.deepEqual(byName(actual, "@foundation/native-debug").native, {});
+  assert.equal(
+    byName(actual, "@foundation/native-debug").kind,
+    "js-and-native-source",
+  );
+  assert.equal(
+    byName(actual, "@foundation/native-debug").native.ios.name,
+    "FoundationNativeDebug",
+  );
+  assert.equal(
+    byName(actual, "@foundation/native-debug").native.android.subprojects[0]
+      .name,
+    "foundation-native-debug-scanner",
+  );
   assert.equal(
     byName(actual, "@foundation/native-consumer").version,
-    "0.1.0-next.10",
+    "0.1.0-next.12",
   );
 });
 test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates retain actual meaning", () => {
@@ -57,7 +78,7 @@ test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates
     {
       name: "@foundation/native-session",
       optional: true,
-      version: "0.1.0-next.1",
+      version: "0.1.0-next.2",
     },
   ]);
   const session = byName(baseline, "@foundation/native-session");
@@ -65,17 +86,17 @@ test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates
     session.native.android.dependencies.find(
       (d) => d.project === ":foundation-native-boot",
     ).selected.version,
-    "0.1.0-next.1",
+    "0.1.0-next.2",
   );
   assert.equal(
     session.native.ios.dependencies.find(
       (d) => d.name === "FoundationNativeBoot",
     ).requested,
-    "0.1.0-next.1",
+    "0.1.0-next.2",
   );
   const connectivity = byName(baseline, "@foundation/connectivity");
-  assert.equal(connectivity.version, "0.1.0-next.1");
-  assert.equal(connectivity.native.harmony.version, "0.1.0-next.0");
+  assert.equal(connectivity.version, "0.1.0-next.2");
+  assert.equal(connectivity.native.harmony.version, "0.1.0-next.1");
   assert.equal(
     byName(baseline, "@foundation/native-storage").native.harmony,
     undefined,
@@ -122,7 +143,7 @@ test("actual native Pod and OHPM wrong-version dependencies fail closed", () =>
     fs.writeFileSync(
       pod,
       original.replace(
-        "s.dependency 'FoundationNativeBoot', '0.1.0-next.1'",
+        "s.dependency 'FoundationNativeBoot', '0.1.0-next.2'",
         "s.dependency 'FoundationNativeBoot', '0.1.0-next.0'",
       ),
     );
@@ -140,7 +161,7 @@ test("actual native Pod and OHPM wrong-version dependencies fail closed", () =>
       fs
         .readFileSync(har, "utf8")
         .replace(
-          "'@foundation/native-boot':'0.1.0-next.1'",
+          "'@foundation/native-boot':'0.1.0-next.2'",
           "'@foundation/native-boot':'0.1.0-next.0'",
         ),
     );

@@ -38,6 +38,18 @@ export type HealthCommitAuthority = {
     ack(proof: HealthCommit): Promise<void>;
 };
 export declare function validateHealthCommit(value: HealthCommit): void;
+/** A native, durable outcome for one exact attempt. Never inferred from a
+ * release's aggregate failure count or a caller's negative boolean. */
+export type FailureCommit = Omit<HealthCommit, "kind"> & {
+    kind: "failed";
+};
+export type FailureCommitAuthority = {
+    scopeKey: string;
+    prepare(ticket: LaunchTicket): Promise<void>;
+    read(): Promise<FailureCommit | null>;
+    ack(proof: FailureCommit): Promise<void>;
+};
+export declare function validateFailureCommit(value: FailureCommit): void;
 
 // validation.d.ts
 export declare class ReleaseError extends Error {

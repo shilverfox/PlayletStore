@@ -1,12 +1,16 @@
 // android/src/main/java/org/foundation/files/FilesHostConfiguration.kt
 package org.foundation.files
 
-/** Trusted native host configuration. JS cannot enable namespace cleanup.
- * Default consumers retain all file/installer/lock operations, with debug cleanup denied.
- * The value is fixed for this package/module instance; no global configuration setter.
+/**
+ * Trusted native host configuration. JS cannot enable namespace cleanup. Default consumers retain
+ * all file/installer/lock operations, with debug cleanup denied. The value is fixed for this
+ * package/module instance; no global configuration setter.
  */
-class FilesHostConfiguration @JvmOverloads constructor(
-  val allowDebugNamespaceCleanup: Boolean = false,
+class FilesHostConfiguration
+@JvmOverloads
+constructor(
+    val allowDebugNamespaceCleanup: Boolean = false,
+    val storageV3: org.foundation.storage.FoundationStorageLifecycleOwnerV3? = null,
 )
 
 // android/src/main/java/org/foundation/files/FoundationFilesModule.kt
@@ -32,164 +36,693 @@ import java.nio.channels.OverlappingFileLockException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
-class FoundationFilesModule @JvmOverloads constructor(context: ReactApplicationContext, private val configuration: FilesHostConfiguration = FilesHostConfiguration()) : ReactContextBaseJavaModule(context) {
+class FoundationFilesModule
+@JvmOverloads
+constructor(
+    context: ReactApplicationContext,
+    private val configuration: FilesHostConfiguration = FilesHostConfiguration()
+) : ReactContextBaseJavaModule(context) {
   private val queue = Executors.newSingleThreadExecutor()
   private val lockQueue = Executors.newFixedThreadPool(4)
+
   private class HeldLock(val file: RandomAccessFile, val lock: FileLock)
+
   private val locks = ConcurrentHashMap<String, HeldLock>()
   private val closed = AtomicBoolean(false)
   private val root = File(context.filesDir, "foundation").apply { mkdirs() }
+
   override fun getName() = "FoundationFiles"
-  private fun target(path: String): File {
+
+  private fun managedHidden(path: String) =
+      FoundationDebugModuleFilesGuardV3.hidden(path) ||
+          FoundationReleaseModuleFilesGuardV3.hidden(path)
+
+  private fun target(path: String, mutating: Boolean = false): File {
+    FoundationDebugModuleFilesGuardV3.check(path, mutating)
+    FoundationReleaseModuleFilesGuardV3.check(path, mutating)
+    FoundationStorageLegacyBarrierV3.checkAccess(path)
     require(!FoundationCommitAndroidFiles.isSymbolicLink(root)) { "Symlink root forbidden" }
-    require(path.isNotEmpty() && path.split('/').all { it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]*")) && it != "." && it != ".." }) { "Invalid path" }
+    require(
+        path.isNotEmpty() &&
+            path.split('/').all {
+              it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]*")) && it != "." && it != ".."
+            }) {
+          "Invalid path"
+        }
     var node = root
-    path.split('/').forEach { part -> node = File(node, part); require(!FoundationCommitAndroidFiles.isSymbolicLink(node)) { "Symlink forbidden" } }
+    path.split('/').forEach { part ->
+      node = File(node, part)
+      require(!FoundationCommitAndroidFiles.isSymbolicLink(node)) { "Symlink forbidden" }
+    }
     require(node.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Outside root" }
     return node
   }
+
   private fun perform(promise: Promise, work: () -> Any?) {
-    try { queue.execute { try { promise.resolve(work()) } catch (error: Exception) { promise.reject("file", error.message, error) } } }
-    catch (error: Exception) { promise.reject("file", error.message, error) }
+    try {
+      queue.execute {
+        try {
+          promise.resolve(
+              FoundationStorageLegacyBarrierV3.withTransaction(reactApplicationContext) { work() })
+        } catch (error: Exception) {
+          promise.reject("file", error.message, error)
+        }
+      }
+    } catch (error: Exception) {
+      promise.reject("file", error.message, error)
+    }
   }
-  @ReactMethod fun writeBase64(path: String, value: String, promise: Promise) = perform(promise) {
-    require(value.length <= 1398104) { "Small-file limit" }
-    val bytes = Base64.decode(value, Base64.NO_WRAP); require(bytes.size <= 1048576) { "Small-file limit" }
-    val file = target(path); file.parentFile?.mkdirs(); target(path)
-    require(file.createNewFile()) { "File already exists" }
-    try { file.outputStream().use { stream -> stream.write(bytes); stream.flush() } } catch(error: Exception) { file.delete(); throw error }
-    null
+
+  private fun captureStorageV3(input: ReadableMap): ByteArray {
+    var entries = 0
+    var textBytes = 0
+    fun boundedString(value: String): String {
+      textBytes += FoundationResourceJsonV3.utf8(value).size
+      require(textBytes <= 1048576) { "E_STORAGE_INPUT_BUDGET" }
+      return value
+    }
+    fun objectValue(map: ReadableMap, depth: Int): org.json.JSONObject {
+      require(depth <= 4) { "E_STORAGE_INPUT_DEPTH" }
+      val result = org.json.JSONObject()
+      val keys = map.keySetIterator()
+      while (keys.hasNextKey()) {
+        require(++entries <= 64) { "E_STORAGE_INPUT_BUDGET" }
+        val key = boundedString(keys.nextKey())
+        require(key.length <= 256) { "E_STORAGE_INPUT_BUDGET" }
+        val value: Any =
+            when (map.getType(key)) {
+              ReadableType.Null -> org.json.JSONObject.NULL
+              ReadableType.Boolean -> map.getBoolean(key)
+              ReadableType.Number ->
+                  map.getDouble(key).also { require(it.isFinite()) { "E_STORAGE_INPUT" } }
+              ReadableType.String -> boundedString(checkNotNull(map.getString(key)))
+              ReadableType.Map -> objectValue(checkNotNull(map.getMap(key)), depth + 1)
+              else -> error("E_STORAGE_INPUT") // No Storage wire3 branch accepts arrays.
+            }
+        result.put(key, value)
+      }
+      return result
+    }
+    return FoundationResourceJsonV3.bytes(objectValue(input, 0))
   }
-  @ReactMethod fun readBase64(path: String, promise: Promise) = perform(promise) {
-    val file = target(path); require(file.isFile && file.length() <= 1048576) { "Missing or oversized file" }
-    Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+
+  private fun storageV3(
+      input: ReadableMap,
+      promise: Promise,
+      extra: Set<String>,
+      work:
+          (
+              FoundationStorageLifecycleOwnerV3,
+              org.json.JSONObject,
+              ResourceIdentityV3,
+              ResourceFenceV3) -> org.json.JSONObject
+  ) {
+    val captured =
+        try {
+          captureStorageV3(input)
+        } catch (_: Exception) {
+          promise.reject("E_STORAGE_INPUT", "Invalid V3 storage request")
+          return
+        }
+    try {
+      queue.execute {
+        try {
+          check(!closed.get()) { "E_STORAGE_CLOSED" }
+          val request = FoundationResourceJsonV3.parse(captured) as org.json.JSONObject
+          FoundationResourceJsonV3.exact(
+              request, setOf("protocolVersion", "identity", "fence") + extra)
+          require(FoundationResourceJsonV3.uint(request.get("protocolVersion")) == 3L) {
+            "E_STORAGE_PROTOCOL"
+          }
+          val identity = FoundationResourceJsonV3.identity(request.getJSONObject("identity"))
+          val fence = FoundationResourceJsonV3.fence(request.getJSONObject("fence"))
+          val owner = checkNotNull(configuration.storageV3) { "E_STORAGE_V3_UNAVAILABLE" }
+          val result = work(owner, request, identity, fence)
+          val reply = FoundationResourceJsonV3.copy(request)
+          for (key in result.keys()) reply.put(key, result.get(key))
+          promise.resolve(Arguments.makeNativeMap(storageMap(reply)))
+        } catch (error: Exception) {
+          rejectStorageV3(promise, error)
+        }
+      }
+    } catch (_: Exception) {
+      promise.reject("E_STORAGE_CLOSED", "Storage provider closed")
+    }
   }
-  @ReactMethod fun remove(path: String, promise: Promise) = perform(promise) {
-    val file = target(path); require(!file.isDirectory) { "Directory removal forbidden" }; if(file.exists()) require(file.delete()) { "Remove failed" }; null
+
+  private fun rejectStorageV3(promise: Promise, error: Exception) {
+    val code = error.message?.takeIf { it.matches(Regex("E_[A-Z0-9_]+")) } ?: "E_STORAGE_IO"
+    promise.reject(code, code)
   }
-  @ReactMethod fun commit(temp: String, destination: String, promise: Promise) = perform(promise) {
-    val from = target(temp); val to = target(destination); to.parentFile?.mkdirs(); target(destination)
-    FoundationCommitAndroidFiles.replace(from, to); null
+
+  private fun storageDomainV3(
+      input: ReadableMap,
+      promise: Promise,
+      keys: Set<String>,
+      work: (FoundationStorageLifecycleOwnerV3, org.json.JSONObject) -> org.json.JSONObject
+  ) {
+    val captured =
+        try {
+          captureStorageV3(input)
+        } catch (_: Exception) {
+          promise.reject("E_STORAGE_INPUT", "Invalid V3 storage request")
+          return
+        }
+    try {
+      queue.execute {
+        try {
+          check(!closed.get()) { "E_STORAGE_CLOSED" }
+          val request = FoundationResourceJsonV3.parse(captured) as org.json.JSONObject
+          FoundationResourceJsonV3.exact(request, keys + setOf("protocolVersion", "domain"))
+          require(
+              FoundationResourceJsonV3.uint(request.get("protocolVersion")) == 3L &&
+                  request.get("domain") == "storage") {
+                "E_STORAGE_PROTOCOL"
+              }
+          val result =
+              work(checkNotNull(configuration.storageV3) { "E_STORAGE_V3_UNAVAILABLE" }, request)
+          val reply = FoundationResourceJsonV3.copy(request)
+          for (key in result.keys()) reply.put(key, result.get(key))
+          promise.resolve(Arguments.makeNativeMap(storageMap(reply)))
+        } catch (error: Exception) {
+          rejectStorageV3(promise, error)
+        }
+      }
+    } catch (_: Exception) {
+      promise.reject("E_STORAGE_CLOSED", "Storage provider closed")
+    }
   }
+
+  @ReactMethod
+  fun getLifecycleCapabilitiesV3(input: ReadableMap, promise: Promise) {
+    try {
+      val request = FoundationResourceJsonV3.parse(captureStorageV3(input)) as org.json.JSONObject
+      FoundationResourceJsonV3.exact(request, setOf("protocolVersion"))
+      require(FoundationResourceJsonV3.uint(request.get("protocolVersion")) == 3L)
+      if (configuration.storageV3 == null) {
+        promise.reject("E_STORAGE_V3_UNAVAILABLE", "Native Storage V3 owner is not configured")
+        return
+      }
+      promise.resolve(
+          Arguments.makeNativeMap(
+              mapOf(
+                  "protocolVersion" to 3,
+                  "domain" to "storage",
+                  "coverageRetirement" to 1,
+                  "recoverableCommit" to 1,
+                  "nativeProducerGate" to true)))
+    } catch (_: Exception) {
+      promise.reject("E_STORAGE_INPUT", "Invalid V3 storage request")
+    }
+  }
+
+  @ReactMethod
+  fun admitIdentityV3(input: ReadableMap, promise: Promise) {
+    val candidate =
+        input.hasKey("target") &&
+            input.getType("target") == ReadableType.String &&
+            input.getString("target") == "candidate"
+    storageDomainV3(input, promise, setOf("target", if (candidate) "candidate" else "current")) {
+        owner,
+        request ->
+      val target = request.getString("target")
+      require(target == "current" || target == "candidate") { "E_STORAGE_INPUT" }
+      val context = request.getJSONObject(target)
+      if (target == "current") {
+        FoundationResourceJsonV3.exact(context, setOf("protocolVersion", "identity", "fence"))
+        require(FoundationResourceJsonV3.uint(context.get("protocolVersion")) == 3L) {
+          "E_STORAGE_PROTOCOL"
+        }
+        owner.admitCurrent(
+            FoundationResourceJsonV3.identity(context.getJSONObject("identity")),
+            FoundationResourceJsonV3.fence(context.getJSONObject("fence")))
+      } else {
+        FoundationResourceJsonV3.exact(
+            context, setOf("protocolVersion", "identity", "currentFence", "transitionTicket"))
+        require(FoundationResourceJsonV3.uint(context.get("protocolVersion")) == 3L) {
+          "E_STORAGE_PROTOCOL"
+        }
+        owner.admitCandidateReply(
+            FoundationResourceJsonV3.identity(context.getJSONObject("identity")),
+            FoundationResourceJsonV3.fence(context.getJSONObject("currentFence")),
+            FoundationResourceJsonV3.string(context.get("transitionTicket")))
+      }
+    }
+  }
+
+  private fun cleanupStorageV3(input: ReadableMap, promise: Promise, finish: Boolean) =
+      storageDomainV3(input, promise, setOf("previousIdentity", "currentFence", "cleanupTicket")) {
+          owner,
+          request ->
+        val identity = FoundationResourceJsonV3.identity(request.getJSONObject("previousIdentity"))
+        val fence = FoundationResourceJsonV3.fence(request.getJSONObject("currentFence"))
+        val ticket = FoundationResourceJsonV3.string(request.get("cleanupTicket"))
+        if (finish) owner.completeCleanup(identity, fence, ticket)
+        else owner.beginCleanup(identity, fence, ticket)
+      }
+
+  @ReactMethod
+  fun beginIdentityCleanupV3(input: ReadableMap, promise: Promise) =
+      cleanupStorageV3(input, promise, false)
+
+  @ReactMethod
+  fun completeIdentityCleanupV3(input: ReadableMap, promise: Promise) =
+      cleanupStorageV3(input, promise, true)
+
+  @ReactMethod
+  fun clearStorageIdentityV3(input: ReadableMap, promise: Promise) =
+      cleanupStorageV3(input, promise, true)
+
+  @ReactMethod
+  fun inspectRetiredIdentityV3(input: ReadableMap, promise: Promise) =
+      storageDomainV3(input, promise, setOf("fence", "generation")) { owner, request ->
+        owner.inspectRetired(
+            FoundationResourceJsonV3.fence(request.getJSONObject("fence")),
+            FoundationResourceJsonV3.uint(request.get("generation")))
+      }
+
+  @ReactMethod
+  fun compactIdentityMetadataV3(input: ReadableMap, promise: Promise) =
+      storageDomainV3(input, promise, setOf("fence")) { owner, request ->
+        owner.compact(FoundationResourceJsonV3.fence(request.getJSONObject("fence")))
+      }
+
+  private fun storageMap(value: org.json.JSONObject): java.util.HashMap<String, Any?> =
+      java.util.HashMap<String, Any?>().apply {
+        for (key in value.keys()) put(
+            key,
+            when (val item = value.get(key)) {
+              org.json.JSONObject.NULL -> null
+              is org.json.JSONObject -> storageMap(item)
+              is Number -> item.toDouble()
+              else -> item
+            })
+      }
+
+  @ReactMethod
+  fun openStorageLeaseV3(input: ReadableMap, promise: Promise) =
+      storageV3(input, promise, setOf("moduleId")) { owner, request, identity, fence ->
+        owner
+            .openStorageLease(
+                identity, fence, FoundationResourceJsonV3.string(request.get("moduleId")))
+            .put("status", "opened")
+      }
+
+  @ReactMethod
+  fun readStorageV3(input: ReadableMap, promise: Promise) =
+      storageV3(input, promise, setOf("leaseId")) { owner, request, identity, fence ->
+        owner
+            .readStorage(identity, fence, FoundationResourceJsonV3.string(request.get("leaseId")))
+            .put("status", "read")
+      }
+
+  @ReactMethod
+  fun writeStorageAtomicV3(input: ReadableMap, promise: Promise) =
+      storageV3(input, promise, setOf("leaseId", "operationId", "expectedRevision", "data")) {
+          owner,
+          request,
+          identity,
+          fence ->
+        val result =
+            owner.writeStorage(
+                identity,
+                fence,
+                FoundationResourceJsonV3.string(request.get("leaseId")),
+                FoundationResourceJsonV3.string(request.get("operationId")),
+                FoundationResourceJsonV3.uint(request.get("expectedRevision")),
+                FoundationResourceJsonV3.string(request.get("data")))
+        // Business JSON is not echoed into receipts or diagnostics.
+        request.remove("data")
+        request.remove("expectedRevision")
+        result
+      }
+
+  @ReactMethod
+  fun inspectStorageWriteV3(input: ReadableMap, promise: Promise) =
+      storageV3(input, promise, setOf("leaseId", "operationId")) { owner, request, identity, fence
+        ->
+        owner.inspectStorageWrite(
+            identity,
+            fence,
+            FoundationResourceJsonV3.string(request.get("leaseId")),
+            FoundationResourceJsonV3.string(request.get("operationId")))
+      }
+
+  @ReactMethod
+  fun writeBase64(path: String, value: String, promise: Promise) =
+      perform(promise) {
+        require(value.length <= 1398104) { "Small-file limit" }
+        val bytes = Base64.decode(value, Base64.NO_WRAP)
+        require(bytes.size <= 1048576) { "Small-file limit" }
+        val file = target(path, true)
+        file.parentFile?.mkdirs()
+        target(path, true)
+        require(file.createNewFile()) { "File already exists" }
+        try {
+          file.outputStream().use { stream ->
+            stream.write(bytes)
+            stream.flush()
+          }
+        } catch (error: Exception) {
+          file.delete()
+          throw error
+        }
+        null
+      }
+
+  @ReactMethod
+  fun readBase64(path: String, promise: Promise) =
+      perform(promise) {
+        val file = target(path)
+        require(file.isFile && file.length() <= 1048576) { "Missing or oversized file" }
+        Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+      }
+
+  @ReactMethod
+  fun remove(path: String, promise: Promise) =
+      perform(promise) {
+        val file = target(path, true)
+        require(!file.isDirectory) { "Directory removal forbidden" }
+        if (file.exists()) require(file.delete()) { "Remove failed" }
+        null
+      }
+
+  @ReactMethod
+  fun commit(temp: String, destination: String, promise: Promise) =
+      perform(promise) {
+        val from = target(temp, true)
+        val to = target(destination, true)
+        to.parentFile?.mkdirs()
+        target(destination, true)
+        FoundationCommitAndroidFiles.replace(from, to)
+        null
+      }
+
   @ReactMethod fun freeBytes(promise: Promise) = perform(promise) { root.usableSpace.toDouble() }
+
   private fun syncDirectory(directory: File) {
     require(directory.isDirectory) { "Expected directory" }
     val descriptor = Os.open(directory.path, OsConstants.O_RDONLY, 0)
-    try { Os.fsync(descriptor) } finally { Os.close(descriptor) }
-  }
-  @ReactMethod fun mkdir(path: String, promise: Promise) = perform(promise) {
-    require(path.startsWith("staging/")) { "Only staging directories can be created" }
-    val file = target(path); file.parentFile?.mkdirs(); target(path)
-    require(file.mkdir()) { "Directory already exists or creation failed" }; null
-  }
-  @ReactMethod fun readText(path: String, promise: Promise) = perform(promise) {
-    val file = target(path)
-    if (!file.exists()) null else {
-      require(file.isFile && file.length() <= 1048576) { "Missing or oversized text" }
-      Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(file.readBytes())).toString()
+    try {
+      Os.fsync(descriptor)
+    } finally {
+      Os.close(descriptor)
     }
   }
-  @ReactMethod fun fileUrl(path: String, promise: Promise) = perform(promise) {
-    require(path.startsWith("installed/")) { "Only installed files can execute" }
-    val file = target(path); require(file.isFile) { "Missing installed file" }; android.net.Uri.fromFile(file).toString()
-  }
-  @ReactMethod fun writeTextAtomic(path: String, text: String, promise: Promise) = perform(promise) {
-    require(path.startsWith("pointers/") || path.startsWith("staging/") || path.matches(Regex("journals/[A-Za-z0-9][A-Za-z0-9._-]*\\.json")) || (path.startsWith("installed/") && path.endsWith("/signed-artifact.json"))) { "Text write outside installation metadata" }
-    val bytes = text.toByteArray(Charsets.UTF_8); require(bytes.size <= 1048576) { "Text limit" }
-    val to = target(path); to.parentFile?.mkdirs(); target(path)
-    val tempPath = path + "." + UUID.randomUUID().toString() + ".tmp"
-    val temp = target(tempPath); require(temp.createNewFile()) { "Temporary file conflict" }
-    try {
-      FileOutputStream(temp).use { stream -> stream.write(bytes); stream.fd.sync() }
-      FoundationCommitAndroidFiles.replace(temp, to)
-      syncDirectory(to.parentFile!!)
-    } finally { temp.delete() }; null
-  }
-  @ReactMethod fun moveDirectory(source: String, destination: String, promise: Promise) = perform(promise) {
-    require((source.startsWith("staging/") && destination.startsWith("installed/")) || (source.startsWith("installed/") && destination.startsWith("quarantine/")) || (source.startsWith("quarantine/") && destination.startsWith("installed/"))) { "Invalid installation move" }
-    val from = target(source); val to = target(destination)
-    require(from.isDirectory && !to.exists()) { "Missing stage or immutable destination exists" }
-    to.parentFile?.mkdirs(); target(destination)
-    FoundationFileTransactions.moveNoReplace(from.absolutePath, to.absolutePath)
-    syncDirectory(to.parentFile!!); syncDirectory(from.parentFile!!); null
-  }
-  @ReactMethod fun removeTree(path: String, promise: Promise) = perform(promise) {
-    require(((path.startsWith("staging/") || path.startsWith("quarantine/")) && path.split('/').size >= 2) || path.matches(Regex("journals/[A-Za-z0-9][A-Za-z0-9._-]*\\.json"))) { "Protected tree removal forbidden" }
-    val directory = target(path)
-    if (directory.exists()) {
-      if (path.startsWith("journals/")) { require(directory.isFile && directory.delete()) { "Journal removal failed" }; syncDirectory(directory.parentFile!!); return@perform null }
-      require(directory.isDirectory) { "Not a disposable directory" }
-      directory.walkTopDown().forEach { file -> target(file.relativeTo(root).invariantSeparatorsPath) }
-      require(directory.deleteRecursively()) { "Tree removal failed" }
-    }; null
-  }
-  @ReactMethod fun listChildren(path: String, promise: Promise) = perform(promise) {
-    val directory = target(path); val result = Arguments.createArray()
-    if (directory.exists()) {
-      require(directory.isDirectory) { "Not a directory" }
-      val entries = directory.listFiles() ?: throw IllegalStateException("Cannot list directory")
-      require(entries.size <= 10000) { "Directory inventory limit" }
-      entries.forEach { entry -> target(entry.relativeTo(root).invariantSeparatorsPath); result.pushMap(Arguments.createMap().apply { putString("name", entry.name); putBoolean("isDirectory", entry.isDirectory) }) }
-    }; result
-  }
-  @ReactMethod fun clearDebugNamespace(namespace: String, promise: Promise) = perform(promise) {
-    require(configuration.allowDebugNamespaceCleanup) { "Internal host required" }
-    val parts = namespace.split('/'); require(parts.size == 3 && parts[0] == "debug" && parts.drop(1).all { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*")) }) { "Invalid debug namespace" }
-    for (prefix in listOf("installed", "pointers")) {
-      val directory = target("$prefix/$namespace")
-      if (directory.exists()) {
-        require(directory.isDirectory) { "Not a debug directory" }
-        directory.walkTopDown().forEach { target(it.relativeTo(root).invariantSeparatorsPath) }
-        require(directory.deleteRecursively()) { "Debug cleanup failed" }; syncDirectory(directory.parentFile!!)
+
+  @ReactMethod
+  fun mkdir(path: String, promise: Promise) =
+      perform(promise) {
+        require(path.startsWith("staging/")) { "Only staging directories can be created" }
+        val file = target(path, true)
+        file.parentFile?.mkdirs()
+        target(path, true)
+        require(file.mkdir()) { "Directory already exists or creation failed" }
+        null
       }
-    }; null
-  }
-  @ReactMethod fun acquireModuleLock(name: String, timeoutMs: Double, promise: Promise) {
-    if (!name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) || !timeoutMs.isFinite() || timeoutMs < 1 || timeoutMs > 60000 || timeoutMs % 1 != 0.0) { promise.reject("E_LOCK", "Invalid lock request"); return }
-    try { lockQueue.execute {
-      var file: RandomAccessFile? = null; var acquired: FileLock? = null; var transferred = false
-      try {
-        check(!closed.get()) { "Files provider closed" }
-        val lockFile = target("locks/$name.lock"); lockFile.parentFile?.mkdirs(); target("locks/$name.lock")
-        val openedFile = RandomAccessFile(lockFile, "rw"); file = openedFile
-        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs.toLong()
-        while (!closed.get() && android.os.SystemClock.elapsedRealtime() < deadline) {
-          acquired = try { openedFile.channel.tryLock() } catch (_: OverlappingFileLockException) { null }
-          if (acquired != null) break
-          Thread.sleep(20)
+
+  @ReactMethod
+  fun readText(path: String, promise: Promise) =
+      perform(promise) {
+        val file = target(path)
+        if (!file.exists()) null
+        else {
+          require(file.isFile && file.length() <= 1048576) { "Missing or oversized text" }
+          Charsets.UTF_8.newDecoder()
+              .onMalformedInput(CodingErrorAction.REPORT)
+              .onUnmappableCharacter(CodingErrorAction.REPORT)
+              .decode(ByteBuffer.wrap(file.readBytes()))
+              .toString()
         }
-        check(acquired != null && !closed.get()) { "Module lock unavailable or timed out" }
-        val token = UUID.randomUUID().toString()
-        val acquiredLock = acquired ?: throw IllegalStateException("Module lock missing")
-        synchronized(locks) { check(!closed.get()) { "Files provider closed" }; locks[token] = HeldLock(openedFile, acquiredLock); transferred = true }
-        promise.resolve(token)
-      } catch (error: Exception) { promise.reject("E_LOCK", error.message, error) }
-      finally { if (!transferred) { try { acquired?.release() } catch (_: Exception) {}; try { file?.close() } catch (_: Exception) {} } }
-    } } catch (error: Exception) { promise.reject("E_LOCK", "Files provider closed", error) }
-  }
-  @ReactMethod fun releaseModuleLock(token: String, promise: Promise) = perform(promise) {
-    val held = synchronized(locks) { locks.remove(token) } ?: throw IllegalArgumentException("Unknown lock token")
-    try { held.lock.release() } finally { held.file.close() }; null
-  }
-  @ReactMethod fun list(prefix: String, promise: Promise) = perform(promise) {
-    val start = target(prefix); val records = Arguments.createArray()
-    if(start.exists()) {
-      require(start.isDirectory) { "Not a directory" }
-      start.walkTopDown().forEach { file ->
-        require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) { "Symlink forbidden" }
-        if(file.isFile) records.pushMap(Arguments.createMap().apply { putString("path", file.relativeTo(root).invariantSeparatorsPath); putDouble("size", file.length().toDouble()) })
       }
-    }; records
+
+  @ReactMethod
+  fun fileUrl(path: String, promise: Promise) =
+      perform(promise) {
+        require(path.startsWith("installed/")) { "Only installed files can execute" }
+        val file = target(path)
+        require(file.isFile) { "Missing installed file" }
+        android.net.Uri.fromFile(file).toString()
+      }
+
+  @ReactMethod
+  fun writeTextAtomic(path: String, text: String, promise: Promise) =
+      perform(promise) {
+        require(
+            path.startsWith("pointers/") ||
+                path.startsWith("staging/") ||
+                path.matches(Regex("journals/[A-Za-z0-9][A-Za-z0-9._-]*\\.json")) ||
+                (path.startsWith("installed/") && path.endsWith("/signed-artifact.json"))) {
+              "Text write outside installation metadata"
+            }
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= 1048576) { "Text limit" }
+        val to = target(path, true)
+        to.parentFile?.mkdirs()
+        target(path, true)
+        val tempPath = path + "." + UUID.randomUUID().toString() + ".tmp"
+        val temp = target(tempPath, true)
+        require(temp.createNewFile()) { "Temporary file conflict" }
+        try {
+          FileOutputStream(temp).use { stream ->
+            stream.write(bytes)
+            stream.fd.sync()
+          }
+          FoundationCommitAndroidFiles.replace(temp, to)
+          syncDirectory(to.parentFile!!)
+        } finally {
+          temp.delete()
+        }
+        null
+      }
+
+  @ReactMethod
+  fun moveDirectory(source: String, destination: String, promise: Promise) =
+      perform(promise) {
+        require(
+            (source.startsWith("staging/") && destination.startsWith("installed/")) ||
+                (source.startsWith("installed/") && destination.startsWith("quarantine/")) ||
+                (source.startsWith("quarantine/") && destination.startsWith("installed/"))) {
+              "Invalid installation move"
+            }
+        val from = target(source, true)
+        val to = target(destination, true)
+        require(from.isDirectory && !to.exists()) {
+          "Missing stage or immutable destination exists"
+        }
+        to.parentFile?.mkdirs()
+        target(destination, true)
+        FoundationFileTransactions.moveNoReplace(from.absolutePath, to.absolutePath)
+        syncDirectory(to.parentFile!!)
+        syncDirectory(from.parentFile!!)
+        null
+      }
+
+  @ReactMethod
+  fun removeTree(path: String, promise: Promise) =
+      perform(promise) {
+        require(
+            ((path.startsWith("staging/") || path.startsWith("quarantine/")) &&
+                path.split('/').size >= 2) ||
+                path.matches(Regex("journals/[A-Za-z0-9][A-Za-z0-9._-]*\\.json"))) {
+              "Protected tree removal forbidden"
+            }
+        val directory = target(path, true)
+        if (directory.exists()) {
+          if (path.startsWith("journals/")) {
+            require(directory.isFile && directory.delete()) { "Journal removal failed" }
+            syncDirectory(directory.parentFile!!)
+            return@perform null
+          }
+          require(directory.isDirectory) { "Not a disposable directory" }
+          directory.walkTopDown().forEach { file ->
+            target(file.relativeTo(root).invariantSeparatorsPath)
+          }
+          require(directory.deleteRecursively()) { "Tree removal failed" }
+        }
+        null
+      }
+
+  @ReactMethod
+  fun listChildren(path: String, promise: Promise) =
+      perform(promise) {
+        val directory = target(path)
+        val result = Arguments.createArray()
+        if (directory.exists()) {
+          require(directory.isDirectory) { "Not a directory" }
+          val entries =
+              directory.listFiles() ?: throw IllegalStateException("Cannot list directory")
+          require(entries.size <= 10000) { "Directory inventory limit" }
+          entries.forEach { entry ->
+            if (managedHidden(entry.relativeTo(root).invariantSeparatorsPath)) return@forEach
+            target(entry.relativeTo(root).invariantSeparatorsPath)
+            result.pushMap(
+                Arguments.createMap().apply {
+                  putString("name", entry.name)
+                  putBoolean("isDirectory", entry.isDirectory)
+                })
+          }
+        }
+        result
+      }
+
+  @ReactMethod
+  fun clearDebugNamespace(namespace: String, promise: Promise) =
+      perform(promise) {
+        require(configuration.allowDebugNamespaceCleanup) { "Internal host required" }
+        val parts = namespace.split('/')
+        require(
+            parts.size == 3 &&
+                parts[0] == "debug" &&
+                parts.drop(1).all { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*")) }) {
+              "Invalid debug namespace"
+            }
+        for (prefix in listOf("installed", "pointers")) {
+          val directory = target("$prefix/$namespace")
+          if (directory.exists()) {
+            require(directory.isDirectory) { "Not a debug directory" }
+            directory.walkTopDown().forEach { target(it.relativeTo(root).invariantSeparatorsPath) }
+            require(directory.deleteRecursively()) { "Debug cleanup failed" }
+            syncDirectory(directory.parentFile!!)
+          }
+        }
+        null
+      }
+
+  @ReactMethod
+  fun acquireModuleLock(name: String, timeoutMs: Double, promise: Promise) {
+    if (!name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) ||
+        !timeoutMs.isFinite() ||
+        timeoutMs < 1 ||
+        timeoutMs > 60000 ||
+        timeoutMs % 1 != 0.0) {
+      promise.reject("E_LOCK", "Invalid lock request")
+      return
+    }
+    try {
+      lockQueue.execute {
+        var file: RandomAccessFile? = null
+        var acquired: FileLock? = null
+        var transferred = false
+        try {
+          check(!closed.get()) { "Files provider closed" }
+          val lockFile = target("locks/$name.lock")
+          lockFile.parentFile?.mkdirs()
+          target("locks/$name.lock")
+          val openedFile = RandomAccessFile(lockFile, "rw")
+          file = openedFile
+          val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs.toLong()
+          while (!closed.get() && android.os.SystemClock.elapsedRealtime() < deadline) {
+            acquired =
+                try {
+                  openedFile.channel.tryLock()
+                } catch (_: OverlappingFileLockException) {
+                  null
+                }
+            if (acquired != null) break
+            Thread.sleep(20)
+          }
+          check(acquired != null && !closed.get()) { "Module lock unavailable or timed out" }
+          val token = UUID.randomUUID().toString()
+          val acquiredLock = acquired ?: throw IllegalStateException("Module lock missing")
+          synchronized(locks) {
+            check(!closed.get()) { "Files provider closed" }
+            FoundationModuleLockLeaseV3.register(
+                reactApplicationContext, token, name, lockFile, openedFile, acquiredLock)
+            locks[token] = HeldLock(openedFile, acquiredLock)
+            transferred = true
+          }
+          promise.resolve(token)
+        } catch (error: Exception) {
+          promise.reject("E_LOCK", error.message, error)
+        } finally {
+          if (!transferred) {
+            try {
+              acquired?.release()
+            } catch (_: Exception) {}
+            try {
+              file?.close()
+            } catch (_: Exception) {}
+          }
+        }
+      }
+    } catch (error: Exception) {
+      promise.reject("E_LOCK", "Files provider closed", error)
+    }
   }
+
+  @ReactMethod
+  fun releaseModuleLock(token: String, promise: Promise) {
+    try {
+      queue.execute {
+        try {
+          FoundationStorageLegacyBarrierV3.withTransaction(reactApplicationContext) {
+            synchronized(locks) { locks.remove(token) } ?: error("Unknown lock token")
+            FoundationModuleLockLeaseV3.revoke(token) { error ->
+              if (error == null) promise.resolve(null)
+              else promise.reject("E_LOCK", "Module lock release failed", error)
+            }
+          }
+        } catch (error: Exception) {
+          promise.reject("E_LOCK", "Module lock release failed", error)
+        }
+      }
+    } catch (error: Exception) {
+      promise.reject("E_LOCK", "Files provider closed", error)
+    }
+  }
+
+  @ReactMethod
+  fun list(prefix: String, promise: Promise) =
+      perform(promise) {
+        val start = target(prefix)
+        val records = Arguments.createArray()
+        if (start.exists()) {
+          require(start.isDirectory) { "Not a directory" }
+          start
+              .walkTopDown()
+              .onEnter {
+                !managedHidden(it.relativeTo(root).invariantSeparatorsPath)
+              }
+              .forEach { file ->
+                if (managedHidden(file.relativeTo(root).invariantSeparatorsPath)) return@forEach
+                target(file.relativeTo(root).invariantSeparatorsPath)
+                require(!FoundationCommitAndroidFiles.isSymbolicLink(file)) { "Symlink forbidden" }
+                if (file.isFile)
+                    records.pushMap(
+                        Arguments.createMap().apply {
+                          putString("path", file.relativeTo(root).invariantSeparatorsPath)
+                          putDouble("size", file.length().toDouble())
+                        })
+              }
+        }
+        records
+      }
+
   override fun invalidate() {
-    closed.set(true); lockQueue.shutdownNow(); queue.shutdown()
-    synchronized(locks) { locks.values.forEach { held -> try { held.lock.release() } catch (_: Exception) {}; try { held.file.close() } catch (_: Exception) {} }; locks.clear() }
+    closed.set(true)
+    lockQueue.shutdownNow()
+    queue.shutdown()
+    synchronized(locks) {
+      locks.keys.forEach { token ->
+        try {
+          FoundationModuleLockLeaseV3.revoke(token)
+        } catch (_: Exception) {}
+      }
+      locks.clear()
+    }
     super.invalidate()
   }
 }
-class FoundationFilesPackage(private val configuration: FilesHostConfiguration = FilesHostConfiguration()) : ReactPackage {
-  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(FoundationFilesModule(context, configuration))
-  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
+
+class FoundationFilesPackage(
+    private val configuration: FilesHostConfiguration = FilesHostConfiguration()
+) : ReactPackage {
+  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
+      listOf(FoundationFilesModule(context, configuration))
+
+  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
+      emptyList()
 }
 
 // ios/FoundationFiles.h
@@ -204,16 +737,26 @@ class FoundationFilesPackage(private val configuration: FilesHostConfiguration =
 // ios/FoundationFilesHostConfiguration.h
 #pragma once
 #import <Foundation/Foundation.h>
+#if __has_include(<FoundationNativeStorage/FoundationStorageLifecycleOwnerV3.h>)
+#import <FoundationNativeStorage/FoundationStorageLifecycleOwnerV3.h>
+#else
+#import "FoundationStorageLifecycleOwnerV3.h"
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 @interface FoundationFilesHostConfiguration : NSObject
-@property(nonatomic,readonly) BOOL allowsDebugNamespaceCleanup;
+@property(nonatomic, readonly) BOOL allowsDebugNamespaceCleanup;
+@property(nonatomic, strong, readonly, nullable) FoundationStorageLifecycleOwnerV3 *storageV3;
 - (instancetype)initWithAllowsDebugNamespaceCleanup:(BOOL)allowsDebugNamespaceCleanup;
+- (instancetype)initWithAllowsDebugNamespaceCleanup:(BOOL)allowsDebugNamespaceCleanup
+                                          storageV3:(nullable FoundationStorageLifecycleOwnerV3 *)
+                                                        storageV3;
 - (instancetype)init;
 @end
 
 // Native-only, configure once before any Files instance/acquisition. Default NO.
-FOUNDATION_EXPORT BOOL FoundationFilesConfigureHost(FoundationFilesHostConfiguration *configuration);
+FOUNDATION_EXPORT BOOL
+FoundationFilesConfigureHost(FoundationFilesHostConfiguration *configuration);
 FOUNDATION_EXPORT FoundationFilesHostConfiguration *FoundationFilesAcquireHostConfiguration(void);
 NS_ASSUME_NONNULL_END
 
@@ -531,3 +1074,945 @@ export class FoundationFilesPackage extends RNOHPackage {
       .set('FoundationFiles', (ctx: UITurboModuleContext) => new FoundationFiles(ctx, {production:this.production,debug:this.debug,internal:this.internal}));
   }
 }
+
+// android/src/main/java/org/foundation/files/FoundationDebugModuleFilesGuardV3.kt
+package org.foundation.files
+
+/**
+ * Frozen native host predicate; JS cannot disable the managed Debug namespace boundary. Controlled
+ * Debug IO uses its own exact Scope+module-lock path.
+ */
+object FoundationDebugModuleFilesGuardV3 {
+  @Volatile private var configured: Pair<String, () -> Boolean>? = null
+
+  @Synchronized
+  fun configure(applicationId: String, usesSchema3: () -> Boolean) {
+    val before = configured
+    check(before == null || before.first == applicationId) { "E_DEBUG_FILES_HOST" }
+    if (before == null) configured = applicationId to usesSchema3
+  }
+
+  internal fun hidden(rawPath: String): Boolean {
+    val path = rawPath.lowercase(java.util.Locale.ROOT)
+    val debug =
+        path == "installed/debug" ||
+            path.startsWith("installed/debug/") ||
+            path == "pointers/debug" ||
+            path.startsWith("pointers/debug/") ||
+            path.startsWith("staging/modules-debug-") ||
+            path.startsWith("journals/debug-") ||
+            path.startsWith("quarantine/debug-")
+    return debug && (configured?.second?.invoke() ?: false)
+  }
+
+  internal fun check(path: String, mutating: Boolean) {
+    val p = path.trimEnd('/').lowercase(java.util.Locale.ROOT)
+    val debug =
+        p == "installed/debug" ||
+            p.startsWith("installed/debug/") ||
+            p == "pointers/debug" ||
+            p.startsWith("pointers/debug/") ||
+            p.startsWith("staging/modules-debug-") ||
+            p.startsWith("journals/debug-") ||
+            p.startsWith("quarantine/debug-")
+    val ancestor =
+        mutating &&
+            (p in setOf("installed", "pointers", "staging", "journals", "quarantine", "locks") ||
+                p == "locks/foundation-modules.lock")
+    if (!debug && !ancestor) return
+    val host = configured ?: return
+    check(!host.second()) { "E_DEBUG_V3_NATIVE_SCOPE_REQUIRED" }
+  }
+}
+
+// android/src/main/java/org/foundation/files/FoundationDebugModuleStoreV3.kt
+package org.foundation.files
+
+import android.content.Context
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.UUID
+import org.foundation.storage.FoundationCommitAndroidFiles
+import org.json.JSONArray
+import org.json.JSONObject
+
+private object DebugPhysicalMetadataV3 {
+  fun records(v: JSONObject): List<JSONObject> {
+    val a = v.getJSONArray("records")
+    check(a.length() <= 256)
+    return (0 until a.length()).map { a.getJSONObject(it) }
+  }
+
+  fun sessions(v: JSONObject): List<JSONObject> {
+    val a = v.getJSONArray("sessions")
+    check(a.length() <= 64)
+    return (0 until a.length()).map { a.getJSONObject(it) }
+  }
+
+  fun namespace(v: JSONObject): String {
+    val sid = v.getString("debugSessionId")
+    val mid = v.getString("moduleId")
+    val ns = v.getString("namespace")
+    check(
+        listOf(sid, mid).all { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*")) } &&
+            ns == "debug/$sid/$mid" &&
+            ns.length <= 256) {
+          "E_DEBUG_MODULE_PATH"
+        }
+    return ns
+  }
+
+  fun repair(v: JSONObject, s: JSONObject) {
+    check(v.keys().asSequence().toSet() == setOf("journal", "stage", "target", "quarantine"))
+    val j = v.getString("journal")
+    check(
+        j.matches(Regex("journals/debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*\\.json")) &&
+            v.getString("quarantine") ==
+                "quarantine/" + j.removePrefix("journals/").removeSuffix(".json"))
+    val stages = s.getJSONArray("stages")
+    check((0 until stages.length()).any { stages.getString(it) == v.getString("stage") })
+    check(
+        v.getString("target")
+            .matches(Regex(Regex.escape("installed/" + namespace(s) + "/") + "[a-f0-9]{64}")))
+  }
+
+  fun validate(v: Any?) {
+    check(v is JSONObject && v.getInt("schemaVersion") == 2)
+    for (r in records(v)) {
+      check(r.getString("status") in setOf("prepared", "retiring", "completed"))
+      for (s in sessions(r)) {
+        namespace(s)
+        val a = s.getJSONArray("stages")
+        check(a.length() <= 256)
+        for (i in 0 until a.length()) check(
+            a.getString(i).matches(Regex("staging/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*")))
+        val q = s.getJSONArray("repairs")
+        check(q.length() <= 256)
+        for (i in 0 until q.length()) repair(q.getJSONObject(i), s)
+      }
+    }
+  }
+}
+
+/** Production filesystem policy; paths and sync adapter are native-owned. */
+private class DebugPhysicalPathsV3(
+    private val rootFile: File,
+    private val secureFile: File,
+    private val isSymbolicLink: (File) -> Boolean,
+    private val syncDirectory: (File) -> Unit
+) {
+  private fun reject(): Nothing = throw IllegalStateException("E_DEBUG_MIGRATION_REQUIRED")
+
+  private fun root(): File {
+    val root = rootFile
+    if (isSymbolicLink(root) || (!root.isDirectory && !root.mkdirs())) reject()
+    return root
+  }
+
+  fun target(path: String): File {
+    if (path.isEmpty() ||
+        !path.split('/').all {
+          it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]*")) && it != "." && it != ".."
+        })
+        reject()
+    val root = root()
+    var file = root
+    for (part in path.split('/')) {
+      file = File(file, part)
+      if (isSymbolicLink(file)) reject()
+    }
+    if (!file.canonicalPath.startsWith(root.canonicalPath + File.separator)) reject()
+    return file
+  }
+
+  private fun children(path: String): List<File> {
+    val file = target(path)
+    if (!file.exists()) return emptyList()
+    if (!file.isDirectory) reject()
+    val all = file.listFiles()?.toList() ?: reject()
+    if (all.size > 10000) reject()
+    for (child in all) target("$path/${child.name}")
+    return all
+  }
+
+  private fun journals(): List<Pair<String, JSONObject>> =
+      children("journals").map { file ->
+        if (!file.isFile || file.length() > 8192 || !file.name.endsWith(".json")) reject()
+        val value =
+            try {
+              JSONObject(file.readText(Charsets.UTF_8))
+            } catch (_: Exception) {
+              reject()
+            }
+        if (value.keys().asSequence().toSet() !=
+            setOf("schemaVersion", "stage", "target", "quarantine", "phase") ||
+            value.get("schemaVersion") !is Number ||
+            value.getDouble("schemaVersion") != 1.0 ||
+            value.optString("phase") !in setOf("prepared", "isolated", "committed"))
+            reject()
+        for (k in listOf("stage", "target", "quarantine")) target(value.getString(k))
+        if (!file.name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*\\.json")) ||
+            !value
+                .getString("stage")
+                .matches(Regex("staging/modules-[A-Za-z0-9][A-Za-z0-9._-]*")) ||
+            !value
+                .getString("target")
+                .matches(Regex("installed/[A-Za-z0-9_][A-Za-z0-9._/-]*/[a-f0-9]{64}")) ||
+            value.getString("quarantine") != "quarantine/" + file.name.removeSuffix(".json"))
+            reject()
+        "journals/${file.name}" to value
+      }
+
+  fun legacyEmpty() {
+    if (children("installed/debug").isNotEmpty() ||
+        children("pointers/debug").isNotEmpty() ||
+        children("staging").any { it.name.startsWith("modules-debug-") } ||
+        children("quarantine").any { it.name.startsWith("debug-") })
+        reject()
+    if (journals().any { (_, v) ->
+      v.getString("stage").startsWith("staging/modules-debug-") ||
+          v.getString("target").startsWith("installed/debug/") ||
+          v.getString("quarantine").startsWith("quarantine/debug-")
+    })
+        reject()
+    // Legacy Android secure filenames hash namespace/key. Unknown ciphertext cannot
+    // honestly be classified as a non-Debug handoff. No destructive migration here.
+    val secure = secureFile
+    if (isSymbolicLink(secure) ||
+        (secure.exists() && (!secure.isDirectory || secure.listFiles()?.isNotEmpty() != false)))
+        reject()
+  }
+
+  fun assertOwned(registry: JSONObject) {
+    DebugPhysicalMetadataV3.validate(registry)
+    val rows =
+        DebugPhysicalMetadataV3.records(registry).filter { it.getString("status") != "completed" }
+    val sessions = rows.flatMap { DebugPhysicalMetadataV3.sessions(it) }
+    val namespaces = sessions.map { it.getString("namespace") }.toSet()
+    val stages =
+        sessions
+            .flatMap { s ->
+              val a = s.getJSONArray("stages")
+              (0 until a.length()).map { a.getString(it) }
+            }
+            .toSet()
+    val repairs = sessions.flatMap { s ->
+      val a = s.getJSONArray("repairs")
+      (0 until a.length()).map { a.getJSONObject(it) }
+    }
+    for (prefix in listOf("installed", "pointers")) for (sid in children("$prefix/debug")) {
+      if (!sid.isDirectory) reject()
+      for (mid in children("$prefix/debug/${sid.name}")) {
+        if (!mid.isDirectory || "debug/${sid.name}/${mid.name}" !in namespaces) reject()
+        mid.walkTopDown().forEach { target(it.relativeTo(root()).invariantSeparatorsPath) }
+      }
+    }
+    for (file in children("staging")) if (file.name.startsWith("modules-debug-") &&
+        "staging/${file.name}" !in stages)
+        reject()
+    for (file in children("quarantine")) if (file.name.startsWith("debug-") &&
+        repairs.none { it.getString("quarantine") == "quarantine/${file.name}" })
+        reject()
+    for ((path, v) in journals()) if (v.getString("stage").startsWith("staging/modules-debug-") ||
+        v.getString("target").startsWith("installed/debug/") ||
+        v.getString("quarantine").startsWith("quarantine/debug-")) {
+      if (repairs.none { r ->
+        r.getString("journal") == path &&
+            listOf("stage", "target", "quarantine").all { r.getString(it) == v.getString(it) }
+      })
+          reject()
+    }
+  }
+
+  private fun remove(path: String) {
+    val file = target(path)
+    if (!file.exists()) return
+    if (file.isDirectory) {
+      file.walkTopDown().forEach { target(it.relativeTo(root()).invariantSeparatorsPath) }
+      if (!file.deleteRecursively()) throw IllegalStateException("E_DEBUG_IDENTITY_UNAVAILABLE")
+    } else if (!file.isFile || !file.delete())
+        throw IllegalStateException("E_DEBUG_IDENTITY_UNAVAILABLE")
+    val parent = file.parentFile
+    if (parent?.isDirectory == true) {
+      syncDirectory(parent)
+    }
+  }
+
+  fun cleanup(record: JSONObject) {
+    if (record.getString("status") == "completed") return
+    for (s in DebugPhysicalMetadataV3.sessions(record)) {
+      val namespace = DebugPhysicalMetadataV3.namespace(s)
+      for (prefix in listOf("installed", "pointers")) remove("$prefix/$namespace")
+      val stages = s.getJSONArray("stages")
+      for (i in 0 until stages.length()) remove(stages.getString(i))
+      val repairs = s.getJSONArray("repairs")
+      for (i in 0 until repairs.length()) {
+        val r = repairs.getJSONObject(i)
+        DebugPhysicalMetadataV3.repair(r, s)
+        remove(r.getString("quarantine"))
+        remove(r.getString("journal"))
+      }
+    }
+  }
+
+  fun verifyAbsent(record: JSONObject) {
+    for (s in DebugPhysicalMetadataV3.sessions(record)) {
+      val namespace = DebugPhysicalMetadataV3.namespace(s)
+      val paths = mutableListOf("installed/$namespace", "pointers/$namespace")
+      val stages = s.getJSONArray("stages")
+      for (i in 0 until stages.length()) paths.add(stages.getString(i))
+      val repairs = s.getJSONArray("repairs")
+      for (i in 0 until repairs.length()) {
+        val r = repairs.getJSONObject(i)
+        DebugPhysicalMetadataV3.repair(r, s)
+        for (k in listOf("stage", "target", "quarantine", "journal")) paths.add(r.getString(k))
+      }
+      for (path in paths) if (target(path).exists())
+          throw IllegalStateException("E_DEBUG_CLEANUP_PENDING")
+    }
+  }
+}
+
+/**
+ * Reusable physical ModuleStorage port. Its caller must first validate native Debug Scope and
+ * registered roots; no React method exposes this class.
+ */
+class FoundationDebugModuleStoreV3(context: Context) {
+  private val context = context.applicationContext
+  private val paths =
+      DebugPhysicalPathsV3(
+          File(this.context.filesDir, "foundation"),
+          File(this.context.noBackupFilesDir, "foundation-secure"),
+          FoundationCommitAndroidFiles::isSymbolicLink,
+          ::sync)
+
+  private fun sync(directory: File) {
+    val fd = Os.open(directory.path, OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW, 0)
+    try {
+      require(OsConstants.S_ISDIR(Os.fstat(fd).st_mode)) { "E_MODULE_LOCK" }
+      Os.fsync(fd)
+    } finally {
+      Os.close(fd)
+    }
+  }
+
+  fun readScriptBytes(path: String): ByteArray {
+    val file = paths.target(path)
+    val fd =
+        Os.open(
+            file.path, OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or OsConstants.O_CLOEXEC, 0)
+    try {
+      val before = Os.fstat(fd)
+      check(
+          OsConstants.S_ISREG(before.st_mode) &&
+              before.st_uid == android.os.Process.myUid() &&
+              before.st_nlink == 1L &&
+              before.st_size in 1..67108864L) {
+            "E_DEBUG_SCRIPT_FORMAT"
+          }
+      val out = java.io.ByteArrayOutputStream()
+      val buffer = ByteArray(65536)
+      while (true) {
+        val n = Os.read(fd, buffer, 0, buffer.size)
+        if (n <= 0) break
+        check(out.size() + n <= 67108864) { "E_DEBUG_SCRIPT_FORMAT" }
+        out.write(buffer, 0, n)
+      }
+      val after = Os.fstat(fd)
+      check(
+          before.st_dev == after.st_dev &&
+              before.st_ino == after.st_ino &&
+              before.st_size == after.st_size &&
+              before.st_mtime == after.st_mtime &&
+              before.st_ctime == after.st_ctime &&
+              out.size().toLong() == before.st_size) {
+            "E_DEBUG_SCRIPT_CHANGED"
+          }
+      return out.toByteArray()
+    } finally {
+      Os.close(fd)
+    }
+  }
+
+  fun validateInventory(registry: JSONObject) = paths.assertOwned(registry)
+
+  fun cleanupAndVerify(registry: JSONObject, record: JSONObject) {
+    validateInventory(registry)
+    paths.cleanup(record)
+    paths.verifyAbsent(record)
+  }
+
+  fun <T> withModuleAccess(token: String?, work: (() -> Unit) -> T): T =
+      withNamedAccess(token, "foundation-modules", work)
+
+  fun <T> withNamedAccess(token: String?, expectedName: String, work: (() -> Unit) -> T): T {
+    check(expectedName == "foundation-modules" || expectedName.matches(Regex("rc-[a-f0-9]{60}"))) {
+      "E_MODULE_LOCK_OWNER"
+    }
+    if (token != null)
+        return FoundationModuleLockLeaseV3.withExistingNamedLock(context, token, expectedName, work)
+    val file = paths.target("locks/$expectedName.lock")
+    file.parentFile?.mkdirs()
+    paths.target("locks/$expectedName.lock")
+    return java.io.RandomAccessFile(file, "rw").use { opened ->
+      val until = android.os.SystemClock.elapsedRealtime() + 3000
+      var held: java.nio.channels.FileLock? = null
+      while (held == null) {
+        held =
+            try {
+              opened.channel.tryLock()
+            } catch (_: java.nio.channels.OverlappingFileLockException) {
+              null
+            }
+        if (held == null) {
+          check(android.os.SystemClock.elapsedRealtime() < until) { "E_MODULE_LOCK_BUSY" }
+          Thread.sleep(10)
+        }
+      }
+      held.use { lock ->
+        val thread = Thread.currentThread()
+        var active = true
+        val assertHeld = {
+          check(Thread.currentThread() === thread && active && lock != null && lock.isValid) {
+            "E_MODULE_LOCK_REVOKED"
+          }
+          val a = Os.fstat(opened.fd)
+          val b = Os.lstat(file.path)
+          check(
+              a.st_dev == b.st_dev &&
+                  a.st_ino == b.st_ino &&
+                  OsConstants.S_ISREG(b.st_mode) &&
+                  b.st_nlink == 1L) {
+                "E_MODULE_LOCK_REPLACED"
+              }
+          Unit
+        }
+        try {
+          assertHeld()
+          work(assertHeld)
+        } finally {
+          active = false
+        }
+      }
+    }
+  }
+
+  private fun inspect(file: File): JSONObject {
+    check(file.isFile && file.length() <= 536870912L) { "E_DEBUG_FILE_SIZE" }
+    val digest = MessageDigest.getInstance("SHA-256")
+    var size = 0L
+    FileInputStream(file).use { stream ->
+      val before = Os.fstat(stream.fd)
+      val buffer = ByteArray(65536)
+      while (true) {
+        val n = stream.read(buffer)
+        if (n < 0) break
+        size += n
+        check(size <= 536870912L)
+        digest.update(buffer, 0, n)
+      }
+      val after = Os.fstat(stream.fd)
+      val current = Os.lstat(file.path)
+      check(
+          before.st_dev == after.st_dev &&
+              before.st_ino == after.st_ino &&
+              before.st_size == after.st_size &&
+              current.st_dev == after.st_dev &&
+              current.st_ino == after.st_ino &&
+              size == after.st_size) {
+            "E_DEBUG_FILE_CHANGED"
+          }
+    }
+    return JSONObject()
+        .put("size", size)
+        .put("sha256", digest.digest().joinToString("") { "%02x".format(it) })
+  }
+
+  fun fileOperation(operation: String, input: JSONObject, beforePublish: () -> Unit = {}): Any? {
+    val path = if (input.has("path")) input.getString("path") else ""
+    return when (operation) {
+      "listChildren" -> {
+        val directory = paths.target(path)
+        if (!directory.exists()) JSONArray()
+        else {
+          check(directory.isDirectory)
+          val children = directory.listFiles() ?: error("E_DEBUG_FILE_IO")
+          check(children.size <= 10000)
+          JSONArray(
+              children.map { child ->
+                paths.target("$path/${child.name}")
+                JSONObject().put("name", child.name).put("isDirectory", child.isDirectory)
+              })
+        }
+      }
+      "mkdir",
+      "mkdirExclusive" -> {
+        val file = paths.target(path)
+        beforePublish()
+        if (operation == "mkdirExclusive") {
+          file.parentFile?.mkdirs()
+          paths.target(path)
+          Os.mkdir(file.path, 448)
+        }
+        check(file.isDirectory || file.mkdirs()) { "E_DEBUG_FILE_IO" }
+        paths.target(path)
+        sync(file.parentFile!!)
+        null
+      }
+      "readText" -> {
+        val file = paths.target(path)
+        if (!file.exists()) null
+        else {
+          check(file.isFile && file.length() <= 1048576)
+          val bytes =
+              FileInputStream(file).use { stream ->
+                check(Os.fstat(stream.fd).st_size <= 1048576)
+                stream.readBytes()
+              }
+          check(bytes.size <= 1048576)
+          val decoder =
+              Charsets.UTF_8.newDecoder()
+                  .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                  .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+          decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        }
+      }
+      "fileUrl" -> {
+        val file = paths.target(path)
+        check(file.isFile)
+        android.net.Uri.fromFile(file).toString()
+      }
+      "inspectFile" -> inspect(paths.target(path))
+      "writeTextAtomic" -> {
+        val to = paths.target(path)
+        val bytes = input.getString("text").toByteArray(Charsets.UTF_8)
+        check(bytes.size <= 1048576)
+        to.parentFile?.mkdirs()
+        paths.target(path)
+        val temp = paths.target(path + ".debug3-" + UUID.randomUUID())
+        try {
+          val fd =
+              Os.open(
+                  temp.path,
+                  OsConstants.O_WRONLY or
+                      OsConstants.O_CREAT or
+                      OsConstants.O_EXCL or
+                      OsConstants.O_NOFOLLOW or
+                      OsConstants.O_CLOEXEC,
+                  384)
+          try {
+            FileOutputStream(fd).use {
+              it.write(bytes)
+              it.fd.sync()
+            }
+          } finally {
+            // FileOutputStream(FileDescriptor) borrows this Os.open descriptor.
+            if (fd.valid()) Os.close(fd)
+          }
+          paths.target(path)
+          beforePublish()
+          Os.rename(temp.path, to.path)
+          sync(to.parentFile!!)
+        } finally {
+          if (temp.exists()) temp.delete()
+        }
+        null
+      }
+      "moveDirectory" -> {
+        val from = paths.target(input.getString("source"))
+        val to = paths.target(input.getString("target"))
+        check(from.isDirectory && !to.exists())
+        to.parentFile?.mkdirs()
+        paths.target(input.getString("target"))
+        beforePublish()
+        check(from.renameTo(to))
+        sync(from.parentFile!!)
+        if (from.parentFile != to.parentFile) sync(to.parentFile!!)
+        null
+      }
+      "removeTree" -> {
+        val file = paths.target(path)
+        if (file.exists()) {
+          if (file.isDirectory)
+              file.walkTopDown().forEach {
+                paths.target(
+                    it.relativeTo(File(context.filesDir, "foundation")).invariantSeparatorsPath)
+              }
+          beforePublish()
+          check(if (file.isDirectory) file.deleteRecursively() else file.isFile && file.delete())
+          sync(file.parentFile!!)
+        }
+        null
+      }
+      else -> error("E_INVALID_REQUEST")
+    }
+  }
+
+  fun <T> copyIntoStage(
+      stage: String,
+      relative: String,
+      input: InputStream,
+      size: Long,
+      hash: String,
+      assertHeld: () -> Unit,
+      publish: (() -> Unit) -> T
+  ): T {
+    check(size in 0..536870912L && hash.matches(Regex("[a-f0-9]{64}")))
+    val directory = paths.target(stage)
+    check(directory.isDirectory)
+    val target = paths.target("$stage/$relative")
+    check(!target.exists())
+    target.parentFile?.mkdirs()
+    paths.target("$stage/$relative")
+    val temp = paths.target("$stage/incoming-debug3-" + UUID.randomUUID())
+    var published = false
+    var linked = false
+    var committed = false
+    val thread = Thread.currentThread()
+    var active = true
+    var targetIdentity: Pair<Long, Long>? = null
+    val digest = MessageDigest.getInstance("SHA-256")
+    try {
+      val fd =
+          Os.open(
+              temp.path,
+              OsConstants.O_WRONLY or
+                  OsConstants.O_CREAT or
+                  OsConstants.O_EXCL or
+                  OsConstants.O_NOFOLLOW or
+                  OsConstants.O_CLOEXEC,
+              384)
+      var count = 0L
+      try {
+        FileOutputStream(fd).use { out ->
+          val snapshot = Os.fstat(out.fd)
+          targetIdentity = snapshot.st_dev to snapshot.st_ino
+          val buffer = ByteArray(65536)
+          while (true) {
+            assertHeld()
+            val n = input.read(buffer)
+            if (n < 0) break
+            count += n
+            check(count <= size) { "E_DEBUG_TRANSFER_SIZE" }
+            out.write(buffer, 0, n)
+            digest.update(buffer, 0, n)
+          }
+          check(count == size && digest.digest().joinToString("") { "%02x".format(it) } == hash) {
+            "E_DEBUG_TRANSFER_HASH"
+          }
+          out.fd.sync()
+        }
+      } finally {
+        // Keep the actual borrowed FD lifetime bounded on success and all failures.
+        if (fd.valid()) Os.close(fd)
+      }
+      val commit = {
+        check(Thread.currentThread() === thread && active && !committed) { "E_DEBUG_STAGE_PUBLISH" }
+        assertHeld()
+        paths.target("$stage/$relative")
+        check(!target.exists())
+        Os.link(temp.path, target.path)
+        linked = true
+        committed = true
+        sync(target.parentFile!!)
+        assertHeld()
+      }
+      val result = publish(commit)
+      check(committed) { "E_DEBUG_STAGE_UNPUBLISHED" }
+      published = true
+      return result
+    } finally {
+      active = false
+      if (!published && linked && target.exists()) {
+        check(!FoundationCommitAndroidFiles.isSymbolicLink(target)) { "E_DEBUG_STAGE_CHANGED" }
+        val current = Os.lstat(target.path)
+        check(targetIdentity == (current.st_dev to current.st_ino)) { "E_DEBUG_STAGE_CHANGED" }
+        check(target.delete())
+        sync(target.parentFile!!)
+      }
+      if (temp.exists()) {
+        check(temp.delete())
+        sync(temp.parentFile!!)
+      }
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/files/FoundationModuleLockLeaseV3.kt
+package org.foundation.files
+
+import android.content.Context
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.channels.FileLock
+
+/**
+ * Native-only borrowing of the existing JS module transaction. No new OS lock, path export or React
+ * API. Release revokes immediately; the actual descriptor remains pinned until every native
+ * borrower has finished.
+ */
+object FoundationModuleLockLeaseV3 {
+  private class Entry(
+      val app: String,
+      val root: String,
+      val name: String,
+      val path: File,
+      val file: RandomAccessFile,
+      val lock: FileLock
+  ) {
+    var pins = 0
+    var revoked = false
+    var closing = false
+    val waiters = mutableListOf<(Exception?) -> Unit>()
+  }
+
+  private val entries = mutableMapOf<String, Entry>()
+
+  internal fun register(
+      context: Context,
+      token: String,
+      name: String,
+      path: File,
+      file: RandomAccessFile,
+      lock: FileLock
+  ) {
+    synchronized(entries) {
+      check(token !in entries) { "E_MODULE_LOCK_TOKEN" }
+      entries[token] =
+          Entry(
+              context.packageName,
+              File(context.filesDir, "foundation").absolutePath,
+              name,
+              path,
+              file,
+              lock)
+    }
+  }
+
+  private fun valid(entry: Entry) {
+    check(!entry.revoked && entry.lock.isValid && entry.file.channel.isOpen) {
+      "E_MODULE_LOCK_REVOKED"
+    }
+    val descriptor = Os.fstat(entry.file.fd)
+    val path = Os.lstat(entry.path.path)
+    check(
+        OsConstants.S_ISREG(descriptor.st_mode) &&
+            OsConstants.S_ISREG(path.st_mode) &&
+            descriptor.st_dev == path.st_dev &&
+            descriptor.st_ino == path.st_ino &&
+            descriptor.st_uid == android.os.Process.myUid() &&
+            path.st_nlink == 1L) {
+          "E_MODULE_LOCK_REPLACED"
+        }
+  }
+
+  fun <T> withExistingModuleLock(
+      context: Context,
+      token: String,
+      work: (assertHeld: () -> Unit) -> T
+  ): T = withExistingNamedLock(context, token, "foundation-modules", work)
+
+  /** Native callers derive this exact name from their managed path, never from RN input. */
+  fun <T> withExistingNamedLock(
+      context: Context,
+      token: String,
+      expectedName: String,
+      work: (() -> Unit) -> T
+  ): T {
+    check(expectedName == "foundation-modules" || expectedName.matches(Regex("rc-[a-f0-9]{60}"))) {
+      "E_MODULE_LOCK_OWNER"
+    }
+    val entry =
+        synchronized(entries) {
+          val e = entries[token] ?: error("E_MODULE_LOCK_TOKEN")
+          check(
+              e.app == context.packageName &&
+                  e.root == File(context.filesDir, "foundation").absolutePath &&
+                  e.name == expectedName) {
+                "E_MODULE_LOCK_OWNER"
+              }
+          valid(e)
+          check(e.pins == 0) { "E_MODULE_LOCK_BORROW_BUSY" }
+          e.pins++
+          e
+        }
+    val thread = Thread.currentThread()
+    var active = true
+    val checkpoint = {
+      synchronized(entries) {
+        check(active && Thread.currentThread() === thread) { "E_MODULE_LOCK_BORROW_EXPIRED" }
+        valid(entry)
+      }
+    }
+    try {
+      checkpoint()
+      return work(checkpoint)
+    } finally {
+      active = false
+      val close =
+          synchronized(entries) {
+            entry.pins--
+            check(entry.pins >= 0)
+            if (entry.revoked && entry.pins == 0 && !entry.closing) {
+              entry.closing = true
+              true
+            } else false
+          }
+      if (close) close(token, entry)
+    }
+  }
+
+  internal fun revoke(token: String, completed: (Exception?) -> Unit = {}) {
+    val pair =
+        synchronized(entries) {
+          val e = entries[token] ?: error("E_MODULE_LOCK_TOKEN")
+          e.revoked = true
+          e.waiters.add(completed)
+          val close = e.pins == 0 && !e.closing
+          if (close) e.closing = true
+          e to close
+        }
+    if (pair.second) close(token, pair.first)
+  }
+
+  private fun close(token: String, entry: Entry) {
+    var error: Exception? = null
+    try {
+      entry.lock.release()
+    } catch (e: Exception) {
+      error = e
+    }
+    try {
+      entry.file.close()
+    } catch (e: Exception) {
+      if (error == null) error = e
+    }
+    val callbacks =
+        synchronized(entries) {
+          if (entries[token] === entry) entries.remove(token)
+          entry.waiters.toList().also { entry.waiters.clear() }
+        }
+    for (callback in callbacks) callback(error)
+  }
+}
+
+// ios/FoundationDebugModuleFilesGuardV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+/// Store the trusted native source predicate before Boot/React initialization.
+/// This is never a React method and never invokes the predicate at configuration.
+FOUNDATION_EXPORT void FoundationDebugModuleFilesConfigureV3(NSString *applicationId,
+                                                             BOOL (^usesSchema3)(void));
+NS_ASSUME_NONNULL_END
+
+// ios/FoundationDebugModuleStoreV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+/// Physical IO only. Native Debug owns and revalidates Scope and registered path policy.
+@interface FoundationDebugModuleStoreV3 : NSObject
+- (nullable id)withModuleAccess:(nullable NSString *)token
+                           work:(id _Nullable (^)(dispatch_block_t assertHeld))work;
+- (nullable id)withNamedAccess:(nullable NSString *)token
+                  expectedName:(NSString *)expectedName
+                          work:(id _Nullable (^)(dispatch_block_t assertHeld))work;
+- (NSData *)readScriptBytes:(NSString *)path;
+- (void)validateInventory:(NSDictionary *)registry;
+- (void)cleanupAndVerifyRegistry:(NSDictionary *)registry record:(NSDictionary *)record;
+- (nullable id)fileOperation:(NSString *)operation input:(NSDictionary *)input;
+- (nullable id)fileOperation:(NSString *)operation
+                       input:(NSDictionary *)input
+               beforePublish:(dispatch_block_t)beforePublish;
+- (nullable id)copyIntoStage:(NSString *)stage
+                relativePath:(NSString *)relativePath
+                       input:(NSInputStream *)input
+                        size:(uint64_t)size
+                      sha256:(NSString *)sha256
+                  assertHeld:(dispatch_block_t)assertHeld
+                     publish:(id _Nullable (^)(dispatch_block_t commit))publish;
+@end
+NS_ASSUME_NONNULL_END
+
+// ios/FoundationModuleLockLeaseV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+/// Native-only lease borrowing. Work executes outside registry/Session locks;
+/// checkpoint revokes on JS release, provider invalidation, inode replacement,
+/// cross-thread use, or return. The actual OS lock remains pinned until return.
+typedef id _Nullable (^FoundationModuleLockBorrowWorkV3)(dispatch_block_t assertHeld);
+// clang-format off
+FOUNDATION_EXPORT
+id _Nullable FoundationModuleLockWithLeaseV3(NSString *token,
+                                             FoundationModuleLockBorrowWorkV3 work);
+FOUNDATION_EXPORT
+id _Nullable FoundationModuleLockWithNamedLeaseV3(NSString *token, NSString *expectedName, FoundationModuleLockBorrowWorkV3 work);
+// clang-format on
+NS_ASSUME_NONNULL_END
+
+// android/src/main/java/org/foundation/files/FoundationReleaseModuleFilesGuardV3.kt
+package org.foundation.files
+
+/** Native-only early classifier. Controlled Release IO never traverses the raw bridge. */
+object FoundationReleaseModuleFilesGuardV3 {
+  @Volatile private var configured: Pair<String, () -> Boolean>? = null
+
+  @Synchronized
+  fun configure(applicationId: String, managed: () -> Boolean) {
+    check(applicationId.isNotEmpty()) { "E_RELEASE_FILES_HOST" }
+    check(configured == null || configured!!.first == applicationId) { "E_RELEASE_FILES_HOST" }
+    if (configured == null) configured = applicationId to managed
+  }
+
+  private fun owned(raw: String): Boolean {
+    val p = raw.trimEnd('/').lowercase(java.util.Locale.ROOT)
+    return p == "installed/release" ||
+        p.startsWith("installed/release/") ||
+        p == "pointers/release" ||
+        p.startsWith("pointers/release/") ||
+        p == "pointers/release-combos" ||
+        p.startsWith("pointers/release-combos/") ||
+        p.startsWith("staging/modules-release-v3-") ||
+        p.startsWith("journals/release-v3-") ||
+        p.startsWith("quarantine/release-v3-")
+  }
+
+  internal fun hidden(path: String): Boolean =
+      owned(path) && (configured?.second?.invoke() ?: false)
+
+  internal fun check(path: String, mutating: Boolean) {
+    val p = path.trimEnd('/').lowercase(java.util.Locale.ROOT)
+    if (!owned(p) &&
+        !(mutating && p.startsWith("locks/rc-")) &&
+        !(mutating &&
+            p in
+                setOf(
+                    "installed",
+                    "pointers",
+                    "staging",
+                    "journals",
+                    "quarantine",
+                    "locks",
+                    "locks/foundation-modules.lock")))
+        return
+    check(!(configured?.second?.invoke() ?: false)) { "E_RELEASE_V3_NATIVE_SCOPE_REQUIRED" }
+  }
+}
+
+// ios/FoundationReleaseModuleFilesGuardV3.h
+#pragma once
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+FOUNDATION_EXPORT void FoundationReleaseModuleFilesConfigureV3(NSString *applicationId,
+                                                               BOOL (^managed)(void));
+FOUNDATION_EXPORT void FoundationReleaseModuleFilesCheckRawV3(NSString *path, BOOL mutating);
+FOUNDATION_EXPORT BOOL FoundationReleaseModuleFilesHiddenRawV3(NSString *path);
+NS_ASSUME_NONNULL_END
