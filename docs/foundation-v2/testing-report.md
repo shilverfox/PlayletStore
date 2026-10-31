@@ -6,7 +6,7 @@
 
 [本地候选 SDK](../../releases/foundation-sdk-20261101-candidate-r1/release.json) 对应源码 `67f0df1`：42 包交付门禁、28 包严格编译、79 项交付回归通过；885 个发布成员逐字节匹配源码。两个仓库外消费者各通过 271 项行为、严格类型及完整性／唯一依赖身份检查。真实 RC3→新 42 包升级通过，业务源码不变；npm 11 的两次增量 `install` peer 冲突记录保留，标准 `npm update` 成功。归档内保留安装／升级的实际验证副本；原生桥与文件系统测试端口不冒充设备运行。
 
-新批次 Android 同安装保留数据冷恢复为 160.480 秒、Host ready 为 160.524 秒，程序取消／排空通过，性能仍未达标。鸿蒙最新正式 Production 双 ABI 无签名 HAP 构建及生产依赖／health ELF 检查通过；未操作设备。完整扫码下载、多 bundle 执行、健康／回退、iOS Source3 组合、真实认证迁入及原生保留数据升级仍待验。范围和证据见[当前状态](remediation-status.md)。
+新批次 Android 曾在 160.524 秒进入 Host ready；最近原生分段观测约 182.6 秒后超时，未就绪。重复纯解析优化已进入定向回归，尚未端上复测。iOS 的 Keychain 属性窄修复通过 31 项专项及真实 SDK 编译；同安装实际 Candidate 恢复已推进，后续四域初始化仍失败。鸿蒙最新正式 Production 双 ABI 无签名 HAP 构建及生产依赖／health ELF 检查通过；未操作设备。完整扫码下载、多 bundle 执行、健康／回退、iOS Source3 组合、真实认证迁入及原生保留数据升级仍待验。范围和证据见[当前状态](remediation-status.md)。
 
 ## RC3 历史源码与冻结测试归档
 
