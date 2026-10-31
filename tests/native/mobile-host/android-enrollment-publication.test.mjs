@@ -111,6 +111,7 @@ open class Context(val noBackupFilesDir:File,val packageName:String="com.boilerp
     "Clock.kt",
     String.raw`package android.os
 object SystemClock {fun elapsedRealtime()=System.nanoTime()/1000000}
+object Debug {var calls=0;fun threadCpuTimeNanos():Long {calls++;return java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime}}
 object Process {fun myUid()=0}
 class StatFs(path:String){val availableBytes=java.io.File(path).usableSpace}`,
   );
@@ -157,7 +158,7 @@ object Os {
   file("UnusedBoot.kt",`package org.foundation.boot
 object FoundationBootLedger {fun configureReleaseFailureJournal(enabled:Boolean){check(!enabled){"Unexercised Boot publication authority"}}}`);
   file("UnusedLog.kt",`package android.util
-object Log {fun e(tag:String,message:String):Int=0}`);
+object Log {fun e(tag:String,message:String):Int=0;fun d(tag:String,message:String):Int=0}`);
   file("UnusedResourceAuthority.kt",`package org.foundation.session
 fun FoundationSessionResourceAuthorityV3(context:android.content.Context):org.foundation.storage.ResourceSessionAuthorityV3=error("Unexercised resource authority in primitive publication fixture")`);
   const store = source.slice(

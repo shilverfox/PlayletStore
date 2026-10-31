@@ -113,6 +113,7 @@ open class Context(val noBackupFilesDir:File,val packageName:String="com.boilerp
     String.raw`package android.os
 object Looper {fun myLooper():Any?=null;fun getMainLooper():Any=Unit}
 object SystemClock {fun elapsedRealtime()=System.nanoTime()/1000000}
+object Debug {var calls=0;fun threadCpuTimeNanos():Long {calls++;return java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime}}
 class StatFs(path:String){val availableBytes=java.io.File(path).usableSpace}`,
   );
   file(
@@ -172,6 +173,11 @@ ${slot.slice(slot.indexOf("    fun checkDirectory(file:"), slot.indexOf("    fun
   sources.push(
     path.join(storage, "FoundationStorageManagedLockV3.kt"),
     path.join(storage, "FoundationStorageLegacyBarrierV3.kt"),
+  );
+  file(
+    "TimingLog.kt",
+    `package android.util
+object Log {fun e(tag:String,message:String):Int=0;fun d(tag:String,message:String):Int=0}`,
   );
   const source = readFileSync(
     androidNativeSource(native, "FoundationSessionPackage.kt"),

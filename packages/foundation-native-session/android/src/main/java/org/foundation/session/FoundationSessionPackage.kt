@@ -27,9 +27,94 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** All callers acquire BootLedger's gate before this ledger's OS lock. */
 internal class FoundationSessionStore(private val context: Context) {
+  // Native-only fixed names; no request identifiers or payload data enter timing output.
+  internal enum class DiagnosticPhase {
+    PERFORM,
+    PERFORM_WORK,
+    PERFORM_REPLY,
+    SOURCE_OPERATION,
+    GATE,
+    GATE_BOOT_HELD,
+    GATE_SESSION_HELD,
+    STORE_LOCK,
+    RAW_PAYLOAD,
+    RAW_DECRYPT,
+    RAW_STRICT,
+    RAW_SCHEMA_VALIDATE,
+    SOURCE_BINDING,
+    SOURCE_SEAL,
+    ATTACH_PROOF,
+    ATTACH_RECORDS,
+    ATTACH_ORIGIN,
+    ATTACH_DYNAMIC_BINDINGS,
+    ATTACH_OPEN,
+    ATTACH_SHAPE,
+    ATTACH_SEAL,
+    ATTACH_AUTHORIZED,
+    ATTACH_ACTION,
+    ATTACH_PEAK,
+    ATTACH_PERSIST,
+    ATTACH_COLLECT,
+    ATTACH_INSPECT,
+    ATTACH_RECOVER,
+    ATTACH_WAL_COMMIT,
+    BUSINESS_COMMIT
+  }
+
   companion object {
     const val MAX = 9007199254740991L
     const val LIMIT = 1048576
+
+    private class Timing {
+      val counts = LongArray(DiagnosticPhase.entries.size)
+      val wall = LongArray(counts.size)
+      val maximum = LongArray(counts.size)
+      val cpu = LongArray(counts.size)
+    }
+
+    private val timings = ThreadLocal<Timing>()
+
+    internal fun <T> timed(phase: DiagnosticPhase, work: () -> T): T {
+      if (!runCatching { FoundationSessionHost.configuration().internalHost }.getOrDefault(false))
+          return work()
+      // One aggregate per outer synchronous boundary, never per checkpoint/parse.
+      // Nested totals are inclusive and must not be added to the root duration.
+      val start =
+          runCatching { System.nanoTime() to android.os.Debug.threadCpuTimeNanos() }.getOrNull()
+              ?: return work()
+      val root = timings.get() == null
+      val timing = timings.get() ?: Timing().also { timings.set(it) }
+      var completed = false
+      try {
+        val result = work()
+        completed = true
+        return result
+      } finally {
+        if (root) timings.remove()
+        // Diagnosis cannot acquire authority or replace the original return/throw.
+        runCatching {
+          val wall = System.nanoTime()
+          val cpu = android.os.Debug.threadCpuTimeNanos()
+          val i = phase.ordinal
+          timing.counts[i]++
+          timing.wall[i] += wall - start.first
+          timing.maximum[i] = maxOf(timing.maximum[i], wall - start.first)
+          timing.cpu[i] += cpu - start.second
+          if (root) {
+            val phases =
+                DiagnosticPhase.entries
+                    .filter { timing.counts[it.ordinal] != 0L }
+                    .joinToString(",") { p ->
+                      val n = p.ordinal
+                      "$p:${timing.counts[n]}/${timing.wall[n]}/${timing.maximum[n]}/${timing.cpu[n]}"
+                    }
+            android.util.Log.d(
+                "FoundationSessionTiming",
+                "root=$phase javaThread=${Thread.currentThread().id} wallStartNs=${start.first} wallEndNs=$wall cpuStartNs=${start.second} cpuEndNs=$cpu outcome=${if (completed) "returned" else "threw"} inclusiveCountWallMaxCpu=[$phases]")
+          }
+        }
+      }
+    }
   }
 
   private val root: File
@@ -91,28 +176,29 @@ internal class FoundationSessionStore(private val context: Context) {
     }
   }
 
-  fun <T> locked(work: () -> T): T {
-    FoundationCandidateEnrollmentGateV1.beforeSessionLock(context)
-    val lock = file("state.lock")
-    require(!lock.exists() || lock.isFile)
-    return RandomAccessFile(lock, "rw").use { f ->
-      var held: java.nio.channels.FileLock? = null
-      val deadline = android.os.SystemClock.elapsedRealtime() + 3000
-      while (held == null) {
-        held =
-            try {
-              f.channel.tryLock()
-            } catch (_: java.nio.channels.OverlappingFileLockException) {
-              null
+  fun <T> locked(work: () -> T): T =
+      timed(DiagnosticPhase.STORE_LOCK) {
+        FoundationCandidateEnrollmentGateV1.beforeSessionLock(context)
+        val lock = file("state.lock")
+        require(!lock.exists() || lock.isFile)
+        return@timed RandomAccessFile(lock, "rw").use { f ->
+          var held: java.nio.channels.FileLock? = null
+          val deadline = android.os.SystemClock.elapsedRealtime() + 3000
+          while (held == null) {
+            held =
+                try {
+                  f.channel.tryLock()
+                } catch (_: java.nio.channels.OverlappingFileLockException) {
+                  null
+                }
+            if (held == null) {
+              require(android.os.SystemClock.elapsedRealtime() < deadline)
+              Thread.sleep(10)
             }
-        if (held == null) {
-          require(android.os.SystemClock.elapsedRealtime() < deadline)
-          Thread.sleep(10)
+          }
+          held.use { work() }
         }
       }
-      held.use { work() }
-    }
-  }
 
   private fun installation(): String {
     val marker = file("installation.id")
@@ -159,22 +245,28 @@ internal class FoundationSessionStore(private val context: Context) {
 
   private fun policyV3() = FoundationSessionPersistenceV3(context.packageName, installation())
 
-  private fun rawPayload(raw: ByteArray): JSONObject {
-    require(raw.size in 29..LIMIT)
-    val plain = crypt(raw, false)
-    val probe = composite().strictPrivateJSON(plain, LIMIT)
-    val value =
-        when (probe.getInt("schema")) {
-          2 -> probe.also { validate(it, false, false) }
-          3 -> FoundationSessionPayloadCodecV3.decode(plain, context.packageName, installation())
-          else -> error("Unknown Session schema")
-        }
-    require(
-        value.getJSONObject("state").getJSONObject("fence").getString("installation") ==
-            installation())
-    environment(value.getJSONObject("state").getJSONObject("fence").getString("environment"))
-    return value
-  }
+  private fun rawPayload(raw: ByteArray): JSONObject =
+      timed(DiagnosticPhase.RAW_PAYLOAD) {
+        require(raw.size in 29..LIMIT)
+        val plain = timed(DiagnosticPhase.RAW_DECRYPT) { crypt(raw, false) }
+        val probe =
+            timed(DiagnosticPhase.RAW_STRICT) { composite().strictPrivateJSON(plain, LIMIT) }
+        val value =
+            timed(DiagnosticPhase.RAW_SCHEMA_VALIDATE) {
+              when (probe.getInt("schema")) {
+                2 -> probe.also { validate(it, false, false) }
+                3 ->
+                    FoundationSessionPayloadCodecV3.decode(
+                        plain, context.packageName, installation())
+                else -> error("Unknown Session schema")
+              }
+            }
+        require(
+            value.getJSONObject("state").getJSONObject("fence").getString("installation") ==
+                installation())
+        environment(value.getJSONObject("state").getJSONObject("fence").getString("environment"))
+        value
+      }
 
   private fun decode(raw: ByteArray, verify: Boolean = true): JSONObject {
     val value = rawPayload(raw)
@@ -318,21 +410,25 @@ internal class FoundationSessionStore(private val context: Context) {
     wal().recover()
   }
 
-  private fun candidateBinding(candidate: ByteArray, floors: Map<String, FoundationCommitFloor?>) {
-    val value = rawPayload(candidate)
-    if (value.getInt("schema") == 2) {
-      val active = file("state.enc")
-      if (active.exists())
-          require(
-              rawPayload(
-                      FoundationNetworkLegacyFiles.read(active, LIMIT)
-                          ?: error("Session active missing"))
-                  .getInt("schema") == 2) {
-                "Session downgrade forbidden"
-              }
-      FoundationMetadataCommitPolicy.session(value, floors)
-    } else policyV3().binding(value, floors, ::physicalAsset)
-  }
+  private fun candidateBinding(
+      candidate: ByteArray,
+      floors: Map<String, FoundationCommitFloor?>
+  ): Unit =
+      timed(DiagnosticPhase.SOURCE_BINDING) {
+        val value = rawPayload(candidate)
+        if (value.getInt("schema") == 2) {
+          val active = file("state.enc")
+          if (active.exists())
+              require(
+                  rawPayload(
+                          FoundationNetworkLegacyFiles.read(active, LIMIT)
+                              ?: error("Session active missing"))
+                      .getInt("schema") == 2) {
+                    "Session downgrade forbidden"
+                  }
+          FoundationMetadataCommitPolicy.session(value, floors)
+        } else policyV3().binding(value, floors, ::physicalAsset)
+      }
 
   /** Existing-key, native-private persistence. No fresh enrollment or Bridge. */
   fun persistedPayload(): JSONObject {
@@ -844,10 +940,11 @@ internal class FoundationSessionStore(private val context: Context) {
         currentFloors().forEach { (n, f) -> v.put(n, floorJSON(f)) }
       }
 
-  fun attachV3Seal(value: JSONObject): ByteArray {
-    requireExistingV3Material()
-    return sealExisting(policyV3().encode(value))
-  }
+  fun attachV3Seal(value: JSONObject): ByteArray =
+      timed(DiagnosticPhase.SOURCE_SEAL) {
+        requireExistingV3Material()
+        return@timed sealExisting(policyV3().encode(value))
+      }
 
   fun attachV3Validate(raw: ByteArray, floors: JSONObject) {
     val rows =
@@ -1462,66 +1559,79 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
         require(it.get("protocolVersion") is Number && it.getDouble("protocolVersion") == 2.0)
       }
 
-  private fun perform(promise: Promise, work: () -> JSONObject) {
-    synchronized(this) {
-      if (closed) {
-        promise.reject("E_DISPOSED", "Session disposed")
-        return
-      }
-      try {
-        promise.resolve(Arguments.makeNativeMap(encode(work()) as Map<String, Any?>))
-      } catch (_: FoundationCandidateEnrollmentGateV1.BusinessUnavailable) {
-        promise.reject("E_SESSION_UNAVAILABLE", "Session v3 business capability unavailable")
-      } catch (error: Exception) {
-        if (runCatching { FoundationSessionHost.configuration().internalHost }
-            .getOrDefault(false)) {
-          // Internal native diagnosis only: never Throwable.toString/message,
-          // cause strings, request/payload bytes, credentials or file contents.
-          val safeCodes =
-              setOf(
-                  "E_INVALID_REQUEST",
-                  "E_STALE_FENCE",
-                  "E_CANDIDATE_MISMATCH",
-                  "E_SESSION_UNAVAILABLE",
-                  "E_LIFECYCLE_NOT_READY",
-                  "E_RECOVERY_REQUIRED",
-                  "E_IDENTITY_METADATA_CAPACITY",
-                  "E_KEY_ENROLLMENT_BLOCKED",
-                  "E_NETWORK_V3_DRAIN_PENDING",
-                  "E_STORAGE_V3_REQUIRED",
-                  "E_RESOURCE_AUTHORITY_KIND",
-                  "E_AUTHENTICATION_PROVIDER_REQUIRED",
-                  "E_DEBUG_MIGRATION_REQUIRED")
-          val safeCode = error.message?.takeIf { it in safeCodes } ?: "E_SESSION_NATIVE_FAILURE"
-          val frames =
-              error.stackTrace.take(20).joinToString("\n") {
-                "${it.className}.${it.methodName}(${it.fileName}:${it.lineNumber})"
-              }
-          android.util.Log.e(
-              "FoundationSession", error.javaClass.simpleName + ":" + safeCode + "\n" + frames)
-        }
-        val code =
-            when (error.message) {
-              "E_LIFECYCLE_V3_REQUIRED" -> "E_LIFECYCLE_V3_REQUIRED"
-              "E_LIFECYCLE_NOT_READY" -> "E_LIFECYCLE_NOT_READY"
-              "E_OPERATION_UNKNOWN" -> "E_OPERATION_UNKNOWN"
-              "E_AUTHENTICATION_UNAVAILABLE" -> "E_AUTHENTICATION_UNAVAILABLE"
-              else -> "E_SESSION"
+  private fun perform(promise: Promise, work: () -> JSONObject): Unit =
+      FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.PERFORM) {
+        synchronized(this) {
+          if (closed) {
+            promise.reject("E_DISPOSED", "Session disposed")
+            return@timed
+          }
+          try {
+            val result =
+                FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.PERFORM_WORK) {
+                  work()
+                }
+            FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.PERFORM_REPLY) {
+              promise.resolve(Arguments.makeNativeMap(encode(result) as Map<String, Any?>))
             }
-        promise.reject(code, "Native session operation rejected")
+          } catch (_: FoundationCandidateEnrollmentGateV1.BusinessUnavailable) {
+            promise.reject("E_SESSION_UNAVAILABLE", "Session v3 business capability unavailable")
+          } catch (error: Exception) {
+            if (runCatching { FoundationSessionHost.configuration().internalHost }
+                .getOrDefault(false)) {
+              // Internal native diagnosis only: never Throwable.toString/message,
+              // cause strings, request/payload bytes, credentials or file contents.
+              val safeCodes =
+                  setOf(
+                      "E_INVALID_REQUEST",
+                      "E_STALE_FENCE",
+                      "E_CANDIDATE_MISMATCH",
+                      "E_SESSION_UNAVAILABLE",
+                      "E_LIFECYCLE_NOT_READY",
+                      "E_RECOVERY_REQUIRED",
+                      "E_IDENTITY_METADATA_CAPACITY",
+                      "E_KEY_ENROLLMENT_BLOCKED",
+                      "E_NETWORK_V3_DRAIN_PENDING",
+                      "E_STORAGE_V3_REQUIRED",
+                      "E_RESOURCE_AUTHORITY_KIND",
+                      "E_AUTHENTICATION_PROVIDER_REQUIRED",
+                      "E_DEBUG_MIGRATION_REQUIRED")
+              val safeCode = error.message?.takeIf { it in safeCodes } ?: "E_SESSION_NATIVE_FAILURE"
+              val frames =
+                  error.stackTrace.take(20).joinToString("\n") {
+                    "${it.className}.${it.methodName}(${it.fileName}:${it.lineNumber})"
+                  }
+              android.util.Log.e(
+                  "FoundationSession", error.javaClass.simpleName + ":" + safeCode + "\n" + frames)
+            }
+            val code =
+                when (error.message) {
+                  "E_LIFECYCLE_V3_REQUIRED" -> "E_LIFECYCLE_V3_REQUIRED"
+                  "E_LIFECYCLE_NOT_READY" -> "E_LIFECYCLE_NOT_READY"
+                  "E_OPERATION_UNKNOWN" -> "E_OPERATION_UNKNOWN"
+                  "E_AUTHENTICATION_UNAVAILABLE" -> "E_AUTHENTICATION_UNAVAILABLE"
+                  else -> "E_SESSION"
+                }
+            promise.reject(code, "Native session operation rejected")
+          }
+        }
       }
-    }
-  }
 
-  private fun <T> gate(boot: String, work: () -> T): T {
-    store.id(boot)
-    return FoundationBootLedger.withSessionGate(context, boot) {
-      store.locked {
-        check(!closed)
-        work()
+  private fun <T> gate(boot: String, work: () -> T): T =
+      FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.GATE) {
+        store.id(boot)
+        FoundationBootLedger.withSessionGate(context, boot) {
+          FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.GATE_BOOT_HELD) {
+            store.locked {
+              FoundationSessionStore.timed(
+                  FoundationSessionStore.DiagnosticPhase.GATE_SESSION_HELD) {
+                    check(!closed)
+                    work()
+                  }
+            }
+          }
+        }
       }
-    }
-  }
 
   private fun state(v: JSONObject) = v.getJSONObject("state")
 
@@ -1670,7 +1780,9 @@ class FoundationSessionModule(private val context: ReactApplicationContext) :
     val task =
         java.util.concurrent.CompletableFuture.supplyAsync {
           check(!closed) { "E_DISPOSED" }
-          work(request)
+          FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.SOURCE_OPERATION) {
+            work(request)
+          }
         }
     synchronized(this) { if (closed) task.cancel(false) else authenticationTasksV3.add(task) }
     task.whenComplete { reply, error ->

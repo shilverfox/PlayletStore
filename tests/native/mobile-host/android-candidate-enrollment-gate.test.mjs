@@ -117,6 +117,7 @@ class PackageInfo {val lastUpdateTime=1L}`,
     "Clock.kt",
     String.raw`package android.os
 object SystemClock {fun elapsedRealtime()=System.nanoTime()/1000000}
+object Debug {var calls=0;fun threadCpuTimeNanos():Long {calls++;return java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime}}
 object Process {fun myUid()=0}
 class StatFs(path:String){val availableBytes=java.io.File(path).usableSpace}`,
   );
@@ -170,7 +171,7 @@ fun FoundationSessionResourceAuthorityV3(context:android.content.Context):org.fo
   file(
     "Log.kt",
     `package android.util
-object Log {fun e(tag:String,message:String):Int=0}`,
+object Log {val timings=mutableListOf<String>();var fail=false;fun e(tag:String,message:String):Int=0;fun d(tag:String,message:String):Int {timings.add(message);if(fail)error("synthetic observer failure");return 0}}`,
   );
   const gateSource = readFileSync(
     androidNativeSource(native, "FoundationCandidateEnrollmentGateV1.kt"),
@@ -270,7 +271,7 @@ import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 import org.json.JSONArray
-object BuildConfig {const val FOUNDATION_INTERNAL_HOST=true;const val APPLICATION_ID="com.boilerplate";const val VERSION_NAME="synthetic";const val VERSION_CODE=1;val FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED get()=System.getProperty("test.compiled.enabled","true")=="true";val FOUNDATION_CANDIDATE_KEY_SIGNING_POLICY_HASH get()=System.getProperty("test.compiled.policy","a".repeat(64))}
+object BuildConfig {val FOUNDATION_INTERNAL_HOST get()=System.getProperty("test.compiled.internal","true")=="true";const val APPLICATION_ID="com.boilerplate";const val VERSION_NAME="synthetic";const val VERSION_CODE=1;val FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED get()=System.getProperty("test.compiled.enabled","true")=="true";val FOUNDATION_CANDIDATE_KEY_SIGNING_POLICY_HASH get()=System.getProperty("test.compiled.policy","a".repeat(64))}
 ` +
       store +
       String.raw`
@@ -281,7 +282,7 @@ fun main(args:Array<String>){
   preflight={context->FoundationCandidateEnrollmentGateV1.preBootCheck(context)},
   binaryIdentity={context->BuildConfig.VERSION_NAME+":"+BuildConfig.VERSION_CODE+":"+context.packageManager.getPackageInfo(context.packageName,0).lastUpdateTime}
  ))
- val x=JSONObject(File(args[0]).readText());val base=File(x.getString("root"));val secure=File(base,"model-keys");System.setProperty("model.secure",secure.path);System.setProperty("model.cut",x.optString("cut"));System.setProperty("model.kill",x.optBoolean("kill").toString());System.setProperty("model.pause",x.optBoolean("pause").toString());System.setProperty("model.dropOnSeal",x.optBoolean("dropOnSeal").toString());System.setProperty("test.compiled.enabled",x.optBoolean("enabled",true).toString());System.setProperty("test.compiled.policy",x.optString("policy",if(x.optBoolean("enabled",true))"a".repeat(64)else ""));FoundationSessionHost.configure(SessionHostConfiguration("com.boilerplate",BuildConfig.FOUNDATION_INTERNAL_HOST,BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED,BuildConfig.FOUNDATION_CANDIDATE_KEY_SIGNING_POLICY_HASH,object:SessionModuleStoragePort {override fun <T> withExclusiveLock(context:Context,work:()->T):T=error("ModuleStorage port not exercised by this primitive harness");override fun validateEmptyLegacyInventory(context:Context){error("ModuleStorage inventory not exercised by this primitive harness")}}));Security.addProvider(ModelAndroidKeyStore());val context=Context(File(base,"no-backup").apply{mkdirs()});val store=FoundationSessionStore(context);val root=File(context.noBackupFilesDir,"foundation-session-v2");val out=JSONObject();val saved=File(base,"test-retained-payload.json");val old=File(base,"test-source.json");val oldCipher=File(base,"test-old-cipher");val policy={v:JSONObject->FoundationSessionPersistenceV3(context.packageName,v.getJSONObject("state").getJSONObject("fence").getString("installation"))}
+ val x=JSONObject(File(args[0]).readText());val base=File(x.getString("root"));val secure=File(base,"model-keys");System.setProperty("model.secure",secure.path);System.setProperty("model.cut",x.optString("cut"));System.setProperty("model.kill",x.optBoolean("kill").toString());System.setProperty("model.pause",x.optBoolean("pause").toString());System.setProperty("model.dropOnSeal",x.optBoolean("dropOnSeal").toString());System.setProperty("test.compiled.internal",x.optBoolean("internalHost",true).toString());System.setProperty("test.compiled.enabled",x.optBoolean("enabled",true).toString());System.setProperty("test.compiled.policy",x.optString("policy",if(x.optBoolean("enabled",true))"a".repeat(64)else ""));FoundationSessionHost.configure(SessionHostConfiguration("com.boilerplate",BuildConfig.FOUNDATION_INTERNAL_HOST,BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED,BuildConfig.FOUNDATION_CANDIDATE_KEY_SIGNING_POLICY_HASH,object:SessionModuleStoragePort {override fun <T> withExclusiveLock(context:Context,work:()->T):T=error("ModuleStorage port not exercised by this primitive harness");override fun validateEmptyLegacyInventory(context:Context){error("ModuleStorage inventory not exercised by this primitive harness")}}));Security.addProvider(ModelAndroidKeyStore());val context=Context(File(base,"no-backup").apply{mkdirs()});val store=FoundationSessionStore(context);val root=File(context.noBackupFilesDir,"foundation-session-v2");val out=JSONObject();val saved=File(base,"test-retained-payload.json");val old=File(base,"test-source.json");val oldCipher=File(base,"test-old-cipher");val policy={v:JSONObject->FoundationSessionPersistenceV3(context.packageName,v.getJSONObject("state").getJSONObject("fence").getString("installation"))}
  fun hash(b:ByteArray)=FoundationRecoverableCommit.hash(b)
  fun sourceState()=JSONObject(old.readText())
  fun target(v:JSONObject):JSONObject {
@@ -324,6 +325,18 @@ fun main(args:Array<String>){
   store.locked {val raw=store.attachV3Active();val current=FoundationSessionSource2Authentication.Capture.read(context.packageName,raw,store.candidateEnrollmentSourcePayload(raw));approval.claim(current).normalized(current)}
  }else null
  fun dispatch(){when(x.getString("action")){
+ "timing-observer"->{
+  android.util.Log.timings.clear();android.os.Debug.calls=0;android.util.Log.fail=x.optBoolean("observerFailure")
+  val sentinel=Any();val failure=IllegalStateException("synthetic-private-token-and-path");var calls=0;var sameError=false
+  val result=FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.PERFORM){
+   repeat(2){FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.RAW_SCHEMA_VALIDATE){calls++;sentinel}}
+   try{FoundationSessionStore.timed(FoundationSessionStore.DiagnosticPhase.RAW_DECRYPT){throw failure}}catch(e:Exception){sameError=e===failure}
+   sentinel
+  }
+  out.put("sameReturn",result===sentinel).put("sameError",sameError).put("calls",calls)
+  out.put("clockCalls",android.os.Debug.calls).put("logs",JSONArray(android.util.Log.timings))
+ }
+
  "init"->{val v=store.read("boot-a","realm-a","development");v.getJSONObject("state").getJSONObject("fence").put("generation",3).put("revision",9);if(x.optBoolean("auth",true)){v.getJSONObject("state").put("phase","authenticated").put("accountId","account-a").put("expiresAt",9007199254740000L);v.put("credentials",JSONObject().put("accessToken","synthetic-not-secret").put("refreshToken","synthetic-refresh").put("expiresAt",9007199254740000L))};val r=FoundationDebugIdentityRegistry.newRegistry();val prior=JSONObject(v.getJSONObject("state").toString());prior.getJSONObject("fence").put("generation",2);val id=JSONObject().put("installation",prior.getJSONObject("fence").get("installation")).put("appId",context.packageName).put("environment","development").put("accountId",prior.get("accountId")).put("generation",2);FoundationDebugIdentityRegistry.prepare(r,id,prior.getJSONObject("fence"),prior,null,context.packageName,0);val request=JSONObject().put("identity",id).put("fence",prior.get("fence")).put("debugSessionId","session-a").put("moduleId","module-a").put("namespace","debug/session-a/module-a").put("owner",JSONObject().put("moduleId","debug-controller").put("sessionId",if(x.optBoolean("emojiOwner"))"owner-a\uD83D\uDE00" else "owner-a"));FoundationDebugIdentityRegistry.register(r,request,prior,context.packageName,0);val stage=JSONObject(request.toString()).put("stage","staging/modules-debug-v2-stage-a");FoundationDebugIdentityRegistry.registerStage(r,stage,prior,context.packageName,0);val repair=JSONObject(request.toString()).put("stage",stage.get("stage")).put("journal","journals/debug-v2-repair-a.json").put("target","installed/debug/session-a/module-a/"+"a".repeat(64)).put("quarantine","quarantine/debug-v2-repair-a");FoundationDebugIdentityRegistry.registerRepair(r,repair,prior,context.packageName,0);val link="foundation-debug://session?url=https://example.invalid/a\\/b";val handoff=JSONObject(request.toString()).put("link",link).put("digest",hash(link.toByteArray())).put("expiresAt",9007199254740000L);FoundationDebugIdentityRegistry.registerHandoff(r,handoff,prior,context.packageName,0);r.put("handoffEscrow",JSONObject().put("sourceIdentity",id).put("targetGeneration",3).put("restoreTicket","restore-a").put("eligibleIdentity",JSONObject.NULL).put("debugSessionId",request.get("debugSessionId")).put("moduleId",request.get("moduleId")).put("namespace",request.get("namespace")).put("link",link).put("digest",handoff.get("digest")).put("expiresAt",handoff.get("expiresAt")));v.put("debugRegistry",if(x.optBoolean("missingMapping"))JSONObject.NULL else r);v.put("networkRetirements",if(x.optBoolean("emptyNetwork"))JSONArray()else JSONArray().put("b".repeat(64)).put("a".repeat(64)));v.getJSONArray("receipts").put(JSONObject().put("requestHash","a".repeat(64)).put("receipt",JSONObject().put("operationId","source-op").put("status","committed").put("code","OK").put("state",JSONObject(v.getJSONObject("state").toString())).put("ticket",JSONObject.NULL)));if(x.optBoolean("refreshPending"))v.put("pending",JSONObject().put("kind","refresh").put("ticket","refresh-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("deadline",9007199254740000L));if(x.optBoolean("transitionPending")){val previous=JSONObject(v.getJSONObject("state").toString());previous.getJSONObject("fence").put("generation",2).put("revision",8);v.getJSONObject("state").put("accountId",JSONObject.NULL).put("expiresAt",JSONObject.NULL).put("phase","transitioning").put("cleanupPending",true);v.put("credentials",JSONObject.NULL).put("pending",JSONObject().put("kind","transition").put("ticket","transition-a").put("ownerBoot","boot-a").put("ownerRealm","realm-a").put("cleanupPrevious",previous).put("acknowledged",false).put("intent","restore"))};store.write(v);val src=store.read("boot-a","realm-a","development");old.writeText(src.toString());oldCipher.writeBytes(File(root,"state.enc").readBytes());java.nio.file.Files.setPosixFilePermissions(root.toPath(),java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));describe(src)}
  "typed-witness-forge"->{val helper=typedAttachModel(context,store,base);val getBody=helper.javaClass.getDeclaredMethod("open",ByteArray::class.java).apply{isAccessible=true};val getBytes=helper.javaClass.getDeclaredMethod("bytes",Any::class.java).apply{isAccessible=true};val f=File(root,"session-attach-prepare.enc");val body=getBody.invoke(helper,f.readBytes())as JSONObject;val inner=body.getJSONObject("inner");val kind=x.getString("kind");when(kind){
   "unknown"->body.put("unknown",true)
@@ -391,7 +404,7 @@ fun main(args:Array<String>){
  "asset-delete"->File(root,"network-legacy-v3/negative.enc").delete()
  else->error("action")
  };out.put("ok",true)}
- try{if(x.getString("action") in setOf("gate-boot","gate-attach","gate-noop","gate-old-read","gate-hold-boot","gate-attach-twice","typed-callers","typed-budget-commit"))dispatch()else store.locked{dispatch()}}catch(e:Exception){out.put("error",(e.cause?:e).message?:"error")}
+ try{if(x.getString("action") in setOf("timing-observer","gate-boot","gate-attach","gate-noop","gate-old-read","gate-hold-boot","gate-attach-twice","typed-callers","typed-budget-commit"))dispatch()else store.locked{dispatch()}}catch(e:Exception){out.put("error",(e.cause?:e).message?:"error")}
  out.put("parentSyncs",File(base,"test-parent-sync-events").takeIf{it.exists()}?.readLines()?.size?:0);val active=File(root,"state.enc");if(active.exists())out.put("hash",hash(active.readBytes()));out.put("inner",File(root,"commit.prepare").exists()).put("outer",File(root,"network-legacy-v3/outer.prepare").exists());val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)};out.put("aesGenerations",ModelAndroidKeyStore.aesGenerations).put("aliases",JSONArray(ks.aliases().asSequence().toList().sorted())).put("bootKey",ks.containsAlias("foundation.native.boot.hmac.v1")).put("bootFile",File(context.noBackupFilesDir,"foundation-boot/state.json").exists()).put("sessionRoot",root.exists()).put("installationFile",File(root,"installation.id").exists())
  if(active.exists())try{val method=store.javaClass.getDeclaredMethod("rawPayload",ByteArray::class.java).apply{isAccessible=true};out.put("nativeState",(method.invoke(store,active.readBytes())as JSONObject).get("state"))}catch(_:Exception){}
  print(out.toString())
@@ -927,3 +940,44 @@ function assertTypedFence(result, before, delta) {
   assert.deepEqual(result.nativeState, expected);
 }
 export { fixture, run, snapshot, asyncRun, untilFile, bounded };
+
+t(
+  "native timing aggregates fixed phases once and preserves work and failures",
+  () => {
+    const f = fixture();
+    const before = snapshot(f);
+    for (const observerFailure of [false, true]) {
+      const result = run({
+        root: f.root,
+        action: "timing-observer",
+        observerFailure,
+      });
+      assert.equal(result.sameReturn, true);
+      assert.equal(result.sameError, true);
+      assert.equal(result.calls, 2);
+      assert.equal(result.clockCalls, 8);
+      assert.equal(result.logs.length, 1);
+      assert.match(
+        result.logs[0],
+        /^root=PERFORM javaThread=\d+ wallStartNs=\d+ wallEndNs=\d+ cpuStartNs=\d+ cpuEndNs=\d+ outcome=returned inclusiveCountWallMaxCpu=\[/,
+      );
+      assert.match(result.logs[0], /RAW_SCHEMA_VALIDATE:2\//);
+      assert.match(result.logs[0], /RAW_DECRYPT:1\//);
+      assert.doesNotMatch(
+        result.logs[0],
+        /synthetic|private-token|path|operationId|credentials/,
+      );
+    }
+    const disabled = run({
+      root: f.root,
+      action: "timing-observer",
+      internalHost: false,
+    });
+    assert.equal(disabled.sameReturn, true);
+    assert.equal(disabled.sameError, true);
+    assert.equal(disabled.calls, 2);
+    assert.equal(disabled.clockCalls, 0);
+    assert.deepEqual(disabled.logs, []);
+    assert.deepEqual(snapshot(f), before);
+  },
+);

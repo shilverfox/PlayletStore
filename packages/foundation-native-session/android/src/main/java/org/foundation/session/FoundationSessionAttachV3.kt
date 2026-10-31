@@ -1,6 +1,8 @@
 package org.foundation.session
 
 import org.foundation.storage.*
+import org.foundation.session.FoundationSessionStore.DiagnosticPhase
+import org.foundation.session.FoundationSessionStore.Companion.timed
 
 import android.content.Context
 import android.system.Os
@@ -277,165 +279,168 @@ private constructor(
     return v
   }
 
-  private fun shape(body: JSONObject) {
-    exact(
-        body,
-        "formatVersion",
-        "purpose",
-        "appId",
-        "installation",
-        "transactionId",
-        "beforeFence",
-        "beforeRefresh",
-        "immutableFactsDigest",
-        "sourceFloors",
-        "inner",
-        *(if (mode == Mode.Business) arrayOf("sourceCipher", "request") else emptyArray()))
-    check(
-        uint(body.get("formatVersion")) == 1L &&
-            body.get("purpose") == actualPurpose &&
-            id(body.get("appId")) == app &&
-            id(body.get("installation")) == installation)
-    val tx = uuid(body.get("transactionId"))
-    hex(body.get("immutableFactsDigest"))
-    val before = body.getJSONObject("beforeFence")
-    exact(before, "installation", "bootId", "realmId", "environment", "generation", "revision")
-    check(id(before.get("installation")) == installation)
-    id(before.get("bootId"))
-    id(before.get("realmId"))
-    check(before.get("environment") in setOf("development", "staging", "production"))
-    uint(before.get("generation"))
-    check(uint(before.get("revision")) < MAX)
-    val refresh = body.get("beforeRefresh")
-    if (refresh !== JSONObject.NULL) {
-      check(refresh is JSONObject)
-      exact(refresh, "kind", "ticket", "ownerBoot", "ownerRealm", "deadline")
-      check(refresh.get("kind") == "refresh")
-      for (n in listOf("ticket", "ownerBoot", "ownerRealm")) id(refresh.get(n))
-      uint(refresh.get("deadline"))
-    }
-    val source = body.getJSONObject("sourceFloors")
-    exact(source, "platform", "network", "debug", "commit")
-    check(source.get("platform") == "android")
-    for (n in listOf("network", "debug", "commit")) floor(source.get(n))
-    val sourceCommit = floor(source.get("commit")) ?: error("Attach source floor")
-    check(uint(sourceCommit.get("version")) < MAX)
-    val inner = body.getJSONObject("inner")
-    exact(
-        inner,
-        "formatVersion",
-        "transactionId",
-        "domain",
-        "appId",
-        "installation",
-        "beforeCipherHash",
-        "candidateHash",
-        "candidateCipher",
-        "floors")
-    check(
-        uint(inner.get("formatVersion")) == 1L &&
-            inner.get("transactionId") == tx &&
-            inner.get("domain") == "session" &&
-            inner.get("appId") == app &&
-            inner.get("installation") == installation)
-    check(hex(inner.get("beforeCipherHash")) == sourceCommit.getString("digest"))
-    val c = candidate(body)
-    check(hash(c) == hex(inner.get("candidateHash")))
-    val rows = inner.getJSONArray("floors")
-    check(rows.length() == 3)
-    for ((i, n) in listOf("network", "debug", "commit").withIndex()) {
-      val r = rows.getJSONObject(i)
-      exact(r, "name", "before", "after")
-      check(r.get("name") == n && same(r.get("before"), source.get(n)))
-      floor(r.get("after"))
-      if (n == "network") check(same(r.get("before"), r.get("after")))
-      else if (n == "debug") {
-        val targetHead = store.attachV3Payload(c).getJSONObject("debugHead")
-        val digest = FoundationSessionPersistenceV3(app, installation).digest(targetHead)
-        val old = floor(r.get("before"))
-        val expected =
-            if (mode == Mode.Attach || old?.optString("digest") == digest) r.get("before")
-            else
-                JSONObject()
-                    .put("version", (old?.getLong("version") ?: 0) + 1)
-                    .put("digest", digest)
-        check(same(r.get("after"), expected))
-      } else
+  private fun shape(body: JSONObject): Unit =
+      timed(DiagnosticPhase.ATTACH_SHAPE) {
+        exact(
+            body,
+            "formatVersion",
+            "purpose",
+            "appId",
+            "installation",
+            "transactionId",
+            "beforeFence",
+            "beforeRefresh",
+            "immutableFactsDigest",
+            "sourceFloors",
+            "inner",
+            *(if (mode == Mode.Business) arrayOf("sourceCipher", "request") else emptyArray()))
+        check(
+            uint(body.get("formatVersion")) == 1L &&
+                body.get("purpose") == actualPurpose &&
+                id(body.get("appId")) == app &&
+                id(body.get("installation")) == installation)
+        val tx = uuid(body.get("transactionId"))
+        hex(body.get("immutableFactsDigest"))
+        val before = body.getJSONObject("beforeFence")
+        exact(before, "installation", "bootId", "realmId", "environment", "generation", "revision")
+        check(id(before.get("installation")) == installation)
+        id(before.get("bootId"))
+        id(before.get("realmId"))
+        check(before.get("environment") in setOf("development", "staging", "production"))
+        uint(before.get("generation"))
+        check(uint(before.get("revision")) < MAX)
+        val refresh = body.get("beforeRefresh")
+        if (refresh !== JSONObject.NULL) {
+          check(refresh is JSONObject)
+          exact(refresh, "kind", "ticket", "ownerBoot", "ownerRealm", "deadline")
+          check(refresh.get("kind") == "refresh")
+          for (n in listOf("ticket", "ownerBoot", "ownerRealm")) id(refresh.get(n))
+          uint(refresh.get("deadline"))
+        }
+        val source = body.getJSONObject("sourceFloors")
+        exact(source, "platform", "network", "debug", "commit")
+        check(source.get("platform") == "android")
+        for (n in listOf("network", "debug", "commit")) floor(source.get(n))
+        val sourceCommit = floor(source.get("commit")) ?: error("Attach source floor")
+        check(uint(sourceCommit.get("version")) < MAX)
+        val inner = body.getJSONObject("inner")
+        exact(
+            inner,
+            "formatVersion",
+            "transactionId",
+            "domain",
+            "appId",
+            "installation",
+            "beforeCipherHash",
+            "candidateHash",
+            "candidateCipher",
+            "floors")
+        check(
+            uint(inner.get("formatVersion")) == 1L &&
+                inner.get("transactionId") == tx &&
+                inner.get("domain") == "session" &&
+                inner.get("appId") == app &&
+                inner.get("installation") == installation)
+        check(hex(inner.get("beforeCipherHash")) == sourceCommit.getString("digest"))
+        val c = candidate(body)
+        check(hash(c) == hex(inner.get("candidateHash")))
+        val rows = inner.getJSONArray("floors")
+        check(rows.length() == 3)
+        for ((i, n) in listOf("network", "debug", "commit").withIndex()) {
+          val r = rows.getJSONObject(i)
+          exact(r, "name", "before", "after")
+          check(r.get("name") == n && same(r.get("before"), source.get(n)))
+          floor(r.get("after"))
+          if (n == "network") check(same(r.get("before"), r.get("after")))
+          else if (n == "debug") {
+            val targetHead = store.attachV3Payload(c).getJSONObject("debugHead")
+            val digest = FoundationSessionPersistenceV3(app, installation).digest(targetHead)
+            val old = floor(r.get("before"))
+            val expected =
+                if (mode == Mode.Attach || old?.optString("digest") == digest) r.get("before")
+                else
+                    JSONObject()
+                        .put("version", (old?.getLong("version") ?: 0) + 1)
+                        .put("digest", digest)
+            check(same(r.get("after"), expected))
+          } else
+              check(
+                  uint(r.getJSONObject("after").get("version")) ==
+                      uint(sourceCommit.get("version")) + 1 &&
+                      r.getJSONObject("after").get("digest") == hash(c))
+        }
+        val target = store.attachV3Payload(c)
+        val after = fence(target)
+        if (mode == Mode.Attach) {
+          for (n in listOf("installation", "environment", "generation")) check(
+              same(before.get(n), after.get(n)))
           check(
-              uint(r.getJSONObject("after").get("version")) ==
-                  uint(sourceCommit.get("version")) + 1 &&
-                  r.getJSONObject("after").get("digest") == hash(c))
-    }
-    val target = store.attachV3Payload(c)
-    val after = fence(target)
-    if (mode == Mode.Attach) {
-      for (n in listOf("installation", "environment", "generation")) check(
-          same(before.get(n), after.get(n)))
-      check(
-          after.get("bootId") != before.get("bootId") &&
-              after.get("realmId") != before.get("realmId") &&
-              uint(after.get("revision")) == uint(before.get("revision")) + 1)
-      check(target.optJSONObject("pending")?.optString("kind") != "refresh")
-      if (refresh !== JSONObject.NULL)
+              after.get("bootId") != before.get("bootId") &&
+                  after.get("realmId") != before.get("realmId") &&
+                  uint(after.get("revision")) == uint(before.get("revision")) + 1)
+          check(target.optJSONObject("pending")?.optString("kind") != "refresh")
+          if (refresh !== JSONObject.NULL)
+              check(
+                  target.isNull("pending") &&
+                      target.getJSONObject("state").getString("phase") == "authenticated")
+          check(projected(target) == body.getString("immutableFactsDigest"))
+        } else {
+          val sourceCipher = decode(body.get("sourceCipher"), FoundationSessionStore.LIMIT)
+          check(hash(sourceCipher) == inner.getString("beforeCipherHash"))
+          val original = store.attachV3Payload(sourceCipher)
           check(
-              target.isNull("pending") &&
-                  target.getJSONObject("state").getString("phase") == "authenticated")
-      check(projected(target) == body.getString("immutableFactsDigest"))
-    } else {
-      val sourceCipher = decode(body.get("sourceCipher"), FoundationSessionStore.LIMIT)
-      check(hash(sourceCipher) == inner.getString("beforeCipherHash"))
-      val original = store.attachV3Payload(sourceCipher)
-      check(
-          same(fence(original), before) &&
-              projected(original) == body.getString("immutableFactsDigest"))
-      store.attachV3Validate(sourceCipher, source)
-      val request = body.getJSONObject("request")
-      val reducer =
-          FoundationSessionBusinessReducerV3(app, installation) {
-            target.optJSONObject("pending")?.getString("ticket") ?: error("Business ticket missing")
-          }
-      val reduced =
-          when (request.optString("kind")) {
-            "native-negative-transition" -> reducer.negativeTransitionFact(original, request)
-            "native-embedded-domain-command" -> reducer.embeddedDomainFact(original, request)
-            "native-refresh" -> reducer.refresh(original, request)
-            "native-commit-candidate" -> reducer.commitCandidate(original, request)
-            "native-prepare-candidate" -> reducer.prepareCandidate(original, request)
-            "native-acknowledge-cleanup" ->
-                reducer.acknowledgeCleanup(original, request.getJSONObject("request"))
-            "native-ensure-lifecycle" ->
-                reducer.ensureLifecycle(original, request.getJSONObject("request"))
-            "native-enrollment" -> reducer.applyEnrollmentFact(original, request)
-            "native-admission",
-            "native-cleanup-confirmation" -> reducer.applyDomainFact(original, request)
-            else -> reducer.negativeTransition(original, request)
-          }
-      check(reduced.changed && same(reduced.payload, target))
-    }
-    store.attachV3Validate(c, afterFloors(body))
-    store.attachV3Wal().preflightPreparedRetaining(inner)
-    val meta = clone(body)
-    meta.getJSONObject("inner").remove("candidateCipher")
-    if (mode == Mode.Business) {
-      meta.remove("sourceCipher")
-      meta.optJSONObject("request")?.remove("head")
-    }
-    if (bytes(meta).size > if (mode == Mode.Business) 65536 else META_LIMIT) throw Capacity()
-  }
+              same(fence(original), before) &&
+                  projected(original) == body.getString("immutableFactsDigest"))
+          store.attachV3Validate(sourceCipher, source)
+          val request = body.getJSONObject("request")
+          val reducer =
+              FoundationSessionBusinessReducerV3(app, installation) {
+                target.optJSONObject("pending")?.getString("ticket")
+                    ?: error("Business ticket missing")
+              }
+          val reduced =
+              when (request.optString("kind")) {
+                "native-negative-transition" -> reducer.negativeTransitionFact(original, request)
+                "native-embedded-domain-command" -> reducer.embeddedDomainFact(original, request)
+                "native-refresh" -> reducer.refresh(original, request)
+                "native-commit-candidate" -> reducer.commitCandidate(original, request)
+                "native-prepare-candidate" -> reducer.prepareCandidate(original, request)
+                "native-acknowledge-cleanup" ->
+                    reducer.acknowledgeCleanup(original, request.getJSONObject("request"))
+                "native-ensure-lifecycle" ->
+                    reducer.ensureLifecycle(original, request.getJSONObject("request"))
+                "native-enrollment" -> reducer.applyEnrollmentFact(original, request)
+                "native-admission",
+                "native-cleanup-confirmation" -> reducer.applyDomainFact(original, request)
+                else -> reducer.negativeTransition(original, request)
+              }
+          check(reduced.changed && same(reduced.payload, target))
+        }
+        store.attachV3Validate(c, afterFloors(body))
+        store.attachV3Wal().preflightPreparedRetaining(inner)
+        val meta = clone(body)
+        meta.getJSONObject("inner").remove("candidateCipher")
+        if (mode == Mode.Business) {
+          meta.remove("sourceCipher")
+          meta.optJSONObject("request")?.remove("head")
+        }
+        if (bytes(meta).size > if (mode == Mode.Business) 65536 else META_LIMIT) throw Capacity()
+      }
 
   /**
    * Dynamic bindings are deliberately repeated when a single proof reuses its exact immutable WAL
    * parse. Never memoize current floors, physical assets, existing keys/material or the native
    * preflight across checkpoints.
    */
-  private fun recheckDynamicBindings(body: JSONObject) {
-    if (mode == Mode.Business)
-        store.attachV3Validate(
-            decode(body.get("sourceCipher"), FoundationSessionStore.LIMIT),
-            body.getJSONObject("sourceFloors"))
-    store.attachV3Validate(candidate(body), afterFloors(body))
-    store.attachV3Wal().preflightPreparedRetaining(body.getJSONObject("inner"))
-  }
+  private fun recheckDynamicBindings(body: JSONObject): Unit =
+      timed(DiagnosticPhase.ATTACH_DYNAMIC_BINDINGS) {
+        if (mode == Mode.Business)
+            store.attachV3Validate(
+                decode(body.get("sourceCipher"), FoundationSessionStore.LIMIT),
+                body.getJSONObject("sourceFloors"))
+        store.attachV3Validate(candidate(body), afterFloors(body))
+        store.attachV3Wal().preflightPreparedRetaining(body.getJSONObject("inner"))
+      }
 
   private fun afterFloors(body: JSONObject) =
       clone(body.getJSONObject("sourceFloors")).also {
@@ -447,38 +452,40 @@ private constructor(
             body.getJSONObject("inner").getJSONArray("floors").getJSONObject(2).get("after"))
       }
 
-  private fun open(raw: ByteArray): JSONObject {
-    check(raw.size in 1..actualLimit)
-    val envelope = engine.strictPrivateJSON(raw, actualLimit)
-    exact(envelope, "formatVersion", "transactionId", "cipher")
-    check(uint(envelope.get("formatVersion")) == 1L)
-    val tx = uuid(envelope.get("transactionId"))
-    check(bytes(envelope).contentEquals(raw))
-    val plain =
-        store.candidateEnrollmentCryptExisting(
-            aad(tx), decode(envelope.get("cipher"), actualLimit), false)
-    val body = engine.strictPrivateJSON(plain, actualLimit)
-    check(bytes(body).contentEquals(plain) && body.get("transactionId") == tx)
-    shape(body)
-    return body
-  }
+  private fun open(raw: ByteArray): JSONObject =
+      timed(DiagnosticPhase.ATTACH_OPEN) {
+        check(raw.size in 1..actualLimit)
+        val envelope = engine.strictPrivateJSON(raw, actualLimit)
+        exact(envelope, "formatVersion", "transactionId", "cipher")
+        check(uint(envelope.get("formatVersion")) == 1L)
+        val tx = uuid(envelope.get("transactionId"))
+        check(bytes(envelope).contentEquals(raw))
+        val plain =
+            store.candidateEnrollmentCryptExisting(
+                aad(tx), decode(envelope.get("cipher"), actualLimit), false)
+        val body = engine.strictPrivateJSON(plain, actualLimit)
+        check(bytes(body).contentEquals(plain) && body.get("transactionId") == tx)
+        shape(body)
+        return@timed body
+      }
 
-  private fun seal(body: JSONObject): ByteArray {
-    shape(body)
-    val raw =
-        bytes(
-            JSONObject()
-                .put("formatVersion", 1)
-                .put("transactionId", body.get("transactionId"))
-                .put(
-                    "cipher",
-                    b64(
-                        store.candidateEnrollmentCryptExisting(
-                            aad(body.getString("transactionId")), bytes(body), true))))
-    if (raw.size > actualLimit) throw Capacity()
-    open(raw)
-    return raw
-  }
+  private fun seal(body: JSONObject): ByteArray =
+      timed(DiagnosticPhase.ATTACH_SEAL) {
+        shape(body)
+        val raw =
+            bytes(
+                JSONObject()
+                    .put("formatVersion", 1)
+                    .put("transactionId", body.get("transactionId"))
+                    .put(
+                        "cipher",
+                        b64(
+                            store.candidateEnrollmentCryptExisting(
+                                aad(body.getString("transactionId")), bytes(body), true))))
+        if (raw.size > actualLimit) throw Capacity()
+        open(raw)
+        return@timed raw
+      }
 
   private fun names(): List<String> {
     files.guardRoot(root)
@@ -522,14 +529,15 @@ private constructor(
   private fun records():
       Pair<
           FoundationSessionCandidateEnrollmentSidecarsV1.Record,
-          FoundationSessionCandidateEnrollmentSidecarsV1.Record> {
-    val p = sidecars.read(ik) ?: error("P missing")
-    val r = sidecars.read(rk) ?: error("R missing")
-    check(!p.durableTemp && !r.durableTemp)
-    FoundationSessionCandidateEnrollmentCodecV1.verifyBinding(
-        p.body(), p.rawHash, r.body(), app, installation)
-    return p to r
-  }
+          FoundationSessionCandidateEnrollmentSidecarsV1.Record> =
+      timed(DiagnosticPhase.ATTACH_RECORDS) {
+        val p = sidecars.read(ik) ?: error("P missing")
+        val r = sidecars.read(rk) ?: error("R missing")
+        check(!p.durableTemp && !r.durableTemp)
+        FoundationSessionCandidateEnrollmentCodecV1.verifyBinding(
+            p.body(), p.rawHash, r.body(), app, installation)
+        return@timed p to r
+      }
 
   private fun target(p: FoundationSessionCandidateEnrollmentSidecarsV1.Record) =
       FoundationSessionCandidateEnrollmentCodecV1.possessionTarget(
@@ -549,84 +557,90 @@ private constructor(
       body: JSONObject?,
       p: FoundationSessionCandidateEnrollmentSidecarsV1.Record,
       r: FoundationSessionCandidateEnrollmentSidecarsV1.Record
-  ) {
-    for (n in
-        listOf(
-            "candidate-key-composite.enc",
-            ".candidate-key-composite.enc.part",
-            "network-legacy-v3/outer.prepare")) check(files.read(File(root, n), 4194304) == null)
-    check(if (mode == Mode.Attach) !hasBusinessWitness(root) else !hasWitness(root))
-    val active = store.attachV3Active()
-    val value = store.attachV3Payload(active)
-    val ref =
-        value
-            .getJSONObject("networkHead")
-            .getJSONObject("references")
-            .getJSONObject("legacyNegative")
-    val src = p.body().getJSONObject("source")
-    check(
-        ref.get("sourceSessionCipherHash") == src.get("sessionCipherHash") &&
-            same(ref.get("sourceFloors"), src.get("fullFloors")))
-    val floors = store.attachV3Floors()
-    val initial =
-        src.getJSONObject("fullFloors").optJSONObject("commit")?.let { uint(it.get("version")) }
-            ?: 0L
-    val current = floors.getJSONObject("commit")
-    check(uint(current.get("version")) >= initial + 1)
-    if (uint(current.get("version")) == initial + 1)
-        check(current.get("digest") == r.body().get("sessionCandidateCipherHash"))
-    if (body != null) {
-      val sourceCommit = body.getJSONObject("sourceFloors").getJSONObject("commit")
-      check(
-          uint(sourceCommit.get("version")) >= initial + 1 &&
-              body.get("transactionId") != r.body().get("sessionTransactionId"))
-      if (uint(sourceCommit.get("version")) == initial + 1)
-          check(sourceCommit.get("digest") == r.body().get("sessionCandidateCipherHash"))
-      position(body)
-    } else {
-      check(files.read(File(root, "commit.prepare"), actualLimit) == null)
-      store.attachV3Validate(active, floors)
-      check(current.get("digest") == hash(active))
-    }
-  }
+  ): Unit =
+      timed(DiagnosticPhase.ATTACH_ORIGIN) {
+        for (n in
+            listOf(
+                "candidate-key-composite.enc",
+                ".candidate-key-composite.enc.part",
+                "network-legacy-v3/outer.prepare")) check(
+            files.read(File(root, n), 4194304) == null)
+        check(if (mode == Mode.Attach) !hasBusinessWitness(root) else !hasWitness(root))
+        val active = store.attachV3Active()
+        val value = store.attachV3Payload(active)
+        val ref =
+            value
+                .getJSONObject("networkHead")
+                .getJSONObject("references")
+                .getJSONObject("legacyNegative")
+        val src = p.body().getJSONObject("source")
+        check(
+            ref.get("sourceSessionCipherHash") == src.get("sessionCipherHash") &&
+                same(ref.get("sourceFloors"), src.get("fullFloors")))
+        val floors = store.attachV3Floors()
+        val initial =
+            src.getJSONObject("fullFloors").optJSONObject("commit")?.let { uint(it.get("version")) }
+                ?: 0L
+        val current = floors.getJSONObject("commit")
+        check(uint(current.get("version")) >= initial + 1)
+        if (uint(current.get("version")) == initial + 1)
+            check(current.get("digest") == r.body().get("sessionCandidateCipherHash"))
+        if (body != null) {
+          val sourceCommit = body.getJSONObject("sourceFloors").getJSONObject("commit")
+          check(
+              uint(sourceCommit.get("version")) >= initial + 1 &&
+                  body.get("transactionId") != r.body().get("sessionTransactionId"))
+          if (uint(sourceCommit.get("version")) == initial + 1)
+              check(sourceCommit.get("digest") == r.body().get("sessionCandidateCipherHash"))
+          position(body)
+        } else {
+          check(files.read(File(root, "commit.prepare"), actualLimit) == null)
+          store.attachV3Validate(active, floors)
+          check(current.get("digest") == hash(active))
+        }
+      }
 
   private fun proof(
       q: FoundationSessionCandidateKeyProviderV1.ProofRequest
-  ): FoundationSessionCandidateKeyProviderV1.ProofDecision {
-    check(
-        q.stage in
-            setOf(
-                FoundationSessionCandidateKeyProviderV1.Stage.FINAL_RECOVERY,
-                FoundationSessionCandidateKeyProviderV1.Stage.VERIFY_BOUND))
-    val (p, r) = records()
-    check(
-        q.scope.appId == app &&
-            q.scope.installation == installation &&
-            q.planCipherHash == p.rawHash &&
-            q.observed.boundHash == r.rawHash &&
-            q.observed.finalHash == final(p, r))
-    q.enrollmentTarget()?.let { check(same(it, target(p))) }
-    q.expectedTag32()?.let { check(it.contentEquals(tag(r))) }
-    q.bindingCipherHash?.let { check(it == r.rawHash) }
-    q.finalBindingHash?.let { check(it == final(p, r)) }
-    val observed = readWithBody()
-    if (observed != null) recheckDynamicBindings(observed.body)
-    origin(observed?.body, p, r)
-    if (observed != null) requiredPeak(observed, true)
-    return FoundationSessionCandidateKeyProviderV1.ProofDecision.Validated
-  }
+  ): FoundationSessionCandidateKeyProviderV1.ProofDecision =
+      timed(DiagnosticPhase.ATTACH_PROOF) {
+        check(
+            q.stage in
+                setOf(
+                    FoundationSessionCandidateKeyProviderV1.Stage.FINAL_RECOVERY,
+                    FoundationSessionCandidateKeyProviderV1.Stage.VERIFY_BOUND))
+        val (p, r) = records()
+        check(
+            q.scope.appId == app &&
+                q.scope.installation == installation &&
+                q.planCipherHash == p.rawHash &&
+                q.observed.boundHash == r.rawHash &&
+                q.observed.finalHash == final(p, r))
+        q.enrollmentTarget()?.let { check(same(it, target(p))) }
+        q.expectedTag32()?.let { check(it.contentEquals(tag(r))) }
+        q.bindingCipherHash?.let { check(it == r.rawHash) }
+        q.finalBindingHash?.let { check(it == final(p, r)) }
+        val observed = readWithBody()
+        if (observed != null) recheckDynamicBindings(observed.body)
+        origin(observed?.body, p, r)
+        if (observed != null) requiredPeak(observed, true)
+        return@timed FoundationSessionCandidateKeyProviderV1.ProofDecision.Validated
+      }
 
   private fun <T> authorized(
       action: (FoundationSessionCandidateKeyProviderV1.ActionScope) -> T
-  ): T {
-    val (p, r) = records()
-    val h = tag(r)
-    try {
-      return provider.withFinalRecovery(target(p), h, r.rawHash, final(p, r), action)
-    } finally {
-      h.fill(0)
-    }
-  }
+  ): T =
+      timed(DiagnosticPhase.ATTACH_AUTHORIZED) {
+        val (p, r) = records()
+        val h = tag(r)
+        try {
+          return@timed provider.withFinalRecovery(target(p), h, r.rawHash, final(p, r)) { scope ->
+            timed(DiagnosticPhase.ATTACH_ACTION) { action(scope) }
+          }
+        } finally {
+          h.fill(0)
+        }
+      }
 
   private fun position(body: JSONObject): Boolean {
     val inner = body.getJSONObject("inner")
@@ -652,138 +666,150 @@ private constructor(
 
   fun requiredPeak(raw: ByteArray): Long = requiredPeak(ReadWithBody(raw, open(raw)), false)
 
-  private fun requiredPeak(observed: ReadWithBody, recheckBindings: Boolean): Long {
-    val raw = observed.raw
-    val body = observed.body
-    if (recheckBindings) recheckDynamicBindings(body)
-    position(body)
-    val (p, r) = records()
-    val rows = inventory.scan()
-    check(rows.size <= 1024 && rows.map { it.relative }.distinct().size == rows.size)
-    val by = rows.associateBy { it.relative }
-    var total = 0L
-    for (x in rows) {
-      check(x.bytes in 0..16777216L)
-      if (total > 16777216L - x.bytes) throw Capacity()
-      total += x.bytes
-    }
-    fun deduct(name: String, value: ByteArray) {
-      val e = by[name] ?: error("Attach role missing")
-      check(e.bytes == value.size.toLong() && e.cipherHash == hash(value))
-      total -= e.bytes
-    }
-    deduct("candidate-key-intent.enc", p.raw())
-    deduct("candidate-key-binding.enc", r.raw())
-    val a = store.attachV3Active()
-    deduct("state.enc", a)
-    val existing = readWithBody(observed)
-    if (existing != null) {
-      check(existing.raw.contentEquals(raw))
-      deduct(names().single(), existing.raw)
-    }
-    files.read(File(root, "commit.prepare"), actualLimit)?.let {
-      check(same(store.attachV3Inner(it), body.getJSONObject("inner")))
-      deduct("commit.prepare", it)
-    }
-    val j = store.attachV3Wal().preflightPreparedRetaining(body.getJSONObject("inner")).toLong()
-    val t = candidate(body).size.toLong()
-    val before = hash(a) == body.getJSONObject("inner").getString("beforeCipherHash")
-    val peak = total + 147456L + raw.size + j + (if (before) a.size + t else t)
-    if (peak > 16777216L || inventory.available() < peak) throw Capacity()
-    return peak
-  }
-
-  private fun persist(raw: ByteArray) {
-    val body = open(raw)
-    requiredPeak(raw)
-    val previous = read()
-    check(previous == null || previous.contentEquals(raw))
-    val formal = File(root, actualFormal)
-    if (files.read(formal, actualLimit) != null) {
-      files.syncExisting(formal, raw)
-      cut("witness-formal-file-sync")
-      files.sync(root)
-      cut("witness-formal-directory-sync")
-      return
-    }
-    val temp = File(root, actualTempPrefix + body.getString("transactionId") + ".part")
-    if (previous == null) {
-      files.writeExclusiveSynced(temp, raw)
-      cut("witness-temp-file-sync")
-    } else files.syncExisting(temp, raw)
-    check(files.read(temp, actualLimit)?.contentEquals(raw) == true)
-    files.sync(root)
-    cut("witness-temp-directory-sync")
-    files.publish(temp, formal)
-    cut("witness-renamed")
-    files.syncExisting(formal, raw)
-    files.sync(root)
-    cut("witness-directory-sync")
-    check(read()?.contentEquals(raw) == true)
-  }
-
-  private fun collect(raw: ByteArray, scope: FoundationSessionCandidateKeyProviderV1.ActionScope) {
-    val body = open(raw)
-    check(position(body))
-    scope.checkpoint()
-    store.attachV3Wal().releaseRetainedInnerAfterFinal(body.getJSONObject("inner")) {
-      check(same(it, body.getJSONObject("inner")))
-      scope.checkpoint()
-    }
-    cut("attach-inner-gc")
-    val f = File(root, actualFormal)
-    files.read(f, actualLimit)?.let {
-      check(it.contentEquals(raw))
-      files.removeExact(f, raw)
-      cut("attach-witness-unlinked")
-    }
-    files.sync(root)
-    cut("attach-witness-gc-directory-sync")
-    check(read() == null)
-  }
-
-  fun inspectReadOnly(): Boolean {
-    val raw = read()
-    val (p, r) = records()
-    val h = tag(r)
-    try {
-      provider.verifyBoundPossession(target(p), h)
-    } finally {
-      h.fill(0)
-    }
-    return raw != null
-  }
-
-  fun recoverPendingExact() {
-    authorized { scope ->
-      val raw = read()
-      if (raw == null) {
-        scope.checkpoint()
-        files.sync(root)
-        cut("attach-absent-cleanup-directory-sync")
-        return@authorized
+  private fun requiredPeak(observed: ReadWithBody, recheckBindings: Boolean): Long =
+      timed(DiagnosticPhase.ATTACH_PEAK) {
+        val raw = observed.raw
+        val body = observed.body
+        if (recheckBindings) recheckDynamicBindings(body)
+        position(body)
+        val (p, r) = records()
+        val rows = inventory.scan()
+        check(rows.size <= 1024 && rows.map { it.relative }.distinct().size == rows.size)
+        val by = rows.associateBy { it.relative }
+        var total = 0L
+        for (x in rows) {
+          check(x.bytes in 0..16777216L)
+          if (total > 16777216L - x.bytes) throw Capacity()
+          total += x.bytes
+        }
+        fun deduct(name: String, value: ByteArray) {
+          val e = by[name] ?: error("Attach role missing")
+          check(e.bytes == value.size.toLong() && e.cipherHash == hash(value))
+          total -= e.bytes
+        }
+        deduct("candidate-key-intent.enc", p.raw())
+        deduct("candidate-key-binding.enc", r.raw())
+        val a = store.attachV3Active()
+        deduct("state.enc", a)
+        val existing = readWithBody(observed)
+        if (existing != null) {
+          check(existing.raw.contentEquals(raw))
+          deduct(names().single(), existing.raw)
+        }
+        files.read(File(root, "commit.prepare"), actualLimit)?.let {
+          check(same(store.attachV3Inner(it), body.getJSONObject("inner")))
+          deduct("commit.prepare", it)
+        }
+        val j = store.attachV3Wal().preflightPreparedRetaining(body.getJSONObject("inner")).toLong()
+        val t = candidate(body).size.toLong()
+        val before = hash(a) == body.getJSONObject("inner").getString("beforeCipherHash")
+        val peak = total + 147456L + raw.size + j + (if (before) a.size + t else t)
+        if (peak > 16777216L || inventory.available() < peak) throw Capacity()
+        return@timed peak
       }
-      persist(raw)
-      scope.checkpoint()
-      val body = open(raw)
-      if (!position(body) || files.read(File(root, "commit.prepare"), actualLimit) != null)
-          store
-              .attachV3Wal(
-                  { _, _ ->
-                    scope.checkpoint()
-                    requiredPeak(raw)
-                  },
-                  { cut("wal:" + it) })
-              .commitPreparedRetainingInner(body.getJSONObject("inner")) {
-                check(same(it, body.getJSONObject("inner")))
-                check(files.read(File(root, actualFormal), actualLimit)?.contentEquals(raw) == true)
-                scope.checkpoint()
+
+  private fun persist(raw: ByteArray): Unit =
+      timed(DiagnosticPhase.ATTACH_PERSIST) {
+        val body = open(raw)
+        requiredPeak(raw)
+        val previous = read()
+        check(previous == null || previous.contentEquals(raw))
+        val formal = File(root, actualFormal)
+        if (files.read(formal, actualLimit) != null) {
+          files.syncExisting(formal, raw)
+          cut("witness-formal-file-sync")
+          files.sync(root)
+          cut("witness-formal-directory-sync")
+          return@timed
+        }
+        val temp = File(root, actualTempPrefix + body.getString("transactionId") + ".part")
+        if (previous == null) {
+          files.writeExclusiveSynced(temp, raw)
+          cut("witness-temp-file-sync")
+        } else files.syncExisting(temp, raw)
+        check(files.read(temp, actualLimit)?.contentEquals(raw) == true)
+        files.sync(root)
+        cut("witness-temp-directory-sync")
+        files.publish(temp, formal)
+        cut("witness-renamed")
+        files.syncExisting(formal, raw)
+        files.sync(root)
+        cut("witness-directory-sync")
+        check(read()?.contentEquals(raw) == true)
+      }
+
+  private fun collect(
+      raw: ByteArray,
+      scope: FoundationSessionCandidateKeyProviderV1.ActionScope
+  ): Unit =
+      timed(DiagnosticPhase.ATTACH_COLLECT) {
+        val body = open(raw)
+        check(position(body))
+        scope.checkpoint()
+        store.attachV3Wal().releaseRetainedInnerAfterFinal(body.getJSONObject("inner")) {
+          check(same(it, body.getJSONObject("inner")))
+          scope.checkpoint()
+        }
+        cut("attach-inner-gc")
+        val f = File(root, actualFormal)
+        files.read(f, actualLimit)?.let {
+          check(it.contentEquals(raw))
+          files.removeExact(f, raw)
+          cut("attach-witness-unlinked")
+        }
+        files.sync(root)
+        cut("attach-witness-gc-directory-sync")
+        check(read() == null)
+      }
+
+  fun inspectReadOnly(): Boolean =
+      timed(DiagnosticPhase.ATTACH_INSPECT) {
+        val raw = read()
+        val (p, r) = records()
+        val h = tag(r)
+        try {
+          provider.verifyBoundPossession(target(p), h)
+        } finally {
+          h.fill(0)
+        }
+        return@timed raw != null
+      }
+
+  fun recoverPendingExact(): Unit =
+      timed(DiagnosticPhase.ATTACH_RECOVER) {
+        authorized { scope ->
+          val raw = read()
+          if (raw == null) {
+            scope.checkpoint()
+            files.sync(root)
+            cut("attach-absent-cleanup-directory-sync")
+            return@authorized
+          }
+          persist(raw)
+          scope.checkpoint()
+          val body = open(raw)
+          if (!position(body) || files.read(File(root, "commit.prepare"), actualLimit) != null)
+              timed(DiagnosticPhase.ATTACH_WAL_COMMIT) {
+                store
+                    .attachV3Wal(
+                        { _, _ ->
+                          scope.checkpoint()
+                          requiredPeak(raw)
+                        },
+                        { cut("wal:" + it) })
+                    .commitPreparedRetainingInner(body.getJSONObject("inner")) {
+                      check(same(it, body.getJSONObject("inner")))
+                      check(
+                          files.read(File(root, actualFormal), actualLimit)?.contentEquals(raw) ==
+                              true)
+                      scope.checkpoint()
+                    }
               }
-      scope.checkpoint()
-      collect(raw, scope)
-      scope.checkpoint()
-    }
-  }
+          scope.checkpoint()
+          collect(raw, scope)
+          scope.checkpoint()
+        }
+      }
 
   private fun buildNoWrite(boot: String, realm: String): ByteArray = authorized { scope ->
     check(mode == Mode.Attach)
@@ -1098,103 +1124,104 @@ private constructor(
     }
   }
 
-  private fun commitBusiness(buildRequest: (JSONObject) -> JSONObject): JSONObject {
-    check(mode == Mode.Business)
-    recoverPendingExact()
-    var reply: JSONObject? = null
-    authorized { scope ->
-      check(read() == null && files.read(File(root, "commit.prepare"), actualLimit) == null)
-      val beforeCipher = store.attachV3Active()
-      val before = store.attachV3Payload(beforeCipher)
-      val request = buildRequest(before)
-      val reducer = FoundationSessionBusinessReducerV3(app, installation)
-      val reduced =
-          when (request.optString("kind")) {
-            "native-negative-transition" -> reducer.negativeTransitionFact(before, request)
-            "native-embedded-domain-command" -> reducer.embeddedDomainFact(before, request)
-            "native-refresh" -> reducer.refresh(before, request)
-            "native-commit-candidate" -> reducer.commitCandidate(before, request)
-            "native-prepare-candidate" -> reducer.prepareCandidate(before, request)
-            "native-acknowledge-cleanup" ->
-                reducer.acknowledgeCleanup(before, request.getJSONObject("request"))
-            "native-ensure-lifecycle" ->
-                reducer.ensureLifecycle(before, request.getJSONObject("request"))
-            "native-enrollment" -> reducer.applyEnrollmentFact(before, request)
-            "native-admission",
-            "native-cleanup-confirmation" -> reducer.applyDomainFact(before, request)
-            else -> reducer.negativeTransition(before, request)
-          }
-      reply = reduced.reply
-      if (!reduced.changed) return@authorized
-      val candidate = store.attachV3Seal(reduced.payload)
-      val source = store.attachV3Floors()
-      val commit = source.getJSONObject("commit")
-      check(uint(commit.get("version")) < MAX)
-      val tx = UUID.randomUUID().toString()
-      val targetCommit =
-          JSONObject()
-              .put("version", uint(commit.get("version")) + 1)
-              .put("digest", hash(candidate))
-      val targetDebugDigest =
-          FoundationSessionPersistenceV3(app, installation)
-              .digest(reduced.payload.getJSONObject("debugHead"))
-      val oldDebug = source.optJSONObject("debug")
-      val targetDebug =
-          if (oldDebug?.optString("digest") == targetDebugDigest) source.get("debug")
-          else
+  private fun commitBusiness(buildRequest: (JSONObject) -> JSONObject): JSONObject =
+      timed(DiagnosticPhase.BUSINESS_COMMIT) {
+        check(mode == Mode.Business)
+        recoverPendingExact()
+        var reply: JSONObject? = null
+        authorized { scope ->
+          check(read() == null && files.read(File(root, "commit.prepare"), actualLimit) == null)
+          val beforeCipher = store.attachV3Active()
+          val before = store.attachV3Payload(beforeCipher)
+          val request = buildRequest(before)
+          val reducer = FoundationSessionBusinessReducerV3(app, installation)
+          val reduced =
+              when (request.optString("kind")) {
+                "native-negative-transition" -> reducer.negativeTransitionFact(before, request)
+                "native-embedded-domain-command" -> reducer.embeddedDomainFact(before, request)
+                "native-refresh" -> reducer.refresh(before, request)
+                "native-commit-candidate" -> reducer.commitCandidate(before, request)
+                "native-prepare-candidate" -> reducer.prepareCandidate(before, request)
+                "native-acknowledge-cleanup" ->
+                    reducer.acknowledgeCleanup(before, request.getJSONObject("request"))
+                "native-ensure-lifecycle" ->
+                    reducer.ensureLifecycle(before, request.getJSONObject("request"))
+                "native-enrollment" -> reducer.applyEnrollmentFact(before, request)
+                "native-admission",
+                "native-cleanup-confirmation" -> reducer.applyDomainFact(before, request)
+                else -> reducer.negativeTransition(before, request)
+              }
+          reply = reduced.reply
+          if (!reduced.changed) return@authorized
+          val candidate = store.attachV3Seal(reduced.payload)
+          val source = store.attachV3Floors()
+          val commit = source.getJSONObject("commit")
+          check(uint(commit.get("version")) < MAX)
+          val tx = UUID.randomUUID().toString()
+          val targetCommit =
               JSONObject()
-                  .put("version", (oldDebug?.getLong("version") ?: 0) + 1)
-                  .put("digest", targetDebugDigest)
-      val inner =
-          JSONObject()
-              .put("formatVersion", 1)
-              .put("transactionId", tx)
-              .put("domain", "session")
-              .put("appId", app)
-              .put("installation", installation)
-              .put("beforeCipherHash", hash(beforeCipher))
-              .put("candidateHash", hash(candidate))
-              .put("candidateCipher", b64(candidate))
-              .put(
-                  "floors",
-                  JSONArray(
-                      listOf("network", "debug", "commit").map { name ->
-                        JSONObject()
-                            .put("name", name)
-                            .put("before", source.get(name))
-                            .put(
-                                "after",
-                                when (name) {
-                                  "commit" -> targetCommit
-                                  "debug" -> targetDebug
-                                  else -> source.get(name)
-                                })
-                      }))
-      val body =
-          JSONObject()
-              .put("formatVersion", 1)
-              .put("purpose", actualPurpose)
-              .put("appId", app)
-              .put("installation", installation)
-              .put("transactionId", tx)
-              .put("beforeFence", fence(before))
-              .put(
-                  "beforeRefresh",
-                  before.optJSONObject("pending")?.takeIf { it.optString("kind") == "refresh" }
-                      ?: JSONObject.NULL)
-              .put("immutableFactsDigest", projected(before))
-              .put("sourceFloors", source)
-              .put("inner", inner)
-              .put("sourceCipher", b64(beforeCipher))
-              .put("request", clone(request))
-      val raw = seal(body)
-      requiredPeak(raw)
-      persist(raw)
-      scope.checkpoint()
-    }
-    recoverPendingExact()
-    return checkNotNull(reply)
-  }
+                  .put("version", uint(commit.get("version")) + 1)
+                  .put("digest", hash(candidate))
+          val targetDebugDigest =
+              FoundationSessionPersistenceV3(app, installation)
+                  .digest(reduced.payload.getJSONObject("debugHead"))
+          val oldDebug = source.optJSONObject("debug")
+          val targetDebug =
+              if (oldDebug?.optString("digest") == targetDebugDigest) source.get("debug")
+              else
+                  JSONObject()
+                      .put("version", (oldDebug?.getLong("version") ?: 0) + 1)
+                      .put("digest", targetDebugDigest)
+          val inner =
+              JSONObject()
+                  .put("formatVersion", 1)
+                  .put("transactionId", tx)
+                  .put("domain", "session")
+                  .put("appId", app)
+                  .put("installation", installation)
+                  .put("beforeCipherHash", hash(beforeCipher))
+                  .put("candidateHash", hash(candidate))
+                  .put("candidateCipher", b64(candidate))
+                  .put(
+                      "floors",
+                      JSONArray(
+                          listOf("network", "debug", "commit").map { name ->
+                            JSONObject()
+                                .put("name", name)
+                                .put("before", source.get(name))
+                                .put(
+                                    "after",
+                                    when (name) {
+                                      "commit" -> targetCommit
+                                      "debug" -> targetDebug
+                                      else -> source.get(name)
+                                    })
+                          }))
+          val body =
+              JSONObject()
+                  .put("formatVersion", 1)
+                  .put("purpose", actualPurpose)
+                  .put("appId", app)
+                  .put("installation", installation)
+                  .put("transactionId", tx)
+                  .put("beforeFence", fence(before))
+                  .put(
+                      "beforeRefresh",
+                      before.optJSONObject("pending")?.takeIf { it.optString("kind") == "refresh" }
+                          ?: JSONObject.NULL)
+                  .put("immutableFactsDigest", projected(before))
+                  .put("sourceFloors", source)
+                  .put("inner", inner)
+                  .put("sourceCipher", b64(beforeCipher))
+                  .put("request", clone(request))
+          val raw = seal(body)
+          requiredPeak(raw)
+          persist(raw)
+          scope.checkpoint()
+        }
+        recoverPendingExact()
+        return@timed checkNotNull(reply)
+      }
 
   private fun checkAttempt(a: NativeAttempt, boot: String, env: String) {
     a.checkScope(boot, env)

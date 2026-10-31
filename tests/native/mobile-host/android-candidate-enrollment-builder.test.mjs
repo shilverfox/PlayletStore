@@ -113,6 +113,7 @@ open class Context(val noBackupFilesDir:File,val packageName:String="com.boilerp
     "Clock.kt",
     String.raw`package android.os
 object SystemClock {fun elapsedRealtime()=System.nanoTime()/1000000}
+object Debug {var calls=0;fun threadCpuTimeNanos():Long {calls++;return java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime}}
 class StatFs(path:String){val availableBytes=java.io.File(path).usableSpace}`,
   );
   file(
@@ -148,6 +149,11 @@ object Os {
  fun close(fd:FileDescriptor){val h=held.remove(fd)?:return;h.channel?.close();h.raf?.close()}
  fun rename(from:String,to:String){Files.move(File(from).toPath(),File(to).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);val f=File(to);if(f.name in setOf("state.enc","index.json")&&File(f.parentFile,"commit.prepare").exists())ModelAndroidKeyStore.fault("candidate")}
 }`,
+  );
+  file(
+    "TimingLog.kt",
+    `package android.util
+object Log {fun e(tag:String,message:String):Int=0;fun d(tag:String,message:String):Int=0}`,
   );
   const source = readFileSync(
     androidNativeSource(native, "FoundationSessionPackage.kt"),
