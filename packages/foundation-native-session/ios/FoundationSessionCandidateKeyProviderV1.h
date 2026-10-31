@@ -24,6 +24,19 @@ static void FSCK1Require(BOOL ok) {
   if (!ok)
     FSCK1Fail();
 }
+static BOOL FSCK1OSNonSynchronizingAttribute(id value) {
+  if (!value)
+    return YES;
+  CFTypeRef raw = (__bridge CFTypeRef)value;
+  if (CFGetTypeID(raw) == CFBooleanGetTypeID())
+    return !CFBooleanGetValue((CFBooleanRef)raw);
+  // Security may return an integer NSNumber for a non-synchronizable item.
+  // This is an OS attribute adapter, not the protocol JSON Boolean validator.
+  if (CFGetTypeID(raw) != CFNumberGetTypeID() || CFNumberIsFloatType((CFNumberRef)raw))
+    return NO;
+  int64_t integer = 1;
+  return CFNumberGetValue((CFNumberRef)raw, kCFNumberSInt64Type, &integer) && integer == 0;
+}
 static void FSCK1Exact(id v, NSArray *keys) {
   FSCK1Require([v isKindOfClass:NSDictionary.class] &&
                [[NSSet setWithArray:[v allKeys]] isEqual:[NSSet setWithArray:keys]]);
@@ -241,8 +254,7 @@ class FSCK1Provider {
                  [v[(__bridge id)kSecAttrAccessible]
                      isEqual:(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly]);
     id sync = v[(__bridge id)kSecAttrSynchronizable];
-    FSCK1Require(!sync || (CFGetTypeID((__bridge CFTypeRef)sync) == CFBooleanGetTypeID() &&
-                           ![sync boolValue]));
+    FSCK1Require(FSCK1OSNonSynchronizingAttribute(sync));
   }
   NSDictionary *item(NSString *service, NSString *account) {
     NSMutableDictionary *q = query(service, account);
