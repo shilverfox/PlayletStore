@@ -267,6 +267,16 @@ export default function BootHost({
       if (pollConfiguration && selected.upgrade) void poll('upgrade');
     };
     const run = async () => {
+      // Source3 app-info/Boot preflight can recover the same protected native
+      // state before Session attach. It needs the bounded startup budget too.
+      const protectedStartupBudget =
+        (
+          NativeModules.FoundationSession as
+            | { resourceProtocol?: unknown }
+            | undefined
+        )?.resourceProtocol === 3
+          ? 60_000
+          : 2000;
       const boot = createNativeBoot(
         NativeModules.FoundationBoot as NativeBootBinding,
       );
@@ -365,7 +375,7 @@ export default function BootHost({
               if (profile !== 'business' && !internalHost)
                 throw new Error('host-profile-not-internal');
             },
-            timeoutMs: 2000,
+            timeoutMs: protectedStartupBudget,
           },
           {
             dependencies: ['native-contracts'],
@@ -425,7 +435,7 @@ export default function BootHost({
                 throw new Error('native-recovery-required');
               await boot.markHostReady();
             },
-            timeoutMs: 2000,
+            timeoutMs: protectedStartupBudget,
           },
           {
             dependencies: ['native-health-check'],
