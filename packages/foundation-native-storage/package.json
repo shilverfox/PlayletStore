@@ -39,7 +39,14 @@
     "ios/FoundationResourceJsonV3.h",
     "ios/FoundationResourceJsonV3.mm",
     "android/src/main/java/org/foundation/storage/FoundationStorageLegacyPlanV3.kt",
-    "android/src/main/java/org/foundation/storage/FoundationStorageLegacyManifestV3.kt"
+    "android/src/main/java/org/foundation/storage/FoundationStorageLegacyManifestV3.kt",
+    "ios/FoundationStorageLifecycleOwnerV3.h",
+    "ios/FoundationStorageLifecycleOwnerV3.mm",
+    "ios/FoundationStorageLegacyBarrierV3.h",
+    "ios/FoundationStorageProtectedSlotV3.h",
+    "ios/FoundationStorageDomainHeadV3.h",
+    "ios/FoundationStorageScopeV3.h",
+    "ios/FoundationStorageLegacyManifestV3.h"
   ],
   "engines": {
     "node": ">=24"

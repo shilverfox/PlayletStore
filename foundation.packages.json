@@ -91,7 +91,14 @@
         "ios/FoundationResourceJsonV3.h",
         "ios/FoundationResourceJsonV3.mm",
         "android/src/main/java/org/foundation/storage/FoundationStorageLegacyPlanV3.kt",
-        "android/src/main/java/org/foundation/storage/FoundationStorageLegacyManifestV3.kt"
+        "android/src/main/java/org/foundation/storage/FoundationStorageLegacyManifestV3.kt",
+        "ios/FoundationStorageLifecycleOwnerV3.h",
+        "ios/FoundationStorageLifecycleOwnerV3.mm",
+        "ios/FoundationStorageLegacyBarrierV3.h",
+        "ios/FoundationStorageProtectedSlotV3.h",
+        "ios/FoundationStorageDomainHeadV3.h",
+        "ios/FoundationStorageScopeV3.h",
+        "ios/FoundationStorageLegacyManifestV3.h"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/storage/CommitContracts.kt",
@@ -106,7 +113,9 @@
         "android/src/main/java/org/foundation/storage/FoundationStorageLifecycleOwnerV3.kt",
         "android/src/main/java/org/foundation/storage/FoundationStorageLegacyBarrierV3.kt",
         "android/src/main/java/org/foundation/storage/FoundationResourceJsonV3.kt",
-        "ios/FoundationResourceJsonV3.h"
+        "ios/FoundationResourceJsonV3.h",
+        "ios/FoundationStorageLifecycleOwnerV3.h",
+        "ios/FoundationStorageLegacyBarrierV3.h"
       ],
       "version": "0.1.0-next.1"
     },
@@ -326,7 +335,8 @@
         "src/download.ts",
         "src/upload.ts",
         "src/session-contract.ts",
-        "src/fenced.ts"
+        "src/fenced.ts",
+        "src/v3.ts"
       ],
       "legacyImports": {},
       "externalDependencies": {

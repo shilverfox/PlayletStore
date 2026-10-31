@@ -30,6 +30,9 @@ int main(int argc,char **argv){@autoreleasepool{
  Check(root,@"image-domain-head-v3",@[@"image-head-v3"],YES);
  Check(root,@"storage-domain-head-v3",@[@"storage-head-v3"],YES);
  Check(root,@"storage-scope-v3",@[@"storage-scope-v3"],YES);
+ Check(root,@"storage-legacy-manifest-v3",@[@"storage-legacy-manifest-v3"],YES);
+ Check(root,@"storage-legacy-manifest-v3",@[@"storage-head-v3"],NO);
+ Check(root,@"storage-scope-v3",@[@"storage-legacy-manifest-v3"],NO);
  Check(root,@"storage-domain-head-v3",@[@"storage-scope-v3"],NO);
  Check(root,@"storage-scope-v3",@[@"storage-head-v3"],NO);
  Check(root,@"image-domain-head-v3",@[@"storage-head-v3"],NO);
