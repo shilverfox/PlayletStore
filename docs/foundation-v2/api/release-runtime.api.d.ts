@@ -54,6 +54,137 @@ export declare function createHttpHealthReporter(options: {
     timeoutMs?: number;
 }): NonNullable<HealthReporting["send"]>;
 
+// host-controller.d.ts
+import type { createNativeBoot } from "@foundation/boot";
+import type { ModulePolicyGate, MountLease } from "@foundation/module-policy";
+import type { NetworkTransport } from "@foundation/network";
+import type { ArtifactManifest, HostCompatibility, ModuleStorage, SignatureVerifier } from "@foundation/module-runtime";
+import type { HostModuleDeclarations } from "@foundation/module-runtime/host-declarations";
+import { ReleaseRuntime } from "./index.js";
+import type { CacheIntegrity, HealthCommitAuthority, PolicyCancellationAuthority, FailureCommitAuthority, LaunchTicket } from "./index.js";
+import type { NativeComboFiles } from "./native-storage.js";
+import type { ReleaseDownloaderFactory } from "./native-installer.js";
+import type { Scope } from "./validator.js";
+export type ReleaseHostLaunch = NonNullable<Awaited<ReturnType<ReleaseRuntime["beginLaunch"]>>>;
+export type ReleaseHostConfiguration = Readonly<{
+    enabled: boolean;
+    scope: Scope;
+    origin: string;
+    host: HostCompatibility;
+    declarations: HostModuleDeclarations;
+    expectedIdentities: Readonly<Record<string, string>>;
+    /** Explicit internal development only; production remains HTTPS. */
+    allowHttp?: boolean;
+}>;
+export type ReleaseHostAdmission = Readonly<{
+    checkpoint(): void;
+    subscribe(onInvalidated: () => void): () => void;
+    signal?: AbortSignal;
+}>;
+export type ReleaseHostLocalRuntime<Component> = Readonly<{
+    /** Bind only the verified beginLaunch artifact and its actual installed handle. */
+    bind(manifest: ArtifactManifest, installedHandle: string): Promise<void>;
+    load(specifier: string): Promise<{
+        default: Component;
+        foundationModuleIdentity: string;
+    } | null>;
+    dispose?(): void | Promise<void>;
+}>;
+export type ReleaseHostBoot = ReturnType<typeof createNativeBoot>;
+export type ReleaseHostPorts<Component> = Readonly<{
+    /** Exact installed binary protocol; V3 never selects any legacy transport. */
+    protocolVersion: 2 | 3;
+    /** Actual native capability, used only to permit internal observers/HTTP. */
+    internalHost: boolean;
+    admission: ReleaseHostAdmission;
+    configuration: {
+        scope(): Readonly<{
+            appId: string;
+            environment: string;
+            channel: string;
+            platform?: string;
+            runtimeId?: string;
+        }>;
+        refresh(): Promise<unknown>;
+        isModuleEnabled(moduleId: string): boolean;
+        policy: ModulePolicyGate;
+    };
+    upgrade?: {
+        canEnterModules(): boolean;
+        subscribe(listener: () => void): () => void;
+    };
+    /** Dedicated owned transport: disposing must settle only this consumer's work. */
+    network: NetworkTransport & {
+        dispose(): Promise<void>;
+    };
+    credentials(signal: AbortSignal): Promise<{
+        token: string;
+        expiresAt: number;
+    }>;
+    /** Actual installation identity; the controller creates no identities or credentials. */
+    installationId: string;
+    id(): string;
+    digest(text: string): Promise<string>;
+    integrity: CacheIntegrity;
+    artifactVerifier: SignatureVerifier;
+    releaseVerifier: SignatureVerifier;
+    moduleStorage: ModuleStorage;
+    comboFiles: NativeComboFiles;
+    createDownloader: ReleaseDownloaderFactory;
+    boot: ReleaseHostBoot;
+    /** Native single-realm claim; invoked once by ReleaseRuntime, never probed a second time. */
+    claimFreshRealm(): Promise<string>;
+    failureCommit?: FailureCommitAuthority;
+    /** Actual native file/script ports for this ticket. No Debug privilege or remote fallback. */
+    forLaunch(launch: ReleaseHostLaunch, context: Readonly<{
+        signal: AbortSignal;
+        checkpoint(): void;
+    }>): ReleaseHostLocalRuntime<Component> | Promise<ReleaseHostLocalRuntime<Component>>;
+}>;
+/** Optional internal observation only. The host checks actual native internalHost
+ * before injecting these; production neither imports nor supplies probe code. */
+export type ReleaseHostObservers = Readonly<{
+    wrapHealthAuthority?(authority: HealthCommitAuthority): HealthCommitAuthority;
+    wrapCancellationAuthority?(authority: PolicyCancellationAuthority): PolicyCancellationAuthority;
+    cancelImmediatelyAfterBegin?: boolean;
+    afterNativeCancel?(ticket: LaunchTicket): Promise<void>;
+    afterCancelled?(ticket: LaunchTicket): Promise<void>;
+    afterHealthCommitted?(ticket: LaunchTicket): Promise<void>;
+}>;
+export type ReleaseHostView<Component> = Readonly<{
+    moduleId: string;
+    Component: Component;
+    handleReady(identity: string): Promise<void>;
+}>;
+export type ReleaseHostSnapshot<Component> = Readonly<{
+    status: "idle" | "disabled" | "preparing" | "rendering" | "healthy" | "blocked" | "failed" | "disposed";
+    message: string;
+    views: readonly ReleaseHostView<Component>[];
+    lease?: MountLease | undefined;
+    restartRequired: boolean;
+    recoveryRequired: boolean;
+}>;
+export type ReleaseHostController<Component> = Readonly<{
+    start(): Promise<void>;
+    snapshot(): ReleaseHostSnapshot<Component>;
+    subscribe(listener: (snapshot: ReleaseHostSnapshot<Component>) => void): () => void;
+    fail(error?: unknown): Promise<void>;
+    canRender(): boolean;
+    /** Abort, cancel the exact original ticket if unconsumed, and await physical work. */
+    dispose(): Promise<void>;
+}>;
+export type ReleaseHostControllerOptions<Component> = Readonly<{
+    configuration: ReleaseHostConfiguration;
+    ports: ReleaseHostPorts<Component>;
+    observers?: ReleaseHostObservers;
+    healthTimeoutMs?: number;
+    reportTimeoutMs?: number;
+    reportRetryMs?: number;
+}>;
+/** Orchestration only: signed decisions, installation transactions and durable
+ * native outcome journals remain implemented by the existing SDKs. */
+export declare function createReleaseHostController<Component>(options: ReleaseHostControllerOptions<Component>): ReleaseHostController<Component>;
+
 // index.d.ts
 import { type FailureCommit, type FailureCommitAuthority } from "@foundation/release-contracts";
 export { validateFailureCommit, type FailureCommit, type FailureCommitAuthority, } from "@foundation/release-contracts";

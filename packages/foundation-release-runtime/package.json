@@ -36,6 +36,11 @@
       "types": "./dist/health-outbox.d.ts",
       "import": "./dist/health-outbox.js",
       "default": "./dist/health-outbox.js"
+    },
+    "./host-controller": {
+      "types": "./dist/host-controller.d.ts",
+      "import": "./dist/host-controller.js",
+      "default": "./dist/host-controller.js"
     }
   },
   "files": [
@@ -52,12 +57,17 @@
     "dist/health-outbox.js",
     "dist/health-outbox.d.ts",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "dist/host-controller.js",
+    "dist/host-controller.d.ts"
   ],
   "dependencies": {
     "@foundation/module-runtime": "0.1.0-next.0",
     "@foundation/native-network": "0.1.0-next.1",
-    "@foundation/release-contracts": "0.1.0-next.0"
+    "@foundation/release-contracts": "0.1.0-next.0",
+    "@foundation/boot": "0.1.0-next.1",
+    "@foundation/network": "0.1.0-next.0",
+    "@foundation/module-policy": "0.1.0-next.0"
   },
   "engines": {
     "node": ">=24"

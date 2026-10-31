@@ -856,20 +856,6 @@
       "legacyImports": {}
     },
     {
-      "directory": "packages/foundation-release-runtime",
-      "name": "@foundation/release-runtime",
-      "entry": "src/index.ts",
-      "sourceFiles": [
-        "src/index.ts",
-        "src/validator.ts",
-        "src/native-installer.ts",
-        "src/native-storage.ts",
-        "src/health-commit.ts",
-        "src/health-outbox.ts"
-      ],
-      "legacyImports": {}
-    },
-    {
       "directory": "packages/foundation-native-session",
       "name": "@foundation/native-session",
       "nativeOnly": true,
@@ -1025,6 +1011,21 @@
       "entry": "src/index.ts",
       "sourceFiles": ["src/index.ts"],
       "sourceRoot": "src",
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-release-runtime",
+      "name": "@foundation/release-runtime",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/validator.ts",
+        "src/native-installer.ts",
+        "src/native-storage.ts",
+        "src/health-commit.ts",
+        "src/health-outbox.ts",
+        "src/host-controller.ts"
+      ],
       "legacyImports": {}
     },
     {
