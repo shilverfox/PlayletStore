@@ -97,6 +97,14 @@ internal class FoundationNetworkLegacyComposite(
     private val session: FoundationNetworkCompositeSession,
 ) {
   companion object {
+    private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")
+    private val numberPattern = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
+    private val digestPattern = Regex("[a-f0-9]{64}")
+    private val uuidPattern = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
+    private val tempPattern =
+        Regex(
+            "\\.foundation-network-composite-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.part")
+
     const val OUTER_LIMIT = 4 * 1024 * 1024
     const val METADATA_LIMIT = 64 * 1024
     const val CANDIDATE_LIMIT = 1024 * 1024
@@ -146,9 +154,6 @@ internal class FoundationNetworkLegacyComposite(
 
   private val names = listOf("network", "debug", "commit")
   private val root = File(sessionRoot, "network-legacy-v3")
-  private val tempPattern =
-      Regex(
-          "\\.foundation-network-composite-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.part")
   private val sourceKeys =
       setOf(
           "sourceVersion",
@@ -193,7 +198,7 @@ internal class FoundationNetworkLegacyComposite(
   }
 
   private fun id(v: Any): String {
-    check(v is String && v.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}"))) { "Composite id" }
+    check(v is String && v.matches(idPattern)) { "Composite id" }
     return v
   }
 
@@ -340,7 +345,7 @@ internal class FoundationNetworkLegacyComposite(
           val start = i
           while (i < text.length && text[i] in "0123456789.eE+-") i++
           val lex = text.substring(start, i)
-          check(lex.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))) {
+          check(lex.matches(numberPattern)) {
             "Composite JSON number"
           }
           check(lex.length <= 1024) { "Composite number length" }
@@ -374,7 +379,7 @@ internal class FoundationNetworkLegacyComposite(
   }
 
   private fun digest(v: Any): String {
-    check(v is String && v.matches(Regex("[a-f0-9]{64}"))) { "Composite digest" }
+    check(v is String && v.matches(digestPattern)) { "Composite digest" }
     return v
   }
 
@@ -488,9 +493,7 @@ internal class FoundationNetworkLegacyComposite(
     exact(j, prepareKeys)
     scoped(j, PURPOSE, "session")
     id(j.get("transactionId"))
-    check(
-        id(j.get("sessionTransactionId"))
-            .matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))
+    check(id(j.get("sessionTransactionId")).matches(uuidPattern))
     val meta = JSONObject(j.toString())
     meta.remove("assetCandidateCipher")
     meta.remove("sessionCandidateCipher")

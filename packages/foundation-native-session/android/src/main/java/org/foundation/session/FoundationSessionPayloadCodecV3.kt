@@ -13,6 +13,14 @@ import java.util.UUID
  * capability, clock, migration execution or default fields.
  */
 internal object FoundationSessionPayloadCodecV3 {
+  private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")
+  private val segmentPattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}")
+  private val digestPattern = Regex("[a-f0-9]{64}")
+  private val stagingPattern = Regex("staging/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*")
+  private val journalPattern = Regex("journals/debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*\\.json")
+  private val unicodeEscapePattern = Regex("[a-fA-F0-9]{4}")
+  private val numberPattern = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
+
   class Rejected(val code: String) : IllegalArgumentException(code)
 
   data class Sizes(
@@ -50,17 +58,17 @@ internal object FoundationSessionPayloadCodecV3 {
 
   private fun id(v: Any?): String =
       text(v).also {
-        check(it.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+        check(it.matches(idPattern))
       }
 
   private fun segment(v: Any?): String =
       text(v).also {
-        check(it.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}")) && it != "." && it != "..")
+        check(it.matches(segmentPattern) && it != "." && it != "..")
       }
 
   private fun digest(v: Any?): String =
       text(v).also {
-        check(it.matches(Regex("[a-f0-9]{64}")))
+        check(it.matches(digestPattern))
       }
 
   private fun bool(v: Any?): Boolean = v as? Boolean ?: fail()
@@ -499,10 +507,7 @@ internal object FoundationSessionPayloadCodecV3 {
               val ownStages = mutableSetOf<String>()
               for (k in 0 until ss.length()) {
                 val st = path(ss.get(k))
-                check(
-                    st.matches(Regex("staging/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*")) &&
-                        ownStages.add(st) &&
-                        stages.add(st))
+                check(st.matches(stagingPattern) && ownStages.add(st) && stages.add(st))
               }
 
               val repairs = arr(s.get("repairs"))
@@ -511,9 +516,7 @@ internal object FoundationSessionPayloadCodecV3 {
                 val rp = obj(repairs.get(k))
                 exact(rp, "journal", "stage", "target", "quarantine")
                 val journal = path(rp.get("journal"))
-                check(
-                    journal.matches(Regex("journals/debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*\\.json")) &&
-                        journals.add(journal))
+                check(journal.matches(journalPattern) && journals.add(journal))
                 check(
                     ownStages.contains(path(rp.get("stage"))) &&
                         path(rp.get("quarantine")) ==
@@ -949,7 +952,7 @@ internal object FoundationSessionPayloadCodecV3 {
           'u' -> {
             check(p + 4 <= s.length)
             val hex = s.substring(p, p + 4)
-            check(hex.matches(Regex("[a-fA-F0-9]{4}")))
+            check(hex.matches(unicodeEscapePattern))
             out.append(hex.toInt(16).toChar())
             p += 4
           }
@@ -1036,7 +1039,7 @@ internal object FoundationSessionPayloadCodecV3 {
           val start = p
           while (p < s.length && s[p] in "-+0123456789.eE") p++
           val raw = s.substring(start, p)
-          check(raw.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")))
+          check(raw.matches(numberPattern))
           check(raw.length <= 1024)
           val n =
               try {

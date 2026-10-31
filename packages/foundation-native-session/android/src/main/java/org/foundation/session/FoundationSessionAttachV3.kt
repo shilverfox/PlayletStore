@@ -29,6 +29,11 @@ private constructor(
     private val mode: Mode = Mode.Attach
 ) {
   companion object {
+    private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")
+    private val uuidPattern = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
+    private val digestPattern = Regex("[a-f0-9]{64}")
+    private val base64Pattern = Regex("[A-Za-z0-9+/]*={0,2}")
+
     const val PURPOSE = "session-schema3-attach-v1"
     const val FORMAL = "session-attach-prepare.enc"
     const val TEMP_PREFIX = ".foundation-session-attach-"
@@ -182,19 +187,17 @@ private constructor(
   }
 
   private fun id(v: Any): String {
-    check(v is String && v.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+    check(v is String && v.matches(idPattern))
     return v
   }
 
   private fun uuid(v: Any): String {
-    check(
-        v is String &&
-            v.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))
+    check(v is String && v.matches(uuidPattern))
     return v
   }
 
   private fun hex(v: Any): String {
-    check(v is String && v.matches(Regex("[a-f0-9]{64}")))
+    check(v is String && v.matches(digestPattern))
     return v
   }
 
@@ -241,7 +244,7 @@ private constructor(
         s is String &&
             s.length <= ((limit + 2) / 3) * 4 &&
             s.length % 4 == 0 &&
-            s.matches(Regex("[A-Za-z0-9+/]*={0,2}")))
+            s.matches(base64Pattern))
     return android.util.Base64.decode(s, android.util.Base64.NO_WRAP).also {
       check(it.size in 1..limit && b64(it) == s)
     }

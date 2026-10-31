@@ -15,6 +15,12 @@ internal class FoundationSessionBusinessReducerV3(
     private val installation: String,
     private val allocateTicket: () -> String = { UUID.randomUUID().toString() },
 ) {
+  companion object {
+    private val digestPattern = Regex("[a-f0-9]{64}")
+    private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")
+    private val credentialCommitmentPattern = Regex("[0-9a-f]{64}")
+  }
+
   data class Result(val payload: JSONObject, val reply: JSONObject, val changed: Boolean)
 
   private val policy =
@@ -110,7 +116,7 @@ internal class FoundationSessionBusinessReducerV3(
         uint(fact.get("protocolVersion")) == 3L && fact.getString("kind") == "native-enrollment")
     val domain = fact.getString("domain")
     requireNative(domain in setOf("debug", "image", "storage", "network"))
-    requireNative(fact.getString("headDigest").matches(Regex("[a-f0-9]{64}")))
+    requireNative(fact.getString("headDigest").matches(digestPattern))
     uint(fact.get("headRevision"))
     uint(fact.get("admittedAt"), 1)
     val state = source.getJSONObject("state")
@@ -128,8 +134,7 @@ internal class FoundationSessionBusinessReducerV3(
     policy.validateRetainedSnapshot(projection, state, source.optJSONObject("pending"))
     val enrollment = fact.getJSONObject("enrollment")
     requireNative(objectKeys(enrollment) == setOf("coverageId", "environment", "startGeneration"))
-    requireNative(
-        enrollment.getString("coverageId").matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+    requireNative(enrollment.getString("coverageId").matches(idPattern))
     requireNative(enrollment.getString("environment") == beforeFence.getString("environment"))
     requireNative(uint(enrollment.get("startGeneration")) <= beforeFence.getLong("generation"))
     val existing = life.getJSONObject("enrollment").optJSONObject(domain)
@@ -299,7 +304,7 @@ internal class FoundationSessionBusinessReducerV3(
     requireNative(uint(fact.get("protocolVersion")) == 3L)
     val kind = fact.getString("kind")
     requireNative(kind in setOf("native-admission", "native-cleanup-confirmation"))
-    requireNative(fact.getString("headDigest").matches(Regex("[a-f0-9]{64}")))
+    requireNative(fact.getString("headDigest").matches(digestPattern))
     val target = fact.getJSONObject("identity")
     val ticket = fact.getString("ticket")
     linkedDomain(source, kind, target, fact.getJSONObject("fence"), ticket)
@@ -419,7 +424,7 @@ internal class FoundationSessionBusinessReducerV3(
     requireNative(
         request.get("protocolVersion") is Number && request.getDouble("protocolVersion") == 2.0)
     val operation = request.getString("operationId")
-    requireNative(operation.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+    requireNative(operation.matches(idPattern))
     val requestHash = hash(request)
     val records = source.getJSONArray("receipts")
     for (i in 0 until records.length()) {
@@ -455,7 +460,7 @@ internal class FoundationSessionBusinessReducerV3(
           request.getString("nextEnvironment") == fence.getString("environment"),
           "E_LIFECYCLE_UNSUPPORTED")
       ticket = allocateTicket()
-      requireNative(ticket.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+      requireNative(ticket.matches(idPattern))
     } else {
       requireNative(pending != null, "E_CANDIDATE_MISMATCH")
       requireNative(
@@ -531,7 +536,7 @@ internal class FoundationSessionBusinessReducerV3(
    */
   fun inspectSessionOperation(source: JSONObject, operation: String): JSONObject? {
     FoundationSessionPayloadCodecV3.validate(source, app, installation)
-    requireNative(operation.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+    requireNative(operation.matches(idPattern))
     val rows = source.getJSONArray("receipts")
     for (i in 0 until rows.length()) {
       val row = rows.getJSONObject(i)
@@ -709,7 +714,7 @@ internal class FoundationSessionBusinessReducerV3(
     retainedReply(source, request)?.let {
       return Result(copy(source), it, false)
     }
-    requireNative(fact.getString("credentialCommitment").matches(Regex("[0-9a-f]{64}")))
+    requireNative(fact.getString("credentialCommitment").matches(credentialCommitmentPattern))
     val target = request.getJSONObject("identity")
     val credentials = request.optJSONObject("credentials")
     FoundationSessionCandidateCommitmentV3.canonicalBytes(
@@ -916,7 +921,7 @@ internal class FoundationSessionBusinessReducerV3(
     requireNative(f.getLong("revision") < 9007199254740991L, "E_IDENTITY_METADATA_CAPACITY")
     f.put("revision", f.getLong("revision") + 1)
     val ticket = fact.getString("ticket")
-    requireNative(ticket.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")))
+    requireNative(ticket.matches(idPattern))
     if (kind == "beginRefresh") {
       requireNative(source.isNull("pending"), "E_CANDIDATE_MISMATCH")
       requireNative(monotonicAt <= 9007199254740991L - 60000, "E_IDENTITY_METADATA_CAPACITY")

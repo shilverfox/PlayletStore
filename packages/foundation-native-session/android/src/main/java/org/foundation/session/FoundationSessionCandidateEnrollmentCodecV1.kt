@@ -12,6 +12,12 @@ import org.json.JSONObject
  * publication, OS latch or business authorization.
  */
 internal object FoundationSessionCandidateEnrollmentCodecV1 {
+  private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")
+  private val uuidPattern = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
+  private val digestPattern = Regex("[a-f0-9]{64}")
+  private val unicodeEscapePattern = Regex("[a-fA-F0-9]{4}")
+  private val numberPattern = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
+
   class Rejected(val code: String) : IllegalArgumentException(code)
 
   enum class Kind(val purpose: String, val limit: Int) {
@@ -77,16 +83,14 @@ internal object FoundationSessionCandidateEnrollmentCodecV1 {
     need(value.keys().asSequence().toSet() == fields)
   }
 
-  private fun id(value: Any?): String =
-      string(value).also { need(it.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}"))) }
+  private fun id(value: Any?): String = string(value).also { need(it.matches(idPattern)) }
 
   private fun uuid(value: Any?): String =
       string(value).also {
-        need(it.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))
+        need(it.matches(uuidPattern))
       }
 
-  private fun hex(value: Any?): String =
-      string(value).also { need(it.matches(Regex("[a-f0-9]{64}"))) }
+  private fun hex(value: Any?): String = string(value).also { need(it.matches(digestPattern)) }
 
   private fun uint(value: Any?): Long {
     need(value is Number)
@@ -434,7 +438,7 @@ internal object FoundationSessionCandidateEnrollmentCodecV1 {
           'u' -> {
             need(p + 4 <= s.length)
             val h = s.substring(p, p + 4)
-            need(h.matches(Regex("[a-fA-F0-9]{4}")))
+            need(h.matches(unicodeEscapePattern))
             b.append(h.toInt(16).toChar())
             p += 4
           }
@@ -515,9 +519,7 @@ internal object FoundationSessionCandidateEnrollmentCodecV1 {
           val start = p
           while (p < s.length && s[p] in "-+0123456789.eE") p++
           val raw = s.substring(start, p)
-          need(
-              raw.length <= 1024 &&
-                  raw.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")))
+          need(raw.length <= 1024 && raw.matches(numberPattern))
           uint(
               try {
                 BigDecimal(raw)
