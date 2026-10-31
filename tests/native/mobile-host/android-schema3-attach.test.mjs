@@ -382,6 +382,11 @@ for (const kind of [
       assert.equal(result.memo.actualNativeMethods, true);
       assert.equal(result.memo.clearedAtActionEnd, true);
       assert.equal(result.memo.nextActionDoesFullShape, true);
+      if (kind === "isolation") {
+        assert.equal(result.memo.hitBodyStrictParses, 0);
+        assert.equal(result.memo.hitFreshDecrypts, 1);
+        assert.equal(result.memo.typedTreeCopiesIsolated, true);
+      }
       assert.deepEqual(snapshot(f), before);
     },
   );

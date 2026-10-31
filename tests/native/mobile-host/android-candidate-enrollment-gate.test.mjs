@@ -433,6 +433,15 @@ fun main(args:Array<String>){
       n,
     ),
   );
+  // Test-only counters wrap two exact calls in the CURRENT production Attach;
+  // no parser/crypto implementation is replaced. The SDK compile below stays uninstrumented.
+  const attachText = readFileSync(androidNativeSource(native, "FoundationSessionAttachV3.kt"), "utf8");
+  const bodyParse = "engine.strictPrivateJSON(opened, actualLimit)";
+  assert.equal(attachText.split(bodyParse).length, 2);
+  const decryptCall = /store\.candidateEnrollmentCryptExisting\(\s*aad\(tx\), decode\(envelope\.get\("cipher"\), actualLimit\), false\)/g;
+  assert.equal([...attachText.matchAll(decryptCall)].length, 1);
+  const countedAttach = path.join(work, "ObservedActualAttach.kt");
+  writeFileSync(countedAttach, attachText.replace(bodyParse, `AttachMemoReadCounters.bodyParse { ${bodyParse} }`).replace(decryptCall, (call) => `AttachMemoReadCounters.decrypt { ${call} }`));
   exec(path.join(jdk, "bin/java"), [
     "-cp",
     jars.join(":"),
@@ -464,7 +473,7 @@ fun main(args:Array<String>){
       "FoundationSessionCandidateCompositeStageV1.kt",
       "FoundationSessionCandidateEnrollmentBudgetV1.kt",
       "FoundationSessionCandidateEnrollmentPublicationV1.kt",
-    ].flatMap((n) => androidNativeCompileSources(native, n)),
+    ].flatMap((n) => n === "FoundationSessionAttachV3.kt" ? [countedAttach] : androidNativeCompileSources(native, n)),
     path.join(
       ROOT,
       "tests/native/mobile-host/test-tools/EnrollmentPublicationModels.kt",

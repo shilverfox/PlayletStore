@@ -9,6 +9,13 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.*
 import java.nio.file.attribute.PosixFilePermissions
+/** Only counts calls in the mechanically instrumented actual Attach host compile. */
+internal object AttachMemoReadCounters {
+  var bodyParses = 0
+  var decrypts = 0
+  fun <T> bodyParse(work: () -> T): T { bodyParses++; return work() }
+  fun <T> decrypt(work: () -> T): T { decrypts++; return work() }
+}
 /** Actual typed helper/Store/WAL, with host FS and explicit KeyStore models. */
 internal fun typedAttachModel(context:Context,store:FoundationSessionStore,base:File,business:Boolean=false):FoundationSessionAttachV3 {
  val root=store.candidateEnrollmentRootExisting()
@@ -85,8 +92,10 @@ internal fun testAttachActionMemo(
     authorized.invoke(helper, work)
   }
   val held = mutableListOf<ByteArray>()
+  val heldEntries = mutableListOf<Any>()
   fun capture() {
     val e = entry()
+    heldEntries.add(e)
     held.add(field(e, "raw") as ByteArray)
     held.add(field(e, "canonicalPlain") as ByteArray)
   }
@@ -129,14 +138,33 @@ internal fun testAttachActionMemo(
         val calls = shapeCalls()
         when (kind) {
           "isolation" -> {
+            val bodyParseBeforeHit = AttachMemoReadCounters.bodyParses
+            val decryptBeforeHit = AttachMemoReadCounters.decrypts
+            val expected = encode.invoke(helper, first) as ByteArray
             check(field(firstEntry, "raw") !== raw)
             first.put("polluted", true)
             first.getJSONObject("inner").put("transactionId", "caller-pollution")
+            first.getJSONObject("inner").getJSONArray("floors").getJSONObject(0).put("name", "pollution")
             val second = body()
             check(
                 second !== first &&
                     !second.has("polluted") &&
                     second.getJSONObject("inner").getString("transactionId") != "caller-pollution")
+            check((encode.invoke(helper, second) as ByteArray).contentEquals(expected))
+            check(AttachMemoReadCounters.bodyParses == bodyParseBeforeHit)
+            check(AttachMemoReadCounters.decrypts == decryptBeforeHit + 1)
+            val own = helper.javaClass.getDeclaredMethod("ownParsedBody", Any::class.java).apply { isAccessible = true }
+            val primitives = org.json.JSONObject().put("int", 3).put("long", 9007199254740991L)
+              .put("bool", true).put("null", org.json.JSONObject.NULL)
+              .put("array", org.json.JSONArray().put(9L).put(org.json.JSONObject().put("nested", false)))
+            val tree = own.invoke(helper, primitives)
+            val fresh = tree.javaClass.getDeclaredMethod("fresh").apply { isAccessible = true }
+            val copied = fresh.invoke(tree) as org.json.JSONObject
+            check(copied.get("int") is Int && copied.get("long") is Long && copied.get("bool") is Boolean && copied.get("null") === org.json.JSONObject.NULL)
+            check(copied.getJSONArray("array").get(0) is Long)
+            copied.getJSONArray("array").getJSONObject(1).put("nested", true)
+            check(!(fresh.invoke(tree) as org.json.JSONObject).getJSONArray("array").getJSONObject(1).getBoolean("nested"))
+            reject { own.invoke(helper, org.json.JSONObject().put("mutable", java.util.concurrent.atomic.AtomicLong(3))) }
             check(entry() === firstEntry && shapeCalls() == calls)
             val observed = java.util.concurrent.atomic.AtomicReference<Any?>("unset")
             Thread { observed.set(current.invoke(helper)) }
@@ -149,6 +177,9 @@ internal fun testAttachActionMemo(
                 .put("hitSkippedFullShape", true)
                 .put("returnedObjectIsolated", true)
                 .put("threadIsolated", true)
+                .put("hitBodyStrictParses", 0)
+                .put("hitFreshDecrypts", 1)
+                .put("typedTreeCopiesIsolated", true)
           }
           "raw" -> {
             val envelope = org.json.JSONObject(String(raw, Charsets.UTF_8))
@@ -236,7 +267,7 @@ internal fun testAttachActionMemo(
         }
         capture()
       }
-  check(current.invoke(helper) == null && held.all { b -> b.all { it == 0.toByte() } })
+  check(current.invoke(helper) == null && held.all { b -> b.all { it == 0.toByte() } } && heldEntries.all { field(it, "bodyTree") == null })
   action {
     check(field(current.invoke(helper)!!, "entry") == null)
     val n = shapeCalls()
@@ -244,7 +275,7 @@ internal fun testAttachActionMemo(
     check(shapeCalls() == n + 1)
     capture()
   }
-  check(current.invoke(helper) == null && held.all { b -> b.all { it == 0.toByte() } })
+  check(current.invoke(helper) == null && held.all { b -> b.all { it == 0.toByte() } } && heldEntries.all { field(it, "bodyTree") == null })
   result
       .put("clearedAtActionEnd", true)
       .put("nextActionDoesFullShape", true)

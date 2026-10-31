@@ -464,11 +464,65 @@ private constructor(
             body.getJSONObject("inner").getJSONArray("floors").getJSONObject(2).get("after"))
       }
 
-  /** Only immutable, self-owned validation bytes live for one synchronous action. */
-  private class ShapeMemoEntry(val raw: ByteArray, val canonicalPlain: ByteArray) {
+  /** A private snapshot of an already strict-parsed body; no mutable JSON node is retained. */
+  private sealed interface OwnedBodyTree {
+    fun fresh(): Any
+  }
+
+  private class OwnedBodyObject(private val values: List<Pair<String, OwnedBodyTree>>) :
+      OwnedBodyTree {
+    override fun fresh(): JSONObject =
+        JSONObject().also { result ->
+          for ((key, value) in values) result.put(key, value.fresh())
+        }
+  }
+
+  private class OwnedBodyArray(private val values: List<OwnedBodyTree>) : OwnedBodyTree {
+    override fun fresh(): JSONArray =
+        JSONArray().also { result ->
+          for (value in values) result.put(value.fresh())
+        }
+  }
+
+  private class OwnedBodyScalar(private val value: Any) : OwnedBodyTree {
+    override fun fresh(): Any = value
+  }
+
+  private fun ownParsedBody(value: Any?): OwnedBodyTree =
+      when (value) {
+        is JSONObject ->
+            OwnedBodyObject(
+                java.util.Collections.unmodifiableList(
+                    value.keys().asSequence().map { it to ownParsedBody(value.get(it)) }.toList()))
+        is JSONArray ->
+            OwnedBodyArray(
+                java.util.Collections.unmodifiableList(
+                    (0 until value.length()).map { ownParsedBody(value.get(it)) }))
+        null,
+        JSONObject.NULL -> OwnedBodyScalar(JSONObject.NULL)
+        is String,
+        is Boolean,
+        is Byte,
+        is Short,
+        is Int,
+        is Long,
+        is Float,
+        is Double,
+        is BigDecimal,
+        is java.math.BigInteger -> OwnedBodyScalar(value)
+        else -> error("Attach parsed value")
+      }
+
+  /** Only self-owned bytes and an immutable parsed tree live for one synchronous action. */
+  private class ShapeMemoEntry(
+      val raw: ByteArray,
+      val canonicalPlain: ByteArray,
+      var bodyTree: OwnedBodyTree?
+  ) {
     fun clear() {
       raw.fill(0)
       canonicalPlain.fill(0)
+      bodyTree = null
     }
   }
 
@@ -518,13 +572,22 @@ private constructor(
               store.candidateEnrollmentCryptExisting(
                   aad(tx), decode(envelope.get("cipher"), actualLimit), false)
           plain = opened
-          val body = engine.strictPrivateJSON(opened, actualLimit)
-          check(bytes(body).contentEquals(opened) && body.get("transactionId") == tx)
           val cached = memo?.entry
           val exactCached =
               cached != null &&
                   raw.contentEquals(cached.raw) &&
                   opened.contentEquals(cached.canonicalPlain)
+          // An exact hit still opened the actual envelope with the current key/AAD.
+          // Each caller receives a fresh mutable JSON tree with the original scalar types.
+          val body =
+              if (exactCached) {
+                checkNotNull(cached?.bodyTree).fresh() as JSONObject
+              } else {
+                engine.strictPrivateJSON(opened, actualLimit).also {
+                  check(bytes(it).contentEquals(opened))
+                }
+              }
+          check(body.get("transactionId") == tx)
           // shapedPlain is private to seal's immediately preceding full shape check.
           val exactStaged = memo != null && shapedPlain != null && opened.contentEquals(shapedPlain)
           if (exactCached || exactStaged) recheckDynamicBindings(body)
@@ -534,7 +597,7 @@ private constructor(
           }
           if (memo != null && !exactCached) {
             memo.clear()
-            memo.entry = ShapeMemoEntry(raw.copyOf(), opened.copyOf())
+            memo.entry = ShapeMemoEntry(raw.copyOf(), opened.copyOf(), ownParsedBody(body))
           }
           body
         } catch (failure: Throwable) {

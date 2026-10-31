@@ -58,7 +58,9 @@ internal class FoundationSessionStore(private val context: Context) {
     ATTACH_INSPECT,
     ATTACH_RECOVER,
     ATTACH_WAL_COMMIT,
-    BUSINESS_COMMIT
+    BUSINESS_COMMIT,
+    SOURCE_BINDING_PREPARE,
+    SOURCE_BINDING_WITNESS
   }
 
   companion object {
@@ -81,12 +83,28 @@ internal class FoundationSessionStore(private val context: Context) {
         val rootPath: String,
         private val lock: java.nio.channels.FileLock
     ) {
-      private class Entry(
+      class Entry(
           val appId: String,
           val installation: String,
           val plain: ByteArray,
-          val snapshot: JSONObject
-      )
+          private val snapshot: JSONObject
+      ) {
+        private var pureBinding: FoundationSessionPersistenceV3.PureBindingFacts? = null
+
+        fun snapshotCopy(): JSONObject = copyObject(snapshot)
+
+        fun preparedBinding(): FoundationSessionPersistenceV3.PureBindingFacts? = pureBinding
+
+        fun prepareBinding(policy: FoundationSessionPersistenceV3) {
+          pureBinding =
+              timed(DiagnosticPhase.SOURCE_BINDING_PREPARE) { policy.preparePure(snapshot) }
+        }
+
+        fun clear() {
+          plain.fill(0)
+          pureBinding = null
+        }
+      }
 
       private val owner = Thread.currentThread()
       private var live = true
@@ -99,30 +117,40 @@ internal class FoundationSessionStore(private val context: Context) {
               appId == app &&
               rootPath == root
 
-      fun find(app: String, installation: String, plain: ByteArray): JSONObject? {
+      fun owns(entry: Entry): Boolean = entries.any { it === entry }
+
+      fun find(app: String, installation: String, plain: ByteArray): Entry? {
         val index = entries.indexOfFirst {
           it.appId == app && it.installation == installation && it.plain.contentEquals(plain)
         }
         if (index < 0) return null
         val entry = entries.removeAt(index)
         entries.add(entry)
-        return copyObject(entry.snapshot)
+        return entry
       }
 
-      fun remember(app: String, installation: String, plain: ByteArray, value: JSONObject) {
+      fun remember(app: String, installation: String, plain: ByteArray, value: JSONObject): Entry {
         // The validated value is adopted privately, never returned to a caller.
-        if (entries.size == 2) entries.removeAt(0).plain.fill(0)
-        entries.add(Entry(app, installation, plain.copyOf(), value))
+        if (entries.size == 2) entries.removeAt(0).clear()
+        return Entry(app, installation, plain.copyOf(), value).also { entries.add(it) }
       }
 
       fun close() {
         live = false
-        entries.forEach { it.plain.fill(0) }
+        entries.forEach { it.clear() }
         entries.clear()
       }
     }
 
     private val payloadMemos = ThreadLocal<PayloadMemo>()
+
+    // Created only by the fresh AEAD reader below. It never crosses the private
+    // synchronous candidate binding call or exposes a trusted flag to a caller.
+    private class AuthenticatedRead(
+        val value: JSONObject,
+        val memo: PayloadMemo?,
+        val entry: PayloadMemo.Entry?
+    )
 
     // Preserve the strict codec's Long/Boolean/NULL semantics. A string roundtrip
     // through JSONObject would change small Longs into Ints on some platforms.
@@ -328,7 +356,9 @@ internal class FoundationSessionStore(private val context: Context) {
 
   private fun policyV3() = FoundationSessionPersistenceV3(context.packageName, installation())
 
-  private fun rawPayload(raw: ByteArray): JSONObject =
+  private fun rawPayload(raw: ByteArray): JSONObject = authenticatedPayload(raw).value
+
+  private fun authenticatedPayload(raw: ByteArray): AuthenticatedRead =
       timed(DiagnosticPhase.RAW_PAYLOAD) {
         require(raw.size in 29..LIMIT)
         // Never reuse decryption, AAD, key/material discovery or root checks.
@@ -342,7 +372,7 @@ internal class FoundationSessionStore(private val context: Context) {
               }
           val cached = memo?.find(context.packageName, nativeInstallation, plain)
           val value =
-              cached
+              cached?.snapshotCopy()
                   ?: run {
                     val probe =
                         timed(DiagnosticPhase.RAW_STRICT) {
@@ -364,10 +394,10 @@ internal class FoundationSessionStore(private val context: Context) {
                   currentInstallation)
           environment(value.getJSONObject("state").getJSONObject("fence").getString("environment"))
           if (cached == null && memo != null && value.getInt("schema") == 3) {
-            memo.remember(context.packageName, currentInstallation, plain, value)
-            return@timed copyObject(value)
+            val entry = memo.remember(context.packageName, currentInstallation, plain, value)
+            return@timed AuthenticatedRead(entry.snapshotCopy(), memo, entry)
           }
-          value
+          AuthenticatedRead(value, if (cached == null) null else memo, cached)
         } finally {
           plain.fill(0)
         }
@@ -520,7 +550,8 @@ internal class FoundationSessionStore(private val context: Context) {
       floors: Map<String, FoundationCommitFloor?>
   ): Unit =
       timed(DiagnosticPhase.SOURCE_BINDING) {
-        val value = rawPayload(candidate)
+        val read = authenticatedPayload(candidate)
+        val value = read.value
         if (value.getInt("schema") == 2) {
           val active = file("state.enc")
           if (active.exists())
@@ -532,7 +563,29 @@ internal class FoundationSessionStore(private val context: Context) {
                     "Session downgrade forbidden"
                   }
           FoundationMetadataCommitPolicy.session(value, floors)
-        } else policyV3().binding(value, floors, ::physicalAsset)
+        } else {
+          val policy = policyV3()
+          val witness = { reference: JSONObject ->
+            timed(DiagnosticPhase.SOURCE_BINDING_WITNESS) { physicalAsset(reference) }
+          }
+          val memo = read.memo
+          val entry = read.entry
+          fun owned(): Boolean =
+              memo != null &&
+                  entry != null &&
+                  payloadMemos.get() === memo &&
+                  memo.matches(context.packageName, root.absolutePath) &&
+                  memo.owns(entry)
+          val pure = if (owned()) entry?.preparedBinding() else null
+          if (pure != null) {
+            policy.bindDynamic(pure, floors, witness)
+          } else {
+            // Preserve the exact original first-failure/physical-check order.
+            // Cache only successful pure facts from the unexposed strict snapshot.
+            policy.binding(value, floors, witness)
+            if (owned()) entry?.prepareBinding(policy)
+          }
+        }
       }
 
   /** Existing-key, native-private persistence. No fresh enrollment or Bridge. */

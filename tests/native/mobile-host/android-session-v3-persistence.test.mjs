@@ -327,6 +327,88 @@ fun main(args:Array<String>){
    check(cipher.contentEquals(before))
    out.put("timings",reports).put("callerCipherUnchanged",true)
  }
+ "memo-binding"->{
+   val kind=x.getString("kind");val cipher=File(root,"state.enc").readBytes()
+   val originalCipher=cipher.copyOf()
+   val method=store.javaClass.getDeclaredMethod("candidateBinding",ByteArray::class.java,Map::class.java).apply{isAccessible=true}
+   val floorMethod=store.javaClass.getDeclaredMethod("currentFloors").apply{isAccessible=true}
+   val prefixMethod=store.javaClass.getDeclaredMethod("commitFloorPrefix",String::class.java).apply{isAccessible=true}
+   val rawMethod=store.javaClass.getDeclaredMethod("rawPayload",ByteArray::class.java).apply{isAccessible=true}
+   val cryptMethod=store.javaClass.getDeclaredMethod("crypt",ByteArray::class.java,java.lang.Boolean.TYPE,String::class.java).apply{isAccessible=true}
+   fun floors(s:FoundationSessionStore=store)=floorMethod.invoke(s) as Map<String,FoundationCommitFloor?>
+   fun bind(s:FoundationSessionStore=store,bytes:ByteArray=cipher){method.invoke(s,bytes,floors(s))}
+   fun seal(bytes:ByteArray)=cryptMethod.invoke(store,bytes,true,"state") as ByteArray
+   fun refused(work:()->Unit){var failed=false;try{work()}catch(e:Exception){failed=true};check(failed){"expected native binding refusal"}}
+   val reports=JSONArray()
+   fun report(work:()->Unit){android.util.Log.messages.clear();work();reports.put(JSONArray(android.util.Log.messages.toList()))}
+   when(kind){
+     "repeat"->report{store.locked{
+       bind();val changed=rawMethod.invoke(store,cipher) as JSONObject
+       changed.getJSONObject("networkHead").getJSONObject("references").getJSONObject("legacyNegative").put("assetId","mutated-returned-copy")
+       bind(FoundationSessionStore(context));bind()
+     }}
+     "scopes"->{
+       report{try{store.locked{bind();bind();error("synthetic-after-binding")}}catch(e:IllegalStateException){check(e.message=="synthetic-after-binding")}}
+       report{store.locked{bind();bind()}}
+       report{bind();bind()}
+     }
+     "bytes-lru"->{
+       val plain=cryptMethod.invoke(store,cipher,false,"state") as ByteArray
+       val a=seal(plain);val b=seal(plain+byteArrayOf(10));val c=seal(plain+byteArrayOf(32));plain.fill(0)
+       report{store.locked{for(bytes in listOf(a,b,a,c,a,b))bind(bytes=bytes)}}
+     }
+     "pure-invalid"->{
+       val v=JSONObject(saved.readText());v.getJSONObject("lifecycle").getJSONObject("migration").getJSONObject("targetDigests").put("network","0".repeat(64))
+       val bad=seal(v.toString().toByteArray())
+       report{store.locked{bind();refused{bind(bytes=bad)};refused{bind(bytes=bad)};bind()}}
+     }
+     "asset", "delete-asset"->report{store.locked{
+       bind();val file=File(root,"network-legacy-v3/negative.enc");val original=file.readBytes()
+       try{if(kind=="asset"){val bad=original.copyOf();bad[bad.size-1]=(bad.last().toInt() xor 1).toByte();file.writeBytes(bad)}else check(file.delete());refused{bind()}}finally{file.writeBytes(original)}
+       bind()
+     }}
+     "network-floor", "debug-floor"->report{store.locked{
+       bind();val name=kind.removeSuffix("-floor");val prefix=prefixMethod.invoke(store,name) as String
+       val keys=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+       val original=keys.aliases().asSequence().filter{it.startsWith(prefix)}.associateWith{keys.getKey(it,null)};check(original.isNotEmpty())
+       try{original.keys.forEach{keys.deleteEntry(it)};refused{bind()}}finally{original.forEach{(alias,key)->keys.setKeyEntry(alias,key,null,null)}}
+       bind()
+     }}
+     "key"->report{store.locked{
+       bind();val keys=KeyStore.getInstance("AndroidKeyStore").apply{load(null)};val alias="foundation.session.v2.aes."+context.packageName;val original=keys.getKey(alias,null)
+       try{keys.deleteEntry(alias);refused{bind()}}finally{keys.setKeyEntry(alias,original,null,null)};bind()
+     }}
+     "installation"->report{store.locked{
+       bind();val marker=File(root,"installation.id");val original=marker.readBytes()
+       try{marker.writeText("12345678-1234-1234-1234-123456789abc");refused{bind()}}finally{marker.writeBytes(original)};bind()
+     }}
+     "environment"->report{store.locked{
+       bind();try{FoundationSessionHost.internalHost=false;refused{bind()}}finally{FoundationSessionHost.internalHost=true};bind()
+     }}
+     "reference-copy"->store.locked{
+       val value=rawMethod.invoke(store,cipher) as JSONObject
+       val policy=policy(value);val facts=policy.preparePure(value);val reference=policy.reference(value)!!
+       val canonical=FoundationDebugIdentityRegistry.canonical(reference)
+       val physical=store.javaClass.getDeclaredMethod("physicalAsset",JSONObject::class.java).apply{isAccessible=true}
+       var observations=0
+       repeat(3){policy.bindDynamic(facts,floors()){ref->
+         observations++;check(FoundationDebugIdentityRegistry.canonical(ref)==canonical)
+         for(name in listOf("sourceVersion","sourceCount","formatVersion"))check(ref.get(name) is Long)
+         for(name in listOf("network","debug","commit"))if(!ref.getJSONObject("sourceFloors").isNull(name))check(ref.getJSONObject("sourceFloors").getJSONObject(name).get("version") is Long)
+         val asset=physical.invoke(store,ref) as JSONObject
+         ref.put("assetId","mutated-witness-copy");ref.getJSONObject("sourceFloors").put("debug",JSONObject.NULL)
+         asset
+       }}
+       check(observations==3)
+       refused{FoundationSessionPersistenceV3("other.native.app",reference.getString("installation")).bindDynamic(facts,floors()){observations++;error("wrong scope reached witness")}}
+       refused{FoundationSessionPersistenceV3(context.packageName,"12345678-1234-1234-1234-123456789abc").bindDynamic(facts,floors()){observations++;error("wrong installation reached witness")}}
+       check(observations==3);check(FoundationDebugIdentityRegistry.canonical(reference)==canonical)
+       out.put("canonicalReferenceAndLongsPreserved",true).put("witnessMutationIsolated",true)
+     }
+     else->error("unknown binding memo case")
+   }
+   check(cipher.contentEquals(originalCipher));out.put("timings",reports).put("callerCipherUnchanged",true)
+ }
  "migrate"->{store.persistedPayload();val v=target(sourceState());modify(v,x.optString("change"));out.put("status",store.controlledMigrationV3(v).name);describe(store.persistedPayload())}
  "storage-source-guard"->{
    val throwClassifier=x.optBoolean("throwClassifier");var classified=false;var calls=0
@@ -857,4 +939,77 @@ t("schema3 memo does not cross a different actual Store root", () =>
 t(
   "schema3 memo cannot hide duplicate-key plaintext or cache invalid parses",
   () => memoProbe("invalid", [[4, 3, 1]]),
+);
+
+function bindingPhaseCounts(messages) {
+  const result = {};
+  for (const message of messages)
+    for (const match of message.matchAll(
+      /(?:\[|,)(SOURCE_BINDING(?:_PREPARE|_WITNESS)?):(\d+)\//g,
+    ))
+      result[match[1]] = (result[match[1]] ?? 0) + Number(match[2]);
+  return result;
+}
+function bindingProbe(kind, expected) {
+  const { f } = migrated();
+  const before = snapshot(f);
+  const r = run({ root: f.root, action: "memo-binding", kind });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.callerCipherUnchanged, true);
+  assert.deepEqual(snapshot(f), before);
+  if (expected)
+    assert.deepEqual(
+      r.timings.map(bindingPhaseCounts),
+      expected.map(([binding, prepare, witness]) => ({
+        SOURCE_BINDING: binding,
+        ...(prepare ? { SOURCE_BINDING_PREPARE: prepare } : {}),
+        SOURCE_BINDING_WITNESS: witness,
+      })),
+    );
+  return r;
+}
+t(
+  "binding facts prepare once while every actual physical witness remains fresh",
+  () => bindingProbe("repeat", [[3, 1, 3]]),
+);
+t(
+  "binding facts end on scope/exception boundaries and never cache outside the real lock",
+  () =>
+    bindingProbe("scopes", [
+      [2, 1, 2],
+      [2, 1, 2],
+      [2, 0, 2],
+    ]),
+);
+t(
+  "binding facts follow exact authenticated bytes and existing two-entry LRU",
+  () => bindingProbe("bytes-lru", [[6, 4, 6]]),
+);
+t("binding facts never cache failed migration-digest validation", () =>
+  bindingProbe("pure-invalid", [[4, 1, 4]]),
+);
+for (const kind of [
+  "asset",
+  "delete-asset",
+  "network-floor",
+  "debug-floor",
+  "key",
+  "installation",
+  "environment",
+])
+  t(`binding facts cannot hide fresh native ${kind} failure`, () =>
+    bindingProbe(
+      kind,
+      kind === "environment"
+        ? null
+        : [[3, 1, ["key", "installation"].includes(kind) ? 2 : 3]],
+    ),
+  );
+t(
+  "binding facts reconstruct canonical strict Long references and isolate witness mutation",
+  () => {
+    const r = bindingProbe("reference-copy", null);
+    assert.equal(r.canonicalReferenceAndLongsPreserved, true);
+    assert.equal(r.witnessMutationIsolated, true);
+  },
 );

@@ -18,6 +18,99 @@ internal class FoundationSessionPersistenceV3(
 
   fun digest(v: Any?) = FoundationDebugIdentityRegistry.digest(v)
 
+  /** Pure facts only. No current floor, asset bytes, key or authority result is retained. */
+  class PureBindingFacts
+  private constructor(
+      private val appId: String,
+      private val installation: String,
+      private val strings: Map<String, String>,
+      private val numbers: Map<String, Long>,
+      private val sourceFloors: Map<String, FoundationCommitFloor?>,
+      private val debugDigest: String
+  ) {
+    companion object {
+      internal fun prepare(
+          policy: FoundationSessionPersistenceV3,
+          value: JSONObject
+      ): PureBindingFacts {
+        policy.encode(value)
+        val ref = policy.reference(value) ?: error("V3 immutable asset required")
+        val debug = policy.digest(value.getJSONObject("debugHead"))
+        policy.checkMigrationDigests(value)
+        val strings =
+            listOf(
+                    "sourceSessionCipherHash",
+                    "sourceSetDigest",
+                    "purpose",
+                    "installation",
+                    "appId",
+                    "domain",
+                    "assetId",
+                    "cipherHash")
+                .associateWith { ref.getString(it) }
+        val numbers =
+            listOf("sourceVersion", "sourceCount", "formatVersion").associateWith {
+              ref.getLong(it)
+            }
+        val source = ref.getJSONObject("sourceFloors")
+        check(source.getString("platform") == "android")
+        val floors =
+            listOf("network", "debug", "commit").associateWith { name ->
+              if (source.isNull(name)) null
+              else
+                  source.getJSONObject(name).let {
+                    FoundationCommitFloor(it.getLong("version"), it.getString("digest"))
+                  }
+            }
+        return PureBindingFacts(
+            policy.app,
+            policy.installation,
+            java.util.Collections.unmodifiableMap(strings),
+            java.util.Collections.unmodifiableMap(numbers),
+            java.util.Collections.unmodifiableMap(floors),
+            debug)
+      }
+    }
+
+    // A new fixed-schema reference is built for every physical observation.
+    // Numbers remain Long; no JSONObject/string roundtrip or mutable alias escapes.
+    private fun referenceCopy(): JSONObject {
+      val reference = JSONObject()
+      strings.forEach { (key, value) -> reference.put(key, value) }
+      numbers.forEach { (key, value) -> reference.put(key, value) }
+      val floors = JSONObject().put("platform", "android")
+      sourceFloors.forEach { (key, value) ->
+        floors.put(
+            key,
+            if (value == null) JSONObject.NULL
+            else JSONObject().put("version", value.version).put("digest", value.digest))
+      }
+      return reference.put("sourceFloors", floors)
+    }
+
+    internal fun bindDynamic(
+        app: String,
+        currentInstallation: String,
+        floors: Map<String, FoundationCommitFloor?>,
+        witness: (JSONObject) -> JSONObject
+    ) {
+      check(appId == app && installation == currentInstallation) { "V3 pure binding scope changed" }
+      val asset = witness(referenceCopy())
+      check(asset.getString("assetId") == strings.getValue("assetId"))
+      check(floors["network"] == sourceFloors["network"]) { "V3 Network legacy floor changed" }
+      check(floors["debug"]?.digest == debugDigest) { "V3 Debug head floor mismatch" }
+    }
+  }
+
+  internal fun preparePure(value: JSONObject): PureBindingFacts =
+      PureBindingFacts.prepare(this, value)
+
+  internal fun bindDynamic(
+      facts: PureBindingFacts,
+      floors: Map<String, FoundationCommitFloor?>,
+      witness: (JSONObject) -> JSONObject
+  ) = facts.bindDynamic(app, installation, floors, witness)
+
   fun reference(v: JSONObject): JSONObject? =
       v.getJSONObject("networkHead").getJSONObject("references").let {
         if (it.isNull("legacyNegative")) null else it.getJSONObject("legacyNegative")
