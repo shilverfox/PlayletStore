@@ -8,13 +8,15 @@
 | 范围 | 已确认事实 | 当前限制 |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SDK | 本机 R13 已封 42 份不可变 npm tar、886 个发布成员；相对 R12 为 2 个新坐标、40 份原字节复用；最终编译产物组合 46 项通过 | 最新外层归档未封存；Git 中可下载的外层候选仍只有 R1，必须按各归档自己的 BOM 接入 |
-| Android 公开消费者 | R13 实际 APK 与 361 输入、24 包／622 成员核验通过；同安装保留 31 个保护文件及 20 个密钥别名事实，A/B 各 10 文件完整重建、验签 | R13 实际运行尚待验。R12 虽 Host ready G35／R117、自然 HTTP1.1 扫码完成 10 文件下载，仍在 expose App resolver 原生拒绝后自动 reload，未观察到 healthy |
+| Android 公开消费者 | R13 同安装 Host3 ready G38／R124，31 保护文件、20 个密钥事实保持；扫码实际取得完整 10 文件响应并进入 executing | 随后 closed／自动 RN reload，重载后的 Host 又 timeout；未观察到 active／healthy。关闭前错误诊断丢失，原始原因未确定，正在修复诊断与重复处理 |
 | iOS 公开消费者 | R12 Release 构建、签名及归档通过；19 包／530 成员、305 输入。同安装实际 ready／anonymous／cleanupPending=false，generation 6／revision 26；原 installation、P/R、安装秘密及签名组保持 | 50.654 秒为截图观察边界，非精确启动耗时；不覆盖 Debug／远端模块／业务认证／OTA／真机 |
 | Harmony | 公开 HAR 和默认薄壳 HAP 实际构建通过；Session2／HUKS 受控 Image 首次／冷启通过 8 个 barrier、16 张系统截图 | 仅 owned API23 模拟器、fixture 账号及 unsigned 开发 HAP；保留 RN/RNOH 独立工具链和 Session 协议 2，不扩大为真机、生产认证或 Source3 支持 |
 
 当前证据：[R13 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r13-package-set-receipt.json)、[最终编译组合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-uri-prepare-r13/final-compiled-combination.json)、[R13 安装保留](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/install-preservation.json)、[R13 模块签发](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/module-build-r1/final-report.json)、[R12 自然扫码终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r11/device-public-host-r1/scan-natural-http11-result.json)、[iOS R12 运行](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-ios-r5/runtime-r1/runtime-terminal-report.json)。端口测试、文件安装和构建身份不替代执行／健康。
 
 Android R12 的初始 HTTP1.0 fixture 连接故障已由同 UID、实际 APK 的 OkHttp 探针复现 EOF；[HTTP1.1 对照](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r11/service-r1/transport-probe-v2-r1/report.json)及后续无 debugger 自然扫码均完成响应。自然扫码至 2026-11-01 19:16:43 UTC 完成 10 文件 HTTP 200；19:21:23 expose App resolver 报 `Native DevTools operation rejected`，19:21:47 自动 RN reload，随后 Host 观察为 timeout。后续原生拒绝码仍未知，不能把 fixture 修复或文件下载称为执行／性能达标。R11 首次会话超时、第二次候选安装后取消／reload 保留为各自旧失败范围，不代表 R13。
+
+R13 的[实际扫码终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/scan-execution-result-r1.json)为：2026-11-01 20:22:59 UTC 观察 Host ready，20:24:23 单次扫码，20:28:56 全部文件服务端写完，20:33:49 观察 executing，20:34:35 closed／重载；[重载恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/post-reload-host-result.json)随后实际 timeout。启动中做过 8 秒系统方法采样，未连接 Inspector／JDB；这些时间只是观察边界，不是性能达标或健康回执。新诊断修复 `ebcc646` 已提交、27 项 Facade 用例通过，尚未进入已封 R13 包。
 
 R13 将已验签脚本 URI 的实际原生解析移入 prepare：串行解析后按 Launch 发布完整只读地址表，执行期只允许精确命中；取消／关闭／旧 Launch 释放自己的注册。缓存的是地址，native evaluate 仍重新校验 Current、签名和实际字节。原 15 秒 execute／ready 预算、完整 inventory 与健康持久 ACK 不变；executing 在 loadRemote 前显示但无组件时不能 render。46 项为 Facade 26＋V3 20（0 跳过），不与旧轮相加。有限 phase／causeCode、原始 requestV3／取消 ACK 关闭屏障仍保留，不声称物理 FD 排空或实际根因已经修复。
 
@@ -34,18 +36,20 @@ R13 将已验签脚本 URI 的实际原生解析移入 prepare：串行解析后
 | 9 | 工程化 | Git 分项提交、严格编译、统一回归清单／JUnit、CI 与自部署定义 | 干净 runner 复现；长期包源／远端 runner 依用户要求暂不部署，无远端执行或异机备份声明 |
 | 10 | 使用者文档 | 快速开始、公开 API、生成器、升级与排障入口 | 无原作者参与的接入、定位故障、维护与安全发版演练 |
 
+已按[审核计划执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)清理约 1.88 GiB 可重建缓存／中间对象，主 iOS DerivedData 约 8.56 GiB；36,158 个保留文件及 4,912 项关键 SHA 保持。最新 SDK 外层封存和 [DeepLink 格式欠账](native-host-retirement.md)仍未收口。
+
 ## 功能与验收缺口
 
 <!-- prettier-ignore -->
 | 范围 | 已实现边界 | 仍需闭合 |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行；三阶段、有限诊断、原始请求关闭屏障、Launch URI 准备和状态展示已过编译组合回归 | R12 完整下载后仍在 expose App 原生拒绝／reload，未知原始码；R13 A/B 实际挂载、持久健康、切换／取消／冷恢复及 iOS Debug 待验 |
+| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行、三阶段、Launch URI 准备和关闭屏障；R13 实际进入 executing | R13 随后关闭／重载，重载 Host timeout；完整 A/B 挂载、持久健康、切换／取消／冷恢复及 iOS Debug 待验 |
 | Main 调试适配器 | [适配器](../../apps/mobile/src/foundation/host-session-identity.ts) 已跟踪真实任务和关闭回执；19 项竞态回归及严格类型通过 | 原超时不变；仅真实失败可显式重试，无效已返回回执隔离身份；真实宿主组合及身份切换仍待验 |
 | 执行与健康语义 | 准备／执行／确认分离；URI 解析移入 prepare，native evaluate 授权／签名／实际字节检查保留；原 15 秒 execute／ready 和完整 inventory 不变 | 必须等真实健康持久 ACK 才可 active；abort 不代表已发原生写撤回，取消后不能任意复用绑定；整链仍待验证 |
 | NativeSession | A/I schema3、可信来源认证接口、类型化 WAL、四域 enrollment／清理／候选与回执；匿名保留数据恢复有实际证据 | 真实登录态 provider、账号迁入／刷新／退出、历史数据及完整故障迁移；当前失败状态下的稳定恢复 |
 | Storage／Image V3 | 租约、CAS、WAL、清理／压缩、V2 protected manifest 接管及原生专项 | 旧数据可信映射、实际业务 owner／SDK 消费与系统级恢复；编译测试 authority 不代替真实 Session 授权 |
 | Network V3 | 实际请求、上传下载、原生选择器、取消排空、host-control；无订阅进度优化有真实专项 | 与 Session／Debug／控制面统一宿主组合、身份退休及完整业务恢复；单独 HTTP 探针不证明整链 |
-| Production OTA | 公共 controller／原生 IO／Boot failure journal／健康门禁已接线；独立公开 reference 已完成 Pods 接入 | 独立 reference 实际编译仍待完成；真实 OTA 下载加载、组合健康、回退／outbox、业务服务／凭据和分发均未获通过；build-inputs 不证明 ABI 或执行资格 |
+| Production OTA | 公共 controller／原生 IO／Boot journal／健康门禁；独立公开 reference 已完成实际 Release 构建、签名归档及模块签发，真实本地 HTTPS／draft 服务就绪 | 独立 draft QA 系统运行中，尚未登记 gate／publish；正常 OTA、组合健康、回退及 outbox 运行仍未通过 |
 | DeepLink／Inbox | 独立库及显式初始化、存储、恢复和迁移接口 | 业务 URL 入口接入、指定旧安装保留数据升级与真实业务动作验收 |
 | Harmony release | 原生 render、健康 ACK／outbox 与 Production 消费路径；默认业务配置关闭，可信配置可启用 | 真实业务签名／服务／受控账号和物理设备；不把独立测试签名资格扩成正式分发 |
 | Harmony tokenView | 真实公开 RN tokenView／PixelMap、PNG load/query/release、错误 owner、A/B 身份隔离、迟到取消／退休与冷恢复已在 API23 系统通过；原 binding 保持挂载，release／退休清空由两帧实际截图核验 | 真机、真实账号／服务、备份／断电等业务资格仍待验；本轮 fixture 账号与 unsigned 模拟器不授予 Source3 或生产认证支持 |
