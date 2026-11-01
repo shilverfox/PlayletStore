@@ -819,7 +819,7 @@ class FoundationSessionDebugDomainV3(
           // The head was freshly read inside this same Current OS-lock scope.
           // Re-run the original pure command validation, including other sessions'
           // realm occupancy and the head's current coverage/retirement floor. Only
-          // an exactly unchanged result may avoid another durable transaction.
+          // an exactly unchanged result may avoid entering the committer.
           val enrollment = checkNotNull(scope.enrollment(domain)) { "E_DOMAIN_NOT_ENROLLED" }
           val context =
               JSONObject()

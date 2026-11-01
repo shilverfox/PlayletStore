@@ -75,7 +75,7 @@ class ModulePort {
 }
 fun identityJson(f:JSONObject)=JSONObject().put("installation",f.get("installation")).put("appId","com.boilerplate").put("environment",f.get("environment")).put("accountId",JSONObject.NULL).put("generation",f.get("generation"))
 class CurrentPort(val value:JSONObject,val lock:File) {
- var held=false;var calls=0;var reads=0;var writes=0;var failWrite=false;var allowModule=true;var callerAllowed=true
+ var held=false;var calls=0;var reads=0;var commitCalls=0;var durableWrites=0;var failWrite=false;var allowModule=true;var callerAllowed=true
  private val policy=FoundationSessionLifecyclePolicyV3("com.boilerplate","installation-a",JSONObject().put("lifecycleBytes",65536))
  fun context():JSONObject { val s=value.getJSONObject("state");val f=s.getJSONObject("fence");val life=value.getJSONObject("lifecycle");return JSONObject().put("kind","current").put("identity",identityJson(f).put("accountId",s.get("accountId"))).put("fence",JSONObject(f.toString())).put("ticket",JSONObject.NULL).put("producerClosedThrough",life.get("producerClosedThrough")).put("enrollment",life.getJSONObject("enrollment").get("debug")).put("retainedPins",JSONArray().put(identityJson(f))).put("admittedAt",System.currentTimeMillis()) }
  fun <T> withCurrent(target:ResourceIdentityV3,fence:ResourceFenceV3,work:(ResourceSessionScopeV3)->T):T {
@@ -93,7 +93,7 @@ class CurrentPort(val value:JSONObject,val lock:File) {
      override fun recordCleanupConfirmation(domain:String,durableHeadJSON:String,basis:String):Unit=error("unused cleanup")
      override fun cachedCleanupConfirmation(domain:String):ResourceNativeConfirmationV3?=error("unused cleanup")
      override fun readEmbeddedDomainHead(domain:String):String { check(held&&domain=="debug");reads++;return value.getJSONObject("debugHead").toString() }
-     override fun applyEmbeddedDomainCommand(domain:String,commandJSON:String):String { check(held&&domain=="debug");writes++;check(!failWrite){"E_FIXTURE_DURABILITY"};val next=FoundationSessionEmbeddedDomainReducerV3.apply(value.getJSONObject("debugHead"),JSONObject(commandJSON),context());value.put("debugHead",next);return next.toString() }
+     override fun applyEmbeddedDomainCommand(domain:String,commandJSON:String):String { check(held&&domain=="debug");commitCalls++;val before=value.getJSONObject("debugHead");val next=FoundationSessionEmbeddedDomainReducerV3.apply(before,JSONObject(commandJSON),context());if(FoundationDebugIdentityRegistry.canonical(before)!=FoundationDebugIdentityRegistry.canonical(next)){check(!failWrite){"E_FIXTURE_DURABILITY"};value.put("debugHead",next);durableWrites++};return next.toString() }
     },retainedPins=listOf(target),work=work)
    } finally { held=false }
   } }
@@ -112,18 +112,18 @@ fun main(args:Array<String>) {
  var evaluated=0;var cases=0
  fun invoke(p:CurrentPort,m:ModulePort,d:ExecuteBoundary,r:JSONObject=request(p),change:()->Unit={}):Int = d.executeScript(r,{check(p.callerAllowed){"E_DEBUG_CALLER_REALM"};check(p.held||!m.held)}) { path,held -> check(path.endsWith(".bundle"));held();change();{check(!p.held&&!m.held);check(session(p).getString("executionRealmId")==r.getJSONObject("fence").getString("realmId"));evaluated++;evaluated} }
  fun rejected(code:String,work:()->Unit){val n=evaluated;val e=runCatching(work).exceptionOrNull();check(e!=null && (e.message==code || e is FoundationSessionLifecyclePolicyV3.Rejected&&e.code==code)){"expected $code got $e"};check(evaluated==n);cases++}
- run { val(p,m,d)=fixture();p.failWrite=true;rejected("E_FIXTURE_DURABILITY"){invoke(p,m,d)};check(session(p).isNull("executionRealmId"));p.failWrite=false;invoke(p,m,d);check(p.writes==2&&session(p).getString("executionRealmId")=="realm-a");cases++ }
- run { val(p,m,d)=fixture();invoke(p,m,d);val before=p.value.getJSONObject("debugHead").toString();invoke(p,m,d,request(p,"chunk.bundle"));check(p.writes==1&&p.calls==6&&p.reads==6&&p.value.getJSONObject("debugHead").toString()==before);cases++;rejected("E_DEBUG_SCRIPT_CONSUMED"){invoke(p,m,d)} }
- run { val(p,m,d)=fixture();invoke(p,m,d);p.allowModule=false;rejected("E_MODULE_RETIRED"){invoke(p,m,d,request(p,"chunk.bundle"))};check(p.writes==1) }
- run { val(p,m,d)=fixture();invoke(p,m,d);rejected("E_RESOURCE_RETIRED"){invoke(p,m,d,request(p,"chunk.bundle")){p.value.getJSONObject("debugHead").getJSONObject("environments").getJSONObject("development").put("retiredThrough",0)}};check(p.writes==1) }
- run { val(p,m,d)=fixture();invoke(p,m,d);rejected("E_STALE_FENCE"){invoke(p,m,d,request(p,"chunk.bundle")){p.value.getJSONObject("state").getJSONObject("fence").put("revision",99)}};check(p.writes==1) }
- run { val(p,m,d)=fixture();p.value.getJSONObject("state").put("phase","authenticated").put("accountId","account-a").put("expiresAt",System.currentTimeMillis()+3600000);p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getJSONObject("identity").put("accountId","account-a");invoke(p,m,d);rejected("E_STALE_FENCE"){invoke(p,m,d,request(p,"chunk.bundle")){p.value.getJSONObject("state").put("expiresAt",1)}};check(p.writes==1) }
- run { val(p,m,d)=fixture();invoke(p,m,d);val other=JSONObject(session(p).toString()).put("debugSessionId","other").put("moduleId","module-b").put("namespace","debug/other/module-b");p.value.getJSONObject("debugHead").getJSONArray("legacy").put(JSONObject().put("identity",JSONObject(identityJson(p.value.getJSONObject("state").getJSONObject("fence")).toString()).put("generation",1)).put("status","completed").put("payload",JSONObject().put("sessions",JSONArray().put(other))));rejected("E_RESTART_REQUIRED"){invoke(p,m,d,request(p,"chunk.bundle"))};check(p.writes==1) }
- run { val(p,m,d)=fixture();session(p).put("executionRealmId","realm-other");rejected("E_DEBUG_OWNER"){invoke(p,m,d)};check(p.writes==0) }
- run { val(p,m,d)=fixture();val r=request(p).put("debugSessionId","other").put("namespace","debug/other/module-a");rejected("E_DEBUG_OWNER"){invoke(p,m,d,r)};check(p.writes==0) }
+ run { val(p,m,d)=fixture();p.failWrite=true;rejected("E_FIXTURE_DURABILITY"){invoke(p,m,d)};check(p.commitCalls==1&&p.durableWrites==0&&session(p).isNull("executionRealmId"));p.failWrite=false;invoke(p,m,d);check(p.commitCalls==2&&p.durableWrites==1&&session(p).getString("executionRealmId")=="realm-a");cases++ }
+ run { val(p,m,d)=fixture();invoke(p,m,d);val before=p.value.getJSONObject("debugHead").toString();invoke(p,m,d,request(p,"chunk.bundle"));check(p.commitCalls==1&&p.durableWrites==1&&p.calls==6&&p.reads==6&&p.value.getJSONObject("debugHead").toString()==before);cases++;rejected("E_DEBUG_SCRIPT_CONSUMED"){invoke(p,m,d)} }
+ run { val(p,m,d)=fixture();invoke(p,m,d);p.allowModule=false;rejected("E_MODULE_RETIRED"){invoke(p,m,d,request(p,"chunk.bundle"))};check(p.commitCalls==1) }
+ run { val(p,m,d)=fixture();invoke(p,m,d);rejected("E_RESOURCE_RETIRED"){invoke(p,m,d,request(p,"chunk.bundle")){p.value.getJSONObject("debugHead").getJSONObject("environments").getJSONObject("development").put("retiredThrough",0)}};check(p.commitCalls==1) }
+ run { val(p,m,d)=fixture();invoke(p,m,d);rejected("E_STALE_FENCE"){invoke(p,m,d,request(p,"chunk.bundle")){p.value.getJSONObject("state").getJSONObject("fence").put("revision",99)}};check(p.commitCalls==1) }
+ run { val(p,m,d)=fixture();p.value.getJSONObject("state").put("phase","authenticated").put("accountId","account-a").put("expiresAt",System.currentTimeMillis()+3600000);p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getJSONObject("identity").put("accountId","account-a");invoke(p,m,d);rejected("E_STALE_FENCE"){invoke(p,m,d,request(p,"chunk.bundle")){p.value.getJSONObject("state").put("expiresAt",1)}};check(p.commitCalls==1) }
+ run { val(p,m,d)=fixture();invoke(p,m,d);val other=JSONObject(session(p).toString()).put("debugSessionId","other").put("moduleId","module-b").put("namespace","debug/other/module-b");p.value.getJSONObject("debugHead").getJSONArray("legacy").put(JSONObject().put("identity",JSONObject(identityJson(p.value.getJSONObject("state").getJSONObject("fence")).toString()).put("generation",1)).put("status","completed").put("payload",JSONObject().put("sessions",JSONArray().put(other))));rejected("E_RESTART_REQUIRED"){invoke(p,m,d,request(p,"chunk.bundle"))};check(p.commitCalls==1) }
+ run { val(p,m,d)=fixture();session(p).put("executionRealmId","realm-other");rejected("E_DEBUG_OWNER"){invoke(p,m,d)};check(p.commitCalls==0) }
+ run { val(p,m,d)=fixture();val r=request(p).put("debugSessionId","other").put("namespace","debug/other/module-a");rejected("E_DEBUG_OWNER"){invoke(p,m,d,r)};check(p.commitCalls==0) }
  run { val(p,m,d)=fixture();invoke(p,m,d);rejected("E_INVALID_REQUEST"){invoke(p,m,d,request(p,"chunk.bundle")){p.value.getJSONObject("lifecycle").put("producerClosedThrough",0)}} }
- run { val(p,m,d)=fixture();invoke(p,m,d);rejected("E_DEBUG_CALLER_REALM"){invoke(p,m,d,request(p,"chunk.bundle")){p.callerAllowed=false}};check(p.writes==1) }
- println(JSONObject().put("cases",cases).put("actualExecuteBody",true).put("realCurrentPolicy",true).put("osAuthorityQualified",false).toString())
+ run { val(p,m,d)=fixture();invoke(p,m,d);rejected("E_DEBUG_CALLER_REALM"){invoke(p,m,d,request(p,"chunk.bundle")){p.callerAllowed=false}};check(p.commitCalls==1) }
+ println(JSONObject().put("cases",cases).put("actualExecuteBody",true).put("realCurrentPolicy",true).put("osAuthorityQualified",false).put("counterSemantics","commitCalls count publisher entry; durableWrites only changed reducer output").toString())
 }
 `,
       );

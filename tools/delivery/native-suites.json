@@ -1035,6 +1035,21 @@
       "notes": "Actual policy/strict JSON/ResourceSessionAuthority/HttpHostConfiguration with explicit Context/assets/Base64 host ports and real JCA P256/OkHttp. Requires shared cached Kotlin 2.1.20, annotations, OkHttp 4.12.0 and Okio-jvm 3.6.0; missing cached inputs fail, no downloads or device/OS authority claim."
     },
     {
+      "file": "packages/foundation-native-session/tests/android-debug-execute.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_BUSINESS_V3_TESTS": "1"
+          },
+          "requirements": ["fixed-jdk", "fixed-kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Exact production Android executeScript/helper extraction with actual Current lifecycle policy, dynamic ResourceSessionScope and Debug reducers; native ledger, durable publisher and module access are explicit host component ports. Includes retained-original/current-source Attach quote differential vectors. Requires shared cached Kotlin 2.1.20/compiler dependencies, annotations, JDK 17 and org.json 20180813. No downloads, encrypted-WAL, Boot/key authority, Android App/device or ART performance qualification."
+    },
+    {
       "file": "packages/foundation-native-session/tests/installed-module-policy-fixture-ios.test.mjs",
       "kind": "native-host",
       "runs": [

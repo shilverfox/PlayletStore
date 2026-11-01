@@ -53,12 +53,35 @@ test("native manifest retains original suites and every declared gate exists in 
     ),
   );
   // Original suites plus explicitly gated extraction/policy/copy/progress regressions.
-  assert.equal(manifest.suites.length, 69);
+  assert.equal(manifest.suites.length, 70);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    74,
+    75,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
+});
+test("Android debug execute regression remains an explicit component-port opt-in", () => {
+  const manifest = validateManifest(
+    JSON.parse(
+      fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
+    ),
+  );
+  const suite = manifest.suites.find(
+    (s) =>
+      s.file ===
+      "packages/foundation-native-session/tests/android-debug-execute.test.mjs",
+  );
+  assert.ok(suite);
+  assert.equal(suite.kind, "native-host");
+  assert.deepEqual(suite.runs, [
+    {
+      platforms: ["android"],
+      environment: { FOUNDATION_NATIVE_BUSINESS_V3_TESTS: "1" },
+      requirements: ["fixed-jdk", "fixed-kotlin", "json-jar"],
+    },
+  ]);
+  assert.match(suite.notes, /explicit host component ports/);
+  assert.match(suite.notes, /No downloads, encrypted-WAL, Boot\/key authority/);
 });
 test("iOS progress behavior remains an explicit native opt-in", () => {
   const manifest = validateManifest(
