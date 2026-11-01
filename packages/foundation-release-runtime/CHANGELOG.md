@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.10
+
+Pair the exact NativeSession .next.9 dependency after the quote branch withdrawal. JavaScript implementation and declarations are unchanged; no release or OTA qualification is implied.
+
 ## 0.1.0-next.9
 
 Pair the exact NativeSession .next.8 dependency. JavaScript implementation and declarations are unchanged; no release or OTA qualification is implied.

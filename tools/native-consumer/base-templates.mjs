@@ -19,10 +19,10 @@ import {
 
 const fixedPackages = {
   "@foundation/boot": "0.1.0-next.4",
-  "@foundation/session": "0.1.0-next.11",
+  "@foundation/session": "0.1.0-next.12",
   "@foundation/native-network": "0.1.0-next.5",
   "@foundation/native-boot": "0.1.0-next.4",
-  "@foundation/native-session": "0.1.0-next.8",
+  "@foundation/native-session": "0.1.0-next.9",
   "@foundation/native-http": "0.1.0-next.4",
   "@foundation/native-storage": "0.1.0-next.3",
   "@foundation/native-security": "0.1.0-next.6",
@@ -602,11 +602,11 @@ export function generateFoundation({
   const requiredPackages = {
     ...fixedPackages,
     ...(releaseRuntime
-      ? { "@foundation/release-runtime": "0.1.0-next.9" }
+      ? { "@foundation/release-runtime": "0.1.0-next.10" }
       : {}),
     ...(devtools
       ? {
-          "@foundation/native-debug": "0.1.0-next.12",
+          "@foundation/native-debug": "0.1.0-next.13",
           "@foundation/native-permissions": "0.1.0-next.1",
         }
       : {}),
@@ -621,7 +621,7 @@ export function generateFoundation({
     ...(platforms.some(
       (platform) => platform === "android" || platform === "ios",
     )
-      ? { "@foundation/native-deeplink": "0.1.0-next.6" }
+      ? { "@foundation/native-deeplink": "0.1.0-next.7" }
       : {}),
   };
   const { dependencies, inputs } = packageDependencies(

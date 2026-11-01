@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.26
+
+Generate exact NativeSession .next.9, NativeDebug .next.13, Session .next.12, ReleaseRuntime .next.10 and NativeDeepLink .next.7 coordinates. Host templates, reviewed policies and runtime behavior are otherwise unchanged.
+
 ## 0.1.0-next.25
 
 Generate exact NativeSession .next.8, NativeDebug .next.12, Session .next.11, ReleaseRuntime .next.9 and NativeDeepLink .next.6 coordinates. Generated host behavior and policy formats remain unchanged.

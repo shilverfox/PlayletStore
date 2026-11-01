@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.13
+
+Pair the exact NativeSession .next.9 dependency after withdrawal of the ART-regressing quote branch. Keep the prior bounded pre-cleanup diagnostics; JavaScript implementation and declarations are unchanged.
+
 ## 0.1.0-next.12
 
 Publish the existing bounded failure code, phase and cause before cleanup can reload the RN realm, and retain it in the cleanup snapshot. Close, raw-reply barriers, reload priority and public declarations remain unchanged. Pair NativeSession .next.8.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.9
+
+Withdraw the escape-free Regex quote branch after the bounded actual ART comparison showed regressions for small, mixed and large public fixtures. Restore the exact retained quote implementation, including UTF-8 validation and escaping. Keep the reviewed same-realm reducer-proven no-op guard; no budget, bridge or persistence format changes.
+
 ## 0.1.0-next.8
 
 Android same-realm execution reuses only an exact reducer-proven no-op result under fresh native Current and the held module lock; script verification and exactly-once checks remain. Add an escape-free JSON string fast path; retain existing UTF-8 validation and escaped-string fallback. iOS, Harmony, bridge wire and TypeScript declarations are unchanged.
