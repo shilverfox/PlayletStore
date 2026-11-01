@@ -130,11 +130,37 @@ NSDictionary *Legacy(NSDictionary*v){NSMutableDictionary*x=(NSMutableDictionary*
 NSDictionary *DecodeBefore(NSData*b,const FDIC1::Scope&s,uint8_t mode){return mode==1?FDIC1::Decode(b,s):FDISC2::DecodeProjection(b,s);}
 NSData *OpenBefore(NSData*b,const FDIC1::Scope&s,NSData*k,uint8_t mode){return mode==1?FDIE1::OpenActive(b,s,k)->canonicalBytes():FDISE2::OpenActive(b,s,k)->canonicalBytes();}
 void Successor(NSDictionary*old,NSDictionary*fresh,const FDIC1::Scope&s,const FDISPC2::Reference&r){
- FDISPC2::detail::ValidateReference(r);
- if(r.mode==1){NSMutableDictionary*x=(NSMutableDictionary*)Clone(old);Need(FDIC1::UInt(old[@"version"],1)<FDIC1::Max);x[@"formatVersion"]=@2;x[@"purpose"]=@"native-deep-link-inbox-projection-v2";x[@"version"]=@(FDIC1::UInt(old[@"version"],1)+1);x[@"timeFloor"]=fresh[@"timeFloor"];x[@"projection"]=NSNull.null;for(NSMutableDictionary*e in x[@"records"])e[@"envelope"]=NSNull.null;Need(FDIC1::UInt(fresh[@"timeFloor"])>=FDIC1::UInt(old[@"timeFloor"])&&Same(x,fresh));return;}
- FDIC1::ValidateSuccessor(Legacy(old),Legacy(fresh),s);
- for(NSDictionary*b in old[@"records"])for(NSDictionary*a in fresh[@"records"])if([a[@"deliveryToken"]isEqual:b[@"deliveryToken"]])Need(Same(a[@"envelope"],b[@"envelope"]));
- if(r.mode==0)Need(Same(old[@"projection"],fresh[@"projection"]));else{NSDictionary*p=fresh[@"projection"];Need([p isKindOfClass:NSDictionary.class]);NSData*rd=r.digestBytes();NSMutableString*d=[NSMutableString new];for(NSUInteger i=0;i<32;i++)[d appendFormat:@"%02x",((const uint8_t*)rd.bytes)[i]];Need(FDIC1::UInt(p[@"deepLinkRegistryVersion"],1)==r.deepLinkRegistryVersion&&[p[@"deepLinkRegistryDigest"]isEqual:d]);}
+  FDISPC2::detail::ValidateReference(r);
+  if (r.mode == 1) {
+    NSMutableDictionary *x = (NSMutableDictionary *)Clone(old);
+    Need(FDIC1::UInt(old[@"version"], 1) < FDIC1::Max);
+    x[@"formatVersion"] = @2;
+    x[@"purpose"] = @"native-deep-link-inbox-projection-v2";
+    x[@"version"] = @(FDIC1::UInt(old[@"version"], 1) + 1);
+    x[@"timeFloor"] = fresh[@"timeFloor"];
+    x[@"projection"] = NSNull.null;
+    for (NSMutableDictionary *e in x[@"records"])
+      e[@"envelope"] = NSNull.null;
+    Need(FDIC1::UInt(fresh[@"timeFloor"]) >= FDIC1::UInt(old[@"timeFloor"]) && Same(x, fresh));
+    return;
+  }
+  FDIC1::ValidateSuccessor(Legacy(old), Legacy(fresh), s);
+  for (NSDictionary *b in old[@"records"])
+    for (NSDictionary *a in fresh[@"records"])
+      if ([a[@"deliveryToken"] isEqual:b[@"deliveryToken"]])
+        Need(Same(a[@"envelope"], b[@"envelope"]));
+  if (r.mode == 0)
+    Need(Same(old[@"projection"], fresh[@"projection"]));
+  else {
+    NSDictionary *p = fresh[@"projection"];
+    Need([p isKindOfClass:NSDictionary.class]);
+    NSData *rd = r.digestBytes();
+    NSMutableString *d = [NSMutableString new];
+    for (NSUInteger i = 0; i < 32; i++)
+      [d appendFormat:@"%02x", ((const uint8_t *)rd.bytes)[i]];
+    Need(FDIC1::UInt(p[@"deepLinkRegistryVersion"], 1) == r.deepLinkRegistryVersion &&
+         [p[@"deepLinkRegistryDigest"] isEqual:d]);
+  }
 }
 } // namespace
 PreparedCandidate::PreparedCandidate(const FDIC1::Scope &s, NSString *t,
