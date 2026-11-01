@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | SDK | 本机 R9 已封 42 份不可变 npm tar，核对 886 个发布成员；相对 R8 为 19 个新坐标、23 份原字节复用 | R9 外层归档未封存；Git 中可下载的新候选仍只有 R1，必须按各归档自己的 BOM 接入 |
 | Android 公开消费者 | R9 正常依赖升级、原生构建及 361 个输入核验完成；同安装保留 22 个受保护文件、UID 和 20 个密钥别名／版本事实 | 本次无 Inspector 冷启动 UI 仍 timeout；原生 ensure／business ready 不等于公开宿主接入完成，R9 A/B 已构建签发但尚未端上执行 |
-| iOS 公开消费者 | R7 独立 Release 薄壳已真实构建、保留数据运行至 ready／anonymous／cleanupPending=false；R8 曾沿用未变的 19 包子集 | R9 中 13 包依赖图改变，重建／保留数据运行验收进行中；不覆盖 Debug／远端模块／业务认证／OTA／真机 |
+| iOS 公开消费者 | R9 已真实升级、Release 构建及同安装运行至 ready／anonymous／cleanupPending=false；19 包／530 成员、305 构建输入核对通过，安装保留 25 个保护文件 | 41.9 秒是截图观察时间；不覆盖 Debug／远端模块／业务认证／OTA／真机，后续新依赖图须重新验收 |
 | Harmony | 独立原生能力库、Production HAP 构建及已有正式执行／健康路径有明确验收范围 | 保持 RN/RNOH 独立工具链和 Session 协议 2；没有 A/I candidate3／managed-domain V3 等价能力 |
 
-当前直接证据：[R9 Android 失败结果](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r8/device-public-host-r1/run-result.json)、[保留数据安装](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r8/device-public-host-r1/install-preservation.json)、[Main 收尾回归](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-execution-r8/main-identity-final-sourcefreeze.json)。iOS 上一实际资格见[保留数据运行](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-ios-r2/runtime-r1/runtime-terminal-report.json)，新图仍待验。端口测试、安装和构建身份不替代执行／健康。
+当前直接证据：[R9 Android 失败结果](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r8/device-public-host-r1/run-result.json)、[保留数据安装](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r8/device-public-host-r1/install-preservation.json)、[Main 收尾回归](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-execution-r8/main-identity-final-sourcefreeze.json)、[R9 iOS 保留数据运行](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-ios-r3/runtime-r1/runtime-terminal-report.json)。端口测试、安装和构建身份不替代执行／健康。
 
 ## 十项整改
 
