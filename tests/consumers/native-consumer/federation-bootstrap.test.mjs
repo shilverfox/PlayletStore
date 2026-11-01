@@ -313,7 +313,8 @@ test("generated Foundation/Federation entries register host resolver before App 
       ],
     ]) {
       let registered = false,
-        appLoaded = false;
+        appLoaded = false,
+        polyfillReady = false;
       const native = {
         AppRegistry: {
           registerComponent() {
@@ -341,10 +342,12 @@ test("generated Foundation/Federation entries register host resolver before App 
         evaluate(generatedBootstrap, "bootstrap.js", {
           "react-native": native,
           "@callstack/repack/client": client,
+          "react-native-url-polyfill/auto": {},
         });
         return {};
       };
       const modules = {
+        "react-native-url-polyfill/auto": {},
         react: { Component: class {} },
         "react-native": native,
         "@foundation/core": {},
@@ -364,9 +367,16 @@ test("generated Foundation/Federation entries register host resolver before App 
       };
       const modulePorts = new Proxy(modules, {
         get(target, key) {
-          if (key === "./bootstrap" || key === "./federation/bootstrap")
+          if (key === "react-native-url-polyfill/auto") {
+            polyfillReady = true;
+            return {};
+          }
+          if (key === "./bootstrap" || key === "./federation/bootstrap") {
+            assert.equal(polyfillReady, true, filename);
             return bootstrap();
+          }
           if (["./App", "../App", "./federation/host"].includes(key)) {
+            assert.equal(polyfillReady, true, filename);
             assert.equal(registered, true, filename);
             appLoaded = true;
             return () => null;

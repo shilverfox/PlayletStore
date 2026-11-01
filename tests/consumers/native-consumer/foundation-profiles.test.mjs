@@ -105,7 +105,11 @@ function reviewedNativePolicy(root, identity) {
 function compiled(source, filename, modules) {
   // These tests isolate readiness/remote admission. The host-only bootstrap's
   // actual registration and resolver behavior execute in federation-bootstrap.test.mjs.
-  modules = { "./bootstrap": {}, ...modules };
+  modules = {
+    "./bootstrap": {},
+    "react-native-url-polyfill/auto": {},
+    ...modules,
+  };
   const output = ts.transpileModule(source, {
     fileName: filename,
     compilerOptions: {

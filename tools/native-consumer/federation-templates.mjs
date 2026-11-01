@@ -2,6 +2,24 @@ import fs from "node:fs";
 
 const directory = new URL("./templates/federation/", import.meta.url);
 
+/** Run after profile-specific entry replacements. This is an App dependency,
+ * never a dependency of the Node-only generator/tooling closure. */
+export function applyUrlPolyfill(files) {
+  const manifest = JSON.parse(files.get("package.json"));
+  manifest.dependencies["react-native-url-polyfill"] = "4.0.0";
+  files.set("package.json", JSON.stringify(manifest, null, 2) + "\n");
+  const firstImport = 'import "react-native-url-polyfill/auto";\n';
+  // A separately compiled remote must not reset the host's global URL classes.
+  for (const entry of [
+    "index.js",
+    "index.devtools.js",
+    "federation/bootstrap.js",
+    "federation/host.js",
+  ]) {
+    if (files.has(entry)) files.set(entry, firstImport + files.get(entry));
+  }
+}
+
 /** Thin consumer-owned configuration and entries; public build policy stays in its package. */
 export function applyFederationFiles(files, { name, identity }) {
   const remote = name + "Remote";

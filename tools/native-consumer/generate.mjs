@@ -4,7 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { androidFiles, iosFiles } from "./native-templates.mjs";
 import { generateFoundation } from "./base-templates.mjs";
-import { applyFederationFiles } from "./federation-templates.mjs";
+import {
+  applyFederationFiles,
+  applyUrlPolyfill,
+} from "./federation-templates.mjs";
 
 const templates = fileURLToPath(new URL("./templates/", import.meta.url));
 const allowed = new Set([
@@ -567,6 +570,7 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConf
     );
   }
   if (bundler === "federation") applyFederationFiles(files, { name, identity });
+  applyUrlPolyfill(files);
   // mkdir is the exclusive claim. On collision, never remove someone else's files.
   fs.mkdirSync(destination);
   try {

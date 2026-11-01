@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-next.16
+
+- Add exact `react-native-url-polyfill@4.0.0` to generated RN App dependencies and initialize its auto entry before all final host entries, including Metro/Harmony replacement paths. Remote entry code does not reset the host URL class. The Node CLI four-package dependency closure is unchanged.
+- Pin optional NativeDebug `.4` and display only finite public error codes. This fixes the reproduced RN 0.84 custom-link hostname/bootstrap gap and failure-code visibility; no timeout or authorization expansion, native/QR/module-run acceptance claim is made.
+- Existing Apps must migrate host entries and the business dependency/lock, rebuild actual native identity and rebind module artifacts.
+
 ## 0.1.0-next.15
 
 - Register the main-only Federation host resolver before App/Host V3 lazy imports; pin FederationBuild `.2` for local host chunk packaging while retaining remote defaults and the other SDK coordinates.

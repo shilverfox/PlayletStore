@@ -4,7 +4,10 @@ import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { stripTypeScriptTypes } from "node:module";
-import { generate, parseArgs } from "../../../tools/native-consumer/generate.mjs";
+import {
+  generate,
+  parseArgs,
+} from "../../../tools/native-consumer/generate.mjs";
 
 function fixture(fn) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "foundation-shell-test-"));
@@ -42,7 +45,9 @@ test("two identity shells contain registration and installed package references 
         "@foundation/connectivity",
         "react",
         "react-native",
+        "react-native-url-polyfill",
       ]);
+      assert.equal(manifest.dependencies["react-native-url-polyfill"], "4.0.0");
       assert.equal(result.nativeRuntimeVerified, false);
       assert.match(
         fs.readFileSync(

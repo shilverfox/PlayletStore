@@ -17,6 +17,28 @@ import {
 import { createDevtoolsController } from "@foundation/native-debug/devtools";
 import App from "./App";
 
+const publicErrorCodes = new Set([
+  "trusted-origins-required",
+  "invalid-trusted-origin",
+  "invalid-url",
+  "untrusted-origin",
+  "cancelled",
+  "redirect-rejected",
+  "debug-disabled",
+  "debug-session-failed",
+  "invalid-link",
+  "invalid-session",
+  "session-identity-conflict",
+  "reload-required",
+  "dev-server-not-supported",
+  "module-route-mismatch",
+  "invalid-debug-namespace",
+  "session-expired",
+  "debug-cleanup-failed",
+  "session-rejected",
+  "render-failed",
+]);
+
 class RemoteBoundary extends React.Component {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -108,6 +130,11 @@ function DebugApp() {
     );
   };
   const Remote = snapshot.component;
+  const publicErrorCode = publicErrorCodes.has(snapshot.errorCode)
+    ? snapshot.errorCode
+    : snapshot.errorCode
+      ? "debug-session-failed"
+      : "";
   return React.createElement(
     View,
     { style: { flex: 1 } },
@@ -132,7 +159,11 @@ function DebugApp() {
     React.createElement(
       View,
       { style: { padding: 16, gap: 8 } },
-      React.createElement(Text, null, `Debug: ${snapshot.status} ${error}`),
+      React.createElement(
+        Text,
+        null,
+        `Debug: ${snapshot.status}${publicErrorCode ? ` · ${publicErrorCode}` : ""} ${error}`,
+      ),
       React.createElement(TextInput, {
         value: link,
         onChangeText: setLink,

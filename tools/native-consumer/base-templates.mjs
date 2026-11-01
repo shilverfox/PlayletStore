@@ -7,7 +7,10 @@ import {
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { applyFoundationHarmony } from "./foundation-harmony-templates.mjs";
-import { applyFederationFiles } from "./federation-templates.mjs";
+import {
+  applyFederationFiles,
+  applyUrlPolyfill,
+} from "./federation-templates.mjs";
 import { androidFiles, iosFiles } from "./native-templates.mjs";
 import {
   applyFoundationNativeV3,
@@ -603,7 +606,7 @@ export function generateFoundation({
       : {}),
     ...(devtools
       ? {
-          "@foundation/native-debug": "0.1.0-next.3",
+          "@foundation/native-debug": "0.1.0-next.4",
           "@foundation/native-permissions": "0.1.0-next.1",
         }
       : {}),
@@ -916,6 +919,7 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
     platforms,
     enabled: releaseRuntime,
   });
+  applyUrlPolyfill(files);
   fs.mkdirSync(destination);
   try {
     for (const [relative, content] of files) {

@@ -6,6 +6,7 @@ import path from "node:path";
 import { generateKeyPairSync } from "node:crypto";
 import { generate } from "../../../tools/native-consumer/generate.mjs";
 import { candidateSigningPolicyHash } from "@foundation/federation-build/runtime-identity";
+import ts from "typescript";
 function fixture(work) {
   const root = fs.mkdtempSync(
     path.join(os.tmpdir(), "foundation-devtools-profile-"),
@@ -110,6 +111,16 @@ test("generated Debug uses optional SDK and native V3; Release retains camera-fr
       read("index.devtools.js"),
       /@foundation\/native-debug\/devtools/,
     );
+    for (const entry of ["index.js", "index.devtools.js"])
+      assert.ok(
+        read(entry).startsWith('import "react-native-url-polyfill/auto";\n'),
+      );
+    assert.equal(
+      JSON.parse(read("package.json")).dependencies[
+        "react-native-url-polyfill"
+      ],
+      "4.0.0",
+    );
     assert.doesNotMatch(read("index.js"), /devtools|Remote|loadRemote/);
     assert.match(
       read("rspack.config.mjs"),
@@ -195,4 +206,115 @@ test("DevTools cannot silently activate on default V2, Metro or Connectivity", (
       );
       assert.equal(fs.existsSync(options.destination), false);
     }
+  }));
+
+test("generated DevTools status renders finite public snapshot codes without exposing arbitrary diagnostics", () =>
+  fixture((root) => {
+    const options = input(root);
+    generate(options);
+    const filename = path.join(options.destination, "index.devtools.js");
+    const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+      fileName: filename,
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        esModuleInterop: true,
+      },
+    }).outputText;
+    const renderStatus = (snapshot) => {
+      let Component,
+        index = 0;
+      const values = [null, snapshot, "", ""];
+      const React = {
+        Component: class {},
+        createElement: (type, props, ...children) => ({
+          type,
+          props,
+          children,
+        }),
+        useState: () => [
+          values[index++],
+          () => assert.fail("render must not mutate state"),
+        ],
+        useRef: () => ({ current: null }),
+        useCallback: (callback) => callback,
+        useEffect: () => {},
+      };
+      const ports = {
+        "./federation/bootstrap": {},
+        "react-native-url-polyfill/auto": {},
+        react: React,
+        "react-native": {
+          AppRegistry: {
+            registerComponent(name, factory) {
+              assert.equal(name, "DebugConsumer");
+              Component = factory();
+            },
+          },
+          Text: "Text",
+          TextInput: "TextInput",
+          View: "View",
+          Button: "Button",
+          NativeModules: {},
+        },
+        "@callstack/repack/client": { ScriptManager: { shared: {} } },
+        "@module-federation/enhanced/runtime": {},
+        "@foundation/native-debug/devtools": {
+          createDevtoolsController: () =>
+            assert.fail("no controller IO while rendering"),
+        },
+        "./App": () => null,
+      };
+      const module = { exports: {} };
+      Function(
+        "require",
+        "module",
+        "exports",
+        source,
+      )(
+        (name) => {
+          assert.ok(Object.hasOwn(ports, name));
+          return ports[name];
+        },
+        module,
+        module.exports,
+      );
+      const tree = Component(),
+        text = [];
+      const visit = (value) => {
+        if (typeof value === "string") text.push(value);
+        else if (value?.children) value.children.forEach(visit);
+      };
+      visit(tree);
+      return text.find((value) => value.startsWith("Debug:"));
+    };
+    for (const errorCode of [
+      "invalid-session",
+      "session-expired",
+      "debug-session-failed",
+      "reload-required",
+      "debug-cleanup-failed",
+      "render-failed",
+    ])
+      assert.equal(
+        renderStatus({ status: "error", errorCode }),
+        `Debug: error · ${errorCode} `,
+      );
+    assert.equal(renderStatus({ status: "idle" }), "Debug: idle ");
+    const secret = "https://private.invalid/session?token=do-not-print";
+    assert.equal(
+      renderStatus({ status: "error", errorCode: secret }),
+      "Debug: error · debug-session-failed ",
+    );
+    assert.equal(
+      renderStatus({
+        status: "error",
+        errorCode: {
+          toString() {
+            throw Error(secret);
+          },
+        },
+      }),
+      "Debug: error · debug-session-failed ",
+    );
   }));

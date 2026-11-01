@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-next.4
+
+- Preserve the finite public failure code before controller close; successful cleanup no longer erases the original error, while failed cleanup keeps reload-required priority. No raw error object/message/URL is copied into public state.
+- Public API and native contracts stay unchanged; NativeSession optional peer and Bridge Pod remain `.4`. RN host URL initialization is supplied by the consuming App (NativeConsumer `.16` does this), not by a hidden SDK/tool dependency.
+
 ## 0.1.0-next.3
 
 - optional NativeSession peer 与 Bridge Pod 精确配对 `0.1.0-next.4`，消费公开宿主诊断资源隔离修复；DevTools API、Scanner 和 metadata wire 不变。
