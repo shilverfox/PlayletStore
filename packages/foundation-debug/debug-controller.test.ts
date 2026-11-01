@@ -246,3 +246,192 @@ test("post-fetch redirect is rejected and no artifact is installed", async () =>
   });
   assert.equal(f.counts().installs, 0);
 });
+
+test("preparation and durable confirmation do not consume the execution/ready budget", async () => {
+  const order: string[] = [];
+  const f = fixture({
+    requestTimeoutMs: 20,
+    prepareExecution: async ({ signal }) => {
+      order.push("prepare");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      assert.equal(signal.aborted, false);
+    },
+    execute: async ({ signal }) => {
+      assert.equal(signal.aborted, false);
+      order.push("executed-and-ready");
+    },
+    confirmExecution: async ({ signal }) => {
+      order.push("confirm-start");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      assert.equal(signal.aborted, false);
+      assert.equal(f.controller.snapshot().status, "executing");
+      order.push("durable-receipt");
+    },
+  });
+  assert.equal((await f.controller.open(f.link)).status, "active");
+  assert.deepEqual(order, [
+    "prepare",
+    "executed-and-ready",
+    "confirm-start",
+    "durable-receipt",
+  ]);
+  await f.controller.close();
+});
+
+test("close owns late preparation and never starts execution or reload before code ran", async () => {
+  const entered = deferred<void>(),
+    prepared = deferred<void>();
+  let cancelledSelection = 0,
+    executes = 0,
+    confirms = 0;
+  const f = fixture({
+    prepareExecution: async ({ signal }) => {
+      entered.resolve();
+      await prepared.promise;
+      // Models the facade cancelling the actual late beginLaunch selection.
+      if (signal.aborted) cancelledSelection++;
+    },
+    execute: async () => {
+      executes++;
+    },
+    confirmExecution: async () => {
+      confirms++;
+    },
+  });
+  const opening = f.controller.open(f.link);
+  const rejected = assert.rejects(opening, { code: "cancelled" });
+  await entered.promise;
+  let closed = false;
+  const closing = f.controller.close().then(() => {
+    closed = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(closed, false);
+  prepared.resolve();
+  await Promise.all([closing, rejected]);
+  assert.equal(cancelledSelection, 1);
+  assert.equal(executes, 0);
+  assert.equal(confirms, 0);
+  assert.equal(f.counts().reloads, 0);
+});
+
+test("execution deadline aborts but retains the real callback until late settlement", async () => {
+  const aborted = deferred<void>(),
+    lateResult = deferred<void>();
+  let confirms = 0,
+    settled = false;
+  const f = fixture({
+    requestTimeoutMs: 20,
+    execute: async ({ signal }) => {
+      signal.addEventListener("abort", () => aborted.resolve(), { once: true });
+      await lateResult.promise;
+    },
+    confirmExecution: async () => {
+      confirms++;
+    },
+  });
+  const opening = f.controller.open(f.link);
+  const rejected = assert
+    .rejects(opening, { code: "debug-session-failed" })
+    .then(() => {
+      settled = true;
+    });
+  await aborted.promise;
+  assert.equal(settled, false);
+  assert.equal(confirms, 0);
+  lateResult.resolve();
+  await rejected;
+  assert.equal(confirms, 0);
+  await f.controller.close();
+  assert.equal(f.counts().reloads, 1);
+});
+
+test("close waits for the actual executing callback and never confirms its late ready", async () => {
+  const entered = deferred<void>(),
+    lateReady = deferred<void>();
+  let confirms = 0;
+  const f = fixture({
+    execute: async () => {
+      entered.resolve();
+      await lateReady.promise;
+    },
+    confirmExecution: async () => {
+      confirms++;
+    },
+  });
+  const rejected = assert.rejects(f.controller.open(f.link), {
+    code: "cancelled",
+  });
+  await entered.promise;
+  let closed = false;
+  const closing = f.controller.close().then(() => {
+    closed = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(closed, false);
+  lateReady.resolve();
+  await Promise.all([closing, rejected]);
+  assert.equal(confirms, 0);
+  assert.equal(f.counts().reloads, 1);
+});
+
+test("confirmation cancellation waits for its receipt without publishing active", async () => {
+  const entered = deferred<void>(),
+    receipt = deferred<void>();
+  let confirmationAborted = false;
+  const f = fixture({
+    confirmExecution: async ({ signal }) => {
+      entered.resolve();
+      await receipt.promise;
+      confirmationAborted = signal.aborted;
+    },
+  });
+  const rejected = assert.rejects(f.controller.open(f.link), {
+    code: "cancelled",
+  });
+  await entered.promise;
+  assert.equal(f.controller.snapshot().status, "executing");
+  let closed = false;
+  const closing = f.controller.close().then(() => {
+    closed = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(closed, false);
+  receipt.resolve();
+  await Promise.all([closing, rejected]);
+  assert.equal(confirmationAborted, true);
+  assert.equal(f.controller.snapshot().status, "closed");
+  assert.equal(f.counts().reloads, 1);
+});
+
+test("session expiry during preparation prevents execution and durable health", async () => {
+  const entered = deferred<void>(),
+    prepared = deferred<void>();
+  let now = Date.now(),
+    executes = 0,
+    confirms = 0;
+  const f = fixture({
+    now: () => now,
+    prepareExecution: async () => {
+      entered.resolve();
+      await prepared.promise;
+    },
+    execute: async () => {
+      executes++;
+    },
+    confirmExecution: async () => {
+      confirms++;
+    },
+  });
+  const rejected = assert.rejects(f.controller.open(f.link), {
+    code: "session-expired",
+  });
+  await entered.promise;
+  now += 120000;
+  prepared.resolve();
+  await rejected;
+  assert.equal(executes, 0);
+  assert.equal(confirms, 0);
+  await f.controller.close();
+  assert.equal(f.counts().reloads, 0);
+});

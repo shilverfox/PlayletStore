@@ -391,15 +391,25 @@ export class ModuleInstaller {
     namespace: string,
     artifactId: string,
     launchGeneration: number,
+    options: { signal?: AbortSignal } = {},
   ): Promise<void> {
     return this.serial(async () => {
+      const check = () => {
+        if (options.signal?.aborted)
+          throw Error("Health confirmation cancelled");
+      };
+      check();
       const pointer = await this.pointer(namespace);
+      check();
       if (
         pointer.launching !== artifactId ||
         pointer.generation !== launchGeneration
       )
         throw Error("Stale health confirmation");
       await this.local(namespace, artifactId);
+      check();
+      // Once dispatched, the durable write is awaited for its real receipt;
+      // aborting a JS signal cannot withdraw a native write already in flight.
       await this.storage.writePointerAtomic(namespace, {
         ...pointer,
         generation: pointer.generation + 1,

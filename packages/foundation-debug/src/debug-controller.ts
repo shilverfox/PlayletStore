@@ -25,6 +25,12 @@ export type DebugState = {
 };
 export { DebugControllerError } from "./errors.ts";
 import { DebugControllerError } from "./errors.ts";
+type DebugExecutionContext = {
+  session: DebugSession;
+  namespace: string;
+  manifest: ArtifactManifest;
+  signal: AbortSignal;
+};
 export interface DebugControllerOptions {
   /** Host-owned durable metadata hooks. No session/artifact bytes may be fetched
    * or executed until the corresponding exact identity binding is durable. */
@@ -62,12 +68,13 @@ export interface DebugControllerOptions {
     baseUrl: string,
     options: { signal: AbortSignal; debugSessionId: string },
   ) => Promise<string>;
-  execute: (context: {
-    session: DebugSession;
-    namespace: string;
-    manifest: ArtifactManifest;
-    signal: AbortSignal;
-  }) => Promise<void>;
+  /** Prepare verified local content without executing module code. Cancellation
+   * must settle any real pending preparation before this callback returns. */
+  prepareExecution?: (context: DebugExecutionContext) => Promise<void>;
+  /** Only script execution and its actual ready acknowledgement use the execution budget. */
+  execute: (context: DebugExecutionContext) => Promise<void>;
+  /** Persist health only after the real execution acknowledgement. */
+  confirmExecution?: (context: DebugExecutionContext) => Promise<void>;
   cleanup: (namespace: string) => Promise<void>;
   reload: (reason: "exit" | "expired" | "failed") => Promise<void>;
   now?: () => number;
@@ -340,24 +347,53 @@ export class DebugSessionController {
     this.namespace = namespace;
     if (session.expiresAt <= this.now())
       throw new DebugControllerError("session-expired");
-    this.state = { ...this.state, status: "executing" };
-    await this.options.identityOwnership?.beforeExecute(
+    const check = () => {
+      this.assertCurrent(generation, scope);
+      if (session.expiresAt <= this.now())
+        throw new DebugControllerError("session-expired");
+    };
+    const context = {
       session,
       namespace,
-      scope.signal,
-    );
-    this.assertCurrent(generation, scope);
-    this.executed = true;
-    await scope.run(
-      (signal) =>
-        this.options.execute({
-          session,
-          namespace,
-          manifest: envelope.manifest,
-          signal,
-        }),
-      { timeoutMs: this.options.requestTimeoutMs ?? 15000 },
-    );
+      manifest: envelope.manifest,
+      signal: scope.signal,
+    };
+    await this.mutate(async () => {
+      check();
+      await this.options.prepareExecution?.(context);
+      check();
+      await this.options.identityOwnership?.beforeExecute(
+        session,
+        namespace,
+        scope.signal,
+      );
+      check();
+      this.state = { ...this.state, status: "executing" };
+      let execution: Promise<void> | undefined;
+      try {
+        await scope.run(
+          (signal) => {
+            check();
+            if (signal.aborted) throw new DebugControllerError("cancelled");
+            // Calling execute is the first point that may run module code.
+            this.executed = true;
+            execution = Promise.resolve(
+              this.options.execute({ ...context, signal }),
+            );
+            return execution;
+          },
+          { timeoutMs: this.options.requestTimeoutMs ?? 15000 },
+        );
+      } catch (error) {
+        // A JS deadline cancels its signal, not an already dispatched native
+        // callback. Keep this mutation owned until its actual result settles.
+        await execution?.catch(() => {});
+        throw error;
+      }
+      check();
+      await this.options.confirmExecution?.(context);
+      check();
+    });
     this.assertCurrent(generation, scope);
     this.active = scope;
     this.pending = null;

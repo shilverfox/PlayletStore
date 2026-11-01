@@ -204,7 +204,21 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     disposing: Promise<void> | undefined,
     lock: string | undefined,
     session: DebugSession | undefined;
-  let selection: Awaited<ReturnType<ModuleInstaller["beginLaunch"]>>;
+  type Launch = {
+    epoch: number;
+    namespace: string;
+    sessionId: string;
+    moduleId: string;
+    parentSignal: AbortSignal;
+    executionSignal?: AbortSignal;
+    selection?: NonNullable<
+      Awaited<ReturnType<ModuleInstaller["beginLaunch"]>>
+    >;
+    cancellation?: Promise<void>;
+    confirmed: boolean;
+  };
+  let launchEpoch = 0;
+  let launch: Launch | undefined;
   let snapshot: DevtoolsSnapshot<C> = { status: "idle" };
   let acknowledgedIdentity: string | undefined;
   let ready:
@@ -224,6 +238,44 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       value.fence.realmId !== initial.fence.realmId
     )
       throw Error("E_DEBUG_CALLER_REALM");
+    return value;
+  }
+  function assertLaunch(value: Launch) {
+    current();
+    if (
+      launch !== value ||
+      value.epoch !== launchEpoch ||
+      value.parentSignal.aborted ||
+      value.executionSignal?.aborted ||
+      session?.sessionId !== value.sessionId ||
+      session?.moduleId !== value.moduleId
+    )
+      throw Error("E_CANCELLED");
+  }
+  async function cancelSelection(value: Launch) {
+    if (!value.selection || value.confirmed) return;
+    if (!value.cancellation) {
+      const selected = value.selection;
+      value.cancellation = track(
+        installer.cancelLaunch(
+          value.namespace,
+          selected.artifactId,
+          selected.launchGeneration,
+        ),
+      );
+    }
+    await value.cancellation;
+  }
+  function selectedLaunch(namespace: string, sessionId: string) {
+    const value = launch;
+    if (
+      !value ||
+      value.namespace !== namespace ||
+      value.sessionId !== sessionId
+    )
+      throw Error("E_DEBUG_NO_LAUNCH");
+    assertLaunch(value);
+    if (!value.selection) throw Error("E_DEBUG_NO_LAUNCH");
     return value;
   }
   function track<T>(promise: Promise<T>) {
@@ -326,17 +378,27 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     readText: (path) => file("readText", { path }),
     writeTextAtomic: (path, text) => file("writeTextAtomic", { path, text }),
     async fileUrl(path) {
+      const value = launch;
+      if (!value) throw Error("E_DEBUG_NO_LAUNCH");
+      assertLaunch(value);
       const url = await file<string>("fileUrl", { path });
+      assertLaunch(value);
       const match =
         /^installed\/(debug\/([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9][A-Za-z0-9._-]*))\/([a-f0-9]{64})\/(.+)$/.exec(
           path,
         );
       if (!match) throw Error("E_DEBUG_SCRIPT_OWNER");
       sessionInput(match[1]!);
+      if (
+        value.namespace !== match[1] ||
+        value.selection?.artifactId !== `sha256:${match[4]}`
+      )
+        throw Error("E_DEBUG_SCRIPT_OWNER");
       registry.set(url, {
         owner: registryOwner,
         run() {
-          current();
+          assertLaunch(value);
+          if (!value.executionSignal) throw Error("E_DEBUG_NO_EXECUTION");
           sessionInput(match[1]!);
           return options.native.evaluateScriptV3(
             request({
@@ -504,24 +566,48 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     },
     install: (artifact, base, options) =>
       track(installer.install(artifact, base, options)),
-    execute: async ({ namespace, session: active, signal }) => {
-      current();
-      selection = await track(installer.beginLaunch(namespace));
-      if (!selection) throw Error("E_DEBUG_NO_LAUNCH");
-      const selected = selection;
+    prepareExecution: async ({ namespace, session: active, signal }) => {
+      const value: Launch = {
+        epoch: ++launchEpoch,
+        namespace,
+        sessionId: active.sessionId,
+        moduleId: active.moduleId,
+        parentSignal: signal,
+        confirmed: false,
+      };
+      launch = value;
+      assertLaunch(value);
       try {
-        const directory = await storage.installedHandle(
-          namespace,
-          selected.artifactId,
+        // Capture a late native receipt before checking cancellation so its
+        // exact ticket can be cancelled once, without binding or executing it.
+        const selected = await track(installer.beginLaunch(namespace));
+        if (selected) value.selection = selected;
+        assertLaunch(value);
+        if (!selected) throw Error("E_DEBUG_NO_LAUNCH");
+        const directory = await track(
+          storage.installedHandle(namespace, selected.artifactId),
         );
-        current();
+        assertLaunch(value);
         await track(local.bind(selected.manifest, directory));
-        current();
+        assertLaunch(value);
+      } catch (error) {
+        await cancelSelection(value);
+        throw error;
+      }
+    },
+    execute: async ({ namespace, session: active, signal }) => {
+      const value = selectedLaunch(namespace, active.sessionId);
+      value.executionSignal = signal;
+      assertLaunch(value);
+      try {
         const declared = config.identities[active.moduleId]!;
+        // This is the first JS execution dispatch. Neither preparation nor a
+        // late receipt is permitted to start it after this launch was aborted.
+        assertLaunch(value);
         const remote = await track(
           options.loadRemote(`${active.moduleId}/${declared.expose.slice(2)}`),
         );
-        current();
+        assertLaunch(value);
         if (!remote || remote.foundationModuleIdentity !== declared.identity)
           throw Error("E_DEBUG_MODULE_IDENTITY");
         acknowledgedIdentity = undefined;
@@ -552,29 +638,40 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
             expectedIdentity: declared.identity,
           });
         });
-        current();
+        assertLaunch(value);
+      } catch (error) {
+        await cancelSelection(value);
+        throw error;
+      }
+    },
+    confirmExecution: async ({ namespace, session: active, signal }) => {
+      const value = selectedLaunch(namespace, active.sessionId);
+      const selected = value.selection!;
+      try {
+        assertLaunch(value);
         await track(
           installer.markHealthy(
             namespace,
             selected.artifactId,
             selected.launchGeneration,
+            { signal },
           ),
         );
-        current();
+        // The native write may have committed before an abort. Keep its real
+        // receipt, but never publish an active component after cancellation.
+        value.confirmed = true;
+        assertLaunch(value);
         publish({ ...snapshot, status: "active" });
       } catch (error) {
-        await installer.cancelLaunch(
-          namespace,
-          selected.artifactId,
-          selected.launchGeneration,
-        );
+        await cancelSelection(value);
         throw error;
       }
     },
-    cleanup: async () => {
+    cleanup: async (namespace) => {
       ready?.reject(Error("E_CANCELLED"));
       ready = undefined;
       publish({ status: "closed" });
+      if (launch?.namespace === namespace) await cancelSelection(launch);
       await Promise.allSettled([...pending]);
     },
     // Executed JS is never treated as unloadable. Current must still be valid to mint a reload task.
@@ -663,7 +760,8 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       return controller.close();
     },
     ready(identity: string) {
-      current();
+      if (!launch) throw Error("E_DEBUG_NO_LAUNCH");
+      assertLaunch(launch);
       if (!ready && acknowledgedIdentity === identity) return;
       if (!ready || ready.identity !== identity)
         throw Error("E_DEBUG_MODULE_IDENTITY");
@@ -686,7 +784,8 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     },
     canRender() {
       try {
-        current();
+        if (!launch) return false;
+        assertLaunch(launch);
         return (
           !!snapshot.component &&
           (snapshot.status === "executing" || snapshot.status === "active")

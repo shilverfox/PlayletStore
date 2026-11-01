@@ -523,3 +523,129 @@ test("module cancellation OS lock race has one winner; write failure and overflo
   );
   assert.deepEqual(await f.storage.readPointer(f.namespace), saturated);
 });
+
+test("health cancellation before or during verification never dispatches a pointer write", async (t) => {
+  for (const phase of ["before", "pointer-read", "inventory"] as const) {
+    const f = await fixture(t),
+      artifact = await f.artifact("1.0.0");
+    await f.installer.install(artifact, f.url, { signal: signal() });
+    const launch = (await f.installer.beginLaunch(f.namespace))!;
+    const read = f.storage.readPointer.bind(f.storage);
+    const verify = f.storage.verifyInventory.bind(f.storage);
+    const write = f.storage.writePointerAtomic.bind(f.storage);
+    const before = await read(f.namespace);
+    const cancelled = new AbortController();
+    let verifications = 0,
+      writes = 0;
+    f.storage.readPointer = async (namespace) => {
+      const result = await read(namespace);
+      if (phase === "pointer-read") cancelled.abort();
+      return result;
+    };
+    f.storage.verifyInventory = async (handle, envelope) => {
+      verifications++;
+      await verify(handle, envelope);
+      if (phase === "inventory") cancelled.abort();
+    };
+    f.storage.writePointerAtomic = async (namespace, pointer) => {
+      writes++;
+      await write(namespace, pointer);
+    };
+    if (phase === "before") cancelled.abort();
+    await assert.rejects(
+      f.installer.markHealthy(
+        f.namespace,
+        launch.artifactId,
+        launch.launchGeneration,
+        { signal: cancelled.signal },
+      ),
+      /cancelled/,
+    );
+    assert.equal(writes, 0, phase);
+    assert.equal(verifications, phase === "inventory" ? 1 : 0, phase);
+    assert.deepEqual(await read(f.namespace), before, phase);
+  }
+});
+
+test("health write already dispatched waits for the real receipt even if cancelled", async (t) => {
+  const f = await fixture(t),
+    artifact = await f.artifact("1.0.0");
+  await f.installer.install(artifact, f.url, { signal: signal() });
+  const launch = (await f.installer.beginLaunch(f.namespace))!;
+  const write = f.storage.writePointerAtomic.bind(f.storage);
+  let entered!: () => void, release!: () => void;
+  const writing = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const receipt = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  f.storage.writePointerAtomic = async (namespace, pointer) => {
+    entered();
+    await receipt;
+    await write(namespace, pointer);
+  };
+  const cancelled = new AbortController();
+  let settled = false;
+  const confirming = f.installer
+    .markHealthy(f.namespace, launch.artifactId, launch.launchGeneration, {
+      signal: cancelled.signal,
+    })
+    .then(() => {
+      settled = true;
+    });
+  await writing;
+  cancelled.abort();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false);
+  release();
+  await confirming;
+  const pointer = (await f.storage.readPointer(f.namespace))!;
+  assert.equal(pointer.current, launch.artifactId);
+  assert.equal(pointer.launching, null);
+});
+
+test("health confirmation retains inventory validation, exact ticket and write failure behavior", async (t) => {
+  const f = await fixture(t),
+    artifact = await f.artifact("1.0.0");
+  await f.installer.install(artifact, f.url, { signal: signal() });
+  const launch = (await f.installer.beginLaunch(f.namespace))!;
+  const before = await f.storage.readPointer(f.namespace);
+  await assert.rejects(
+    f.installer.markHealthy(
+      f.namespace,
+      launch.artifactId,
+      launch.launchGeneration + 1,
+      { signal: signal() },
+    ),
+    /Stale/,
+  );
+  const write = f.storage.writePointerAtomic.bind(f.storage);
+  f.storage.writePointerAtomic = async () => {
+    throw Error("health-write-fault");
+  };
+  await assert.rejects(
+    f.installer.markHealthy(
+      f.namespace,
+      launch.artifactId,
+      launch.launchGeneration,
+      { signal: signal() },
+    ),
+    /health-write-fault/,
+  );
+  f.storage.writePointerAtomic = write;
+  await fs.writeFile(
+    await f.storage.resolve(launch.entryHandle),
+    "tampered-after-launch",
+  );
+  await assert.rejects(
+    f.installer.markHealthy(
+      f.namespace,
+      launch.artifactId,
+      launch.launchGeneration,
+      { signal: signal() },
+    ),
+    /corrupt/,
+  );
+  assert.deepEqual(await f.storage.readPointer(f.namespace), before);
+});

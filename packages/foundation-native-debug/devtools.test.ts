@@ -313,7 +313,34 @@ test("disposal waits an actual pending session read and drops late results", asy
   assert.equal(c.canRender(), false);
 });
 
-async function signedBundleFlow(t: TestContext, failCleanup = false) {
+async function signedBundleFlow(
+  t: TestContext,
+  failCleanup = false,
+  scenario?: {
+    pauseAt:
+      | "launch"
+      | "bind"
+      | "before-evaluate"
+      | "health-verify"
+      | "health-ack";
+    cancel?: boolean;
+    advanceOutsideExecutionClock?: boolean;
+  },
+) {
+  let entered!: () => void;
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => (entered = resolve));
+  const released = new Promise<void>((resolve) => (resume = resolve));
+  let pausedOnce = false;
+  async function pause(phase: NonNullable<typeof scenario>["pauseAt"]) {
+    if (scenario?.pauseAt === phase && !pausedOnce) {
+      pausedOnce = true;
+      entered();
+      await released;
+    }
+  }
+  if (scenario?.advanceOutsideExecutionClock)
+    t.mock.timers.enable({ apis: ["setTimeout"] });
   const fs = await import("node:fs/promises");
   const path = await import("node:path");
   const os = await import("node:os");
@@ -383,18 +410,32 @@ async function signedBundleFlow(t: TestContext, failCleanup = false) {
       ).toString("base64"),
     },
   };
-  f.options.security.verify = async (input) =>
-    verify(
+  let confirming = false;
+  f.options.security.verify = async (input) => {
+    const valid = verify(
       "sha256",
       Buffer.from(input.payload),
       keys.publicKey,
       Buffer.from(input.signature, "base64"),
     );
+    if (confirming) await pause("health-verify");
+    return valid;
+  };
   const actual = new NodeModuleStorage(path.join(root, "foundation"));
   let lock: string | undefined;
   let receives = 0,
     evaluations = 0,
     healthy = false;
+  let launchWrites = 0,
+    cancellations = 0,
+    loads = 0,
+    bindReads = 0,
+    reloads = 0;
+  const originalReload = f.options.native.reload;
+  f.options.native.reload = async (...args) => {
+    reloads++;
+    return originalReload(...args);
+  };
   const resolve = (handle: string) => actual.resolve(handle);
   f.options.files.acquireModuleLock = async () => {
     assert.equal(lock, undefined);
@@ -438,7 +479,12 @@ async function signedBundleFlow(t: TestContext, failCleanup = false) {
         return;
       case "readText":
         try {
-          return await fs.readFile(await resolve(p), "utf8");
+          const text = await fs.readFile(await resolve(p), "utf8");
+          if (launchWrites && p.endsWith("/mf-manifest.json")) {
+            bindReads++;
+            await pause("bind");
+          }
+          return text;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
           throw error;
@@ -448,12 +494,20 @@ async function signedBundleFlow(t: TestContext, failCleanup = false) {
         const file = await resolve(p);
         await fs.mkdir(path.dirname(file), { recursive: true });
         await fs.writeFile(file, input.text as string);
-        if (
-          p.startsWith("pointers/") &&
-          JSON.parse(input.text as string).current === manifest.artifactId &&
-          JSON.parse(input.text as string).launching === null
-        )
-          healthy = true;
+        if (p.startsWith("pointers/")) {
+          const pointer = JSON.parse(input.text as string);
+          if (pointer.launching === manifest.artifactId) {
+            launchWrites++;
+            await pause("launch");
+          } else if (
+            pointer.current === manifest.artifactId &&
+            pointer.launching === null
+          ) {
+            healthy = true;
+            await pause("health-ack");
+          } else if (launchWrites && pointer.launching === null)
+            cancellations++;
+        }
         return;
       }
       case "listChildren":
@@ -567,9 +621,11 @@ async function signedBundleFlow(t: TestContext, failCleanup = false) {
   };
   const Component = {};
   f.options.loadRemote = async (expose) => {
+    loads++;
     assert.equal(expose, "demo/App");
     const locator = await resolver("demo");
     assert.ok(locator?.url);
+    await pause("before-evaluate");
     await hook({
       script: { locator },
       loadScript: async () => assert.fail("generic evaluator bypass"),
@@ -582,10 +638,82 @@ async function signedBundleFlow(t: TestContext, failCleanup = false) {
   const remove = controller.subscribe(() => {
     if (controller.snapshot().component && !sent) {
       sent = true;
-      queueMicrotask(() => controller.ready("demo:v1"));
+      queueMicrotask(() => {
+        confirming = true;
+        controller.ready("demo:v1");
+      });
     }
   });
-  const result = await controller.scan();
+  const opening = controller.scan();
+  // Attach rejection before deliberately holding a native receipt.
+  const observedOpening = opening.then(
+    (value) => ({ value, error: undefined }),
+    (error: unknown) => ({ value: undefined, error }),
+  );
+  if (scenario) {
+    await paused;
+    if (scenario.advanceOutsideExecutionClock) {
+      t.mock.timers.tick(16000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(
+        loads,
+        scenario.pauseAt === "launch" ? 0 : 1,
+        "preparation and confirmation remain outside the 15s JS execution timer",
+      );
+      assert.notEqual(
+        controller.snapshot().status,
+        "active",
+        "health ACK must precede active publication",
+      );
+    }
+    if (scenario.cancel) {
+      let closed = false;
+      const closing = controller.close().then(() => {
+        closed = true;
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(
+        closed,
+        false,
+        "close retains the raw callback and native receipt",
+      );
+      assert.equal(controller.canRender(), false);
+      resume();
+      await closing;
+      const result = await observedOpening;
+      assert.ok(result.error, "cancelled launch cannot become active");
+      assert.notEqual(controller.snapshot().status, "active");
+      assert.equal(launchWrites, 1);
+      const executed = [
+        "before-evaluate",
+        "health-verify",
+        "health-ack",
+      ].includes(scenario.pauseAt);
+      assert.equal(loads, executed ? 1 : 0);
+      assert.equal(evaluations, scenario.pauseAt.startsWith("health-") ? 1 : 0);
+      assert.equal(
+        healthy,
+        scenario.pauseAt === "health-ack",
+        "only an already-dispatched healthy write may commit",
+      );
+      assert.equal(
+        cancellations,
+        scenario.pauseAt === "health-ack" ? 0 : 1,
+        "cancel exact launch ticket once",
+      );
+      assert.equal(
+        reloads,
+        executed ? 1 : 0,
+        "any dispatched execute requires fresh realm even if registry rejected later eval",
+      );
+      assert.throws(() => controller.ready("demo:v1"), /E_CANCELLED/);
+      remove();
+      await controller.dispose();
+      return;
+    }
+    resume();
+  }
+  const result = await opening;
   assert.equal(result.status, "active");
   assert.equal(controller.snapshot().component, Component);
   assert.equal(controller.canRender(), true);
@@ -620,3 +748,24 @@ test("signed bundle completes native transfer ports, installation, local Federat
   signedBundleFlow(t));
 test("failed native reload during close takes priority over the earlier session failure", async (t) =>
   signedBundleFlow(t, true));
+
+test("slow native launch preparation does not consume the 15s JS execution budget", async (t) =>
+  signedBundleFlow(t, false, {
+    pauseAt: "launch",
+    advanceOutsideExecutionClock: true,
+  }));
+for (const phase of [
+  "launch",
+  "bind",
+  "before-evaluate",
+  "health-verify",
+  "health-ack",
+] as const)
+  test(`cancelled ${phase} waits actual receipt, prevents late execution/health publication`, async (t) =>
+    signedBundleFlow(t, false, { pauseAt: phase, cancel: true }));
+
+test("slow native healthy receipt stays outside JS execution timeout and precedes active", async (t) =>
+  signedBundleFlow(t, false, {
+    pauseAt: "health-ack",
+    advanceOutsideExecutionClock: true,
+  }));
