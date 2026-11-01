@@ -7,7 +7,10 @@ import os from "node:os";
 import { createHash, createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { createNativeBoot } from "@foundation/boot";
 import type { NativeBootBinding, BootState } from "@foundation/boot";
-import { createModulePolicyGate } from "@foundation/module-policy";
+import {
+  createModulePolicyGate,
+  ModulePolicyError,
+} from "@foundation/module-policy";
 import type { Snapshot as ConfigSnapshot } from "@foundation/config";
 import { canonical, declaration } from "@foundation/config/schema";
 import {
@@ -214,11 +217,13 @@ async function fixture(t: TestContext) {
   };
   const policyListeners = new Set<(value: ConfigSnapshot) => void>();
   const parentAbort = new AbortController();
+  let clockOffset = 0;
   const policy = await createModulePolicyGate({
     scope: configScope,
     declaration: declarationInput,
     generation: 1,
     signal: parentAbort.signal,
+    now: () => Date.now() + clockOffset,
     digest,
     source: {
       scopeKey: await digest(
@@ -489,6 +494,9 @@ async function fixture(t: TestContext) {
     calls,
     emit,
     policy,
+    advancePolicyClock: (ms: number) => {
+      clockOffset += ms;
+    },
     local: (value: ReleaseHostLocalRuntime<string>) => {
       local = value;
     },
@@ -912,3 +920,334 @@ test("a correctly signed combo outside the compiled selection is rejected before
   assert.equal(f.calls.healthPrepare, 0);
   assert.equal(controller.snapshot().views.length, 0);
 });
+
+function holdCachedVerification(f: Awaited<ReturnType<typeof fixture>>) {
+  const entered = deferred<void>(),
+    release = deferred<void>();
+  const verify = f.ports.moduleStorage.verifyInventory.bind(
+    f.ports.moduleStorage,
+  );
+  let held = false;
+  f.ports.moduleStorage.verifyInventory = async (handle, artifact) => {
+    if (f.calls.realm === 1 && !held) {
+      held = true;
+      entered.resolve();
+      await release.promise;
+    }
+    await verify(handle, artifact);
+  };
+  return { entered, release };
+}
+
+test(
+  "full cached verification precedes the fixed execution permit",
+  { timeout: 10000 },
+  async (t) => {
+    const f = await fixture(t),
+      wait = holdCachedVerification(f);
+    const controller = f.create(),
+      start = controller.start();
+    void start.catch(() => {});
+    t.after(async () => {
+      wait.release.resolve();
+      await controller.dispose().catch(() => {});
+    });
+    await wait.entered.promise;
+    assert.equal(f.policy.snapshot().pending, 0);
+    // Actual policy clock, unchanged default 15s permit; no simulated native deadline claim.
+    f.advancePolicyClock(20000);
+    wait.release.resolve();
+    await start;
+    assert.equal(controller.snapshot().status, "rendering");
+    for (const view of controller.snapshot().views)
+      await view.handleReady(view.moduleId + ":v1");
+    assert.equal(controller.snapshot().status, "healthy");
+    assert.equal(f.calls.healthAck, 1);
+  },
+);
+
+test(
+  "native begin metadata precedes JS permit and health clocks",
+  { timeout: 10000 },
+  async (t) => {
+    const f = await fixture(t),
+      entered = deferred<void>(),
+      release = deferred<void>();
+    const begin = f.ports.boot.beginReleaseScoped;
+    f.ports.boot.beginReleaseScoped = async (ticket, scope) => {
+      const result = await begin(ticket, scope);
+      entered.resolve();
+      await release.promise;
+      return result;
+    };
+    const controller = f.create({ healthTimeoutMs: 200 }),
+      start = controller.start();
+    void start.catch(() => {});
+    t.after(async () => {
+      release.resolve();
+      await controller.dispose().catch(() => {});
+    });
+    await entered.promise;
+    assert.equal(f.policy.snapshot().pending, 0);
+    f.advancePolicyClock(20000);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.equal(f.calls.failurePrepare, 0);
+    release.resolve();
+    await start;
+    for (const view of controller.snapshot().views)
+      await view.handleReady(view.moduleId + ":v1");
+    assert.equal(controller.snapshot().status, "healthy");
+    // NativeBoot's real persisted 15s deadline is independent of this explicit port model.
+    assert.equal(f.calls.healthAck, 1);
+  },
+);
+
+for (const revoked of ["policy", "current"] as const) {
+  test(
+    `${revoked} revocation during cached preparation never binds or evaluates`,
+    { timeout: 10000 },
+    async (t) => {
+      const f = await fixture(t),
+        wait = holdCachedVerification(f);
+      let binds = 0,
+        loads = 0;
+      f.local({
+        bind: async () => {
+          binds++;
+        },
+        load: async () => {
+          loads++;
+          return null;
+        },
+      });
+      const controller = f.create(),
+        start = controller.start();
+      void start.catch(() => {});
+      t.after(async () => {
+        wait.release.resolve();
+        await controller.dispose().catch(() => {});
+      });
+      await wait.entered.promise;
+      if (revoked === "policy")
+        f.emit({ revision: 2, disabledModules: ["demo_a"] });
+      else f.invalidate();
+      const disposal = controller.dispose();
+      wait.release.resolve();
+      await start.catch(() => {});
+      await disposal;
+      assert.equal(binds, 0);
+      assert.equal(loads, 0);
+      assert.equal(f.calls.healthPrepare, 0);
+      assert.equal(f.policy.snapshot().pending, 0);
+    },
+  );
+}
+
+for (const reply of ["resolve", "reject"] as const) {
+  test(
+    `late native begin ${reply} settles before exact cancellation and owner close`,
+    { timeout: 10000 },
+    async (t) => {
+      const f = await fixture(t),
+        entered = deferred<void>(),
+        release = deferred<void>();
+      const begin = f.ports.boot.beginReleaseScoped;
+      f.ports.boot.beginReleaseScoped = async (ticket, scope) => {
+        const result = await begin(ticket, scope);
+        entered.resolve();
+        await release.promise;
+        if (reply === "reject") throw Error("model reply lost after begin");
+        return result;
+      };
+      let loads = 0;
+      f.local({
+        bind: async () => {
+          throw Error("late bind");
+        },
+        load: async () => {
+          loads++;
+          return null;
+        },
+      });
+      const controller = f.create(),
+        start = controller.start();
+      void start.catch(() => {});
+      t.after(async () => {
+        release.resolve();
+        await controller.dispose().catch(() => {});
+      });
+      await entered.promise;
+      f.invalidate();
+      let settled = false;
+      const disposal = controller.dispose().then(() => {
+        settled = true;
+      });
+      await tick();
+      assert.equal(settled, false);
+      assert.equal(f.calls.cancel, 0);
+      assert.equal(f.calls.networkDispose, 0);
+      release.resolve();
+      await start.catch(() => {});
+      await disposal;
+      assert.equal(f.calls.begin, 1);
+      assert.equal(f.calls.cancel, 1);
+      assert.equal(f.calls.healthPrepare, 0);
+      assert.equal(loads, 0);
+      assert.equal(f.calls.networkDispose, 1);
+      assert.equal((await f.read())!.state.launching, null);
+    },
+  );
+}
+
+for (const outcome of ["failed", "cancelled"] as const) {
+  test(
+    `shared file owner stays open through slow ${outcome} CAS and actual receipt`,
+    { timeout: 10000 },
+    async (t) => {
+      const f = await fixture(t),
+        entered = deferred<void>(),
+        release = deferred<void>();
+      const read = f.ports.comboFiles.readText,
+        write = f.ports.comboFiles.writeTextAtomic;
+      const networkDispose = f.ports.network.dispose;
+      let ownerClosed = false,
+        stateAtClose: any,
+        lastWrittenState: any;
+      f.ports.comboFiles.readText = async (path) => {
+        if (ownerClosed) throw Error("shared owner closed during accounting");
+        return read(path);
+      };
+      f.ports.comboFiles.writeTextAtomic = async (path, text) => {
+        const state = JSON.parse(text).state;
+        if (
+          (outcome === "failed" && state.failureCommit) ||
+          (outcome === "cancelled" && state.policyCancellation)
+        ) {
+          entered.resolve();
+          await release.promise;
+        }
+        if (ownerClosed) throw Error("shared owner closed before CAS receipt");
+        await write(path, text);
+        lastWrittenState = JSON.parse(text);
+      };
+      f.ports.network.dispose = async () => {
+        // Real NativeIO marks closed synchronously, before its physical drain.
+        ownerClosed = true;
+        stateAtClose = lastWrittenState;
+        await networkDispose();
+      };
+      const controller = f.create();
+      t.after(async () => {
+        release.resolve();
+        await controller.dispose().catch(() => {});
+      });
+      await controller.start();
+      const outcomeJob =
+        outcome === "failed"
+          ? controller.fail(Error("render failure model"))
+          : controller.dispose();
+      void outcomeJob.catch(() => {});
+      await entered.promise;
+      const disposal = controller.dispose();
+      await tick();
+      assert.equal(f.calls.networkDispose, 0);
+      assert.equal(ownerClosed, false);
+      release.resolve();
+      await outcomeJob;
+      await disposal;
+      assert.equal(ownerClosed, true);
+      assert.equal(f.calls.networkDispose, 1);
+      assert.equal(stateAtClose!.state.launching, null);
+      if (outcome === "failed") {
+        assert.equal(f.calls.failureAck, 1);
+        assert.equal(stateAtClose!.state.failureCommit, null);
+        assert.equal(
+          stateAtClose!.state.healthOutbox!.events[0]!.outcome,
+          "failed",
+        );
+      } else {
+        assert.equal(f.calls.cancel, 1);
+        assert.equal(stateAtClose!.state.policyCancellation, null);
+      }
+      assert.equal(f.calls.healthPrepare, 0);
+    },
+  );
+}
+
+test(
+  "raw loader rejection and local cleanup drain before shared owner closes",
+  { timeout: 10000 },
+  async (t) => {
+    const f = await fixture(t),
+      entered = deferred<void>(),
+      release = deferred<void>();
+    const localEntered = deferred<void>(),
+      localRelease = deferred<void>();
+    f.local({
+      bind: async () => {},
+      load: async () => {
+        entered.resolve();
+        await release.promise;
+        throw Error("raw late reject");
+      },
+      dispose: async () => {
+        localEntered.resolve();
+        await localRelease.promise;
+      },
+    });
+    const controller = f.create(),
+      start = controller.start();
+    void start.catch(() => {});
+    t.after(async () => {
+      release.resolve();
+      localRelease.resolve();
+      await controller.dispose().catch(() => {});
+    });
+    await entered.promise;
+    const disposal = controller.dispose();
+    await tick();
+    assert.equal(f.calls.networkDispose, 0);
+    release.resolve();
+    await start.catch(() => {});
+    await localEntered.promise;
+    assert.equal(f.calls.networkDispose, 0);
+    localRelease.resolve();
+    await disposal;
+    assert.equal(f.calls.networkDispose, 1);
+    assert.equal(f.calls.cancel, 1);
+    assert.equal(f.calls.healthPrepare, 0);
+  },
+);
+
+test(
+  "first finite policy failure survives secondary disposal errors without leaking raw diagnostics",
+  { timeout: 10000 },
+  async (t) => {
+    const f = await fixture(t),
+      lines: unknown[][] = [];
+    t.mock.method(console, "warn", (...args: unknown[]) => {
+      lines.push(args);
+    });
+    f.local({
+      bind: async () => {
+        const error = new ModulePolicyError("timeout");
+        error.message = "raw-url-token-must-not-be-logged";
+        throw error;
+      },
+      load: async () => null,
+    });
+    const write = f.ports.comboFiles.writeTextAtomic;
+    f.ports.comboFiles.writeTextAtomic = async (path, text) => {
+      if (JSON.parse(text).state.failureCommit)
+        throw Error("another-sensitive-error");
+      await write(path, text);
+    };
+    const controller = f.create();
+    await assert.rejects(controller.start());
+    await assert.rejects(controller.dispose(), /recovery-required/);
+    assert.deepEqual(lines, [
+      ["[foundation-release] failure phase=3 cause=timeout"],
+    ]);
+    assert.equal(f.calls.networkDispose, 1);
+  },
+);

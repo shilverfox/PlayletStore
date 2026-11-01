@@ -262,6 +262,7 @@ export function createReleaseHostController<Component>(
   let localRuntime: ReleaseHostLocalRuntime<Component> | undefined;
   let launch: ReleaseHostLaunch | undefined;
   let nativeBeginConfirmed = false;
+  let nativeBeginFlight: Promise<unknown> | undefined;
   let realmClaimAttempted = false;
   let permit: EntryPermit | undefined;
   let lease: MountLease | undefined;
@@ -278,6 +279,43 @@ export function createReleaseHostController<Component>(
   const monotonic = () => globalThis.performance?.now() ?? Date.now();
   const detach: (() => void)[] = [];
   const ready = new Set<string>();
+  let phase = 0,
+    failureLogged = false;
+  function diagnostic(error: unknown) {
+    if (failureLogged) return;
+    failureLogged = true;
+    let cause = "unknown";
+    try {
+      const code =
+        error && Object.getOwnPropertyDescriptor(error, "code")?.value;
+      if (
+        typeof code === "string" &&
+        [
+          "timeout",
+          "cancelled",
+          "disposed",
+          "invalid-permit",
+          "entry-work-in-progress",
+          "work-limit",
+          "entry-work-failed",
+          "policy-disabled",
+          "policy-unavailable",
+          "scope-mismatch",
+          "policy-regression",
+          "native-unavailable",
+          "invalid-native-state",
+          "stale-boot",
+        ].includes(code)
+      )
+        cause = code;
+      // Fixed phase and finite codes only. Never inspect arbitrary messages or payloads.
+      console.warn(
+        `[foundation-release] failure phase=${phase} cause=${cause}`,
+      );
+    } catch {
+      /* Diagnostics cannot change transaction handling. */
+    }
+  }
   function track<T>(work: Promise<T>): Promise<T> {
     pending.add(work);
     void work.then(
@@ -486,6 +524,7 @@ export function createReleaseHostController<Component>(
     outcome = "cancelled";
     const work = (async () => {
       // A late/unknown native begin still uses this exact ticket, never a new id.
+      await nativeBeginFlight?.catch(() => {});
       await ports.boot.cancelRelease(ticket);
       const nativeProof = await nativeCancellationAuthority?.read();
       if (
@@ -501,6 +540,7 @@ export function createReleaseHostController<Component>(
       await observers?.afterCancelled?.(ticket);
       publish({ message: "release-cancelled-reload-required" });
     })().catch((error: unknown) => {
+      diagnostic(error);
       publish({
         message: "release-cancellation-recovery-required",
         recoveryRequired: true,
@@ -517,7 +557,8 @@ export function createReleaseHostController<Component>(
     settleRevokedConsumer();
     return work;
   }
-  function fail(_error?: unknown): Promise<void> {
+  function fail(error?: unknown): Promise<void> {
+    diagnostic(error);
     if (disposed) return disposal ?? Promise.resolve();
     if (denied()) return stop("release-policy-stopped");
     if (outcomeFlight) {
@@ -545,6 +586,7 @@ export function createReleaseHostController<Component>(
         scheduleReports();
       }
     })().catch((error: unknown) => {
+      diagnostic(error);
       publish({
         status: "blocked",
         message: "release-failure-recovery-required",
@@ -592,6 +634,7 @@ export function createReleaseHostController<Component>(
         scheduleReports();
       }
     })().catch((error: unknown) => {
+      diagnostic(error);
       revoked = true;
       abort.abort();
       clearReportTimer();
@@ -867,18 +910,19 @@ export function createReleaseHostController<Component>(
       publish({ message: "release-checking-local-combo" });
     }
     check();
-    permit = gate.begin(expectedIds, {
-      generation: gate.generation,
-      kind: "release",
-      signal: abort.signal,
-    });
+    phase = 1;
     launch = (await track(runtime.beginLaunch())) ?? undefined;
     if (!launch) throw Error("release-no-valid-combo");
     // Even if the consumer changed while beginLaunch was awaited, establish
     // native accounting for its exact late ticket, then obtain native cancel proof.
-    deadline = Date.now() + healthMs;
-    monotonicDeadline = monotonic() + healthMs;
-    await track(ports.boot.beginReleaseScoped(launch.ticket, scopeKey));
+    phase = 2;
+    const ticket = launch.ticket;
+    nativeBeginFlight = track(
+      Promise.resolve().then(() =>
+        ports.boot.beginReleaseScoped(ticket, scopeKey),
+      ),
+    );
+    await nativeBeginFlight;
     nativeBeginConfirmed = true;
     if (
       closing ||
@@ -893,6 +937,15 @@ export function createReleaseHostController<Component>(
       await stop("release-policy-stopped");
       return;
     }
+    // Preparation and native metadata do not consume the JS execution window.
+    // NativeBoot's independently persisted deadline remains authoritative.
+    permit = gate.begin(expectedIds, {
+      generation: gate.generation,
+      kind: "release",
+      signal: abort.signal,
+    });
+    deadline = Date.now() + healthMs;
+    monotonicDeadline = monotonic() + healthMs;
     healthTimer = setTimeout(
       () => {
         void fail(Error("module-health-timeout")).catch(() => {});
@@ -912,6 +965,7 @@ export function createReleaseHostController<Component>(
         throw Error("module-health-timeout");
     };
     executionCheckpoint();
+    phase = 3;
     const local = await track(
       Promise.resolve(
         ports.forLaunch(launch, {
@@ -938,6 +992,7 @@ export function createReleaseHostController<Component>(
       });
       executionCheckpoint();
     }
+    phase = 4;
     for (const artifact of launch.combo.artifacts) {
       const id = artifact.manifest.moduleId;
       const module = await gate.run(permit, () => {
@@ -973,6 +1028,7 @@ export function createReleaseHostController<Component>(
       await stop("release-policy-stopped");
       return;
     }
+    phase = 5;
     publish({
       status: "rendering",
       message: "release-rendering",
@@ -986,6 +1042,7 @@ export function createReleaseHostController<Component>(
       return Promise.reject(Error("release-consumer-disposed"));
     started = track(
       run().catch(async (error: unknown) => {
+        diagnostic(error);
         if (launch && !outcome) {
           if (!nativeBeginConfirmed || denied())
             await stop("release-start-cancelled");
@@ -1024,7 +1081,8 @@ export function createReleaseHostController<Component>(
     const work = (async () => {
       const results = await Promise.allSettled([
         stop("release-disposing"),
-        Promise.resolve().then(() => ports.network.dispose()),
+        // Installer disposal cancels only its transfers; it does not close the
+        // shared NativeIO owner still needed for outcome/CAS accounting.
         Promise.resolve().then(() => installer?.dispose()),
       ]);
       // Gate.run can stop logically before a load/bind worker settles. Keep its
@@ -1035,6 +1093,9 @@ export function createReleaseHostController<Component>(
       const finalDisposal = await Promise.allSettled([
         Promise.resolve().then(() => installer?.dispose()),
         Promise.resolve().then(() => localRuntime?.dispose?.()),
+      ]);
+      const networkDisposal = await Promise.allSettled([
+        Promise.resolve().then(() => ports.network.dispose()),
       ]);
       if (lease) {
         try {
@@ -1065,6 +1126,7 @@ export function createReleaseHostController<Component>(
       if (
         rejected ||
         finalDisposal.some((result) => result.status === "rejected") ||
+        networkDisposal.some((result) => result.status === "rejected") ||
         state.recoveryRequired
       )
         throw Error("release-disposal-recovery-required");
