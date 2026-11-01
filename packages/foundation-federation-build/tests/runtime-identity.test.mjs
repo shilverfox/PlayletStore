@@ -221,6 +221,120 @@ test("iOS binds exact installed Pods lock and actual Hermes selection", () =>
     f.write("ios/Pods/Manifest.lock", "PODS:\n  - other-engine (1)\n");
     assert.throws(() => f.run(), /PODS_ENGINE/);
   }, "ios"));
+test("iOS identity binds explicit Xcode project and signing entitlements bytes", () =>
+  using((f) => {
+    const project = "ios/External.xcodeproj/project.pbxproj";
+    const entitlements = "ios/External/Foundation.entitlements";
+    f.write(
+      "ios/External/AppDelegate.swift",
+      "import UIKit\nclass AppDelegate {}\n",
+    );
+    f.write("ios/Podfile", "platform :ios, '15.1'\n");
+    f.write(
+      project,
+      "// !$*UTF8*$!\n{ archiveVersion = 1; objectVersion = 77; }\n",
+    );
+    f.write(
+      entitlements,
+      '<?xml version="1.0"?><plist version="1.0"><dict><key>keychain-access-groups</key><array><string>LOCALTEST.org.example.external</string></array></dict></plist>\n',
+    );
+    f.settings.sourceInputs = [
+      "ios/External",
+      project,
+      "ios/Podfile",
+      "ios/Podfile.lock",
+    ];
+    const first = f.run();
+    assert.equal(first.descriptor.platform, "ios");
+    assert.ok(Object.hasOwn(first.report.inputs.source, project));
+    assert.ok(Object.hasOwn(first.report.inputs.source, entitlements));
+    const sealed = fs.readFileSync(first.reportFile);
+    f.write(
+      project,
+      "// !$*UTF8*$!\n{ archiveVersion = 1; objectVersion = 78; }\n",
+    );
+    const changedProject = f.run();
+    assert.notEqual(
+      changedProject.descriptor.runtimeId,
+      first.descriptor.runtimeId,
+    );
+    assert.equal(
+      changedProject.descriptor.basePackageFingerprint,
+      first.descriptor.basePackageFingerprint,
+    );
+    assert.notEqual(
+      changedProject.report.inputs.source[project],
+      first.report.inputs.source[project],
+    );
+    f.write(
+      entitlements,
+      '<?xml version="1.0"?><plist version="1.0"><dict><key>keychain-access-groups</key><array><string>LOCALTEST.org.example.changed</string></array></dict></plist>\n',
+    );
+    const changedEntitlements = f.run();
+    assert.notEqual(
+      changedEntitlements.descriptor.runtimeId,
+      changedProject.descriptor.runtimeId,
+    );
+    assert.equal(
+      changedEntitlements.descriptor.basePackageFingerprint,
+      first.descriptor.basePackageFingerprint,
+    );
+    assert.notEqual(
+      changedEntitlements.report.inputs.source[entitlements],
+      changedProject.report.inputs.source[entitlements],
+    );
+    assert.deepEqual(fs.readFileSync(first.reportFile), sealed);
+  }, "ios"));
+test("Xcode inputs keep unknown-file and file/directory symlink rejection", () =>
+  using((f) => {
+    const project = "ios/External.xcodeproj/project.pbxproj";
+    f.write(project, "// !$*UTF8*$!\n{}\n");
+    f.write("native/opaque.unsupported", "not a supported source input\n");
+    assert.throws(
+      () =>
+        f.run({
+          settings: {
+            ...f.settings,
+            sourceInputs: ["native", "native/opaque.unsupported"],
+          },
+        }),
+      /E_RUNTIME_EMPTY_INPUT/,
+    );
+    fs.symlinkSync(
+      path.join(f.root, project),
+      path.join(f.root, "ios/alias.pbxproj"),
+    );
+    assert.throws(
+      () =>
+        f.run({
+          settings: {
+            ...f.settings,
+            sourceInputs: ["native", "ios/alias.pbxproj"],
+          },
+        }),
+      /E_RUNTIME_INPUT_SYMLINK/,
+    );
+    fs.symlinkSync(
+      path.join(f.root, "ios/External.xcodeproj"),
+      path.join(f.root, "ios/Alias.xcodeproj"),
+    );
+    assert.throws(
+      () =>
+        f.run({
+          settings: {
+            ...f.settings,
+            sourceInputs: ["native", "ios/Alias.xcodeproj/project.pbxproj"],
+          },
+        }),
+      /E_RUNTIME_INPUT_SYMLINK/,
+    );
+    f.write("native/Foundation.entitlements", "<plist><dict/></plist>\n");
+    fs.symlinkSync(
+      path.join(f.root, "native/Foundation.entitlements"),
+      path.join(f.root, "native/Alias.entitlements"),
+    );
+    assert.throws(() => f.run(), /E_RUNTIME_INPUT_SYMLINK/);
+  }, "ios"));
 test("public CLI runs with an external project root and no monorepo path assumptions", () =>
   using((f) => {
     const file = f.write("build/native-settings.json", f.settings),

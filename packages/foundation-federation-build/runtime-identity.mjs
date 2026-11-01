@@ -223,7 +223,7 @@ function settings(value, platform, profile) {
 }
 const portable = (p) => p.split(path.sep).join("/");
 const sourceName = (p) =>
-  /\.(?:[cm]?[jt]sx?|[cm]?[jt]s|java|kt|h|hpp|inc|c|cc|cxx|cpp|m|mm|swift|xml|json|json5|plist|xcprivacy|gradle|podspec|rb|sh|xcscheme|modulemap|pro|properties|lock|xcconfig)$/.test(
+  /\.(?:[cm]?[jt]sx?|[cm]?[jt]s|java|kt|h|hpp|inc|c|cc|cxx|cpp|m|mm|swift|xml|json|json5|plist|entitlements|pbxproj|xcprivacy|gradle|podspec|rb|sh|xcscheme|modulemap|pro|properties|lock|xcconfig)$/.test(
     p,
   ) || ["CMakeLists.txt", "Podfile", "Gemfile"].includes(path.basename(p));
 const nativeName = (p) =>
