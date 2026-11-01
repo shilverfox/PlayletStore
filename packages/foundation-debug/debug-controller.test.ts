@@ -332,7 +332,11 @@ test("execution deadline aborts but retains the real callback until late settlem
   });
   const opening = f.controller.open(f.link);
   const rejected = assert
-    .rejects(opening, { code: "debug-session-failed" })
+    .rejects(opening, {
+      code: "debug-session-failed",
+      phase: "execute",
+      causeCode: "scope-timeout",
+    })
     .then(() => {
       settled = true;
     });
@@ -434,4 +438,195 @@ test("session expiry during preparation prevents execution and durable health", 
   assert.equal(confirms, 0);
   await f.controller.close();
   assert.equal(f.counts().reloads, 0);
+});
+
+test("public controller failures expose only the first fixed phase and safe cause code", async (t) => {
+  const { ScopeError } = await import("@foundation/core");
+  const { NetworkError } = await import("@foundation/network");
+  const secret = "https://private.invalid/session?token=never-print";
+  const hooks = (
+    beforeResolve = async () => {},
+    beforeInstall = async () => {},
+  ) => ({ beforeResolve, beforeInstall, beforeExecute: async () => {} });
+  const cases: [string, string | undefined, Partial<DebugControllerOptions>][] =
+    [
+      [
+        "session-prepare",
+        "E_DEBUG_RECEIPT",
+        {
+          identityOwnership: hooks(async () => {
+            throw Object.assign(Error(secret), { code: "E_DEBUG_RECEIPT" });
+          }),
+        },
+      ],
+      [
+        "session-fetch",
+        "network-parse",
+        {
+          fetchJson: async () => {
+            throw new NetworkError("parse", secret, {
+              cause: { token: secret },
+            });
+          },
+        },
+      ],
+      [
+        "session-fetch",
+        "network-v3-response",
+        {
+          fetchJson: async () => {
+            throw Error("network-v3-response");
+          },
+        },
+      ],
+      [
+        "session-fetch",
+        "network-v3-stale-delivery",
+        {
+          fetchJson: async () => {
+            throw new NetworkError("connection", secret, {
+              cause: Error("network-v3-stale-delivery"),
+            });
+          },
+        },
+      ],
+      [
+        "session-fetch",
+        "network-v3-response",
+        {
+          fetchJson: async () => {
+            throw new NetworkError("connection", secret, {
+              cause: { code: "network-v3-response", message: secret },
+            });
+          },
+        },
+      ],
+      [
+        "session-fetch",
+        "network-connection",
+        {
+          fetchJson: async () => {
+            throw new NetworkError("connection", secret, {
+              cause: {
+                code: "E_PRIVATE_TOKEN",
+                message: secret,
+                cause: Error("network-v3-response"),
+              },
+            });
+          },
+        },
+      ],
+      [
+        "module-register",
+        "E_DEBUG_MODULE_UNDECLARED",
+        {
+          identityOwnership: hooks(undefined, async () => {
+            throw Error("E_DEBUG_MODULE_UNDECLARED");
+          }),
+        },
+      ],
+      [
+        "install",
+        undefined,
+        {
+          install: async () => {
+            throw Object.assign(Error(secret), {
+              code: "E_PRIVATE_TOKEN",
+              cause: { token: secret },
+            });
+          },
+        },
+      ],
+      [
+        "prepare",
+        "E_DEBUG_NO_LAUNCH",
+        {
+          prepareExecution: async () => {
+            throw Error("E_DEBUG_NO_LAUNCH");
+          },
+        },
+      ],
+      [
+        "execute",
+        "scope-timeout",
+        {
+          execute: async () => {
+            throw new ScopeError("timeout");
+          },
+        },
+      ],
+      [
+        "confirm",
+        "E_DEBUG_RECEIPT",
+        {
+          confirmExecution: async () => {
+            throw Error("E_DEBUG_RECEIPT");
+          },
+        },
+      ],
+    ];
+  for (const [phase, causeCode, options] of cases) {
+    const f = fixture(options);
+    t.after(() => f.controller.close());
+    await assert.rejects(f.controller.open(f.link), (error: unknown) => {
+      assert(error instanceof Error);
+      assert.equal((error as any).code, "debug-session-failed");
+      assert.equal((error as any).phase, phase);
+      assert.equal((error as any).causeCode, causeCode);
+      assert.doesNotMatch(
+        JSON.stringify(error) + String(error) + error.stack,
+        /never-print|private.invalid|E_PRIVATE_TOKEN/,
+      );
+      assert.equal(Object.hasOwn(error, "cause"), false);
+      return true;
+    });
+    assert.equal(f.controller.snapshot().phase, phase);
+    assert.equal(f.controller.snapshot().causeCode, causeCode);
+  }
+});
+
+test("public diagnostic constructor is optional, whitelist-only, and preserves an earlier SDK phase", async (t) => {
+  const { DebugControllerError } = await import("./src/errors.ts");
+  const legacy = new DebugControllerError("invalid-session");
+  assert.equal(legacy.message, "invalid-session");
+  assert.equal(legacy.phase, undefined);
+  assert.equal(legacy.causeCode, undefined);
+  const denied = new DebugControllerError("invalid-session", {
+    phase: "https://private.invalid/token",
+    causeCode: "E_DEBUG_SECRET_TOKEN",
+  });
+  assert.equal(denied.phase, undefined);
+  assert.equal(denied.causeCode, undefined);
+  const f = fixture({
+    confirmExecution: async () => {
+      throw new DebugControllerError("invalid-session", {
+        phase: "session-validate",
+        causeCode: "scope-timeout",
+      });
+    },
+  });
+  t.after(() => f.controller.close());
+  await assert.rejects(f.controller.open(f.link), {
+    code: "invalid-session",
+    phase: "session-validate",
+    causeCode: "scope-timeout",
+  });
+});
+
+test("default native debug rejection codes remain finite public diagnostics", async (t) => {
+  const { NativeDebugError } =
+    await import("../foundation-native-debug/src/index.ts");
+  for (const causeCode of ["E_DEBUG_UNAVAILABLE", "E_NATIVE"]) {
+    const f = fixture({
+      prepareExecution: async () => {
+        throw new NativeDebugError(causeCode);
+      },
+    });
+    t.after(() => f.controller.close());
+    await assert.rejects(f.controller.open(f.link), {
+      code: "debug-session-failed",
+      phase: "prepare",
+      causeCode,
+    });
+  }
 });

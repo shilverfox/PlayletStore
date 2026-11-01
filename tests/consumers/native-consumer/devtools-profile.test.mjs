@@ -7,6 +7,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { generate } from "../../../tools/native-consumer/generate.mjs";
 import { candidateSigningPolicyHash } from "@foundation/federation-build/runtime-identity";
 import ts from "typescript";
+import { renderDevtoolsEntry } from "../../../tools/native-consumer/devtools-templates.mjs";
 function fixture(work) {
   const root = fs.mkdtempSync(
     path.join(os.tmpdir(), "foundation-devtools-profile-"),
@@ -213,6 +214,13 @@ test("generated DevTools status renders finite public snapshot codes without exp
     const options = input(root);
     generate(options);
     const filename = path.join(options.destination, "index.devtools.js");
+    assert.equal(
+      fs.readFileSync(filename, "utf8"),
+      renderDevtoolsEntry({
+        name: options.name,
+        identity: options["application-id"],
+      }),
+    );
     const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
       fileName: filename,
       compilerOptions: {
@@ -300,6 +308,24 @@ test("generated DevTools status renders finite public snapshot codes without exp
         renderStatus({ status: "error", errorCode }),
         `Debug: error · ${errorCode} `,
       );
+    assert.equal(
+      renderStatus({
+        status: "error",
+        errorCode: "debug-session-failed",
+        phase: "module-register",
+        causeCode: "E_DEBUG_RECEIPT",
+      }),
+      "Debug: error · debug-session-failed · module-register / E_DEBUG_RECEIPT ",
+    );
+    assert.equal(
+      renderStatus({
+        status: "error",
+        errorCode: "debug-session-failed",
+        phase: "https://private.invalid/token",
+        causeCode: "E_PRIVATE_TOKEN",
+      }),
+      "Debug: error · debug-session-failed ",
+    );
     assert.equal(renderStatus({ status: "idle" }), "Debug: idle ");
     const secret = "https://private.invalid/session?token=do-not-print";
     assert.equal(

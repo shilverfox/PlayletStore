@@ -33,7 +33,7 @@ PODS:
     - React-Core
   - FoundationNativeBoot (0.1.0-next.4):
     - React-Core
-  - FoundationNativeDebug/Scanner (0.1.0-next.8):
+  - FoundationNativeDebug/Scanner (0.1.0-next.9):
     - FoundationNativePermissions/HostVariants (= 0.1.0-next.1)
   - FoundationNativeDeepLink (0.1.0-next.5):
     - FoundationNativeStorage (= 0.1.0-next.3)
@@ -2559,7 +2559,7 @@ SPEC CHECKSUMS:
   FoundationNativeAppInfo: c554f030385207dcdf697625eb55bb1325e6fd29
   FoundationNativeAppStore: 8455899ac5aa8041acd29b7fd1e6836a55a8f148
   FoundationNativeBoot: 00aeedbcd1c20b67a885a34c79a60e5769de653e
-  FoundationNativeDebug: 7a8c698bcf192446b10f69f7f8f8487091668d41
+  FoundationNativeDebug: 2515c8bd773c2dd15ea98df4ab6d765a791e7c07
   FoundationNativeDeepLink: 9a1b0cf43ec97e097b1b8261958b00dd640e9355
   FoundationNativeFiles: cb4c6d597f62f2254049438df82c286499754beb
   FoundationNativeHttp: 9ff71e1c27258cef214ea31031c4e887fdc33194

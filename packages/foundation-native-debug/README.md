@@ -1,6 +1,6 @@
 # Native Debug
 
-Version: `0.1.0-next.8`; optional NativeSession peer and Bridge Pod require `0.1.0-next.7`.
+Version: `0.1.0-next.9`; optional NativeSession peer and Bridge Pod require `0.1.0-next.7`.
 
 The default entry exports `createNativeDebug`, the JS owner/cancellation adapter for an existing host bridge. Installing this package does not autolink native code or add camera permissions.
 
@@ -79,3 +79,5 @@ Use `@foundation/native-consumer` with `--base foundation --bundler federation -
 ## Verification boundary
 
 Library compilation and JS/controller/generator tests do not establish that a particular generated binary scanned a physical QR or executed a module. Device qualification must use the same installed binary descriptor, signed artifact, real Session bootstrap and final native build inputs. Preserve that distinction when reporting acceptance.
+
+DevTools snapshots and failures retain the controller's optional finite `phase` and `causeCode`. Use these alongside `errorCode` to locate a failed step without exposing underlying exceptions or credentials. This is diagnostic context, not an authorization or health receipt.

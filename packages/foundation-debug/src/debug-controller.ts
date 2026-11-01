@@ -22,9 +22,76 @@ export type DebugState = {
   moduleId?: string;
   expiresAt?: number;
   errorCode?: string;
+  phase?: DebugFailurePhase;
+  causeCode?: DebugFailureCauseCode;
 };
 export { DebugControllerError } from "./errors.ts";
 import { DebugControllerError } from "./errors.ts";
+import type { DebugFailurePhase, DebugFailureCauseCode } from "./errors.ts";
+function diagnostic(error: unknown, phase: DebugFailurePhase) {
+  let causeCode: string | undefined;
+  try {
+    if (error && typeof error === "object") {
+      const value = error as {
+        name?: unknown;
+        code?: unknown;
+        message?: unknown;
+        cause?: unknown;
+      };
+      if (error instanceof DebugControllerError && error.phase)
+        return { phase: error.phase, causeCode: error.causeCode };
+      if (
+        value.name === "ScopeError" &&
+        ["timeout", "cancelled", "disposed"].includes(value.code as string)
+      )
+        causeCode = `scope-${value.code}`;
+      else if (
+        value.name === "NetworkError" &&
+        [
+          "cancelled",
+          "timeout",
+          "tls",
+          "connection",
+          "http",
+          "parse",
+          "auth",
+          "invalid-request",
+        ].includes(value.code as string)
+      ) {
+        causeCode = `network-${value.code}`;
+        // Only this recognized NetworkError may expose one nested fixed code.
+        // Never retain the nested object, traverse further, or reflect its text.
+        if (
+          error instanceof Error &&
+          value.cause &&
+          typeof value.cause === "object"
+        ) {
+          const nested = value.cause as { code?: unknown; message?: unknown };
+          for (const candidate of [nested.code, nested.message]) {
+            if (typeof candidate !== "string") continue;
+            const safe = new DebugControllerError("debug-session-failed", {
+              causeCode: candidate,
+            }).causeCode;
+            if (safe) {
+              causeCode = safe;
+              break;
+            }
+          }
+        }
+      } else if (typeof value.code === "string") causeCode = value.code;
+      else if (error instanceof Error && typeof value.message === "string")
+        causeCode = value.message;
+    }
+  } catch {
+    /* Untrusted diagnostic access cannot replace the original failure. */
+  }
+  // The constructor filters exact known codes; messages/causes are never retained.
+  const safe = new DebugControllerError("debug-session-failed", {
+    phase,
+    causeCode,
+  });
+  return { phase: safe.phase, causeCode: safe.causeCode };
+}
 type DebugExecutionContext = {
   session: DebugSession;
   namespace: string;
@@ -211,8 +278,16 @@ export class DebugSessionController {
                 ? "expired"
                 : "error",
           errorCode: code,
+          ...(error instanceof DebugControllerError
+            ? { phase: error.phase, causeCode: error.causeCode }
+            : {}),
         };
-        throw new DebugControllerError(code);
+        throw new DebugControllerError(
+          code,
+          error instanceof DebugControllerError
+            ? { phase: error.phase, causeCode: error.causeCode }
+            : {},
+        );
       },
     );
     this.flight = operation;
@@ -237,169 +312,189 @@ export class DebugSessionController {
     generation: number,
     scope: ModuleScope,
   ): Promise<Readonly<DebugState>> {
-    await this.options.identityOwnership?.beforeResolve(scope.signal);
-    this.assertCurrent(generation, scope);
-    let sessionUrl: string;
+    let phase: DebugFailurePhase = "session-prepare";
     try {
-      sessionUrl = parseDebugLink(link, {
-        enabled: this.options.host.enabled,
-        scheme: this.options.scheme,
-      });
-    } catch {
-      throw new DebugControllerError("invalid-link");
-    }
-    const raw = await this.fetch(
-      sessionUrl,
-      this.options.trustedSessionOrigins,
-      scope,
-    );
-    this.assertCurrent(generation, scope);
-    let session: DebugSession;
-    try {
-      session = validateDebugSession(raw, this.options.host, this.now());
-    } catch {
-      throw new DebugControllerError("invalid-session");
-    }
-    if (this.session?.sessionId === session.sessionId) {
-      if (canonicalJson(this.session) !== canonicalJson(session))
-        throw new DebugControllerError("session-identity-conflict");
-      if (this.active && !this.active.signal.aborted) {
-        scope.dispose();
-        this.pending = null;
-        this.state = {
-          generation,
-          status: "active",
-          sessionId: session.sessionId,
-          moduleId: session.moduleId,
-          expiresAt: session.expiresAt,
-        };
-        this.activeLink = link;
-        return this.snapshot();
-      }
-    }
-    if (this.executed) throw new DebugControllerError("reload-required");
-    if (session.mode !== "bundle")
-      throw new DebugControllerError("dev-server-not-supported");
-    if (this.namespace) {
-      const oldNamespace = this.namespace;
-      await this.mutate(() => this.options.cleanup(oldNamespace));
-      this.namespace = null;
+      await this.options.identityOwnership?.beforeResolve(scope.signal);
       this.assertCurrent(generation, scope);
-    }
-    this.session = session;
-    this.state = {
-      generation,
-      status: "installing",
-      sessionId: session.sessionId,
-      moduleId: session.moduleId,
-      expiresAt: session.expiresAt,
-    };
-    if (this.expiry) clearTimeout(this.expiry);
-    this.expiry = setTimeout(
-      () => {
-        if (this.session?.sessionId === session.sessionId) {
-          void this.close("expired").catch(() => {});
+      let sessionUrl: string;
+      try {
+        sessionUrl = parseDebugLink(link, {
+          enabled: this.options.host.enabled,
+          scheme: this.options.scheme,
+        });
+      } catch {
+        throw new DebugControllerError("invalid-link");
+      }
+      phase = "session-fetch";
+      const raw = await this.fetch(
+        sessionUrl,
+        this.options.trustedSessionOrigins,
+        scope,
+      );
+      this.assertCurrent(generation, scope);
+      phase = "session-validate";
+      let session: DebugSession;
+      try {
+        session = validateDebugSession(raw, this.options.host, this.now());
+      } catch {
+        throw new DebugControllerError("invalid-session");
+      }
+      if (this.session?.sessionId === session.sessionId) {
+        if (canonicalJson(this.session) !== canonicalJson(session))
+          throw new DebugControllerError("session-identity-conflict");
+        if (this.active && !this.active.signal.aborted) {
+          scope.dispose();
+          this.pending = null;
+          this.state = {
+            generation,
+            status: "active",
+            sessionId: session.sessionId,
+            moduleId: session.moduleId,
+            expiresAt: session.expiresAt,
+          };
+          this.activeLink = link;
+          return this.snapshot();
         }
-      },
-      Math.min(2147483647, Math.max(1, session.expiresAt - this.now())),
-    );
-    await this.options.identityOwnership?.beforeInstall(
-      session,
-      `debug/${session.sessionId}/${session.moduleId}`,
-      scope.signal,
-    );
-    this.assertCurrent(generation, scope);
-    const envelope = (await this.fetch(
-      session.artifactManifestUrl!,
-      this.options.trustedArtifactOrigins,
-      scope,
-    )) as SignedArtifact;
-    this.assertCurrent(generation, scope);
-    if (
-      !envelope?.manifest ||
-      envelope.manifest.moduleId !== session.moduleId ||
-      !Array.isArray(envelope.manifest.routes) ||
-      !envelope.manifest.routes.includes(session.entryRoute)
-    )
-      throw new DebugControllerError("module-route-mismatch");
-    const base = this.url(
-      this.options.artifactBaseUrl(session, envelope.manifest),
-      this.options.trustedArtifactOrigins,
-    );
-    const namespace = await this.mutate(async () => {
-      this.assertCurrent(generation, scope);
-      const installed = await this.options.install(envelope, base, {
-        signal: scope.signal,
-        debugSessionId: session.sessionId,
-      });
-      if (installed !== `debug/${session.sessionId}/${session.moduleId}`)
-        throw new DebugControllerError("invalid-debug-namespace");
-      if (generation !== this.state.generation || scope.signal.aborted) {
-        await this.options.cleanup(installed);
-        throw new DebugControllerError("cancelled");
       }
-      return installed;
-    });
-    if (generation !== this.state.generation || scope.signal.aborted) {
-      await this.mutate(() => this.options.cleanup(namespace));
-      throw new DebugControllerError("cancelled");
-    }
-    this.namespace = namespace;
-    if (session.expiresAt <= this.now())
-      throw new DebugControllerError("session-expired");
-    const check = () => {
-      this.assertCurrent(generation, scope);
-      if (session.expiresAt <= this.now())
-        throw new DebugControllerError("session-expired");
-    };
-    const context = {
-      session,
-      namespace,
-      manifest: envelope.manifest,
-      signal: scope.signal,
-    };
-    await this.mutate(async () => {
-      check();
-      await this.options.prepareExecution?.(context);
-      check();
-      await this.options.identityOwnership?.beforeExecute(
+      if (this.executed) throw new DebugControllerError("reload-required");
+      if (session.mode !== "bundle")
+        throw new DebugControllerError("dev-server-not-supported");
+      if (this.namespace) {
+        const oldNamespace = this.namespace;
+        phase = "cleanup";
+        await this.mutate(() => this.options.cleanup(oldNamespace));
+        this.namespace = null;
+        this.assertCurrent(generation, scope);
+      }
+      this.session = session;
+      this.state = {
+        generation,
+        status: "installing",
+        sessionId: session.sessionId,
+        moduleId: session.moduleId,
+        expiresAt: session.expiresAt,
+      };
+      if (this.expiry) clearTimeout(this.expiry);
+      this.expiry = setTimeout(
+        () => {
+          if (this.session?.sessionId === session.sessionId) {
+            void this.close("expired").catch(() => {});
+          }
+        },
+        Math.min(2147483647, Math.max(1, session.expiresAt - this.now())),
+      );
+      phase = "module-register";
+      await this.options.identityOwnership?.beforeInstall(
         session,
-        namespace,
+        `debug/${session.sessionId}/${session.moduleId}`,
         scope.signal,
       );
-      check();
-      this.state = { ...this.state, status: "executing" };
-      let execution: Promise<void> | undefined;
-      try {
-        await scope.run(
-          (signal) => {
-            check();
-            if (signal.aborted) throw new DebugControllerError("cancelled");
-            // Calling execute is the first point that may run module code.
-            this.executed = true;
-            execution = Promise.resolve(
-              this.options.execute({ ...context, signal }),
-            );
-            return execution;
-          },
-          { timeoutMs: this.options.requestTimeoutMs ?? 15000 },
-        );
-      } catch (error) {
-        // A JS deadline cancels its signal, not an already dispatched native
-        // callback. Keep this mutation owned until its actual result settles.
-        await execution?.catch(() => {});
-        throw error;
+      this.assertCurrent(generation, scope);
+      phase = "artifact-fetch";
+      const envelope = (await this.fetch(
+        session.artifactManifestUrl!,
+        this.options.trustedArtifactOrigins,
+        scope,
+      )) as SignedArtifact;
+      this.assertCurrent(generation, scope);
+      phase = "artifact-validate";
+      if (
+        !envelope?.manifest ||
+        envelope.manifest.moduleId !== session.moduleId ||
+        !Array.isArray(envelope.manifest.routes) ||
+        !envelope.manifest.routes.includes(session.entryRoute)
+      )
+        throw new DebugControllerError("module-route-mismatch");
+      const base = this.url(
+        this.options.artifactBaseUrl(session, envelope.manifest),
+        this.options.trustedArtifactOrigins,
+      );
+      phase = "install";
+      const namespace = await this.mutate(async () => {
+        this.assertCurrent(generation, scope);
+        const installed = await this.options.install(envelope, base, {
+          signal: scope.signal,
+          debugSessionId: session.sessionId,
+        });
+        if (installed !== `debug/${session.sessionId}/${session.moduleId}`)
+          throw new DebugControllerError("invalid-debug-namespace");
+        if (generation !== this.state.generation || scope.signal.aborted) {
+          await this.options.cleanup(installed);
+          throw new DebugControllerError("cancelled");
+        }
+        return installed;
+      });
+      if (generation !== this.state.generation || scope.signal.aborted) {
+        await this.mutate(() => this.options.cleanup(namespace));
+        throw new DebugControllerError("cancelled");
       }
-      check();
-      await this.options.confirmExecution?.(context);
-      check();
-    });
-    this.assertCurrent(generation, scope);
-    this.active = scope;
-    this.pending = null;
-    this.activeLink = link;
-    this.state = { ...this.state, status: "active" };
-    return this.snapshot();
+      this.namespace = namespace;
+      if (session.expiresAt <= this.now())
+        throw new DebugControllerError("session-expired");
+      const check = () => {
+        this.assertCurrent(generation, scope);
+        if (session.expiresAt <= this.now())
+          throw new DebugControllerError("session-expired");
+      };
+      const context = {
+        session,
+        namespace,
+        manifest: envelope.manifest,
+        signal: scope.signal,
+      };
+      await this.mutate(async () => {
+        check();
+        phase = "prepare";
+        await this.options.prepareExecution?.(context);
+        check();
+        await this.options.identityOwnership?.beforeExecute(
+          session,
+          namespace,
+          scope.signal,
+        );
+        check();
+        this.state = { ...this.state, status: "executing" };
+        phase = "execute";
+        let execution: Promise<void> | undefined;
+        try {
+          await scope.run(
+            (signal) => {
+              check();
+              if (signal.aborted) throw new DebugControllerError("cancelled");
+              // Calling execute is the first point that may run module code.
+              this.executed = true;
+              execution = Promise.resolve(
+                this.options.execute({ ...context, signal }),
+              );
+              return execution;
+            },
+            { timeoutMs: this.options.requestTimeoutMs ?? 15000 },
+          );
+        } catch (error) {
+          // A JS deadline cancels its signal, not an already dispatched native
+          // callback. Keep this mutation owned until its actual result settles.
+          await execution?.catch(() => {});
+          throw error;
+        }
+        check();
+        phase = "confirm";
+        await this.options.confirmExecution?.(context);
+        check();
+      });
+      this.assertCurrent(generation, scope);
+      this.active = scope;
+      this.pending = null;
+      this.activeLink = link;
+      this.state = { ...this.state, status: "active" };
+      return this.snapshot();
+    } catch (failure) {
+      throw new DebugControllerError(
+        failure instanceof DebugControllerError
+          ? failure.code
+          : "debug-session-failed",
+        diagnostic(failure, phase),
+      );
+    }
   }
   close(reason: "exit" | "expired" | "failed" = "exit"): Promise<void> {
     if (this.closing) return this.closing;

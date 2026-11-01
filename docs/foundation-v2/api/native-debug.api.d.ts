@@ -56,6 +56,8 @@ export type DevtoolsScriptManager = RepackLocalBindings["scriptManager"] & {
 export type DevtoolsSnapshot<C> = Readonly<{
     status: DebugState["status"] | "initializing" | "disposed";
     errorCode?: string;
+    phase?: DebugState["phase"];
+    causeCode?: DebugState["causeCode"];
     component?: C;
     expectedIdentity?: string;
 }>;
@@ -77,6 +79,8 @@ export declare function createDevtoolsController<C>(options: DevtoolsOptions<C>)
     snapshot: () => Readonly<{
         status: DebugState["status"] | "initializing" | "disposed";
         errorCode?: string;
+        phase?: DebugState["phase"];
+        causeCode?: DebugState["causeCode"];
         component?: C;
         expectedIdentity?: string;
     }>;

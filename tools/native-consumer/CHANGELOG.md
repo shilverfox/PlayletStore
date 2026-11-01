@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.22
+
+Generate optional internal DevTools UI with finite phase/cause diagnostics and pin NativeDebug .next.9. Production and Metro entry behavior stays unchanged; these diagnostics do not resolve the underlying pre-envelope failure.
+
 ## 0.1.0-next.21
 
 - Generate exact Session .next.9 for serial native-domain dispatch with actual settlement. All other generated coordinates and the four-package CLI tool closure remain unchanged; native API/Pod coordinates are not bumped.

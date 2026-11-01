@@ -82,6 +82,8 @@ export type DevtoolsScriptManager = RepackLocalBindings["scriptManager"] & {
 export type DevtoolsSnapshot<C> = Readonly<{
   status: DebugState["status"] | "initializing" | "disposed";
   errorCode?: string;
+  phase?: DebugState["phase"];
+  causeCode?: DebugState["causeCode"];
   component?: C;
   expectedIdentity?: string;
 }>;
@@ -737,19 +739,31 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
             : failure.errorCode;
         const errorCode =
           code && controllerFailureCodes.has(code) ? code : "session-rejected";
+        const diagnostic =
+          error instanceof DebugControllerError
+            ? {
+                ...(error.phase ? { phase: error.phase } : {}),
+                ...(error.causeCode ? { causeCode: error.causeCode } : {}),
+              }
+            : {};
         try {
           await controller.close("failed");
         } catch {
-          publish({ status: "reload-required", errorCode: "reload-required" });
-          throw new DebugControllerError("reload-required");
+          publish({
+            status: "reload-required",
+            errorCode: "reload-required",
+            ...diagnostic,
+          });
+          throw new DebugControllerError("reload-required", diagnostic);
         }
         publish({
           status: controller.snapshot().status,
           errorCode,
+          ...diagnostic,
         });
         throw error instanceof DebugControllerError && error.code === errorCode
           ? error
-          : new DebugControllerError(errorCode);
+          : new DebugControllerError(errorCode, diagnostic);
       }
     },
     async scan() {

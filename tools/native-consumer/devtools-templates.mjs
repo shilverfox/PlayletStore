@@ -153,6 +153,27 @@ export function readDevtoolsPolicy(
     sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
   };
 }
+/** Pure debug-entry rendering for reviewed host UI migrations; no native policy changes. */
+function devtoolsEntryBody({ name, identity }) {
+  ensure(
+    typeof name === "string" && /^[A-Za-z][A-Za-z0-9_]*$/.test(name),
+    "Invalid App name",
+  );
+  ensure(
+    typeof identity === "string" && /^[A-Za-z][A-Za-z0-9._-]*$/.test(identity),
+    "Invalid App identity",
+  );
+  return fs
+    .readFileSync(new URL("index.devtools.js", directory), "utf8")
+    .replaceAll("__IDENTITY__", identity)
+    .replaceAll("__APP_NAME__", name);
+}
+export function renderDevtoolsEntry(input) {
+  // applyUrlPolyfill adds this same pinned first import to generated entries.
+  return (
+    'import "react-native-url-polyfill/auto";\n' + devtoolsEntryBody(input)
+  );
+}
 export function applyDevtools(files, { name, identity, platforms, devtools }) {
   if (!devtools) return;
   const template = (filename) =>
@@ -171,7 +192,7 @@ export function applyDevtools(files, { name, identity, platforms, devtools }) {
     "foundation-native-policy-inputs.json",
     JSON.stringify(receipt, null, 2) + "\n",
   );
-  files.set("index.devtools.js", template("index.devtools.js"));
+  files.set("index.devtools.js", devtoolsEntryBody({ name, identity }));
   files.set(
     "index.js",
     `import './federation/bootstrap';\nimport React from 'react';\nimport {AppRegistry} from 'react-native';\nimport App from './App';\nAppRegistry.registerComponent('${name}',()=>App);\n`,

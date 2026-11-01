@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R10 只更新 Session `.next.9` 与 NativeConsumer `.next.21`，其余 40 包保持 R9 字节。四域 cleanup／admit 改为逐域派发并等待原生真实结算，原预算、票据、失败聚合和 ACK 语义保留；不改变原生／Pod／Harmony HAR 坐标。JS 包图、bundle 与构建身份改变，R10 实际恢复和模块运行仍需验收，不能把 R9 iOS ready 直接当 R10 重跑。
+[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R11 仅更新 Debug `.next.3`、NativeDebug `.next.9` 与 NativeConsumer `.next.22`，其余 39 包保持 R10 原字节。可选的有限 phase／causeCode 用于定位公开 DevTools 失败阶段，不暴露原异常、URL 或凭据，不代表已解决当前 pre-envelope 故障或完成模块健康执行。原生授权、预算与 ACK 不变；最小 iOS 19 包图未包含这三包，仅可沿用完全相同子集的既有资格，不能称为 R11 新诊断能力端上验证。
 
 ## 内容与使用边界
 

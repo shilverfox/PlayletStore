@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "4017fb783f9091ed67bb6b8f2ad9672c9bd901a639adfc6a508cf3dc8987032c"
+        "sha256": "9195cc0ca330e4193eefd2fe0e8ac0e37a5319639b10882925d5c89d47f07229"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -52,7 +52,7 @@
       },
       {
         "path": "packages/foundation-debug/package.json",
-        "sha256": "a7b8c5ef3a13114788573079997f354de090efea212d3b2167e9ad8e03878516"
+        "sha256": "5df7233428638f302b073047f7b9c6ba6baddc409b1085c32c80d531af0cd7b2"
       },
       {
         "path": "packages/foundation-environment/package.json",
@@ -144,7 +144,7 @@
       },
       {
         "path": "packages/foundation-native-debug/package.json",
-        "sha256": "f5f1913c0b30e68b0697d7e719b5cce04fb815782d88b1d75cb16ddfeb1f2d75"
+        "sha256": "f3a2a7b9be094aee1f1c00bf2e33e9721d4543f2d6457dd0b2f0ff88377ffc40"
       },
       {
         "path": "packages/foundation-native-deeplink/android/build.gradle",
@@ -360,7 +360,7 @@
       },
       {
         "path": "tools/native-consumer/package.json",
-        "sha256": "dbe9eb542ec271343eda6ddd4b766500d989b1b116c7b41cf4f41acd3727d257"
+        "sha256": "bfe79e1db811747015ea04f37eb66ea27942e82e52fbc4f6443ab5a9bb854af6"
       }
     ]
   },
@@ -604,7 +604,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.2"
+      "version": "0.1.0-next.3"
     },
     {
       "directory": "packages/foundation-environment",
@@ -1057,7 +1057,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.21"
+      "version": "0.1.0-next.22"
     },
     {
       "directory": "packages/foundation-native-debug",
@@ -1072,7 +1072,7 @@
               "project": ":foundation-native-debug-scanner",
               "selected": {
                 "name": "@foundation/native-debug",
-                "version": "0.1.0-next.8"
+                "version": "0.1.0-next.9"
               },
               "subproject": "android/scanner",
               "versionSource": "BOM-local-project-not-Maven-published-version"
@@ -1199,7 +1199,7 @@
               "requested": null,
               "selected": {
                 "name": "@foundation/native-debug",
-                "version": "0.1.0-next.8"
+                "version": "0.1.0-next.9"
               },
               "subspec": "Bridge",
               "versionSource": "BOM-local-Pod-not-an-upstream-pin"
@@ -1282,14 +1282,14 @@
             "Scanner",
             "Bridge"
           ],
-          "version": "0.1.0-next.8",
+          "version": "0.1.0-next.9",
           "versionSource": "npm-package.json"
         }
       },
       "npm": {
         "dependencies": {
           "@foundation/core": "0.1.0-next.0",
-          "@foundation/debug": "0.1.0-next.2",
+          "@foundation/debug": "0.1.0-next.3",
           "@foundation/module-runtime": "0.1.0-next.2",
           "@foundation/native-network": "0.1.0-next.4",
           "@foundation/security": "0.1.0-next.6"
@@ -1368,7 +1368,7 @@
           "version": "0.1.0-next.3"
         }
       ],
-      "version": "0.1.0-next.8"
+      "version": "0.1.0-next.9"
     },
     {
       "directory": "packages/foundation-native-deeplink",
@@ -2445,7 +2445,7 @@
         },
         {
           "name": "@foundation/native-debug",
-          "version": "0.1.0-next.8"
+          "version": "0.1.0-next.9"
         },
         {
           "name": "@foundation/native-deeplink",
@@ -2515,7 +2515,7 @@
         },
         {
           "name": "@foundation/native-debug",
-          "version": "0.1.0-next.8"
+          "version": "0.1.0-next.9"
         },
         {
           "name": "@foundation/native-deeplink",

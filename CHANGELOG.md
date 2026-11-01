@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Debug 安全阶段诊断候选 — 2026-11-02
+
+- Debug `.next.3` 与 NativeDebug `.next.9` 增加可选有限 phase／causeCode，NativeConsumer `.next.22` 在内部 DevTools 状态中展示；旧调用兼容，不公开原异常或凭据，不修改 Production 入口。
+- R11 仅三包使用新坐标，其余 39 包复用 R10 字节。当前 pre-envelope 故障仍待真实诊断；新增字段不代表根因修复、模块健康执行或原生资格。
+
 ## Session 原生域串行派发候选 — 2026-11-01
 
 - Session `.next.9` 串行派发 cleanup begin／complete 与 candidate admit，观察超时后仍等待原生原 Promise 真实结算再派下一域；迟到成功不能抹掉原失败。非取消失败继续尝试其余域并聚合，取消停止新派发；预算、原生校验、票据与 ACK 不变。

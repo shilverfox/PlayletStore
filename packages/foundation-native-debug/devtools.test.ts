@@ -243,9 +243,37 @@ test("beforeResolve native rejection retains only the controller failure code af
   assert.deepEqual(c.snapshot(), {
     status: "closed",
     errorCode: "debug-session-failed",
+    phase: "session-prepare",
   });
   assert.equal(f.stats().requests, 0);
   await c.dispose();
+});
+test("facade snapshot and original public error retain safe diagnostics", async () => {
+  const f = fixture();
+  f.options.native.commandV3 = async () => {
+    throw Object.assign(Error("https://private.invalid/?token=secret"), {
+      code: "E_DEBUG_RECEIPT",
+    });
+  };
+  const controller = await createDevtoolsController(f.options);
+  await assert.rejects(
+    controller.open(createDebugLink("https://debug.example/session")),
+    (error: unknown) => {
+      assert(error instanceof DebugControllerError);
+      assert.equal(error.code, "debug-session-failed");
+      assert.equal(error.phase, "session-prepare");
+      assert.equal(error.causeCode, "E_DEBUG_RECEIPT");
+      return true;
+    },
+  );
+  assert.deepEqual(controller.snapshot(), {
+    status: "closed",
+    errorCode: "debug-session-failed",
+    phase: "session-prepare",
+    causeCode: "E_DEBUG_RECEIPT",
+  });
+  assert.doesNotMatch(JSON.stringify(controller.snapshot()), /secret|https/);
+  await controller.dispose();
 });
 test("session request rejection preserves its finite code without exposing transport errors", async () => {
   const f = fixture();
@@ -260,6 +288,7 @@ test("session request rejection preserves its finite code without exposing trans
   assert.deepEqual(c.snapshot(), {
     status: "closed",
     errorCode: "debug-session-failed",
+    phase: "session-fetch",
   });
   assert.equal(f.stats().requests, 1);
   assert.equal(
@@ -284,6 +313,7 @@ test("arbitrary DebugControllerError code is not published or rethrown as privat
   assert.deepEqual(c.snapshot(), {
     status: "closed",
     errorCode: "session-rejected",
+    phase: "session-prepare",
   });
   await c.dispose();
 });
