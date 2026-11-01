@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Independent retained quote baseline; not derived from the current production body or its optimization",
+  "source": {
+    "commit": "794fbf36e3de718ba6427457c95043bbd5be1f9d",
+    "path": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionAttachV3.kt",
+    "sha256": "d0fa3f3cd243bdecae044bfc2e745ea5a093a46ed5417880e172b525a683da40"
+  },
+  "quoteSHA256": "dbf29f134a85a77e2b29b53e38391aea553230bef0f5e1f09e4cf1ebfcedeb6f",
+  "quoteSource": "  private fun quote(s: String): String {\n    Charsets.UTF_8.newEncoder()\n        .onMalformedInput(CodingErrorAction.REPORT)\n        .encode(java.nio.CharBuffer.wrap(s))\n    return buildString {\n      append('\"')\n      for (c in s) when (c) {\n        '\"' -> append(\"\\\\\\\"\")\n        '\\\\' -> append(\"\\\\\\\\\")\n        else -> if (c.code < 32) append(\"\\\\u\" + c.code.toString(16).padStart(4, '0')) else append(c)\n      }\n      append('\"')\n    }\n  }\n\n"
+}

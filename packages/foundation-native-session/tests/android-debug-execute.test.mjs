@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 const root = path.resolve(import.meta.dirname, "../../..");
 const enabled = process.env.FOUNDATION_NATIVE_BUSINESS_V3_TESTS === "1";
 function jar(dir) {
@@ -237,23 +238,34 @@ test(
       const pattern = source.match(
         /private val jsonEscapePattern = ([^\n]+)/,
       )?.[1];
-      assert.ok(pattern);
-      const baseline = String.raw`private fun quote(s: String): String {
-    Charsets.UTF_8.newEncoder()
-        .onMalformedInput(CodingErrorAction.REPORT)
-        .encode(java.nio.CharBuffer.wrap(s))
-    return buildString {
-      append('"')
-      for (c in s) when (c) {
-        '"' -> append("\\\"")
-        '\\' -> append("\\\\")
-        else -> if (c.code < 32) append("\\u" + c.code.toString(16).padStart(4, '0')) else append(c)
-      }
-      append('"')
-    }
-  }`;
+      const retained = JSON.parse(
+        fs.readFileSync(
+          path.join(
+            root,
+            "packages/foundation-native-session/tests/fixtures/attach-quote-794fbf3.json",
+          ),
+          "utf8",
+        ),
+      );
+      assert.equal(retained.schemaVersion, 1);
+      assert.equal(
+        retained.source.sha256,
+        "d0fa3f3cd243bdecae044bfc2e745ea5a093a46ed5417880e172b525a683da40",
+      );
+      assert.equal(
+        retained.quoteSHA256,
+        "dbf29f134a85a77e2b29b53e38391aea553230bef0f5e1f09e4cf1ebfcedeb6f",
+      );
+      assert.equal(
+        createHash("sha256").update(retained.quoteSource).digest("hex"),
+        retained.quoteSHA256,
+      );
+      const baseline = retained.quoteSource;
+      const optionalPattern = pattern
+        ? `private val jsonEscapePattern=${pattern}\n`
+        : "";
       const code =
-        `import org.json.*\nimport java.math.BigDecimal\nimport java.nio.charset.CodingErrorAction\nprivate const val MAX=9007199254740991L\nclass Baseline {${baseline}\n${canonical}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\nclass Actual {private val jsonEscapePattern=${pattern}\n${actual}\n${canonical}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\n` +
+        `import org.json.*\nimport java.math.BigDecimal\nimport java.nio.charset.CodingErrorAction\nprivate const val MAX=9007199254740991L\nclass Baseline {${baseline}\n${canonical}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\nclass Actual {${optionalPattern}${actual}\n${canonical}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\n` +
         String.raw`
 fun main(){
  val a=Baseline();val b=Actual();var cases=0;var rejected=0
