@@ -1,17 +1,17 @@
 # 十项整改状态
 
-更新：2026-11-01；当前代码／SDK 候选：`d122397`／R8。**项目尚未完成整体功能验收，缺口不限于真机或正式签名。**
+更新：2026-11-01；SDK 源码／候选：`4f657ea`／R9；Main 收尾修复：`11fcb63`。**项目尚未完成整体功能验收，缺口不限于真机或正式签名。**
 
 ## 当前交付与运行
 
 | 范围 | 已确认事实 | 当前限制 |
 | --- | --- | --- |
-| SDK | 本机 R8 已封 42 份不可变 npm tar，核对 886 个发布成员；相对 R7 为 5 个新坐标、37 份原字节复用 | R8 外层归档未封存；Git 中可下载的新候选仍只有 R1，必须按各归档自己的 BOM 接入 |
-| Android 公开消费者 | R8 已升级、原生重建，曾同安装恢复到 Host3 ready；原 21 个受保护文件／20 个密钥别名保持 | 正确会话 HTTP 200 后 pre-envelope 失败未定位；保留数据重启复验又出现 Hermes debugger 原生崩溃，无 JS Inspector 仍 UI 超时，当前不算 ready／执行通过 |
-| iOS 公开消费者 | R7 独立 Release 薄壳真实构建、模拟器 ad-hoc 签名及保留数据运行至 ready／anonymous／cleanupPending=false，原 installation／P-R／secret 保留 | R8 最小 App 的 19 包／530 成员字节未变，仅沿用此未变子集资格；不是 R8 重跑，不覆盖 Debug／远端模块／业务认证／OTA／真机 |
+| SDK | 本机 R9 已封 42 份不可变 npm tar，核对 886 个发布成员；相对 R8 为 19 个新坐标、23 份原字节复用 | R9 外层归档未封存；Git 中可下载的新候选仍只有 R1，必须按各归档自己的 BOM 接入 |
+| Android 公开消费者 | R9 正常依赖升级、原生构建及 361 个输入核验完成；同安装保留 22 个受保护文件、UID 和 20 个密钥别名／版本事实 | 本次无 Inspector 冷启动 UI 仍 timeout；原生 ensure／business ready 不等于公开宿主接入完成，R9 A/B 已构建签发但尚未端上执行 |
+| iOS 公开消费者 | R7 独立 Release 薄壳已真实构建、保留数据运行至 ready／anonymous／cleanupPending=false；R8 曾沿用未变的 19 包子集 | R9 中 13 包依赖图改变，重建／保留数据运行验收进行中；不覆盖 Debug／远端模块／业务认证／OTA／真机 |
 | Harmony | 独立原生能力库、Production HAP 构建及已有正式执行／健康路径有明确验收范围 | 保持 RN/RNOH 独立工具链和 Session 协议 2；没有 A/I candidate3／managed-domain V3 等价能力 |
 
-当前直接证据：[Android 曾 ready](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r7/device-public-host-r1/host-ready.json)、[iOS 保留数据运行](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-ios-r2/runtime-r1/runtime-terminal-report.json)、[iOS 未变子集核验](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-execution-r8/ios-unchanged-subset-qualification.json)。最新重启故障见[无 Inspector 复验](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r7/device-public-host-r2/startup-without-js-inspector.json)与[启动结果](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r7/device-public-host-r2/startup-result.json)。端口测试、安装和构建身份不替代执行／健康。
+当前直接证据：[R9 Android 失败结果](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r8/device-public-host-r1/run-result.json)、[保留数据安装](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r8/device-public-host-r1/install-preservation.json)、[Main 收尾回归](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-execution-r8/main-identity-final-sourcefreeze.json)。iOS 上一实际资格见[保留数据运行](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-ios-r2/runtime-r1/runtime-terminal-report.json)，新图仍待验。端口测试、安装和构建身份不替代执行／健康。
 
 ## 十项整改
 
@@ -33,7 +33,7 @@
 | 范围 | 已实现边界 | 仍需闭合 |
 | --- | --- | --- |
 | Debug／多 bundle | 公开通用控制器、扫码 Task、受控下载／文件接收／验签／执行；三阶段和迟到取消防护已过源码／编译组合回归 | 当前 Android pre-envelope 故障；模块 A/B 实际挂载、持久健康、切换／取消／reload／冷恢复；iOS Debug 组合资格 |
-| Main 调试适配器 | 公开 Devtools 已跟踪实际 pending／actions，完整 dispose 等待排空 | [旧宿主适配器](../../apps/mobile/src/foundation/host-session-identity.ts) 的 Promise.race 超时丢失原 Promise，晚登记可能占用 owner／namespace；尚需修复，普通关闭不证明撤销或排空 |
+| Main 调试适配器 | [适配器](../../apps/mobile/src/foundation/host-session-identity.ts) 已跟踪真实任务和关闭回执；19 项竞态回归及严格类型通过 | 原超时不变；仅真实失败可显式重试，无效已返回回执隔离身份；真实宿主组合及身份切换仍待验 |
 | 执行与健康语义 | 准备／执行／确认分离；原 15 秒仅用于实际 execute／ready，保留完整 inventory 校验；旧 API 调用兼容 | 必须等真实健康持久 ACK 才可 active；abort 不代表已发原生写撤回，取消后不能任意复用绑定；整链仍待验证 |
 | NativeSession | A/I schema3、可信来源认证接口、类型化 WAL、四域 enrollment／清理／候选与回执；匿名保留数据恢复有实际证据 | 真实登录态 provider、账号迁入／刷新／退出、历史数据及完整故障迁移；当前失败状态下的稳定恢复 |
 | Storage／Image V3 | 租约、CAS、WAL、清理／压缩、V2 protected manifest 接管及原生专项 | 旧数据可信映射、实际业务 owner／SDK 消费与系统级恢复；编译测试 authority 不代替真实 Session 授权 |
@@ -42,7 +42,7 @@
 | DeepLink／Inbox | 独立库及显式初始化、存储、恢复和迁移接口 | 业务 URL 入口接入、指定旧安装保留数据升级与真实业务动作验收 |
 | Harmony release | 原生 render、健康 ACK／outbox 与 Production 消费路径；默认业务配置关闭，可信配置可启用 | 真实业务签名／服务／受控账号和物理设备；不把独立测试签名资格扩成正式分发 |
 | Harmony tokenView | PixelMap 展示、load/query/release、身份隔离与撤销；HAR/HAP 和定向端口范围明确 | 实际系统显示、取消竞态、身份退役；不能用端口模型代替设备验证 |
-| 性能与发布资格 | 校验／授权保证保留；无 Inspector 采样出现 RecoverableCommit decode→encode canonical 校验热点，随后原生闲置但 UI 仍超时 | codec 差分／优化尚未完成，不能将热点当已定根因；稳定时延／正式构建性能基线及真机、签名／商店、真实 HTTPS／认证／受控账号验收 |
+| 性能与发布资格 | 校验／授权保证保留；codec 优化已通过约 1,707 万组差分及 42 项恢复回归，宿主解释 JVM 解码 CPU 有下降 | R9 实际整体仍超时，不能以纯函数测量宣称端上达标；稳定时延／正式构建性能基线及真机、签名／商店、真实 HTTPS／认证／受控账号验收 |
 
 schema3 是原生 Session 业务状态，module-only candidate／健康回退是另一合同；匿名 ready 也不等于远端执行、认证或 OTA 资格。
 
