@@ -10,7 +10,7 @@
 
 针对登记耗时的新纯计算复用补丁，Store／WAL 全组 91 项通过（0 失败／0 跳过，52.461 秒）；其中新增绑定事实专项 12 项也曾独立通过，两者有重叠，不相加。Attach 既有矩阵 57 项（149.536 秒）及新增隔离组通过，合并 NativeSession 库编译通过。当前密钥／AEAD、安装环境、水位和物理资源观察仍逐次执行。该补丁已进入新 APK 的保留数据恢复实跑，结果见上；尚未进入新 SDK，也不能据此声称恢复及登记耗时达标。[Store 回归日志](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/store-binding-facts-full-r1.log)、[Attach 回归日志](../../artifacts/foundation-v2/revalidation-20261031T2345/root/attach-body-tree-golden-r1.log)、[合并编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/store-binding-attach-tree-combined-compile.log)。
 
-当前 R10 已实际完成配置 provision／configuration HTTP 200，相机解码后会话请求返回 410，未进入登记或下载；保存的 R10 会话此后独立 GET 仍为 200，实际扫描链接尚未确认。AVD 原启动参数指向旧海报，需要验证该环境因素，不能从 saved 会话有效推断实际扫码正确。[当前设备结果](../../artifacts/foundation-v2/revalidation-20261031T2345/debug-v3-qualification/android-r10/runs/qr-observe-r1/device/run-result.json)。上段登记 9.144 秒和会话 HTTP 200 属于此前 R9，不能追写为 R10 结果。Main 5 秒默认观察预算与公开 SDK pending／dispose 契约不同，详见[当前状态](remediation-status.md)。
+当前 R10 已实际完成配置 provision／configuration HTTP 200。相机复验后，人工预检边界之后的两条后端摘要均精确匹配 R10 A 会话且 HTTP 200；原生登记 8.768 秒后有效成功，UI 仍拒绝，未进入下载或执行。Main 默认 5 秒包装与该耗时矛盾，外层异常码未直接捕获。[当前设备结果](../../artifacts/foundation-v2/revalidation-20261031T2345/debug-v3-qualification/android-r10/runs/qr-observe-r1/device-camera-r2/run-result.json)。首次扫码 410 的旧海报归因仍未直接证实，不追写为已确定根因；正确会话归属已在重启同一 AVD、保留数据及密钥后取得直接证据。Main 观察预算与公开 SDK pending／dispose 契约不同，详见[当前状态](remediation-status.md)。
 
 ## RC3 历史源码与冻结测试归档
 
