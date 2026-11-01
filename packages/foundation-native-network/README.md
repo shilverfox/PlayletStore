@@ -39,3 +39,5 @@ physical network task drained. Native provider locking, TLS, runtime registratio
 and device lifecycle require platform acceptance beyond JS contract tests.
 
 Session V3 宿主请使用公开 [`./v3` 接入指南](./V3.md)，包含实际 NetworkClient、受控下载、系统文件选择与上传；旧 fenced 入口保留给 V2。
+
+V3 runtime disposal retains the original `requestV3` reply promise through observer timeout and cancellation acknowledgement. It waits that raw reply and cancellation ACK before settling. Native callback/FD settlement is a separate physical boundary; neither the JS promise nor cancellation ACK proves it. Public API and provider/capability timeout defaults are unchanged.

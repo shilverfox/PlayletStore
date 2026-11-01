@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-network",
-  "version": "0.1.0-next.4",
+  "version": "0.1.0-next.5",
   "type": "module",
   "license": "UNLICENSED",
   "main": "./dist/index.js",

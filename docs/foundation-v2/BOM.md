@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R11 仅更新 Debug `.next.3`、NativeDebug `.next.9` 与 NativeConsumer `.next.22`，其余 39 包保持 R10 原字节。可选的有限 phase／causeCode 用于定位公开 DevTools 失败阶段，不暴露原异常、URL 或凭据，不代表已解决当前 pre-envelope 故障或完成模块健康执行。原生授权、预算与 ACK 不变；最小 iOS 19 包图未包含这三包，仅可沿用完全相同子集的既有资格，不能称为 R11 新诊断能力端上验证。
+[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R12 五包闭包为 NativeNetwork `.next.5`、Session `.next.10`、NativeDebug `.next.10`、ReleaseRuntime `.next.8` 与 NativeConsumer `.next.23`，37 份 R11 归档原字节复用。原始 requestV3 回复和 cancel ACK 保留至真实结算；metadata 请求对齐已有 Core 15 秒预算，不增加外层预算、不跳过 native Current／健康校验，ACK 仍不代表 worker／FD 物理排空。iOS 最小 19 包中有两包变化，不能整体沿用旧构建／运行资格；实际新图恢复和模块健康待验。
 
 ## 内容与使用边界
 

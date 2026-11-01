@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## V3 请求真实结算候选 — 2026-11-02
+
+- NativeNetwork `.next.5` 保留原始 requestV3 Promise，观察超时后仍等真实回复和 cancel ACK；不把 ACK 当作 worker／FD 物理排空。NativeDebug `.next.10` 让 close 等待该结算，并串行新 open；metadata 请求对齐已有 Core 15 秒预算，外层预算、provider 默认与原生 deadline 不增加。
+- R12 精确五包闭包还包含 Session `.next.10`、ReleaseRuntime `.next.8` 与 NativeConsumer `.next.23`，其余 37 包保持 R11 字节。公开接口不变；实际模块健康和本候选端上恢复另验，不改变旧 R11 实证。
+
 ## Debug 安全阶段诊断候选 — 2026-11-02
 
 - Debug `.next.3` 与 NativeDebug `.next.9` 增加可选有限 phase／causeCode，NativeConsumer `.next.22` 在内部 DevTools 状态中展示；旧调用兼容，不公开原异常或凭据，不修改 Production 入口。

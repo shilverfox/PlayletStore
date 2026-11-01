@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.10
+
+Pair the exact NativeNetwork .next.5 dependency for retained raw-request settlement. Session implementation, public APIs, budgets, native tickets and ACK checks are unchanged.
+
 ## 0.1.0-next.9
 
 - Dispatch native cleanup begin/complete and candidate admission domains sequentially under the shared native authority. Preserve tickets, current checks, budgets, all non-cancelled attempts and failure aggregation. Await raw native settlement after an observed timeout before dispatching another domain; a late reply cannot turn the original failure into a success or ACK. Public signatures remain unchanged.

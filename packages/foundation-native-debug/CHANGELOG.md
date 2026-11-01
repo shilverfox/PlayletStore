@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.10
+
+Close waits runtime disposal including raw request replies and cancellation ACK; the next open waits a successful close before creating another origin runtime. Metadata requests explicitly use the existing Core 15-second budget, with no increase to that outer budget or native deadlines. Publish installing only after validated native before-install registration; failure shares the real close barrier. Pair NativeNetwork .next.5.
+
 ## 0.1.0-next.9
 
 Preserve the controller's optional finite phase and causeCode through the public DevTools facade. Update the exact Debug dependency; no native authorization, execution budget or health checks change.

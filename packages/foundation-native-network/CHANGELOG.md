@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.5
+
+Retain the original requestV3 promise in the existing runtime drain set after observer timeout and cancellation acknowledgement. Disposal waits the original reply as well as cancellation ACK; this is not a claim that the native worker/FD has physically settled. Public signatures and provider/capability defaults remain unchanged.
+
 ## 0.1.0-next.4
 
 - Pair exact first-party dependencies/optional peers with the NativeStorage .next.3 Android parsing fix. This package changes dependency metadata rather than implementation; rebuild and verify the actual consumed graph. Independent Harmony HAR coordinates remain unchanged.

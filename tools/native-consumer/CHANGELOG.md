@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.23
+
+Generate exact Session .next.10, NativeNetwork .next.5, NativeDebug .next.10 and optional ReleaseRuntime .next.8 dependencies. No template behavior, native policy or production entry changes.
+
 ## 0.1.0-next.22
 
 Generate optional internal DevTools UI with finite phase/cause diagnostics and pin NativeDebug .next.9. Production and Metro entry behavior stays unchanged; these diagnostics do not resolve the underlying pre-envelope failure.

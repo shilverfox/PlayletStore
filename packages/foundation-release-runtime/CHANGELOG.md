@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.8
+
+Pair the exact NativeNetwork .next.5 dependency. Release orchestration, signatures, native health/ACK and public interfaces are unchanged; package pairing is not new OTA runtime qualification.
+
 ## 0.1.0-next.7
 
 - Pair exact first-party dependencies/optional peers with the NativeStorage .next.3 Android parsing fix. This package changes dependency metadata rather than implementation; rebuild and verify the actual consumed graph. Independent Harmony HAR coordinates remain unchanged.

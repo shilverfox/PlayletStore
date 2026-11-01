@@ -19,8 +19,8 @@ import {
 
 const fixedPackages = {
   "@foundation/boot": "0.1.0-next.4",
-  "@foundation/session": "0.1.0-next.9",
-  "@foundation/native-network": "0.1.0-next.4",
+  "@foundation/session": "0.1.0-next.10",
+  "@foundation/native-network": "0.1.0-next.5",
   "@foundation/native-boot": "0.1.0-next.4",
   "@foundation/native-session": "0.1.0-next.7",
   "@foundation/native-http": "0.1.0-next.4",
@@ -602,11 +602,11 @@ export function generateFoundation({
   const requiredPackages = {
     ...fixedPackages,
     ...(releaseRuntime
-      ? { "@foundation/release-runtime": "0.1.0-next.7" }
+      ? { "@foundation/release-runtime": "0.1.0-next.8" }
       : {}),
     ...(devtools
       ? {
-          "@foundation/native-debug": "0.1.0-next.9",
+          "@foundation/native-debug": "0.1.0-next.10",
           "@foundation/native-permissions": "0.1.0-next.1",
         }
       : {}),
