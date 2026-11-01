@@ -442,16 +442,18 @@ export async function createFencedNativeSessionNetworkProviderV3(
             throw Error("network-v3-control-session-forbidden");
           checkHeaders(request.headers, control);
           const response = responseSchema.parse(
-            await binding.requestV3({
-              ...request,
-              protocolVersion: 3,
-              current,
-              authentication: control
-                ? "host-control"
-                : nativeSession
-                  ? "native-session"
-                  : "none",
-            }),
+            await track(
+              binding.requestV3({
+                ...request,
+                protocolVersion: 3,
+                current,
+                authentication: control
+                  ? "host-control"
+                  : nativeSession
+                    ? "native-session"
+                    : "none",
+              }),
+            ),
           );
           delivered(current);
           if (response.requestId !== request.requestId)

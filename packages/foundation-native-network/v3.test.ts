@@ -557,3 +557,59 @@ test("separate runtimes sharing a protected owner still allocate different nativ
     await Promise.all([a.dispose(), b.dispose()]);
   }
 });
+
+for (const outcome of ["resolve", "reject"] as const) {
+  test(`dispose retains raw request ${outcome} and cancel ACK after observer timeout`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let rawResolve!: (value: unknown) => void;
+    let rawReject!: (error: Error) => void;
+    let acknowledge!: (value: boolean) => void;
+    let requestId = "";
+    let cancellations = 0;
+    const f = await runtime({
+      requestV3(input) {
+        requestId = input.requestId;
+        return new Promise((resolve, reject) => {
+          rawResolve = resolve;
+          rawReject = reject;
+        });
+      },
+      cancel() {
+        cancellations++;
+        return new Promise((resolve) => {
+          acknowledge = resolve;
+        });
+      },
+    });
+    const task = f.value.client.request({ path: "/metadata", auth: false });
+    const failure = assert.rejects(
+      task.promise,
+      (error: unknown) =>
+        error instanceof Error && "code" in error && error.code === "timeout",
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.ok(requestId);
+    t.mock.timers.tick(5000);
+    await failure;
+    assert.equal(cancellations, 1);
+    let disposed = false;
+    const disposal = f.value.dispose().then(() => {
+      disposed = true;
+    });
+    acknowledge(true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(disposed, false, "cancel ACK is not raw request settlement");
+    if (outcome === "resolve")
+      rawResolve({ requestId, status: 200, headers: {}, bodyText: "{}" });
+    else
+      rawReject(
+        Object.assign(Error("native rejected"), { code: "E_CANCELLED" }),
+      );
+    await disposal;
+    assert.equal(disposed, true);
+    await assert.rejects(
+      f.value.client.request({ path: "/after-dispose" }).promise,
+    );
+    assert.equal(cancellations, 1, "no request or cancellation retry");
+  });
+}

@@ -103,6 +103,9 @@ export type DevtoolsOptions<C> = {
   ): Promise<{ default: C; foundationModuleIdentity: string } | null>;
 };
 let sequence = 0;
+// Metadata has one end-to-end Core budget, including native authority and
+// delivery. The inner client must not expire earlier than that same budget.
+const DEBUG_REQUEST_TIMEOUT_MS = 15000;
 const controllerFailureCodes = new Set([
   "cancelled",
   "debug-disabled",
@@ -204,6 +207,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
   const actions = new Set<Promise<unknown>>();
   let stopped = false,
     disposing: Promise<void> | undefined,
+    networkClosing: Promise<void> | undefined,
     lock: string | undefined,
     session: DebugSession | undefined;
   type Launch = {
@@ -520,6 +524,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       sdkVersion: config.sdkVersion,
     },
     owner,
+    requestTimeoutMs: DEBUG_REQUEST_TIMEOUT_MS,
     allowHttp: config.allowLoopbackHttp,
     trustedSessionOrigins: config.trustedSessionOrigins,
     trustedArtifactOrigins: config.trustedArtifactOrigins,
@@ -549,7 +554,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       const result = await track(
         runtime.client.request<string>(
           { path: url, responseType: "text", auth: false },
-          { signal },
+          { signal, timeoutMs: DEBUG_REQUEST_TIMEOUT_MS },
         ).promise,
       );
       current();
@@ -686,6 +691,37 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       }
     },
   });
+  function close(reason: "exit" | "failed" = "exit"): Promise<void> {
+    if (networkClosing) return networkClosing;
+    const closing = (async () => {
+      try {
+        await controller.close(reason);
+      } finally {
+        // An observer timeout can settle client.promise before requestV3 or
+        // its cancel ACK. Dispose owns those original promises; a new origin
+        // runtime must not start while this close is still pending. Native
+        // flights retain physical callback/descriptor ownership independently.
+        const runtimes = [...networks.values()];
+        const drains = await Promise.allSettled(
+          runtimes.map(async (value) => (await value).dispose()),
+        );
+        const failed = drains.find((result) => result.status === "rejected");
+        if (failed?.status === "rejected") throw failed.reason;
+        networks.clear();
+      }
+    })();
+    networkClosing = closing;
+    void closing.then(
+      () => {
+        if (networkClosing === closing) networkClosing = undefined;
+      },
+      () => {
+        // A failed drain remains a barrier to positive work. Reopening cannot
+        // turn a failed close into an unobserved replacement runtime.
+      },
+    );
+    return closing;
+  }
   async function dispose() {
     if (disposing) return disposing;
     disposing = (async () => {
@@ -694,7 +730,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       ready?.reject(Error("E_CANCELLED"));
       ready = undefined;
       try {
-        await controller.close();
+        await close();
       } finally {
         await Promise.allSettled([...pending, ...actions]);
         const drains = await Promise.allSettled(
@@ -722,6 +758,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       return () => listeners.delete(listener);
     },
     async open(link: string) {
+      await networkClosing;
       current();
       publish({ status: "resolving" });
       try {
@@ -747,7 +784,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
               }
             : {};
         try {
-          await controller.close("failed");
+          await close("failed");
         } catch {
           publish({
             status: "reload-required",
@@ -771,7 +808,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       return this.open(await debug.scan());
     },
     async close() {
-      return controller.close();
+      return close();
     },
     ready(identity: string) {
       if (!launch) throw Error("E_DEBUG_NO_LAUNCH");

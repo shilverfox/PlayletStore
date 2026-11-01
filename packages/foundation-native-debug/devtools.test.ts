@@ -174,6 +174,34 @@ function fixture() {
     dispose: () => disposal?.(),
   };
 }
+function useNativeNetwork(f: ReturnType<typeof fixture>, onCreate = () => {}) {
+  // The actual facade-created V3 provider, not the fixture's NetworkClient port.
+  f.options.resources = {
+    ...f.options.resources,
+    ownNetwork: async (provider) => {
+      onCreate();
+      return provider.create({
+        identity: f.current().identity,
+        fence: f.current().fence,
+        captureCurrent: f.current,
+        signal: f.options.resources.signal,
+        auth: {
+          capture: () => ({
+            scopeId: "test",
+            generation: 1,
+            nativeSession: true,
+          }),
+          refresh: async () => ({
+            scopeId: "test",
+            generation: 1,
+            nativeSession: true,
+          }),
+          isCurrent: () => true,
+        },
+      });
+    },
+  };
+}
 test("V3 bridge prepares the full fresh native fence before QR session network IO", async () => {
   const f = fixture();
   const c = await createDevtoolsController(f.options);
@@ -186,7 +214,7 @@ test("V3 bridge prepares the full fresh native fence before QR session network I
   assert.equal(f.calls[0]?.operation, "prepare");
   assert.equal((f.calls[0]?.input.fence as { revision: number }).revision, 7);
   assert.equal(f.calls[0]?.input.protocolVersion, 3);
-  assert.deepEqual(f.stats(), { scans: 1, requests: 1, networkDrains: 0 });
+  assert.deepEqual(f.stats(), { scans: 1, requests: 1, networkDrains: 1 });
   await c.dispose();
   assert.equal(f.stats().networkDrains, 1);
 });
@@ -293,8 +321,8 @@ test("session request rejection preserves its finite code without exposing trans
   assert.equal(f.stats().requests, 1);
   assert.equal(
     f.stats().networkDrains,
-    0,
-    "close does not fabricate a native runtime drain",
+    1,
+    "close awaits the actual runtime disposer; this is not a physical FD ACK",
   );
   assert.doesNotMatch(JSON.stringify(c.snapshot()), /secret|https/);
   await c.dispose();
@@ -799,3 +827,170 @@ test("slow native healthy receipt stays outside JS execution timeout and precede
     pauseAt: "health-ack",
     advanceOutsideExecutionClock: true,
   }));
+
+for (const outcome of ["resolve", "reject"] as const) {
+  test(`metadata timeout close and different-origin reopen await raw ${outcome} and cancel ACK`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = fixture();
+    f.config.trustedSessionOrigins.push("https://other.example");
+    let rawResolve!: (value: unknown) => void;
+    let rawReject!: (error: Error) => void;
+    let acknowledge!: (value: boolean) => void;
+    let requestId = "";
+    let requests = 0;
+    let cancels = 0;
+    let runtimes = 0;
+    f.options.network.requestV3 = function (input) {
+      assert.equal(this, f.options.network);
+      requests++;
+      if (requests > 1)
+        return Promise.resolve({
+          requestId: input.requestId,
+          status: 200,
+          headers: {},
+          bodyText: "{}",
+        });
+      requestId = input.requestId;
+      return new Promise((resolve, reject) => {
+        rawResolve = resolve;
+        rawReject = reject;
+      });
+    };
+    f.options.network.cancel = function () {
+      assert.equal(this, f.options.network);
+      cancels++;
+      return new Promise((resolve) => {
+        acknowledge = resolve;
+      });
+    };
+    useNativeNetwork(f, () => {
+      runtimes++;
+    });
+    const c = await createDevtoolsController(f.options);
+    let opened = false;
+    const firstFailure = assert
+      .rejects(
+        c.open(createDebugLink("https://debug.example/session")),
+        (error: unknown) =>
+          error instanceof DebugControllerError &&
+          error.causeCode === "scope-timeout",
+      )
+      .then(() => {
+        opened = true;
+      });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(requests, 1);
+    t.mock.timers.tick(15000);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(cancels, 1);
+    let closed = false;
+    const closing = c.close().then(() => {
+      closed = true;
+    });
+    const nextFailure = assert.rejects(
+      c.open(createDebugLink("https://other.example/session")),
+      (error: unknown) =>
+        error instanceof DebugControllerError &&
+        error.code === "invalid-session",
+    );
+    if (outcome === "resolve") {
+      rawResolve({ requestId, status: 200, headers: {}, bodyText: "{}" });
+    } else {
+      acknowledge(true);
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(opened, false);
+    assert.equal(closed, false);
+    assert.equal(requests, 1);
+    assert.equal(
+      runtimes,
+      1,
+      "neither raw settlement nor cancel ACK alone permits a replacement runtime",
+    );
+    if (outcome === "resolve") acknowledge(true);
+    else
+      rawReject(
+        Object.assign(Error("native rejected"), { code: "E_CANCELLED" }),
+      );
+    await Promise.all([firstFailure, closing, nextFailure]);
+    assert.equal(opened, true);
+    assert.equal(closed, true);
+    assert.equal(requests, 2);
+    assert.equal(runtimes, 2);
+    assert.equal(cancels, 1);
+    assert.equal(
+      c.snapshot().errorCode,
+      "invalid-session",
+      "late original outcome cannot replace the next launch",
+    );
+    await c.close();
+    await c.dispose();
+  });
+}
+
+test("metadata delivered after provider default 5s still passes session validation within the original Core 15s", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture();
+  let reply!: (value: unknown) => void;
+  let requestId = "";
+  let cancellations = 0;
+  f.options.network.requestV3 = async (input) => {
+    requestId = input.requestId;
+    return new Promise((resolve) => {
+      reply = resolve;
+    });
+  };
+  f.options.network.cancel = async () => {
+    cancellations++;
+    return true;
+  };
+  const original = f.options.native.commandV3;
+  f.options.native.commandV3 = async (operation, input) => {
+    if (operation === "register") {
+      // Deliberately stop after successful metadata fetch and session validation.
+      throw Object.assign(Error("native module registration unavailable"), {
+        code: "E_DEBUG_UNAVAILABLE",
+      });
+    }
+    return original(operation, input);
+  };
+  useNativeNetwork(f);
+  const c = await createDevtoolsController(f.options);
+  const result = assert.rejects(
+    c.open(createDebugLink("https://debug.example/session")),
+    (error: unknown) =>
+      error instanceof DebugControllerError &&
+      error.phase === "module-register" &&
+      error.causeCode === "E_DEBUG_UNAVAILABLE",
+  );
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(6000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(
+    cancellations,
+    0,
+    "provider's capability/default 5s is not the metadata request deadline",
+  );
+  reply({
+    requestId,
+    status: 200,
+    headers: {},
+    bodyText: JSON.stringify({
+      schemaVersion: 1,
+      sessionId: "session",
+      mode: "bundle",
+      appId: f.config.appId,
+      moduleId: "demo",
+      platform: "android",
+      runtimeId: f.config.host.runtimeId,
+      sdkVersionRange: "*",
+      expiresAt: Date.now() + 60000,
+      entryRoute: "App",
+      artifactManifestUrl: "https://artifacts.example/demo/signed.json",
+    }),
+  });
+  await result;
+  assert.equal(cancellations, 0);
+  assert.equal(c.snapshot().phase, "module-register");
+  await c.dispose();
+});
