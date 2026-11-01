@@ -1,16 +1,18 @@
 # 原生宿主边界与退出清单
 
-2026-10-26 静态引用复核。原生库已经独立交付的能力，与宿主仍持有的深链/模块目录实现分开核对；文件数量不等于两份实现。逐文件原文、分类、引用与本次格式化证明记录在 `artifacts/foundation-v2/native-maintenance-20261026/`，历史归档不修改。
+2026-11-02 当前工作树只读盘点。独立库主体、宿主入口／配置／转发胶水及尚有退出条件的 IO 分开判断；文件数量不等于重复实现数量。`artifacts/foundation-v2/native-maintenance-20261026/` 的逐文件原文、分类与格式证明属于历史范围，不修改，也不据此声称当前全部格式门禁已通过。
 
 ## 当前边界
 
-2026-10-31 DeepLink/Inbox owner 切换后，Android `src/main/java/com/boilerplate` 剩 10 个 Kotlin 文件；另有 internal／production 互斥适配和 JNI 入口。原 25 个 DeepLink/SessionDeepLink 主体已全部由独立库持有。
+Android [main 宿主目录](../../apps/mobile/android/app/src/main/java/com/boilerplate/) 直属现有 **12 个 `.kt` 文件**；计数不含 internal／production 互斥适配、子目录或 JNI。原 25 个 DeepLink/SessionDeepLink 主体已迁入独立库；这 12 个文件包含进程入口、配置、桥与 ModuleStorage 适配，不能全部算作第二份能力实现。
 
-iOS `Boilerplate` 直属剩 34 个文件，其中 30 个为原生源码／头／包含文件。原 47 个 DeepLink/SessionDeepLink 核心文件已全部由静态 Pod 持有，46 个对应 PBX 文件引用及全部关联 Sources 已删除（另一个原头未登记 PBX）。不以移动目录推导数据升级或业务 URL 接入已经通过。
+iOS [Boilerplate 宿主目录](../../apps/mobile/ios/Boilerplate/) 直属现有 **37 个普通文件**，其中 **33 个为原生源码／头／包含文件**（`.m/.mm/.h/.inc/.swift/.c/.cpp`），不含子目录。原 47 个 DeepLink/SessionDeepLink 核心文件已迁入静态 Pod，46 个对应 PBX 文件引用及关联 Sources 已删除（另一个原头未登记 PBX）。文件迁出不证明保留数据升级或业务 URL 接入已通过。
 
 - Boot、Session、HTTP、Image、Storage 的主体实现均由独立 package/Pod/Gradle project 持有。宿主 Boot/Session 等转发头和 Kotlin typealias 不维护第二份 ledger。
 - Debug 的 Session metadata、凭据与持久化状态已经由 NativeSession 持有。宿主保留真实 ModuleStorage 路径校验、目录锁、inventory 和定向删除，以及扫码/重载 UI；不能把这些删除为成功空回执。
 - DeepLink/Inbox 主 App 已显式链接独立 Gradle／静态 Pod owner，宿主不再保留核心副本。其 V1/V2 codec、prepared、journal、head、bootstrap 与 Session floor/commit 是不同格式/职责，不能仅按名字相似删除。
+
+当前仍有格式欠账：以 `rg --files packages` 中 Native 包的生产 `.kt/.h/.mm/.m/.c/.cpp/.hpp/.ets` 为范围，排除 tests／test／fixtures／dist／harmony-dist，静态计数有 **103 行超过 400 字符、分布 10 文件**，全部属于迁出的 DeepLink 家族（Kotlin 51、ObjC++ 52 行），包含压成一行的实现，并非仅不可拆字符串。独立 owner 不等于格式问题已经消失；后续需在保留 codec／恢复语义的前提下补齐。[格式工具范围](../../tools/native-format/README.md)包含生产原生长文件，但不覆盖 tools 脚本；本次未运行 formatter 或测试。
 
 ## 本轮已移除
 
@@ -32,4 +34,4 @@ iOS `Boilerplate` 直属剩 34 个文件，其中 30 个为原生源码／头／
 | NH-09 | AppStore internal/Production catalog、TLS policy                                                                         | AppStore/Image/HTTP host configure；variant 专属 source                    | 宿主有真实市场/环境配置时继续保留。生产 catalog 为空与 HTTPS-only 是可信默认，不能借 internal target/loopback 顶替。只有将同值配置转入正式宿主配置入口后才删重复常量文件。                                                                                                                                                                                                                                                                                                                                                                               |
 | NH-10 | MainApplication/MainActivity、AppDelegate/Scene、JNI OnLoad                                                              | 系统进程入口、React host 注册、原窗口/Boot admission                       | 保留宿主职责；仅能力实现迁出。后续缩小入口需保持原 Boot-before-JS、单 scene/root 和 failure UI，而非以“薄壳”为由移除准入。                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
-没有发现一份既在宿主编译、又在独立能力包同时编译的完整 Boot/Session/HTTP/Image/Storage 实现，因此本轮不以减少文件数冒称消除了这些能力的双重维护。后续状态应按上述任务和实际引用推进。
+既有 owner 迁出记录未发现一份既在宿主编译、又在独立能力包同时编译的完整 Boot/Session/HTTP/Image/Storage 实现。本次仅更新目录数量、计数范围和未收口项，不作为新的双重编译或升级验收；NH-03–10 仍须按具体引用和退出条件逐项核实，不能用文件数下降宣称全部宿主重复或兼容入口已清除。
