@@ -1,6 +1,6 @@
 # Native Debug
 
-Version: `0.1.0-next.11`; optional NativeSession peer and Bridge Pod require `0.1.0-next.7`.
+Version: `0.1.0-next.12`; optional NativeSession peer and Bridge Pod require `0.1.0-next.8`.
 
 The default entry exports `createNativeDebug`, the JS owner/cancellation adapter for an existing host bridge. Installing this package does not autolink native code or add camera permissions.
 

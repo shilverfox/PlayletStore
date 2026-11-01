@@ -7303,14 +7303,16 @@ class FoundationSessionDebugDomainV3(
     check(relative.endsWith(".js") || relative.endsWith(".bundle")) { "E_DEBUG_SCRIPT_FORMAT" }
     val target = identity(request.getJSONObject("identity"))
     val f = fence(request.getJSONObject("fence"))
-    fun owned(scope: ResourceSessionScopeV3): JSONObject {
+    fun owned(scope: ResourceSessionScopeV3, actualHead: JSONObject = head(scope)): JSONObject {
       assertCaller()
       val session =
-          currentSessions(scope).singleOrNull {
-            it.getString("namespace") == request.getString("namespace") &&
-                it.getString("moduleId") == request.getString("moduleId") &&
-                it.getString("debugSessionId") == request.getString("debugSessionId")
-          } ?: error("E_DEBUG_OWNER")
+          FoundationSessionDebugFilesV3.sessions(
+                  actualHead, identity(scope.identity), scope.fence.realmId)
+              .singleOrNull {
+                it.getString("namespace") == request.getString("namespace") &&
+                    it.getString("moduleId") == request.getString("moduleId") &&
+                    it.getString("debugSessionId") == request.getString("debugSessionId")
+              } ?: error("E_DEBUG_OWNER")
       scope.requireCurrentProducer(domain, session.getJSONObject("owner").getString("moduleId"))
       return copy(session)
     }
@@ -7327,7 +7329,9 @@ class FoundationSessionDebugDomainV3(
               .also { held() }
         }
     authority.withCurrent(target, f) { scope ->
-      check(same(initial, owned(scope))) { "E_DEBUG_OWNER" }
+      val actualHead = head(scope)
+      val actualSession = owned(scope, actualHead)
+      check(same(initial, actualSession)) { "E_DEBUG_OWNER" }
       val prefix = "${scope.fence.bootId}\u0000${scope.fence.realmId}\u0000"
       val key = prefix + request.getString("namespace") + "\u0000" + artifact + "\u0000" + relative
       synchronized(executedScripts) {
@@ -7336,7 +7340,35 @@ class FoundationSessionDebugDomainV3(
         check(executedScripts.size < 4096) { "E_DEBUG_CAPACITY" }
         val command = JSONObject().put("kind", "debug-executing")
         for (k in listOf("debugSessionId", "moduleId", "namespace")) command.put(k, request.get(k))
-        scope.applyEmbeddedDomainCommand(domain, command.toString())
+        if (!actualSession.isNull("executionRealmId") &&
+            actualSession.getString("executionRealmId") == scope.fence.realmId) {
+          // The head was freshly read inside this same Current OS-lock scope.
+          // Re-run the original pure command validation, including other sessions'
+          // realm occupancy and the head's current coverage/retirement floor. Only
+          // an exactly unchanged result may avoid entering the committer.
+          val enrollment = checkNotNull(scope.enrollment(domain)) { "E_DOMAIN_NOT_ENROLLED" }
+          val context =
+              JSONObject()
+                  .put("kind", "current")
+                  .put("identity", identity(scope.identity))
+                  .put("fence", request.getJSONObject("fence"))
+                  .put("ticket", JSONObject.NULL)
+                  .put("producerClosedThrough", scope.producerClosedThrough)
+                  .put(
+                      "enrollment",
+                      JSONObject()
+                          .put("coverageId", enrollment.coverageId)
+                          .put("environment", enrollment.environment)
+                          .put("startGeneration", enrollment.startGeneration))
+                  .put("retainedPins", JSONArray(scope.retainedPins.map { identity(it) }))
+                  .put("admittedAt", System.currentTimeMillis())
+          check(
+              same(
+                  actualHead,
+                  FoundationSessionEmbeddedDomainReducerV3.apply(actualHead, command, context))) {
+                "E_DEBUG_OWNER"
+              }
+        } else scope.applyEmbeddedDomainCommand(domain, command.toString())
         executedScripts.add(key)
       }
     }

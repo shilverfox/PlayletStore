@@ -5,7 +5,7 @@ Session 状态协调、恢复及原生围栏协议 SDK。当前开发版本提�
 <!-- foundation-current-packages:start -->
 
 ```sh
-npm install --save-exact @foundation/session@0.1.0-next.10
+npm install --save-exact @foundation/session@0.1.0-next.11
 ```
 
 <!-- foundation-current-packages:end -->

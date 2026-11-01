@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.9
+
+Pair the exact NativeSession .next.8 dependency. JavaScript implementation and declarations are unchanged; no release or OTA qualification is implied.
+
 ## 0.1.0-next.8
 
 Pair the exact NativeNetwork .next.5 dependency. Release orchestration, signatures, native health/ACK and public interfaces are unchanged; package pairing is not new OTA runtime qualification.

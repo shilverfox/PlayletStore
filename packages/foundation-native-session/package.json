@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-session",
-  "version": "0.1.0-next.7",
+  "version": "0.1.0-next.8",
   "description": "Native persistent fenced Session, recovery and trusted platform services for Android, iOS and Harmony",
   "license": "UNLICENSED",
   "exports": {

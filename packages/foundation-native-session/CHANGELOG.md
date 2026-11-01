@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.8
+
+Android same-realm execution reuses only an exact reducer-proven no-op result under fresh native Current and the held module lock; script verification and exactly-once checks remain. Add an escape-free JSON string fast path; retain existing UTF-8 validation and escaped-string fallback. iOS, Harmony, bridge wire and TypeScript declarations are unchanged.
+
 ## 0.1.0-next.7
 
 - Pair exact first-party dependencies/optional peers with the NativeStorage .next.3 Android parsing fix. This package changes dependency metadata rather than implementation; rebuild and verify the actual consumed graph. Independent Harmony HAR coordinates remain unchanged.

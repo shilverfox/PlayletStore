@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.25
+
+Generate exact NativeSession .next.8, NativeDebug .next.12, Session .next.11, ReleaseRuntime .next.9 and NativeDeepLink .next.6 coordinates. Generated host behavior and policy formats remain unchanged.
+
 ## 0.1.0-next.24
 
 Generate the exact NativeDebug .next.11 optional DevTools dependency. Other package pins, generated sources and production behavior are unchanged; no runtime qualification is implied.

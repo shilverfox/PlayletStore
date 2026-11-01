@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.12
+
+Publish the existing bounded failure code, phase and cause before cleanup can reload the RN realm, and retain it in the cleanup snapshot. Close, raw-reply barriers, reload priority and public declarations remain unchanged. Pair NativeSession .next.8.
+
 ## 0.1.0-next.11
 
 Prepare each launch's controlled file URIs before the existing actual execution/ready phase and use a private read-only launch map during execution. Native evaluation and authorization remain fresh; no authority is cached and the 15-second execute budget is unchanged. Internal Android bridge failures add bounded operation/code/class/first-SDK-frame diagnostics, excluding raw messages, paths and input; existing JS wire errors remain unchanged.

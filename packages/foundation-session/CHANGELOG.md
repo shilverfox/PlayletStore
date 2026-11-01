@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.11
+
+Pair the exact optional NativeSession .next.8 peer. JavaScript implementation and declarations are unchanged; rebuild the actual native consumer for the new native dependency.
+
 ## 0.1.0-next.10
 
 Pair the exact NativeNetwork .next.5 dependency for retained raw-request settlement. Session implementation, public APIs, budgets, native tickets and ACK checks are unchanged.
