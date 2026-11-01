@@ -151,6 +151,8 @@ static NSData *FHP3Read(NSString *relative) {
       }
     }
     _known = [known copy];
+    BOOL diagnosticFixtures =
+        _internalHost && [host[@"internalModules"] containsObject:@"host-native-diagnostics"];
     NSDictionary *decl = FHP3Asset(@"host-modules");
     FoundationResourceExactV3(decl, @[ @"schemaVersion", @"modules" ]);
     FHP3Require(FoundationResourceUIntV3(decl[@"schemaVersion"], 0) == 1 &&
@@ -165,7 +167,11 @@ static NSData *FHP3Read(NSString *relative) {
         FHP3Require([raw isKindOfClass:NSDictionary.class] && raw.count > 0 && raw.count <= 8);
         [keys addEntriesFromDictionary:raw];
       }
-      keys[@"diagnostic-only"] = FHP3Asset(@"installationFixture")[@"ios"][@"publicKey"];
+      if (diagnosticFixtures) {
+        NSString *key = FHP3Asset(@"installationFixture")[@"ios"][@"publicKey"];
+        FHP3Require([key isKindOfClass:NSString.class] && key.length > 0);
+        keys[@"diagnostic-only"] = key;
+      }
       void (^addRules)(NSString *, NSDictionary *, NSString *) = ^(
           NSString *module, NSDictionary *configuration, NSString *provision) {
         NSDictionary *scope = configuration[@"scope"];
@@ -200,14 +206,20 @@ static NSData *FHP3Read(NSString *relative) {
         c[@"scope"] = acceptance[@"scope"];
         addRules(@"host-configuration", c,
                  [c[@"provisionOrigin"] stringByAppendingString:@"/provision"]);
-      } else {
+      } else if (diagnosticFixtures) {
         NSDictionary *c = FHP3Asset(@"configFixture");
+        FHP3Require([c[@"enabled"] isKindOfClass:NSNumber.class] &&
+                    CFGetTypeID((__bridge CFTypeRef)c[@"enabled"]) == CFBooleanGetTypeID());
         if ([c[@"enabled"] isEqual:@YES])
           addRules(@"host-configuration", c, c[@"provisionUrl"]);
       }
-      NSDictionary *u = FHP3Asset(@"upgradeFixture");
-      if ([u[@"enabled"] isEqual:@YES])
-        addRules(@"host-upgrade", u, u[@"provisionUrl"]);
+      if (diagnosticFixtures) {
+        NSDictionary *u = FHP3Asset(@"upgradeFixture");
+        FHP3Require([u[@"enabled"] isKindOfClass:NSNumber.class] &&
+                    CFGetTypeID((__bridge CFTypeRef)u[@"enabled"]) == CFBooleanGetTypeID());
+        if ([u[@"enabled"] isEqual:@YES])
+          addRules(@"host-upgrade", u, u[@"provisionUrl"]);
+      }
     }
     NSDictionary *compiledKeys = host[@"artifactPublicKeys"];
     FHP3Require([compiledKeys isKindOfClass:NSDictionary.class] && compiledKeys.count <= 8);
