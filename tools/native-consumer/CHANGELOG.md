@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.28
+
+Select NativeDebug .next.14 and ReleaseRuntime .next.11, whose matching dependency closure includes Debug .next.4 and ModuleRuntime .next.3. Other selected SDK coordinates, including NativeSession .next.9, and generated behavior are unchanged.
+
 ## 0.1.0-next.27
 
 Documentation only: remove stale Foundation profile patch-version prose and describe the capabilities, actual generated coordinates and matching delivery BOM instead. Register the current CLI installation section for exact versioned-document checking. Generator code, templates, selected SDK pins, native/runtime implementation and generated behavior are byte-identical to CLI .next.26.

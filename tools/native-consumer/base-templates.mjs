@@ -602,11 +602,11 @@ export function generateFoundation({
   const requiredPackages = {
     ...fixedPackages,
     ...(releaseRuntime
-      ? { "@foundation/release-runtime": "0.1.0-next.10" }
+      ? { "@foundation/release-runtime": "0.1.0-next.11" }
       : {}),
     ...(devtools
       ? {
-          "@foundation/native-debug": "0.1.0-next.13",
+          "@foundation/native-debug": "0.1.0-next.14",
           "@foundation/native-permissions": "0.1.0-next.1",
         }
       : {}),

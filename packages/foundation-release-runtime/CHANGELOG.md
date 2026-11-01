@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.11
+
+Pair the exact ModuleRuntime .next.3 dependency. Release implementation and declarations are unchanged; this dependency update does not establish OTA execution or health.
+
 ## 0.1.0-next.10
 
 Pair the exact NativeSession .next.9 dependency after the quote branch withdrawal. JavaScript implementation and declarations are unchanged; no release or OTA qualification is implied.

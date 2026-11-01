@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.14
+
+Before failure cleanup/reload, synchronously emit one bounded diagnostic event per actual Core flight using the existing finite errorCode/phase/cause whitelist. Logger errors cannot replace the original close/drain outcome. Preserve diagnostic snapshots and existing budgets; pair Debug .next.4 and ModuleRuntime .next.3.
+
 ## 0.1.0-next.13
 
 Pair the exact NativeSession .next.9 dependency after withdrawal of the ART-regressing quote branch. Keep the prior bounded pre-cleanup diagnostics; JavaScript implementation and declarations are unchanged.

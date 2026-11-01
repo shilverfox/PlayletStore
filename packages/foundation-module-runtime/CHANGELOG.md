@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+For a complete repeat installation, require the exact existing signed text before removing only the duplicate stage. Keep full inventory validation and the registered journal/quarantine/rollback path for actual replacements, including a different valid envelope. Public signatures and authorization requirements are unchanged.
+
 ## 0.1.0-next.2
 
 - Add an optional fourth markHealthy options argument containing signal. Keep full inventory verification and recheck cancellation before persisting health; existing three-argument calls remain valid.
