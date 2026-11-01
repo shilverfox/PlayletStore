@@ -2,6 +2,8 @@
 
 更新：2026-11-01。本页只记录当前状态和缺口，不按开发批次追加。**项目尚未完成整体功能验收。** [新开发候选 SDK](../../releases/foundation-sdk-20261101-candidate-r1/release.json) 已本地封存，包含 42 个公开包、BOM 与验证副本；原 RC3 的 41 包归档保持。新候选的 JS 安装／升级结果不能代替端上运行及旧数据迁移资格。精确坐标见 [BOM](BOM.md)。后续 Android 纯解析优化、iOS Keychain 属性修复与调试签发工具已继续分项提交，尚未纳入该封存候选；再次交付必须使用新版本和新归档，不能覆盖原坐标。
 
+新 SDK 所需的 6 包精确版本闭包已在 `f2497ab` 提交：NativeSession `.next.3`、NativeDebug `.next.2`、NativeDeepLink `.next.1`、Session `.next.4`、ReleaseRuntime `.next.2`、NativeConsumer `.next.13`。28 包严格编译、42 包 API／BOM 门禁通过；125 项相关回归为 124 通过、1 项实际 HAR opt-in 跳过，另 17 项交付检查有重叠、不累加。源码与新 BOM 已更新，**新归档尚未生成，R1 下载包仍是旧坐标；使用 R1 时应按归档内的 BOM 接入**。[整合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r2-metadata/integration-receipt.json)。
+
 用户已清理原 `artifacts/` 及部分构建目录。旧通过数和归档链接属于历史记录，原验收文件当前不可用；不计为新 SDK 复验通过。新批次为 `artifacts/foundation-v2/revalidation-20261031T2345/`，沿用设备原安装、数据、密钥和已提交签名策略。Git 中的源码及 `releases/` 不受该次清理影响。
 
 当前代码检查点：Production 页面已接公共发布控制器，实际 V3 JS IO 也已抽入公开 `@foundation/release-runtime/native-io-v3`，主工程只保留原生绑定（`b349334`）；原生 scoped failure journal 为 `a55869b`，健康后的当前启动懒加载门禁为 `d3bbf28`。可复用扫码 UI、Debug 工具及生成器 opt-in 已进入现有 SDK（`1e32b1f`）。旧登录态 Source2 验证／恢复与双端原生发布 IO 已合并提交（`762f858`／`e700c93`），生成器显式 Release 接线为 `62d784b`。iOS Release／Production 整包构建、链接及模拟器签名检查已重新通过，仍不等于真实 Production Source3 端上资格。
@@ -14,7 +16,7 @@ Android 与 iOS 新调试包已预编译启用配置服务，并核验实际签�
 
 iOS 独立资格 App 已实际完成正常 V2 种子→同安装 Source3 匿名恢复，bootstrap **18.520 秒**，最终 ready／anonymous／cleanupPending=false／resourceProtocol3。实际原生 ensure 验证完整 payload 与四域 enrollment，四域清理／ACK／候选准入和提交均完成；原 P／R／安装秘密逐字节保留，系统更新时的数据容器路径变化如实记录。[终态证据](../../artifacts/foundation-v2/revalidation-20261031T2345/debug-v3-qualification/ios-r1/source3-recovery-r3/source3-recovery-terminal-report.json)。该运行使用尚未纳入封存 SDK 的 Keychain 属性与原子 enrollment 修复；旧 pending WAL 兼容通过版本化事实保留原目标，已过原生宿主端口的进程中断／冷恢复回归；该修复不追写到 R3 实跑结果或封存 SDK。此结论不覆盖 Main 生产数据、配置服务、二维码下载／验签、多 bundle 执行、OTA 或真机资格。
 
-针对登记耗时，Android 已复用同一锁内、相同已认证正文的纯绑定事实及 Attach 不可变解析树。逐次解密、当前安装／环境、水位和物理资源检查保持。Store／WAL 91 项、Attach 既有矩阵 57 项和新增隔离组及合并原生库编译通过，新 APK 的恢复实跑如上；Debug 登记需另按实际调用观测，不以 bootstrap 或端口回归替代。上述源码修复仍需新版本 SDK 交付。当前归档 885 个发布文件逐字节复核后，仅 NativeSession 的 7 个文件与当前源码不同；依现有精确依赖／peer 规则，新 SDK 至少涉及 6 包版本闭包，其余 36 包可在字节相同的前提下复用，不能覆盖旧坐标。
+针对登记耗时，Android 已复用同一锁内、相同已认证正文的纯绑定事实及 Attach 不可变解析树。逐次解密、当前安装／环境、水位和物理资源检查保持。Store／WAL 91 项、Attach 既有矩阵 57 项和新增隔离组及合并原生库编译通过，新 APK 的恢复实跑如上；Debug 登记需另按实际调用观测，不以 bootstrap 或端口回归替代。上述源码修复仍需新版本 SDK 交付。相对 R1 的 885 个发布文件，新闭包包含 NativeSession 的 7 个原生实现修复和 6 包精确版本／文档／生成器 pin 更新；其余 36 包已核对所有发布成员仍为原字节，后续应复用原归档，不能在旧坐标重发新内容。
 
 这里的 5 秒是 Main 旧 Debug 身份适配器的默认观察预算，并非用户约定 SLO 或公开 SDK 统一契约。公开 Devtools 直接跟踪真实原生命令 Promise，完整 `dispose()` 等待 pending／actions 和网络 drain；普通 `close()` 不等于身份退休。Main 的 `Promise.race` 超时不会取消原生事务，也未保留输掉 race 的原 Promise，晚登记可能留下 owner／namespace 占用；完整合法 Session 退休可清理，普通页面关闭不能据此宣称已撤销。此可用性缺口不能靠放大超时数值掩盖。协议 2 是 Source3 Debug metadata 保留的真实语法，公开 commandV3 也明确做同样翻译，并非 Source3 降级。[Main 适配器](../../apps/mobile/src/foundation/host-session-identity.ts)、[公开 Devtools](../../packages/foundation-native-debug/src/devtools.ts)。
 
