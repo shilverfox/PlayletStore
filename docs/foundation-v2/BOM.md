@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R12 五包闭包为 NativeNetwork `.next.5`、Session `.next.10`、NativeDebug `.next.10`、ReleaseRuntime `.next.8` 与 NativeConsumer `.next.23`，37 份 R11 归档原字节复用。原始 requestV3 回复和 cancel ACK 保留至真实结算；metadata 请求对齐已有 Core 15 秒预算，不增加外层预算、不跳过 native Current／健康校验，ACK 仍不代表 worker／FD 物理排空。iOS 最小 19 包中有两包变化，不能整体沿用旧构建／运行资格；实际新图恢复和模块健康待验。
+[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R13 仅更新 NativeDebug `.next.11` 与 NativeConsumer `.next.24`，40 份 R12 归档保持原字节。每次 launch 的受控 URI 在实际 execute／ready 前准备；不缓存授权，保留 fresh native eval 与原预算。Android 内部桥仅补有限脱敏诊断，wire／公开签名保持不变。旧失败与自动 RN reload 证据保留，实际新候选扫码／挂载／健康确认仍待验证；未以 UIAutomation instrumentation 的崩溃替代 owned App 状态。
 
 ## 内容与使用边界
 

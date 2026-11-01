@@ -1,6 +1,6 @@
 # Native Debug
 
-Version: `0.1.0-next.10`; optional NativeSession peer and Bridge Pod require `0.1.0-next.7`.
+Version: `0.1.0-next.11`; optional NativeSession peer and Bridge Pod require `0.1.0-next.7`.
 
 The default entry exports `createNativeDebug`, the JS owner/cancellation adapter for an existing host bridge. Installing this package does not autolink native code or add camera permissions.
 
@@ -85,3 +85,5 @@ DevTools snapshots and failures retain the controller's optional finite `phase` 
 Metadata fetches explicitly share the existing Core 15-second request budget; the outer budget is not increased, and provider/capability defaults and native deadlines remain unchanged. Close waits retained raw request replies plus cancellation acknowledgement through runtime disposal. A subsequent open waits successful close before creating another origin runtime; this does not bypass identity/namespace/reload rules or claim physical worker/FD settlement.
 
 The installing status is published only after the native before-install registration receipt is validated and cancellation is rechecked. It means installation has begun, not that download, execution or healthy confirmation succeeded. Failure uses the same actual close barrier.
+
+Each launch prepares controlled native file URIs before the actual execution/ready phase. Execution uses that launch's private read-only URI map; every native evaluation still checks its real task, Current, ownership and artifact. URI preparation does not cache authorization, skip validation or increase the existing execution budget. Internal Android diagnostics emit only a fixed operation category, allowlisted error code, exception class and first SDK class/method/line; raw messages, filenames, input, credentials and full stacks are excluded. Unknown code-like text is not logged, while the original JS rejection semantics are preserved. These changes require a rebuilt native Debug host; installed files or an auto reload still do not constitute healthy execution.

@@ -57,7 +57,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.23"
+      "version": "0.1.0-next.24"
     },
     {
       "directory": "packages/foundation-native-storage",
@@ -1051,7 +1051,7 @@
     {
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
-      "version": "0.1.0-next.10",
+      "version": "0.1.0-next.11",
       "nativeAndroidSubprojects": {
         "foundation-native-debug-scanner": "android/scanner"
       },

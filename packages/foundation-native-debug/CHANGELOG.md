@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.11
+
+Prepare each launch's controlled file URIs before the existing actual execution/ready phase and use a private read-only launch map during execution. Native evaluation and authorization remain fresh; no authority is cached and the 15-second execute budget is unchanged. Internal Android bridge failures add bounded operation/code/class/first-SDK-frame diagnostics, excluding raw messages, paths and input; existing JS wire errors remain unchanged.
+
 ## 0.1.0-next.10
 
 Close waits runtime disposal including raw request replies and cancellation ACK; the next open waits a successful close before creating another origin runtime. Metadata requests explicitly use the existing Core 15-second budget, with no increase to that outer budget or native deadlines. Publish installing only after validated native before-install registration; failure shares the real close barrier. Pair NativeNetwork .next.5.

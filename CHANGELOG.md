@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## DevTools 执行前 URI 准备候选 — 2026-11-02
+
+- NativeDebug `.next.11` 将每次 launch 的受控文件 URI 准备移到实际执行／ready 前，execute 只读该 launch 的 URI map 并保留 fresh native eval／身份／文件校验，原 15 秒预算不增加。内部 Android 桥增加有限脱敏错误定位，不把 URI 当授权缓存、不改 JS 拒绝语义。
+- R13 仅 NativeDebug 与 NativeConsumer `.next.24` 两包新坐标，40 份 R12 归档原字节复用。实际 SDK 运行／健康确认待验；R12 的正常 RN 自动重载与 UIAutomation instrumentation 崩溃分开记录，不能将后者误称 owned App 崩溃。
+
 ## V3 请求真实结算候选 — 2026-11-02
 
 - NativeNetwork `.next.5` 保留原始 requestV3 Promise，观察超时后仍等真实回复和 cancel ACK；不把 ACK 当作 worker／FD 物理排空。NativeDebug `.next.10` 让 close 等待该结算，并串行新 open；metadata 请求对齐已有 Core 15 秒预算，外层预算、provider 默认与原生 deadline 不增加。

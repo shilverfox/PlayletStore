@@ -606,7 +606,7 @@ export function generateFoundation({
       : {}),
     ...(devtools
       ? {
-          "@foundation/native-debug": "0.1.0-next.10",
+          "@foundation/native-debug": "0.1.0-next.11",
           "@foundation/native-permissions": "0.1.0-next.1",
         }
       : {}),
