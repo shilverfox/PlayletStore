@@ -251,7 +251,11 @@ export function createFederationConfig(options) {
     },
     plugins: [
       ...beforePlugins,
-      new Repack.RepackPlugin(),
+      remote
+        ? new Repack.RepackPlugin()
+        : new Repack.RepackPlugin({
+            extraChunks: [{ include: /.*/, type: "local" }],
+          }),
       ...(!remote
         ? [
             new ReactNativeGlobalsBeforeFederationPlugin(

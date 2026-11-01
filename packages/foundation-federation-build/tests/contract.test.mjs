@@ -66,6 +66,57 @@ test("factory validation is explicit and happens before optional toolchain resol
     /uniqueName/,
   );
 });
+test(
+  "actual contextual Re.Pack keeps host chunks local and remote output defaults unchanged",
+  {
+    skip: !fs.existsSync(
+      path.join(
+        root,
+        "apps/mobile/node_modules/@callstack/repack/package.json",
+      ),
+    ),
+  },
+  () => {
+    // The package's pure tests remain usable without optional mobile build peers.
+    // This integration assertion uses the actual pinned contextual Re.Pack constructor.
+    const actualContext = path.join(root, "apps/mobile");
+    for (const platform of ["android", "ios"])
+      for (const mode of ["development", "production"]) {
+        for (const role of ["host", "remote"]) {
+          const config = api.createFederationConfig({
+            context: actualContext,
+            role,
+            name: "ActualChunkPolicy",
+            entry: "./index.js",
+            output: {},
+            mode,
+            platform,
+            ...(role === "remote"
+              ? { exposes: { "./App": "./index.js" } }
+              : {}),
+          });
+          const repack = config.plugins.find(
+            (plugin) => plugin.constructor.name === "RepackPlugin",
+          );
+          assert.ok(repack, "Actual Re.Pack plugin is retained");
+          if (role === "remote") {
+            assert.equal(Object.hasOwn(repack.config, "extraChunks"), false);
+          } else {
+            assert.equal(repack.config.extraChunks.length, 1);
+            const [destination] = repack.config.extraChunks;
+            assert.equal(destination.type, "local");
+            assert.ok(destination.include instanceof RegExp);
+            assert.equal(destination.include.test("resource-host-v3"), true);
+            assert.equal(destination.include.test("1234.chunk.bundle"), true);
+            assert.deepEqual(Object.keys(destination).sort(), [
+              "include",
+              "type",
+            ]);
+          }
+        }
+      }
+  },
+);
 test("no repository or implicit toolchain fallback exists for an isolated consumer", (t) => {
   const isolated = fs.mkdtempSync(
     path.join(os.tmpdir(), "foundation-federation-api-"),
