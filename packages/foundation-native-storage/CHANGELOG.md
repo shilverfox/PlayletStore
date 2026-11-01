@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- Optimize Android recoverable-commit canonical Base64 pure parsing while retaining exact accepted/rejected input semantics, budgets, fresh crypto/key access and recovery checks. Differential17072095 inputs and42 recovery cases cover the source fix; no public signature or iOS/Harmony implementation change is claimed.
+
 ## 0.1.0-next.1
 
 - Move the unique Android no-replace rename JNI primitive into this library and its own foundation_storage shared library; retain original syscall/error semantics.

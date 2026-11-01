@@ -50,38 +50,69 @@ class FoundationRecoverableCommit(
 
     private const val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
-    // java.util.Base64 requires Android API26; the host supports API24.
-    private fun encode(bytes: ByteArray): String = buildString {
+    // API24-compatible, allocation-bounded standard Base64. The canonical
+    // decoder checks padding position and unused low bits directly instead of
+    // allocating and encoding the entire plaintext again merely to compare it.
+    private val base64Digits =
+        IntArray(128) { -1 }
+            .apply {
+              alphabet.forEachIndexed { index, char -> this[char.code] = index }
+            }
+
+    private fun encode(bytes: ByteArray): String {
+      val length = (bytes.size.toLong() + 2) / 3 * 4
+      check(length <= Int.MAX_VALUE)
+      val out = CharArray(length.toInt())
       var i = 0
+      var j = 0
       while (i < bytes.size) {
         val a = bytes[i++].toInt() and 255
         val b = if (i < bytes.size) bytes[i++].toInt() and 255 else -1
         val c = if (i < bytes.size) bytes[i++].toInt() and 255 else -1
-        append(alphabet[a ushr 2])
-        append(alphabet[((a and 3) shl 4) or (if (b < 0) 0 else b ushr 4)])
-        append(if (b < 0) '=' else alphabet[((b and 15) shl 2) or (if (c < 0) 0 else c ushr 6)])
-        append(if (c < 0) '=' else alphabet[c and 63])
+        out[j++] = alphabet[a ushr 2]
+        out[j++] = alphabet[((a and 3) shl 4) or (if (b < 0) 0 else b ushr 4)]
+        out[j++] = if (b < 0) '=' else alphabet[((b and 15) shl 2) or (if (c < 0) 0 else c ushr 6)]
+        out[j++] = if (c < 0) '=' else alphabet[c and 63]
       }
+      return String(out)
+    }
+
+    private fun base64Digit(value: Char): Int {
+      check(value.code < base64Digits.size)
+      return base64Digits[value.code].also { check(it >= 0) }
     }
 
     private fun decode(value: String): ByteArray {
       check(value.length % 4 == 0)
-      val out = java.io.ByteArrayOutputStream()
+      if (value.isEmpty()) return ByteArray(0)
+      val padding = if (value.endsWith("==")) 2 else if (value.endsWith("=")) 1 else 0
+      val out = ByteArray(value.length / 4 * 3 - padding)
       var i = 0
+      var j = 0
       while (i < value.length) {
-        val a = alphabet.indexOf(value[i++])
-        val b = alphabet.indexOf(value[i++])
-        val c = alphabet.indexOf(value[i++])
-        val d = alphabet.indexOf(value[i++])
-        check(a >= 0 && b >= 0)
-        out.write((a shl 2) or (b ushr 4))
-        if (c >= 0) out.write((b shl 4) or (c ushr 2))
-        if (d >= 0) {
-          check(c >= 0)
-          out.write((c shl 6) or d)
+        val a = base64Digit(value[i++])
+        val b = base64Digit(value[i++])
+        val c = value[i++]
+        val d = value[i++]
+        if (c == '=') {
+          check(i == value.length && d == '=' && b and 15 == 0)
+          out[j++] = ((a shl 2) or (b ushr 4)).toByte()
+        } else {
+          val third = base64Digit(c)
+          if (d == '=') {
+            check(i == value.length && third and 3 == 0)
+            out[j++] = ((a shl 2) or (b ushr 4)).toByte()
+            out[j++] = ((b shl 4) or (third ushr 2)).toByte()
+          } else {
+            val fourth = base64Digit(d)
+            out[j++] = ((a shl 2) or (b ushr 4)).toByte()
+            out[j++] = ((b shl 4) or (third ushr 2)).toByte()
+            out[j++] = ((third shl 6) or fourth).toByte()
+          }
         }
       }
-      return out.toByteArray().also { check(encode(it) == value) }
+      check(j == out.size)
+      return out
     }
   }
 

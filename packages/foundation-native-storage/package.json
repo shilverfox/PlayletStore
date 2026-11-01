@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-storage",
-  "version": "0.1.0-next.2",
+  "version": "0.1.0-next.3",
   "description": "Native recoverable metadata primitives for Foundation platform libraries",
   "license": "UNLICENSED",
   "exports": {

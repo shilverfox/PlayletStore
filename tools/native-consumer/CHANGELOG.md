@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.20
+
+- Generate the exact NativeStorage .next.3 dependency/peer closure for Foundation and optional Devtools/Release profiles. The CLI minimal tool closure stays four packages. Native App rebuild and new dependency graph verification are required; earlier iOS qualification is not an exact R9 run.
+
 ## 0.1.0-next.19
 
 - Generate matching NativeDebug .next.7 and ReleaseRuntime .next.6 coordinates for the R8 execution-lifecycle fix. The minimal Foundation base pins and four-package CLI tool closure stay unchanged apart from the CLI own version.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- Pair exact first-party dependencies/optional peers with the NativeStorage .next.3 Android parsing fix. This package changes dependency metadata rather than implementation; rebuild and verify the actual consumed graph. Independent Harmony HAR coordinates remain unchanged.
+
 ## 0.1.0-next.2
 
 - Fix Android Debug module stage publication when SELinux rejects hard links, retaining the existing no-replace move, file hash/fsync and lock ownership checks. Native hosts must rebuild; this release does not change Harmony HAR coordinates or claim on-device acceptance.

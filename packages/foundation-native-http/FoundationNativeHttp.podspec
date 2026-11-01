@@ -14,6 +14,6 @@ Pod::Spec.new do |s|
   s.private_header_files = 'ios/FoundationNetworkLifecycleOwnerV3Internal.h'
   s.frameworks = 'Foundation', 'Security', 'UIKit', 'UniformTypeIdentifiers'
   s.dependency 'React-Core'
-  s.dependency 'FoundationNativeStorage', '0.1.0-next.2'
+  s.dependency 'FoundationNativeStorage', '0.1.0-next.3'
   s.pod_target_xcconfig = { 'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20' }
 end

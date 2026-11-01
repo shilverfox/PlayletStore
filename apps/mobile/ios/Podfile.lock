@@ -26,39 +26,39 @@ PODS:
   - FBLazyVector (0.84.0)
   - FoundationConnectivity (0.1.0-next.2):
     - React-Core
-  - FoundationNativeAppInfo (0.1.0-next.1):
-    - FoundationNativeStorage (= 0.1.0-next.2)
+  - FoundationNativeAppInfo (0.1.0-next.2):
+    - FoundationNativeStorage (= 0.1.0-next.3)
     - React-Core
   - FoundationNativeAppStore (0.1.0-next.1):
     - React-Core
-  - FoundationNativeBoot (0.1.0-next.3):
+  - FoundationNativeBoot (0.1.0-next.4):
     - React-Core
-  - FoundationNativeDebug/Scanner (0.1.0-next.7):
+  - FoundationNativeDebug/Scanner (0.1.0-next.8):
     - FoundationNativePermissions/HostVariants (= 0.1.0-next.1)
-  - FoundationNativeDeepLink (0.1.0-next.4):
-    - FoundationNativeStorage (= 0.1.0-next.2)
-  - FoundationNativeFiles (0.1.0-next.2):
-    - FoundationNativeStorage (= 0.1.0-next.2)
+  - FoundationNativeDeepLink (0.1.0-next.5):
+    - FoundationNativeStorage (= 0.1.0-next.3)
+  - FoundationNativeFiles (0.1.0-next.3):
+    - FoundationNativeStorage (= 0.1.0-next.3)
     - React-Core
-  - FoundationNativeHttp (0.1.0-next.3):
-    - FoundationNativeStorage (= 0.1.0-next.2)
+  - FoundationNativeHttp (0.1.0-next.4):
+    - FoundationNativeStorage (= 0.1.0-next.3)
     - React-Core
-  - FoundationNativeImage (0.1.0-next.4):
-    - FoundationNativeStorage (= 0.1.0-next.2)
+  - FoundationNativeImage (0.1.0-next.5):
+    - FoundationNativeStorage (= 0.1.0-next.3)
     - React-Core
   - FoundationNativeLifecycle (0.1.0-next.1):
     - React-Core
   - FoundationNativePermissions/HostVariants (0.1.0-next.1):
     - React-Core
-  - FoundationNativeSecurity (0.1.0-next.5):
+  - FoundationNativeSecurity (0.1.0-next.6):
     - React-Core
-  - FoundationNativeSession (0.1.0-next.6):
-    - FoundationNativeBoot (= 0.1.0-next.3)
-    - FoundationNativeFiles (= 0.1.0-next.2)
-    - FoundationNativeHttp (= 0.1.0-next.3)
-    - FoundationNativeStorage (= 0.1.0-next.2)
+  - FoundationNativeSession (0.1.0-next.7):
+    - FoundationNativeBoot (= 0.1.0-next.4)
+    - FoundationNativeFiles (= 0.1.0-next.3)
+    - FoundationNativeHttp (= 0.1.0-next.4)
+    - FoundationNativeStorage (= 0.1.0-next.3)
     - React-Core
-  - FoundationNativeStorage (0.1.0-next.2)
+  - FoundationNativeStorage (0.1.0-next.3)
   - hermes-engine (250829098.0.7):
     - hermes-engine/Pre-built (= 250829098.0.7)
   - hermes-engine/Pre-built (250829098.0.7)
@@ -2556,19 +2556,19 @@ SPEC CHECKSUMS:
   callstack-repack: 19483d17be92985ff04326242f19b4648caa57c0
   FBLazyVector: c12d2108050e27952983d565a232f6f7b1ad5e69
   FoundationConnectivity: 89a257566a49a2503227b7b72f4817d5ce239d28
-  FoundationNativeAppInfo: 671266982b3fbba1efd8b9e001186cc4d580985e
+  FoundationNativeAppInfo: c554f030385207dcdf697625eb55bb1325e6fd29
   FoundationNativeAppStore: 8455899ac5aa8041acd29b7fd1e6836a55a8f148
-  FoundationNativeBoot: a03a8ac7fa6202f0976649b1c3b03291a75d87ad
-  FoundationNativeDebug: 1fc32798c6836d4ea1424b8668732ebea222f8c3
-  FoundationNativeDeepLink: eec0d7b2192a233f922cc7177b41c4804da1f87a
-  FoundationNativeFiles: edc689ef5e44d41426078b2be9947f77239ce991
-  FoundationNativeHttp: 8c66a7844d15978567683ef0bff518adfe1220e1
-  FoundationNativeImage: 03c66c0e3ad77de212724c6fd1adb5ff44615362
+  FoundationNativeBoot: 00aeedbcd1c20b67a885a34c79a60e5769de653e
+  FoundationNativeDebug: 7a8c698bcf192446b10f69f7f8f8487091668d41
+  FoundationNativeDeepLink: 9a1b0cf43ec97e097b1b8261958b00dd640e9355
+  FoundationNativeFiles: cb4c6d597f62f2254049438df82c286499754beb
+  FoundationNativeHttp: 9ff71e1c27258cef214ea31031c4e887fdc33194
+  FoundationNativeImage: 350050a898cb846b82eb88afc9f5c94191f82f73
   FoundationNativeLifecycle: cda6bc09404fd52f450f0f96b51206a558d2abaf
   FoundationNativePermissions: 562c6236914dc61b545e512b0ca9c5425f01fee0
-  FoundationNativeSecurity: 35438781d19169568af10457b24a18dc38d0538d
-  FoundationNativeSession: 05c9d90780bb74b838d857037c3546841c0adf21
-  FoundationNativeStorage: 57a05db009d249d3e25e6051ce1e078f0b33ad55
+  FoundationNativeSecurity: 4f41ae6a16f82b8e0061b18c4d6d328828292aeb
+  FoundationNativeSession: 5a9b5fe1531d795661b997992358c7de71293b93
+  FoundationNativeStorage: ed903a2c42f1f0bd6218df81c9055085f29e0feb
   hermes-engine: c514925d2c17a59561073d2f662fd75daecd0275
   JWTDecode: 2eed97c2fa46ccaf3049a787004eedf0be474a87
   MMKVCore: f2dd4c9befea04277a55e84e7812f930537993df

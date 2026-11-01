@@ -57,7 +57,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.19"
+      "version": "0.1.0-next.20"
     },
     {
       "directory": "packages/foundation-native-storage",
@@ -118,7 +118,7 @@
         "ios/FoundationStorageLifecycleOwnerV3.h",
         "ios/FoundationStorageLegacyBarrierV3.h"
       ],
-      "version": "0.1.0-next.2"
+      "version": "0.1.0-next.3"
     },
     {
       "directory": "packages/foundation-native-image",
@@ -181,7 +181,7 @@
         "ios/FoundationImageLifecycleOwnerV3.h",
         "ios/FoundationImageExistingSessionInstallationProvider.h"
       ],
-      "version": "0.1.0-next.4"
+      "version": "0.1.0-next.5"
     },
     {
       "directory": "packages/foundation-native-http",
@@ -280,7 +280,7 @@
         "unpackedBytes": 16777216,
         "reason": "Pinned curl/MbedTLS source archives, CA snapshot and licenses support offline Harmony native builds; no generated dependency tree or build cache."
       },
-      "version": "0.1.0-next.3"
+      "version": "0.1.0-next.4"
     },
     {
       "directory": "packages/foundation-image",
@@ -295,12 +295,12 @@
       ],
       "legacyImports": {},
       "typecheckPeers": ["react", "react-native"],
-      "version": "0.1.0-next.3"
+      "version": "0.1.0-next.4"
     },
     {
       "directory": "packages/foundation-native-files",
       "name": "@foundation/native-files",
-      "version": "0.1.0-next.2",
+      "version": "0.1.0-next.3",
       "nativeOnly": true,
       "nativeFiles": [
         "FoundationNativeFiles.podspec",
@@ -364,7 +364,7 @@
     {
       "directory": "packages/foundation-files",
       "name": "@foundation/files",
-      "version": "0.1.0-next.2",
+      "version": "0.1.0-next.3",
       "entry": "src/index.ts",
       "sourceFiles": ["src/index.ts", "src/native.ts"],
       "legacyImports": {}
@@ -383,7 +383,7 @@
       ],
       "legacyImports": {},
       "externalDependencies": { "zod": "4.3.6" },
-      "version": "0.1.0-next.3"
+      "version": "0.1.0-next.4"
     },
     {
       "directory": "packages/foundation-environment",
@@ -394,14 +394,14 @@
     {
       "directory": "packages/foundation-app-info",
       "name": "@foundation/app-info",
-      "version": "0.1.0-next.1",
+      "version": "0.1.0-next.2",
       "entry": "src/index.ts",
       "legacyImports": {}
     },
     {
       "directory": "packages/foundation-native-app-info",
       "name": "@foundation/native-app-info",
-      "version": "0.1.0-next.1",
+      "version": "0.1.0-next.2",
       "nativeOnly": true,
       "nativeFiles": [
         "FoundationNativeAppInfo.podspec",
@@ -478,7 +478,7 @@
       "name": "@foundation/security",
       "entry": "src/index.ts",
       "legacyImports": {},
-      "version": "0.1.0-next.5",
+      "version": "0.1.0-next.6",
       "versionedDocuments": [
         {
           "file": "README.md",
@@ -526,7 +526,7 @@
         "harmony/src/main/ets/HuksStateSeal.ets",
         "harmony/src/main/cpp/FoundationSecurityPackage.h"
       ],
-      "version": "0.1.0-next.5",
+      "version": "0.1.0-next.6",
       "versionedDocuments": [
         { "file": "README.md", "packages": ["@foundation/native-security"] },
         {
@@ -762,7 +762,7 @@
       "versionedDocuments": [
         { "file": "README.md", "packages": ["@foundation/session"] }
       ],
-      "version": "0.1.0-next.7"
+      "version": "0.1.0-next.8"
     },
     {
       "directory": "packages/foundation-native-boot",
@@ -818,7 +818,7 @@
           "packages": ["@foundation/native-boot", "@foundation/native-security"]
         }
       ],
-      "version": "0.1.0-next.3"
+      "version": "0.1.0-next.4"
     },
     {
       "directory": "packages/foundation-release-contracts",
@@ -847,7 +847,7 @@
           ]
         }
       ],
-      "version": "0.1.0-next.3"
+      "version": "0.1.0-next.4"
     },
     {
       "directory": "packages/module-contracts",
@@ -1030,7 +1030,7 @@
         "ios/FoundationSessionReleaseV3.h",
         "ios/FoundationSessionSource2Authentication.h"
       ],
-      "version": "0.1.0-next.6",
+      "version": "0.1.0-next.7",
       "nativeTypeExports": {
         "./release-v3": "release-v3.d.ts"
       }
@@ -1051,7 +1051,7 @@
     {
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
-      "version": "0.1.0-next.7",
+      "version": "0.1.0-next.8",
       "nativeAndroidSubprojects": {
         "foundation-native-debug-scanner": "android/scanner"
       },
@@ -1104,7 +1104,7 @@
     {
       "directory": "packages/foundation-release-runtime",
       "name": "@foundation/release-runtime",
-      "version": "0.1.0-next.6",
+      "version": "0.1.0-next.7",
       "entry": "src/index.ts",
       "sourceFiles": [
         "src/index.ts",
@@ -1159,7 +1159,7 @@
     {
       "directory": "packages/foundation-native-deeplink",
       "name": "@foundation/native-deeplink",
-      "version": "0.1.0-next.4",
+      "version": "0.1.0-next.5",
       "nativeOnly": true,
       "platforms": ["android", "ios"],
       "nativeFiles": [

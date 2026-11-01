@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-app-info",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "description": "Independent Android, iOS and Harmony application metadata and persistent installation identity",
   "license": "UNLICENSED",
   "exports": {
@@ -30,7 +30,7 @@
     "harmony/src/main/ets/FoundationAppInfoPackage.ets"
   ],
   "dependencies": {
-    "@foundation/native-storage": "0.1.0-next.2"
+    "@foundation/native-storage": "0.1.0-next.3"
   },
   "peerDependencies": {
     "react-native": "0.84.0 || 0.84.1"

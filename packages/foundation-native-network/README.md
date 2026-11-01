@@ -19,7 +19,7 @@ retirement validation. It uses the same versioned `@foundation/network` client
 and error identity, never a copied Network implementation. Zod 4.3.6 is an exact
 runtime dependency; the delivery toolchain also verifies this installed version.
 
-For native integration install `@foundation/native-http@0.1.0-next.3` and its exact
+For native integration install `@foundation/native-http@0.1.0-next.4` and its exact
 Storage dependency, then follow those platform guides. The native peer is optional
 for custom bindings/portable tests; installation alone does not supply a Session
 producer. The fenced factory refuses missing capabilities without a v1 fallback.

@@ -28,4 +28,4 @@ they must not retain callbacks or turn authorization into an async snapshot.
 Platform build, installed consumer, runtime and signed release evidence are
 recorded separately. Platform guides accompany the final published files.
 
-The Android/iOS npm candidate `0.1.0-next.3` skips progress-only Session work when no listener is subscribed. It keeps fresh authorization for actual progress emission, request dispatch and result publication, and retains the same transfer cancellation and timeout budgets. Install the matching exact dependency graph and rebuild the native host; replacing JS cannot deliver this native fix. Harmony HAR coordinates and behavior are unchanged.
+The Android/iOS npm candidate `0.1.0-next.4` skips progress-only Session work when no listener is subscribed. It keeps fresh authorization for actual progress emission, request dispatch and result publication, and retains the same transfer cancellation and timeout budgets. Install the matching exact dependency graph and rebuild the native host; replacing JS cannot deliver this native fix. Harmony HAR coordinates and behavior are unchanged.

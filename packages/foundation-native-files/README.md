@@ -24,4 +24,4 @@ paths, including case aliases and queued late writes. Private lease/guard
 headers are not public CocoaPods interfaces. Complete Debug device qualification
 and the next versioned SDK are still pending; Harmony keeps its existing path.
 
-The Android npm candidate `0.1.0-next.2` uses the existing no-replace native move for Debug stage publication on filesystems where SELinux denies hard links. Hash, fsync and borrowed-lock validation remain required. Update the complete matching dependency graph and rebuild the native application while retaining its app ID, signing identity and data. Harmony HAR versions are unchanged. Actual installed-SDK scan/download/run acceptance is a separate check.
+The Android npm candidate `0.1.0-next.3` uses the existing no-replace native move for Debug stage publication on filesystems where SELinux denies hard links. Hash, fsync and borrowed-lock validation remain required. Update the complete matching dependency graph and rebuild the native application while retaining its app ID, signing identity and data. Harmony HAR versions are unchanged. Actual installed-SDK scan/download/run acceptance is a separate check.

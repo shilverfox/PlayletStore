@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.4
+
+- Pair exact first-party dependencies/optional peers with the NativeStorage .next.3 Android parsing fix. This package changes dependency metadata rather than implementation; rebuild and verify the actual consumed graph. Independent Harmony HAR coordinates remain unchanged.
+
 ## 0.1.0-next.3
 
 - Avoid progress-related fresh Session authorization work when no progress listener is subscribed on Android/iOS. Actual progress emission, request dispatch, result publication, cancellation and timeout checks keep their existing authorization requirements. Rebuild native hosts; Harmony HAR coordinates and behavior are unchanged.

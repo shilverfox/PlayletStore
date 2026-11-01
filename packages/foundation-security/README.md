@@ -2,9 +2,9 @@
 
 <!-- foundation-current-packages:start -->
 
-`@foundation/security@0.1.0-next.5` provides compiled ESM and complete TypeScript
+`@foundation/security@0.1.0-next.6` provides compiled ESM and complete TypeScript
 declarations. The application supplies native ports; when the optional native
-peer is installed it must be `@foundation/native-security@0.1.0-next.5`.
+peer is installed it must be `@foundation/native-security@0.1.0-next.6`.
 Install the matching pair and rebuild the native application for native changes.
 
 <!-- foundation-current-packages:end -->

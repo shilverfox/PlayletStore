@@ -5,7 +5,7 @@ FileService, namespace/path validation and quota errors; `/native` exports the
 base64 adapter and NativeFileBinding contract. Both are pure JavaScript ESM with
 published declarations; bindings are injected without importing React Native.
 
-For the native backend install `@foundation/native-files@0.1.0-next.2` and its
+For the native backend install `@foundation/native-files@0.1.0-next.3` and its
 Android Storage dependency and follow the platform guides. The native peer is
 optional because custom FileAdapter implementations are supported. This SDK does
 not install a provider, create Session credentials or enable internal cleanup.

@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-debug",
-  "version": "0.1.0-next.7",
+  "version": "0.1.0-next.8",
   "description": "Optional native internal DevTools and reusable V3 signed-module controller",
   "type": "module",
   "license": "UNLICENSED",
@@ -56,15 +56,15 @@
     "@foundation/core": "0.1.0-next.0",
     "@foundation/debug": "0.1.0-next.2",
     "@foundation/module-runtime": "0.1.0-next.2",
-    "@foundation/native-network": "0.1.0-next.3",
-    "@foundation/security": "0.1.0-next.5"
+    "@foundation/native-network": "0.1.0-next.4",
+    "@foundation/security": "0.1.0-next.6"
   },
   "peerDependencies": {
-    "@foundation/native-session": "0.1.0-next.6",
-    "@foundation/native-files": "0.1.0-next.2",
-    "@foundation/native-storage": "0.1.0-next.2",
-    "@foundation/native-boot": "0.1.0-next.3",
-    "@foundation/native-http": "0.1.0-next.3",
+    "@foundation/native-session": "0.1.0-next.7",
+    "@foundation/native-files": "0.1.0-next.3",
+    "@foundation/native-storage": "0.1.0-next.3",
+    "@foundation/native-boot": "0.1.0-next.4",
+    "@foundation/native-http": "0.1.0-next.4",
     "@foundation/native-permissions": "0.1.0-next.1",
     "react-native": "0.84.0 || 0.84.1",
     "@callstack/repack": "5.4.2"

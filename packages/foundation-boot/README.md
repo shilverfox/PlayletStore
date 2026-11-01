@@ -3,7 +3,7 @@
 <!-- foundation-current-packages:start -->
 
 ```sh
-npm install --save-exact @foundation/boot@0.1.0-next.3
+npm install --save-exact @foundation/boot@0.1.0-next.4
 ```
 
 The exact runtime dependency is `@foundation/release-contracts@0.1.0-next.1`.
@@ -11,7 +11,7 @@ The exact runtime dependency is `@foundation/release-contracts@0.1.0-next.1`.
 For a mobile host, install the optional native peer explicitly:
 
 ```sh
-npm install --save-exact @foundation/native-boot@0.1.0-next.3
+npm install --save-exact @foundation/native-boot@0.1.0-next.4
 ```
 
 <!-- foundation-current-packages:end -->

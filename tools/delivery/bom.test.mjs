@@ -70,7 +70,7 @@ test("BOM regenerates deterministically from all42 actual manifests without alte
   );
   assert.equal(
     byName(actual, "@foundation/native-consumer").version,
-    "0.1.0-next.19",
+    "0.1.0-next.20",
   );
   assert.equal(
     byName(actual, "@foundation/federation-build").version,
@@ -88,7 +88,7 @@ test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates
     {
       name: "@foundation/native-session",
       optional: true,
-      version: "0.1.0-next.6",
+      version: "0.1.0-next.7",
     },
   ]);
   const session = byName(baseline, "@foundation/native-session");
@@ -96,13 +96,13 @@ test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates
     session.native.android.dependencies.find(
       (d) => d.project === ":foundation-native-boot",
     ).selected.version,
-    "0.1.0-next.3",
+    "0.1.0-next.4",
   );
   assert.equal(
     session.native.ios.dependencies.find(
       (d) => d.name === "FoundationNativeBoot",
     ).requested,
-    "0.1.0-next.3",
+    "0.1.0-next.4",
   );
   const connectivity = byName(baseline, "@foundation/connectivity");
   assert.equal(connectivity.version, "0.1.0-next.2");
@@ -153,7 +153,7 @@ test("actual native Pod and OHPM wrong-version dependencies fail closed", () =>
     fs.writeFileSync(
       pod,
       original.replace(
-        "s.dependency 'FoundationNativeBoot', '0.1.0-next.3'",
+        "s.dependency 'FoundationNativeBoot', '0.1.0-next.4'",
         "s.dependency 'FoundationNativeBoot', '0.1.0-next.0'",
       ),
     );

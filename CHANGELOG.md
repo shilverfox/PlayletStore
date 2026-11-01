@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## RecoverableCommit Base64 解析候选 — 2026-11-01
+
+- NativeStorage `.next.3` 仅优化 Android canonical Base64 纯解析，保留接受／拒绝语义、边界、逐次密钥／加解密与恢复校验；源码差分 17,072,095 输入及 42 恢复回归通过，不代替实际 App 恢复。
+- 相对 R8 的 19 包精确闭包使用新坐标，NativeConsumer `.next.20`；23 份未变归档复用，旧归档／staging 不变，不以旧 tar 改名冒充新坐标。
+- iOS 实现未改不等于跨平台包未变：原最小 19 包中 13 包坐标／Pod图改变，R9 重建／运行待验。完整 Android 恢复、A/B 健康执行与生产资格仍按实证分别记录。
+
 ## Debug 执行／健康阶段修复候选 — 2026-11-01
 
 - Debug `.next.2` 增加可选 prepareExecution／confirmExecution，将原执行预算用于实际 execute／ready，并等待取消后的真实任务排空；不提高预算、不删完整校验。ModuleRuntime `.next.2` 为 markHealthy 增加可选第四参数 signal，在完整验证后、健康写前拒绝取消。

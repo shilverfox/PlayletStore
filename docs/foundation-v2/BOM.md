@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 个公开包的版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成，随 Git 评审。R8 的 Debug `.next.2`／ModuleRuntime `.next.2` 增加可选执行阶段与健康写前取消检查，NativeDebug `.next.7`、ReleaseRuntime `.next.6`、NativeConsumer `.next.19` 精确配对；其余 37 包保持 R7 原坐标。原 R7 的 51 文件安装并未完成健康确认，随后发生恢复超时，仍是待修复验收的完整 SDK 执行／生命周期问题。BOM 不改写旧归档，不代表本轮完整扫码、运行或 OTA 已通过；Harmony HAR 独立管理。
+[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 包的精确版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R9 的 NativeStorage `.next.3` 优化 Android RecoverableCommit canonical Base64 纯解析；19 包反向精确依赖闭包使用新坐标，NativeConsumer 为 `.next.20`，其余 23 包保持 R8 原字节。iOS 原已验 19 包中有 13 包坐标／归档改变，R9 重建／运行待验，不能沿用整体资格。Harmony HAR 独立管理，不随 npm 升版。BOM 不改写旧归档，不代表完整恢复、扫码／健康执行或 OTA 通过。
 
 ## 内容与使用边界
 

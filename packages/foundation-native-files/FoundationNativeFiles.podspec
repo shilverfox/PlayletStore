@@ -14,5 +14,5 @@ Pod::Spec.new do |s|
   s.private_header_files = 'ios/*Internal.h'
   s.frameworks = 'Foundation'
   s.dependency 'React-Core'
-  s.dependency 'FoundationNativeStorage', '0.1.0-next.2'
+  s.dependency 'FoundationNativeStorage', '0.1.0-next.3'
 end
