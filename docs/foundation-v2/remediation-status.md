@@ -2,7 +2,7 @@
 
 更新：2026-11-01。本页只记录当前状态和缺口，不按开发批次追加。**项目尚未完成整体功能验收。** [新开发候选 SDK](../../releases/foundation-sdk-20261101-candidate-r1/release.json) 已本地封存，包含 42 个公开包、BOM 与验证副本；原 RC3 的 41 包归档保持。新候选的 JS 安装／升级结果不能代替端上运行及旧数据迁移资格。精确坐标见 [BOM](BOM.md)。后续 Android 纯解析优化、iOS Keychain 属性修复与调试签发工具已继续分项提交，尚未纳入该封存候选；再次交付必须使用新版本和新归档，不能覆盖原坐标。
 
-新 SDK 所需的 6 包精确版本闭包已在 `f2497ab` 提交：NativeSession `.next.3`、NativeDebug `.next.2`、NativeDeepLink `.next.1`、Session `.next.4`、ReleaseRuntime `.next.2`、NativeConsumer `.next.13`。28 包严格编译、42 包 API／BOM 门禁通过；125 项相关回归为 124 通过、1 项实际 HAR opt-in 跳过，另 17 项交付检查有重叠、不累加。源码与新 BOM 已更新，**新归档尚未生成，R1 下载包仍是旧坐标；使用 R1 时应按归档内的 BOM 接入**。[整合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r2-metadata/integration-receipt.json)。
+新 SDK 所需的 6 包精确版本闭包已在 `f2497ab` 提交：NativeSession `.next.3`、NativeDebug `.next.2`、NativeDeepLink `.next.1`、Session `.next.4`、ReleaseRuntime `.next.2`、NativeConsumer `.next.13`。28 包严格编译、42 包 API／BOM 门禁通过；125 项相关回归为 124 通过、1 项实际 HAR opt-in 跳过，另 17 项交付检查有重叠、不累加。源码与新 BOM 已更新，42 个 tar 包集合已生成并逐项核对 885 个发布成员，其中 36 档与 R1 完整压缩字节相同。两个仓库外消费者使用该集合正常安装，各 271 项行为及严格类型检查通过；明确使用原生测试端口，不代表新 SDK 端上运行。**新 SDK 总归档尚未封存，R1 下载包仍是旧坐标；使用 R1 时应按归档内的 BOM 接入**。[新包外仓检查](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r2-consumer-verification.json)。[整合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r2-metadata/integration-receipt.json)。
 
 用户已清理原 `artifacts/` 及部分构建目录。旧通过数和归档链接属于历史记录，原验收文件当前不可用；不计为新 SDK 复验通过。新批次为 `artifacts/foundation-v2/revalidation-20261031T2345/`，沿用设备原安装、数据、密钥和已提交签名策略。Git 中的源码及 `releases/` 不受该次清理影响。
 
