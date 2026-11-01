@@ -15,6 +15,12 @@ PORT = 38089
 sha = lambda p: hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 
 
+def has_harmony_emulator(processes):
+    # Android's separately owned qemu is not this driver's target. Never stop or
+    # reuse any live DevEco instance, even when its HDC connection is not ready.
+    return any(str(EMU.parent) + "/" in line for line in processes.splitlines())
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--build", type=pathlib.Path, required=True)
@@ -240,10 +246,7 @@ def main():
         before = run("targets-before", [HDC, "list", "targets"])
         ps = run("processes-before", ["ps", "-axo", "pid=,comm="])
         assert TARGET not in before
-        assert not any(
-            "/tools/emulator/" in line or "qemu-system" in line
-            for line in ps.splitlines()
-        ), "Pre-existing emulator is preserved"
+        assert not has_harmony_emulator(ps), "Pre-existing Harmony emulator is preserved"
         server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         argv = [

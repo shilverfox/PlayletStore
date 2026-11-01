@@ -4,6 +4,7 @@ import ast
 import copy
 import io
 import pathlib
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -53,6 +54,12 @@ class ScreenshotOracle(unittest.TestCase):
             with self.assertRaises(AssertionError): check_visual(self.screen([]),name,expected)
 
 class PreparationBoundary(unittest.TestCase):
+    def test_emulator_guard_preserves_other_platform_and_rejects_live_harmony(self):
+        check=runpy.run_path(str(HERE/'harmony-session-runtime.py'))['has_harmony_emulator']
+        self.assertFalse(check('23124 /Users/lee/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64'))
+        self.assertTrue(check('12 /Applications/DevEco-Studio.app/Contents/tools/emulator/qemu/darwin-aarch64/qemu-system-aarch64'))
+        self.assertTrue(check('13 /Applications/DevEco-Studio.app/Contents/tools/emulator/Emulator'))
+
     def test_records_do_not_export_unbounded_native_error_or_credentials(self):
         row={'ordinal':1,'kind':'error','run':'owned-run','timestamp':1,'value':{'code':'E_IMAGE_PROBE','counts':dict.fromkeys(COUNTERS,0)}}
         validate_record(row,'owned-run')
