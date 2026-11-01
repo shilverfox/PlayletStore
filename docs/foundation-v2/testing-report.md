@@ -149,5 +149,9 @@ node tools/delivery/upgrade-consumer-check.mjs \
 - 外部发布资格：生产认证 provider、HTTPS 业务端点、正式签名、商店发布、物理设备与真实业务账号由接入方提供并验收；本轮未配置这些秘密或执行线上发布。
 - 历史生产安装的保留数据覆盖迁移、真机硬件／断电和系统备份回滚，不由新身份薄壳的首次／冷启或测试端口证明。
 - 完整生产模块 OTA 的签名准入、真实构建身份、组合健康和回退需针对实际发布配置验收。既有测试、Federation 加载和运行时故障回归不扩展为该组合的生产证明。
-- Harmony controlled tokenView、candidate／schema3 业务语义不属于当前支持能力。
+- Harmony controlled tokenView 的 RN／ArkUI PixelMap、load/query/release 与 Session2 身份接线已实现，实际系统显示、取消竞态和身份退休尚未取得系统资格；端口模型不作为系统通过。candidate／schema3 业务语义仍不属于 Harmony 当前支持范围。
 - 长期自部署包源和远端 runner 按用户要求暂不部署；本地安装、自部署配置和可复现测试入口已保留。
+
+Harmony controlled Image 隔离系统探针复用 `tools/runtime-acceptance/harmony-session-build.py`：先以公开归档 ledger、仓库外 `--work`、独立且持续保留的 `--application-id` 执行 `--phase prepare`，再以同一输入执行 `--phase probe --image-probe`。设备窗口获准后运行 `harmony-session-runtime.py --build <构建输出目录> --out <新运行目录> --image-probe`。仅隔离探针允许 loopback；A/B 的 Session2 凭据明确是 fixture，不代表后端认证。8 个截图 barrier 检查实际 PNG、错误 owner、release 清空与身份退休，原 binding 不由 JS 提前卸载；迟到请求等待原 native Promise 收尾。首次和冷启保留应用数据，未知结果不自动重置或换身份。
+
+`PYTHONDONTWRITEBYTECODE=1 python3 tools/runtime-acceptance/harmony-image-probe.test.py` 只验证截图判据和入口边界，不能替代 HAP 构建、系统显示或物理设备验收；当前尚未执行该系统探针。
