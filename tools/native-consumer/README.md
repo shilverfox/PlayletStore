@@ -1,11 +1,13 @@
 # Independent native consumer
 
-This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.26`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
+<!-- foundation-current-packages:start -->
+
+This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.27`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
 
 Use Node 24. Install the exact generator version from your self-hosted registry (credentials belong in your npm configuration):
 
 ```sh
-npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.26 --registry https://packages.your-company.example/
+npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.27 --registry https://packages.your-company.example/
 npx --no-install foundation-native-consumer \
   --destination /absolute/outside-repository/ConsumerA \
   --name ConsumerA \
@@ -13,6 +15,8 @@ npx --no-install foundation-native-consumer \
   --package 0.1.0-next.2 \
   --registry https://packages.your-company.example/
 ```
+
+<!-- foundation-current-packages:end -->
 
 The generator itself has no runtime npm dependencies. Its version is independent of the default profile's required `--package` Connectivity version. The opt-in Foundation base uses its own fixed public coordinates. For an unpublished local package use `npm pack --ignore-scripts ./tools/native-consumer`, install the resulting tarball outside this repository, and invoke its installed `node_modules/.bin/foundation-native-consumer` with the same arguments. Packing/installing locally does not publish a release.
 
@@ -130,7 +134,7 @@ fresh process. Generation, installed JS builds, Node-container execution and
 actual native/RN runtime acceptance are distinct evidence scopes. No native or
 OS support is inferred from template presence or mock tests.
 
-## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.26)
+## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.27)
 
 Select `--base foundation` to generate a minimal native host for the complete public native Session owner and its Boot/HTTP dependencies. Omitting this flag keeps the Connectivity example. This mode defaults to Metro. Android/iOS can add `--bundler federation` to the same Boot/Session/HTTP base; Harmony retains its separate Metro/RNOH toolchain.
 
@@ -160,7 +164,7 @@ foundation-native-consumer \
 
 The generator inspects each archive's actual `package/package.json`, selects exact name/version coordinates and follows its Foundation runtime dependencies. Missing, ambiguous or conflicting coordinates fail before the destination is created. Every Foundation archive in the selected closure becomes an ordinary absolute `file:...tgz` dependency; no workspace source aliases, symlinks or library implementation copies are generated. Third-party packages still use normal npm resolution. Keep the resulting lock file and use `npm ci` for repeat installations.
 
-This profile pins native Boot `.2`, Session `.4`, HTTP `.2`, Storage `.2`, Security `.4`, Files `.1`, and public Boot JS `.2`, Session JS `.5`, NativeNetwork JS `.2`. Android/iOS additionally pin NativeDeepLink `.2`; opt-in DevTools pins NativeDebug `.4`, and opt-in Release pins ReleaseRuntime `.3`. Harmony HAR coordinates remain independent and unchanged. All coordinates use the `0.1.0-next` version prefix. NativeHTTP receives the real native Session fence provider and an immutable HTTPS-only transport policy. Session native configuration is installed before Boot preflight and the first native `beginHostBoot`. Candidate enrollment is disabled in fixed native configuration; this template adds no business authentication or diagnostic bridge.
+The Foundation base composes the public native Boot, Session, HTTP, Storage, Security and Files owners with their public JS adapters. Android/iOS add the native DeepLink owner; DevTools and Release Runtime remain explicit opt-ins. Exact SDK coordinates are selected by the installed generator for the requested profile, resolved through its declared Foundation closure, and written to the generated `package.json` and lock. Review those actual outputs against the matching SDK delivery's `foundation.bom.json`; this guide does not duplicate a hand-maintained SDK patch-version table. Harmony HAR coordinates and its RN/RNOH profile are independent. NativeHTTP receives the real native Session fence provider and an immutable HTTPS-only transport policy. Session native configuration is installed before Boot preflight and `beginHostBoot`. The default base leaves Candidate enrollment disabled; reviewed V3 policies and optional internal DevTools are separate explicit choices, not business authentication or automatic remote authorization.
 
 Android uses explicit installed-package Gradle projects and one registration for Boot, Session, HTTP, Security and Files. Their Android autolinking is disabled only in the generated app to avoid duplicate instances; iOS retains normal CocoaPods discovery. Storage is a native compile dependency with no invented RN package. The generated iOS Objective-C++ adapter is included in the project and exposed to Swift through a small bridging header.
 
@@ -240,7 +244,7 @@ The normal `applyFederationFiles` glue selects the public factory and native Rep
 
 Use `npm start`, `bundle:android` / `bundle:ios`, `bundle:remote:android` / `bundle:remote:ios` and `serve:modules` as documented in the generated `federation/README.md`. The example still validates the remote's identity and shared public Core constructors. This readiness gate does not implement signed OTA admission, remote compatibility attestation, rollout, auth, rollback or the ability to unexecute a script after evaluation has started. A deployed origin needs its reviewed HTTPS transport policy. Harmony rejects Federation explicitly; it is never silently converted to Repack. Default Metro and default Connectivity output continue to use their existing paths.
 
-Foundation Android/iOS also include `@foundation/native-deeplink@0.1.0-next.5` through normal installed dependencies. Android links the Gradle library explicitly and iOS discovers its static Pod. The public native facade supports explicit initialize/load/recovery/migration operations; generating or launching a shell does not initialize the Inbox or ingest URLs. Harmony does not include this package.
+Foundation Android/iOS also include the matching `@foundation/native-deeplink` coordinate selected by the installed profile and delivery BOM through normal dependencies. Android links the Gradle library explicitly and iOS discovers its static Pod. The public native facade supports explicit initialize/load/recovery/migration operations; generating or launching a shell does not initialize the Inbox or ingest URLs. Harmony does not include this package.
 
 ### Optional reusable DevTools
 
@@ -256,9 +260,9 @@ Generation adds the exact public ReleaseRuntime dependency and `release-native.t
 
 After actual V3 Host restore, call `createReleaseIO` with its real resources, the reviewed scope key/origin, digest and owning signal. Register and await `io.network.dispose()` with the Host lifetime. Connect its file/downloader/execution ports to the public host-controller with real signed configuration, installed native runtime identity, module policy, credentials and health callbacks. The generated local remote example remains separate. This option does not invent credentials, signing keys, a release server or a successful OTA result; `consumer.json` keeps composition and full OTA unverified until actual native builds and end-to-end checks pass. Default profiles remain unchanged.
 
-## Migrate existing Foundation/Federation hosts to CLI .15
+## Migrate existing Foundation/Federation hosts to the public main-chunk resolver
 
-The public host exposed a lazy bootstrap gap: `consumer.ts` could request a main chunk before its resolver existed. CLI `.15` registers a main-only resolver early; FederationBuild `.2` packages host extra chunks locally. Remote containers retain their controlled resolvers. Metro creates/imports no Federation bootstrap. This is a generator fix with static/actual bundle checks, not native startup, QR or module-run acceptance.
+The public host exposed a lazy bootstrap gap: `consumer.ts` could request a main chunk before its resolver existed. The public profile registers a main-only resolver early and packages host extra chunks locally through its matching FederationBuild. Remote containers retain their controlled resolvers. Metro creates/imports no Federation bootstrap. This is a generator fix with static/actual bundle checks, not native startup, QR or module-run acceptance.
 
 Generate a separate review directory using the installed new CLI and the same identity/policies. Compare and migrate these files while preserving business edits:
 
@@ -268,31 +272,31 @@ Generate a separate review directory using the installed new CLI and the same id
 | `index.js`                              | Import bootstrap before host/App dependencies.                                                                                                                                    |
 | `federation/host.js`                    | Import bootstrap before host dependencies.                                                                                                                                        |
 | `index.devtools.js`                     | DevTools only: import bootstrap before App/registry setup.                                                                                                                        |
-| `rspack.config.mjs`                     | Keep the real Re.Pack host public path; the declared module origin belongs only to the remote example. Use FederationBuild `.2`; do not pass an unsupported `extraChunks` option. |
+| `rspack.config.mjs`                     | Keep the real Re.Pack host public path; the declared module origin belongs only to the remote example. Use the matching FederationBuild coordinate selected by the generator/BOM; do not pass an unsupported `extraChunks` option. |
 | `android/app/foundation-runtime.gradle` | Include the `federation` directory in actual `sourceInputs`.                                                                                                                      |
 | `scripts/foundation-runtime-ios.mjs`    | Include the same directory in actual iOS `sourceInputs`.                                                                                                                          |
-| `package.json` and lock                 | Install exact FederationBuild `.2` normally; retain other SDK coordinates and third-party pins.                                                                                   |
+| `package.json` and lock                 | Install the matching exact FederationBuild coordinate normally; retain unrelated SDK coordinates and third-party pins.                                                                                   |
 
 No `consumer.ts` rewrite, eager Host import or chunk collapse is required. Do not copy Main implementations, broaden remote resolver grants or reuse an old descriptor. Rebuild the native host from actual new inputs, then rebuild/sign modules against its emitted identity. Preserve App identity, Candidate policy, data and OS keys.
 
-The CLI tarball is not a self-contained offline installer. Supply its four real first-party packages for a registry-free tooling install: NativeConsumer `.15`, FederationBuild `.2`, Core `.0` and ModuleContracts `.0`. Retain the normal npm lock. A lone CLI tar with `--offline` depends on historical registry/cache state and does not establish clean offline installation.
+The CLI tarball is not a self-contained offline installer. Supply the matching four first-party tool packages from the delivery BOM for a registry-free install: NativeConsumer, FederationBuild, Core and ModuleContracts. Retain the normal npm lock. A lone CLI tar with `--offline` depends on historical registry/cache state and does not establish clean offline installation.
 
-## Migrate URL initialization and public errors to CLI .16
+## Migrate URL initialization and public error diagnostics
 
 Actual RN `0.84.0` URL behavior rejected a valid custom Debug link before any session HTTP request. Generated Apps now depend exactly on `react-native-url-polyfill@4.0.0`. The auto import executes before host consumers, so both `URL` and `URLSearchParams` have the required behavior. This applies to Connectivity/Foundation and Metro/Federation/Harmony profiles after all entry replacements. It is an App runtime dependency, not a dependency of the Node CLI or the NativeDebug SDK.
 
-Regenerate a separate review directory with the installed CLI `.16`, the same identity and reviewed native policies, then migrate:
+Regenerate a separate review directory with the installed CLI from the selected delivery, the same identity and reviewed native policies, then migrate:
 
 | Consumer file               | Required migration                                                                                                                                                   |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package.json` and app lock | Add exact business dependency `react-native-url-polyfill: 4.0.0`; opt-in DevTools selects NativeDebug `.4`. Resolve normally, preserving other SDK/third-party pins. |
+| `package.json` and app lock | Add exact business dependency `react-native-url-polyfill: 4.0.0`; opt-in DevTools selects the exact NativeDebug coordinate from that profile and delivery BOM. Resolve normally, preserving other SDK/third-party pins. |
 | `index.js`                  | Start with `import "react-native-url-polyfill/auto";`, including the final generated Harmony/Metro entry.                                                            |
 | `index.devtools.js`         | If generated, auto import first and use the generated finite-public-error display.                                                                                   |
 | `federation/bootstrap.js`   | If generated, auto import before main resolver registration.                                                                                                         |
 | `federation/host.js`        | If generated, auto import before host/App dependencies.                                                                                                              |
 
-Do not add auto initialization to `federation/remote.js`: separately compiled remotes must not replace the current host URL class/instance bookkeeping. Keep the CLI `.15` main-chunk resolver/build-input migration and FederationBuild `.2`. Existing producer inputs already include the host entries, Federation directory and actual manifest/lock; no identity algorithm is changed. Rebuild the native host and bind signed modules to its new actual descriptor. Preserve App identity, Candidate policy, data and OS keys.
+Do not add auto initialization to `federation/remote.js`: separately compiled remotes must not replace the current host URL class/instance bookkeeping. Keep the main-chunk resolver/build-input migration and the matching FederationBuild selected by the installed generator/BOM. Existing producer inputs already include the host entries, Federation directory and actual manifest/lock; no identity algorithm is changed. Rebuild the native host and bind signed modules to its new actual descriptor. Preserve App identity, Candidate policy, data and OS keys.
 
-NativeDebug `.4` retains only finite public error codes after successful failure cleanup; reload-required still wins if cleanup fails. The generator renders only the finite public error code, never a raw message/object, token or request URL. No budget is relaxed. RN source/polyfill comparison and host tests do not establish end-to-end device/QR/module execution.
+NativeDebug publishes only bounded public failure code, phase and cause diagnostics before failure cleanup, and retains them in the cleanup snapshot; reload-required still wins if cleanup fails. The generator renders only these finite fields, never a raw message/object, token or request URL. No budget is relaxed. RN source/polyfill comparison and host tests do not establish end-to-end device/QR/module execution.
 
 The optional internal DevTools status displays public finite `errorCode`, `phase` and `causeCode` diagnostics when available. It never displays raw exceptions, URLs or credentials; a diagnostic label does not establish the underlying cause or successful module execution.

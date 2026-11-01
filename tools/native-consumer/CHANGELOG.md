@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.27
+
+Documentation only: remove stale Foundation profile patch-version prose and describe the capabilities, actual generated coordinates and matching delivery BOM instead. Register the current CLI installation section for exact versioned-document checking. Generator code, templates, selected SDK pins, native/runtime implementation and generated behavior are byte-identical to CLI .next.26.
+
 ## 0.1.0-next.26
 
 Generate exact NativeSession .next.9, NativeDebug .next.13, Session .next.12, ReleaseRuntime .next.10 and NativeDeepLink .next.7 coordinates. Host templates, reviewed policies and runtime behavior are otherwise unchanged.
