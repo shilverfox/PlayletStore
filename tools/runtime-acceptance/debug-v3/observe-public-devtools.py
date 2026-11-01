@@ -73,8 +73,31 @@ def main():
                      if node.get("text", "").startswith("Debug: ")),
                     None,
                 )
+                host_text = None
+                host_status = "unknown"
+                for node in tree.iter("node"):
+                    value = node.get("text", "")
+                    if value.startswith("Native capability unavailable:"):
+                        host_text, host_status = value, "unavailable"
+                        break
+                    if value == "Reading real native Boot and Session…":
+                        host_text, host_status = value, "loading"
+                    if value.startswith("{"):
+                        try:
+                            state = json.loads(value)
+                            if isinstance(state, dict) and "boot" in state:
+                                host_text = value
+                                status = state.get("status")
+                                host_status = status if status in {
+                                    "ready", "blocked", "disposed", "initializing",
+                                } else "unknown"
+                        except (ValueError, TypeError):
+                            pass
                 valid += 1
-                fingerprint = hashlib.sha256(text.encode()).hexdigest() if text else None
+                fingerprint = (
+                    hashlib.sha256(json.dumps([text, host_text]).encode()).hexdigest()
+                    if text or host_text else None
+                )
                 if fingerprint != previous or valid == 1:
                     previous = fingerprint
                     changes += 1
@@ -84,7 +107,9 @@ def main():
                         "at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                         "elapsedSeconds": round(time.monotonic() - started, 3),
                         "status": status if status in statuses else "not-visible",
-                        "debugTextSHA256": fingerprint,
+                        "hostStatus": host_status,
+                        "debugTextSHA256": hashlib.sha256(text.encode()).hexdigest() if text else None,
+                        "hostTextSHA256": hashlib.sha256(host_text.encode()).hexdigest() if host_text else None,
                     }
                     if text:
                         path = directory / f"transition-{changes}.xml"
