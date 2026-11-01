@@ -4,7 +4,9 @@
 
 ## 当前新批次验证
 
-本机最新集合为 R16：42 份不可变 npm tar／886 发布成员，源码 `5661be4`。唯一新包为 CLI27，其实现／模板与 CLI26 相同，仅文档及版本不同；41 份包沿用 R15 原字节。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r16-package-set-receipt.json)。外层尚未封存，Git 可下载外层仍是 [R1](../../releases/foundation-sdk-20261101-candidate-r1/release.json)。源码新修复 `6374d64` 尚未进入该集合。
+本机最新集合为 R17：42 份不可变 npm tar／886 发布成员，源码 `a0d715d`。相对 R16，安装器修复与同步有界诊断通过 5 个新坐标发布，其余 37 档原字节复用；全部成员与实际发布白名单逐 SHA 核对。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r17-package-set-receipt.json)。外层尚未封存，Git 可下载外层仍是 [R1](../../releases/foundation-sdk-20261101-candidate-r1/release.json)。R17 系统复验进行中，不能将旧运行记录改标为 R17。
+
+只严格重编 ModuleRuntime／NativeDebug 共 11 个源码文件，实际仅 `repair-transactions.js`／`devtools.js` 两个输出变化，所有声明及 136 个其他 dist 保持。实际编译产物的 repair／inventory／runtime／Facade／Release installer 组合回归 **84 项通过、0 失败、0 跳过**；[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-repair-r17/compiled-regression.json)。这包含重复安装、不同有效签名封套替换及事务中断恢复；不能替代真实 OTA。
 
 <!-- prettier-ignore -->
 | 当前范围 | 实际结果 | 限制／下一步 |

@@ -1,22 +1,22 @@
 # 十项整改状态
 
-更新：2026-11-02。**项目尚未完成整体功能验收，当前阻塞是 Android 扫码执行与 iOS 正常 OTA；缺口不限于真机。** SDK 本机交付集合为 R16（源码 `5661be4`，仅 CLI 文档更新），Android 实际运行图为 R15；新诊断修复已提交 `6374d64`，尚未发布／运行。
+更新：2026-11-02。**项目尚未完成整体功能验收，当前阻塞是 Android 扫码执行与 iOS 正常 OTA；缺口不限于真机。** SDK 本机交付集合为 R17（源码 `a0d715d`）；Android 实际运行图仍为 R15，iOS 正在从 R12 公开 SDK 图正常升级复验。诊断与安装器修复已发布到 R17，系统结果尚待取得。
 
 ## 当前交付与运行
 
 <!-- prettier-ignore -->
 | 范围 | 已确认事实 | 当前限制 |
 | --- | --- | --- |
-| SDK 交付 | R16 共 42 份不可变 npm tar／886 成员，CLI27 为唯一新包，其余 41 包与 R15 原字节相同；BOM 与精确版本配对已建立 | 最新外层归档未封存，Git 可下载外层仍为 R1；未部署长期包源／远端 runner，按用户要求暂缓 |
+| SDK 交付 | R17 共 42 份不可变 npm tar／886 成员，5 个新坐标、37 包原字节复用；全部成员与发布白名单逐 SHA 核对，BOM 与精确版本配对已建立 | 最新外层归档未封存，Git 可下载外层仍为 R1；未部署长期包源／远端 runner，按用户要求暂缓 |
 | Android 扫码 | R15 正常覆盖安装保留 31 文件、20 项密钥事实；Host3 ready G41／R131；一次实际扫码、10 文件完整响应、进入 executing | 随后自动 RN reload，重载 Host 实际 timeout；无 active／healthy。未捕获原始有限错误码，不能断言执行超时是唯一根因；同步有界错误日志修复待新候选运行 |
-| iOS Release 模块 | 原安装／签名组保持；本地 HTTPS 实际下载，独立签名 draft QA 真正挂载 A/B 1.0.2，并获得 Native Boot acknowledged healthy；Root 已复核屏幕及原生 ledger | 这是 owned 模拟器的独立 QA，不等于正常 OTA。实际 backend gate→publish→promote 后正常 OTA 在重复安装 A 时被不可变目录写入拒绝，未执行／健康；共享安装器修复中 |
+| iOS Release 模块 | 原安装／签名组保持；本地 HTTPS 实际下载，独立签名 draft QA 真正挂载 A/B 1.0.2，并获得 Native Boot acknowledged healthy；Root 已复核屏幕及原生 ledger | 这是 owned 模拟器的独立 QA，不等于正常 OTA。实际 backend gate→publish→promote 后正常 OTA 在重复安装 A 时被不可变目录写入拒绝，未执行／健康；共享安装器修复已发布，升级复验中 |
 | Harmony | 公开 HAR／默认薄壳 HAP 实际构建；Session2／HUKS 受控 Image 首次／冷启通过 8 barrier、16 张系统截图 | owned API23、fixture 账号、unsigned 开发 HAP；不扩大为 Source3、真机或生产认证支持 |
 
-证据：[R16 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r16-package-set-receipt.json)、[Android R15 运行终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r14/device-public-host-r1/scan-execution-result-r1.json)、[iOS 双模块 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r1-build/boot-attach-r3/runtime-qa-r1/actual-good-qa-report.json)、[正常 OTA 失败](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r1-build/boot-attach-r3/normal-ota-good-r1/terminal-report.json)。服务端写完、文件安装、编译通过和 QA 健康分别保留范围，不合并成 OTA 通过。
+证据：[R17 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r17-package-set-receipt.json)、[Android R15 运行终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r14/device-public-host-r1/scan-execution-result-r1.json)、[iOS 双模块 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r1-build/boot-attach-r3/runtime-qa-r1/actual-good-qa-report.json)、[正常 OTA 失败](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r1-build/boot-attach-r3/normal-ota-good-r1/terminal-report.json)。服务端写完、文件安装、编译通过和 QA 健康分别保留范围，不合并成 OTA 通过。
 
-iOS 共享安装器的 `commitRepair` 在目标完整 inventory 相同的分支仍写入 `installed/.../signed-artifact.json`，与 Source3 原生 installed 不可变约束冲突。整改采用相同签名字节直接复用、封套变化走既有 journal／quarantine 原子替换；保持验签与 inventory 校验，不放宽原生写权限。回退及丢失健康回复后的 outbox 重试尚未验收。
+iOS 共享安装器的 `commitRepair` 在目标完整 inventory 相同的分支仍写入 `installed/.../signed-artifact.json`，与 Source3 原生 installed 不可变约束冲突。修复采用相同签名字节直接复用、封套变化走既有 journal／quarantine 原子替换；保持验签与 inventory 校验，不放宽原生写权限。回退及丢失健康回复后的 outbox 重试尚未验收。
 
-Android 保留单 Launch 的已验签脚本地址表、fresh Current 下经原 reducer 全部验证的 same-realm no-op、原始请求／取消 ACK 收尾屏障及原 15 秒执行预算。R15 组件回执按实际源码／dist 字节复用 R14 的 47 项，未伪称重跑；新增关闭前同步日志仅输出有限 errorCode／phase／causeCode，29 项源码回归通过，尚无系统运行结论。R14 quote 优化因实际 ART CPU 回归撤回，APK 从未安装。各旧失败及边界详见[测试报告](testing-report.md)。
+Android 保留单 Launch 的已验签脚本地址表、fresh Current 下经原 reducer 全部验证的 same-realm no-op、原始请求／取消 ACK 收尾屏障及原 15 秒执行预算。R15 组件回执按实际源码／dist 字节复用 R14 的 47 项，未伪称重跑；新增关闭前同步日志仅输出有限 errorCode／phase／causeCode，29 项源码回归通过；实际重编两个包后的组合回归 84 项通过、0 跳过，尚无新系统运行结论。R14 quote 优化因实际 ART CPU 回归撤回，APK 从未安装。各旧失败及边界详见[测试报告](testing-report.md)。
 
 ## 十项整改
 
