@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.17
+
+- Select the new NativeFiles dependency closure through exact generated Foundation, Devtools and Release pins. Existing applications must update the complete matching package graph and rebuild their native host; CLI tool dependencies remain independent of app runtime packages.
+
 ## 0.1.0-next.16
 
 - Add exact `react-native-url-polyfill@4.0.0` to generated RN App dependencies and initialize its auto entry before all final host entries, including Metro/Harmony replacement paths. Remote entry code does not reset the host URL class. The Node CLI four-package dependency closure is unchanged.

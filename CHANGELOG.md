@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## NativeFiles Android stage 修复候选 — 2026-11-01
+
+- NativeFiles `.next.2` 在 SELinux 拒绝硬链接时复用既有 no-replace 移动发布；保留哈希、fsync、模块锁和已存在目标保护，不改变公开接口。
+- 精确依赖／可选 peer 的 14 包闭包使用新坐标，NativeConsumer `.next.17` 生成匹配依赖；其余 28 包坐标保持，历史 SDK 归档不改写。
+- 升级须正常更新完整依赖图并重建原生宿主，保留 app ID、签名身份和数据。鸿蒙 HAR 不随 npm 坐标升版；本轮版本同步不代表原生扫码／下载／执行已验收。
+
 ## 当前开发候选 — 2026-11-01（尚未封版）
 
 - 交付目录增加 NativeDeepLink，共 42 个公开包；原 RC3 的 41 包归档保持不变。变更包及精确依赖闭包使用新坐标，npm／Pod 与 Harmony HAR 分别记录版本，未变内容不以旧坐标重新发行。

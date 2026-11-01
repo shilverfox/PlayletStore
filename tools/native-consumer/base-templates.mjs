@@ -18,15 +18,15 @@ import {
 } from "./native-v3-templates.mjs";
 
 const fixedPackages = {
-  "@foundation/boot": "0.1.0-next.2",
-  "@foundation/session": "0.1.0-next.5",
+  "@foundation/boot": "0.1.0-next.3",
+  "@foundation/session": "0.1.0-next.6",
   "@foundation/native-network": "0.1.0-next.2",
-  "@foundation/native-boot": "0.1.0-next.2",
-  "@foundation/native-session": "0.1.0-next.4",
+  "@foundation/native-boot": "0.1.0-next.3",
+  "@foundation/native-session": "0.1.0-next.5",
   "@foundation/native-http": "0.1.0-next.2",
   "@foundation/native-storage": "0.1.0-next.2",
-  "@foundation/native-security": "0.1.0-next.4",
-  "@foundation/native-files": "0.1.0-next.1",
+  "@foundation/native-security": "0.1.0-next.5",
+  "@foundation/native-files": "0.1.0-next.2",
 };
 const nativeModules = [
   "boot",
@@ -602,26 +602,26 @@ export function generateFoundation({
   const requiredPackages = {
     ...fixedPackages,
     ...(releaseRuntime
-      ? { "@foundation/release-runtime": "0.1.0-next.3" }
+      ? { "@foundation/release-runtime": "0.1.0-next.4" }
       : {}),
     ...(devtools
       ? {
-          "@foundation/native-debug": "0.1.0-next.4",
+          "@foundation/native-debug": "0.1.0-next.5",
           "@foundation/native-permissions": "0.1.0-next.1",
         }
       : {}),
     ...(mobile
       ? {
           "@foundation/scoped-storage": "0.1.0-next.1",
-          "@foundation/security": "0.1.0-next.4",
-          "@foundation/native-image": "0.1.0-next.3",
+          "@foundation/security": "0.1.0-next.5",
+          "@foundation/native-image": "0.1.0-next.4",
           "@foundation/federation-build": "0.1.0-next.2",
         }
       : {}),
     ...(platforms.some(
       (platform) => platform === "android" || platform === "ios",
     )
-      ? { "@foundation/native-deeplink": "0.1.0-next.2" }
+      ? { "@foundation/native-deeplink": "0.1.0-next.3" }
       : {}),
   };
   const { dependencies, inputs } = packageDependencies(

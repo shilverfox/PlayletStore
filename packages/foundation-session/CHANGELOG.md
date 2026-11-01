@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.6
+
+- Update exact first-party dependency/peer coordinates for the NativeFiles Android stage-publication fix. Public API and platform implementation are unchanged in this package; native consumers must rebuild the matching dependency graph. Harmony HAR coordinates remain independent.
+
 ## 0.1.0-next.5
 
 - optional NativeSession peer 精确配对 `0.1.0-next.4`；公开协调器 JS、声明与协议不变。

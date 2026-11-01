@@ -1,6 +1,6 @@
 {
   "name": "@foundation/files",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "type": "module",
   "license": "UNLICENSED",
   "main": "./dist/index.js",
@@ -33,7 +33,7 @@
     "tag": "next"
   },
   "peerDependencies": {
-    "@foundation/native-files": "0.1.0-next.1"
+    "@foundation/native-files": "0.1.0-next.2"
   },
   "peerDependenciesMeta": {
     "@foundation/native-files": {

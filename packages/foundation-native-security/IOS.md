@@ -2,7 +2,7 @@
 
 <!-- foundation-current-packages:start -->
 
-Install `@foundation/native-security@0.1.0-next.4` and run the consumer's normal
+Install `@foundation/native-security@0.1.0-next.5` and run the consumer's normal
 CocoaPods installation. Standard RN autolinking resolves
 `FoundationNativeSecurity.podspec`, which owns the single `FoundationSecurity`
 Objective-C++ implementation. Remove old host Sources/header entries; no Swift

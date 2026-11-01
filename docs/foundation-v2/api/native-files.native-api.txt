@@ -1138,6 +1138,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import org.foundation.storage.FoundationCommitAndroidFiles
+import org.foundation.storage.FoundationFileTransactions
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -1671,7 +1672,7 @@ class FoundationDebugModuleStoreV3(context: Context) {
     paths.target("$stage/$relative")
     val temp = paths.target("$stage/incoming-debug3-" + UUID.randomUUID())
     var published = false
-    var linked = false
+    var moved = false
     var committed = false
     val thread = Thread.currentThread()
     var active = true
@@ -1716,10 +1717,19 @@ class FoundationDebugModuleStoreV3(context: Context) {
         assertHeld()
         paths.target("$stage/$relative")
         check(!target.exists())
-        Os.link(temp.path, target.path)
-        linked = true
+        FoundationFileTransactions.moveNoReplace(temp.path, target.path)
+        moved = true
+        val publishedIdentity = Os.lstat(target.path)
+        check(
+            OsConstants.S_ISREG(publishedIdentity.st_mode) &&
+                publishedIdentity.st_uid == android.os.Process.myUid() &&
+                publishedIdentity.st_nlink == 1L &&
+                targetIdentity == (publishedIdentity.st_dev to publishedIdentity.st_ino)) {
+              "E_DEBUG_STAGE_CHANGED"
+            }
         committed = true
         sync(target.parentFile!!)
+        if (temp.parentFile != target.parentFile) sync(temp.parentFile!!)
         assertHeld()
       }
       val result = publish(commit)
@@ -1728,13 +1738,14 @@ class FoundationDebugModuleStoreV3(context: Context) {
       return result
     } finally {
       active = false
-      if (!published && linked && target.exists()) {
+      if (!published && moved && target.exists()) {
         check(!FoundationCommitAndroidFiles.isSymbolicLink(target)) { "E_DEBUG_STAGE_CHANGED" }
         val current = Os.lstat(target.path)
         check(targetIdentity == (current.st_dev to current.st_ino)) { "E_DEBUG_STAGE_CHANGED" }
         check(target.delete())
         sync(target.parentFile!!)
       }
+      if (!published && moved && temp.parentFile != target.parentFile) sync(temp.parentFile!!)
       if (temp.exists()) {
         check(temp.delete())
         sync(temp.parentFile!!)

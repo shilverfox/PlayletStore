@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.5
+
+- Update exact first-party dependency/peer coordinates for the NativeFiles Android stage-publication fix. Public API and platform implementation are unchanged in this package; native consumers must rebuild the matching dependency graph. Harmony HAR coordinates remain independent.
+
 ## 0.1.0-next.4
 
 - Android/iOS 安装模块策略将 Main 诊断资源与通用公开宿主隔离：只有编译为 internal 且 manifest 明确声明保留模块 `host-native-diagnostics` 的宿主读取对应 Main fixtures；仅 `debug-host` 的公开消费者不依赖这些资源。

@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-security",
-  "version": "0.1.0-next.4",
+  "version": "0.1.0-next.5",
   "description": "Complete native secure storage, signatures, digest, inspection and state integrity capability for Android, iOS and Harmony",
   "license": "UNLICENSED",
   "exports": {
@@ -38,7 +38,7 @@
   },
   "peerDependencies": {
     "react-native": "0.84.0 || 0.84.1",
-    "@foundation/native-files": "0.1.0-next.1"
+    "@foundation/native-files": "0.1.0-next.2"
   },
   "peerDependenciesMeta": {
     "react-native": {

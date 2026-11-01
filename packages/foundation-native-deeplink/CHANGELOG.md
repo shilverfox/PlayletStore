@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.3
+
+- Update exact first-party dependency/peer coordinates for the NativeFiles Android stage-publication fix. Public API and platform implementation are unchanged in this package; native consumers must rebuild the matching dependency graph. Harmony HAR coordinates remain independent.
+
 ## 0.1.0-next.2
 
 - 精确依赖 NativeSession `0.1.0-next.4`；DeepLink/Inbox 原生 API、算法、持久化与密钥格式不变。

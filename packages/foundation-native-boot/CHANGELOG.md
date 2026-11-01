@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- Update exact first-party dependency/peer coordinates for the NativeFiles Android stage-publication fix. Public API and platform implementation are unchanged in this package; native consumers must rebuild the matching dependency graph. Harmony HAR coordinates remain independent.
+
 ## 开发中（未发布）
 
 - Android/iOS 增加原生显式启用的 scoped failure journal 与 prepare/read/ACK 桥；原有 V2 默认不写新增字段，不以计数猜测具体失败票。

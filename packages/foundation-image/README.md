@@ -22,8 +22,8 @@ unload; stale requests must not publish into a new owner. Pass the configured lo
 than registering the same native view a second time.
 
 For Android/iOS controlled rendering install `react@19.2.3`, a supported
-`react-native@0.84.0` or `0.84.1`, `@foundation/native-image@0.1.0-next.1` and
-`@foundation/native-storage@0.1.0-next.1` as direct app dependencies. Follow the
+`react-native@0.84.0` or `0.84.1`, `@foundation/native-image@0.1.0-next.4` and
+`@foundation/native-storage@0.1.0-next.2` as direct app dependencies. Follow the
 native package's ANDROID.md/IOS.md for linking and trusted installation-provider
 configuration. Optional peers allow pure JavaScript adapter consumers; installing
 this SDK alone does not install or initialize native services. Private rendering

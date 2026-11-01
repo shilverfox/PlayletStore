@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 个公开包的版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成，随 Git 评审。当前清单包含 NativeSession 公开宿主诊断资源隔离修复及精确依赖配对；Foundation/Federation 宿主分块接线使用 FederationBuild `.next.2` 与 NativeConsumer `.next.15`。Harmony HAR 仍按各自坐标管理。BOM 更新不改写 RC3／candidate-r1 归档，也不代表新 SDK 已封版。
+[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 个公开包的版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成，随 Git 评审。当前清单包含 NativeSession 公开宿主诊断资源隔离修复及精确依赖配对；Foundation/Federation 宿主分块接线使用 FederationBuild `.next.2` 与 NativeConsumer `.next.17`。NativeFiles `.next.2` 修复 Android Debug stage 的 SELinux 硬链接拒绝，相关 14 包使用新的精确依赖闭包；其余 28 包坐标保持。Harmony HAR 仍按各自坐标管理。BOM 更新不改写 RC3／candidate-r1 归档，也不代表新 SDK 已封版。
 
 ## 内容与使用边界
 
