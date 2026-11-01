@@ -90,9 +90,12 @@ export async function commitRepair(
     await files.moveDirectory(stage, target);
     return;
   }
-  if (await matchesInventory(files, target, incoming)) {
-    // Content identity is unchanged; refresh only the verified signature envelope atomically.
-    await files.writeTextAtomic(`${target}/signed-artifact.json`, signedText);
+  if (
+    (await matchesInventory(files, target, incoming)) &&
+    (await files.readText(`${target}/signed-artifact.json`)) === signedText
+  ) {
+    // Installed content is immutable. Only an identical signed envelope is a no-op;
+    // changed metadata follows the same registered replacement transaction as repair.
     await files.removeTree(stage);
     return;
   }

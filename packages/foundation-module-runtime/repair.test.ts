@@ -11,6 +11,11 @@ import {
 } from "../module-contracts/artifact-manifest.mjs";
 import { ModuleInstaller, canonicalJson } from "./src/index.ts";
 import type { SignedArtifact } from "./src/index.ts";
+import { NativeModuleStorage } from "./src/native-storage.ts";
+import {
+  recoverRepairs,
+  type RepairRegistration,
+} from "./src/repair-transactions.ts";
 import {
   NodeModuleStorage,
   nodeManifestValidator,
@@ -112,7 +117,7 @@ async function fixture(t: any) {
     signArtifact,
   };
 }
-test("same content signed by a rotated trusted key atomically refreshes metadata", async (t) => {
+test("same content signed by a rotated trusted key replaces metadata through quarantine", async (t) => {
   const f = await fixture(t);
   const a = await f.create();
   const first = f.installer();
@@ -131,7 +136,12 @@ test("same content signed by a rotated trusted key atomically refreshes metadata
     renewed.signature.value,
   );
   await f.healthy(next);
-  assert.equal((await f.storage.listChildren("quarantine")).length, 0);
+  const isolated = await f.storage.listChildren("quarantine");
+  assert.equal(isolated.length, 1);
+  assert.deepEqual(
+    await f.storage.readManifest(`quarantine/${isolated[0]!.name}`),
+    a,
+  );
 });
 test("corrupt content and extra inventory are quarantined and repaired without losing previous healthy", async (t) => {
   const f = await fixture(t);
@@ -359,7 +369,7 @@ test("OS lock releases when its owning Node process is terminated", async (t) =>
   });
   assert.equal(entered, true);
 });
-test("failed atomic signature metadata update keeps old metadata and healthy pointer", async (t) => {
+test("failed replacement journal write keeps old metadata and healthy pointer", async (t) => {
   const f = await fixture(t);
   const manager = f.installer();
   const a = await f.create();
@@ -369,14 +379,16 @@ test("failed atomic signature metadata update keeps old metadata and healthy poi
   const renewed = f.signArtifact(a.manifest);
   const write = f.storage.writeTextAtomic.bind(f.storage);
   f.storage.writeTextAtomic = async (handle, text) => {
-    if (
-      handle.startsWith("installed/") &&
-      handle.endsWith("/signed-artifact.json")
-    )
-      throw Error("metadata atomic write failed");
+    if (handle.startsWith("installed/"))
+      throw Error("installed write forbidden");
+    if (handle.startsWith("journals/"))
+      throw Error("replacement journal write failed");
     await write(handle, text);
   };
-  await assert.rejects(f.install(f.installer(), renewed), /metadata atomic/);
+  await assert.rejects(
+    f.install(f.installer(), renewed),
+    /replacement journal/,
+  );
   f.storage.writeTextAtomic = write;
   const installed = await f.storage.installedHandle(
     "release/demo",
@@ -479,13 +491,309 @@ test("failed detached file transfer cleans stage and leaves no selection", async
   const a = await f.create();
   await fs.rm(path.join(f.source, "entry.bundle"));
   await assert.rejects(
-    f
-      .installer()
-      .installDetached(a, "https://artifact.example/", {
-        signal: new AbortController().signal,
-      }),
+    f.installer().installDetached(a, "https://artifact.example/", {
+      signal: new AbortController().signal,
+    }),
     /ENOENT/,
   );
   assert.equal((await f.storage.listChildren("staging")).length, 0);
   assert.equal(await f.storage.readPointer("release/demo"), null);
 });
+
+/** Real FS and ModuleInstaller signature checks, with the Source3 immutable-write contract. */
+function strictInstalledPort(
+  f: Awaited<ReturnType<typeof fixture>>,
+  admit: (registration: RepairRegistration) => Promise<void> = async () => {},
+) {
+  const registrations: RepairRegistration[] = [];
+  const events: string[] = [];
+  let id = 0;
+  const write = f.storage.writeTextAtomic.bind(f.storage);
+  f.storage.writeTextAtomic = async (handle, text) => {
+    events.push(`write:${handle}`);
+    if (handle.startsWith("installed/")) throw Error("E_RELEASE_IMMUTABLE");
+    await write(handle, text);
+  };
+  const port = new NativeModuleStorage(
+    {
+      listChildren: f.storage.listChildren.bind(f.storage),
+      readText: f.storage.readText.bind(f.storage),
+      writeTextAtomic: (handle, text) =>
+        f.storage.writeTextAtomic(handle, text),
+      inspectFile: f.storage.inspectFile.bind(f.storage),
+      mkdir: async () => {
+        throw Error("unused mkdir");
+      },
+      removeTree: f.storage.removeTree.bind(f.storage),
+      moveDirectory: async (from, to) => {
+        events.push(`move:${from}->${to}`);
+        await f.storage.moveDirectory(from, to);
+      },
+      acquireModuleLock: async () => {
+        throw Error("outer real OS lock required");
+      },
+      releaseModuleLock: async () => {
+        throw Error("outer real OS lock required");
+      },
+    },
+    () => `release-v3-test-${++id}`,
+    {
+      async beforeCreateRepair(namespace, registration) {
+        assert.equal(namespace, "release/demo");
+        assert.equal(
+          registration.target.split("/").slice(0, 3).join("/"),
+          "installed/release/demo",
+        );
+        assert.equal(
+          registration.journal,
+          `journals/${registration.quarantine.slice("quarantine/".length)}.json`,
+        );
+        events.push(`register:${registration.journal}`);
+        await admit(registration);
+        registrations.push(registration);
+      },
+    },
+  );
+  f.storage.commitStage = port.commitStage.bind(port);
+  return { registrations, events };
+}
+
+test("identical detached reinstallation is a no-op under strict installed immutability", async (t) => {
+  const f = await fixture(t);
+  const artifact = await f.create();
+  const port = strictInstalledPort(f);
+  const options = { signal: new AbortController().signal };
+  const handle = (
+    await f
+      .installer()
+      .installDetached(artifact, "https://artifact.example/", options)
+  ).handle;
+  const metadata = await fs.stat(
+    await f.storage.resolve(`${handle}/signed-artifact.json`),
+  );
+  port.events.length = 0;
+  await f
+    .installer()
+    .installDetached(artifact, "https://artifact.example/", options);
+  assert.equal(port.registrations.length, 0);
+  assert.equal(
+    port.events.some(
+      (event) =>
+        event.startsWith("write:installed/") || event.startsWith("move:"),
+    ),
+    false,
+  );
+  assert.equal(
+    (await fs.stat(await f.storage.resolve(`${handle}/signed-artifact.json`)))
+      .mtimeMs,
+    metadata.mtimeMs,
+  );
+  assert.deepEqual(await f.storage.readManifest(handle), artifact);
+  assert.equal((await f.storage.listChildren("staging")).length, 0);
+  assert.equal((await f.storage.listChildren("journals")).length, 0);
+  assert.equal((await f.storage.listChildren("quarantine")).length, 0);
+});
+
+test("valid changed envelope uses registered replacement without installed writes", async (t) => {
+  const f = await fixture(t);
+  const artifact = await f.create();
+  const port = strictInstalledPort(f);
+  await f.install(f.installer(), artifact);
+  const renewed = f.signArtifact(artifact.manifest);
+  assert.notEqual(renewed.signature.value, artifact.signature.value);
+  port.events.length = 0;
+  await f.install(f.installer(), renewed);
+  assert.equal(port.registrations.length, 1);
+  const registration = port.registrations[0]!;
+  assert.equal(port.events[0], `register:${registration.journal}`);
+  assert.ok(
+    port.events.indexOf(`write:${registration.journal}`) <
+      port.events.indexOf(
+        `move:${registration.target}->${registration.quarantine}`,
+      ),
+  );
+  assert.deepEqual(await f.storage.readManifest(registration.target), renewed);
+  assert.deepEqual(
+    await f.storage.readManifest(registration.quarantine),
+    artifact,
+  );
+  assert.equal(
+    port.events.some((event) => event.startsWith("write:installed/")),
+    false,
+  );
+});
+
+test("JSON-equivalent but byte-different envelope is replaced rather than treated as a no-op", async (t) => {
+  const f = await fixture(t);
+  const artifact = await f.create();
+  const port = strictInstalledPort(f);
+  await f.install(f.installer(), artifact);
+  const handle = await f.storage.installedHandle(
+    "release/demo",
+    artifact.manifest.artifactId,
+  );
+  const oldText = JSON.stringify(artifact, null, 2);
+  await fs.writeFile(
+    await f.storage.resolve(`${handle}/signed-artifact.json`),
+    oldText,
+  );
+  await f.install(f.installer(), artifact);
+  assert.equal(port.registrations.length, 1);
+  assert.equal(
+    await f.storage.readText(`${handle}/signed-artifact.json`),
+    JSON.stringify(artifact),
+  );
+  assert.equal(
+    await f.storage.readText(
+      `${port.registrations[0]!.quarantine}/signed-artifact.json`,
+    ),
+    oldText,
+  );
+});
+
+for (const damage of [
+  "missing-content",
+  "corrupt-content",
+  "missing-metadata",
+] as const) {
+  test(`identical metadata never conceals ${damage} under the strict port`, async (t) => {
+    const f = await fixture(t);
+    const artifact = await f.create();
+    const port = strictInstalledPort(f);
+    await f.install(f.installer(), artifact);
+    const handle = await f.storage.installedHandle(
+      "release/demo",
+      artifact.manifest.artifactId,
+    );
+    const file = await f.storage.resolve(
+      `${handle}/${damage === "missing-metadata" ? "signed-artifact.json" : "entry.bundle"}`,
+    );
+    if (damage === "corrupt-content") await fs.writeFile(file, "corrupt");
+    else await fs.unlink(file);
+    await f.install(f.installer(), artifact);
+    assert.equal(port.registrations.length, 1);
+    await f.storage.verifyInventory(handle, artifact);
+    assert.deepEqual(await f.storage.readManifest(handle), artifact);
+  });
+}
+
+test("invalid signature cannot use identical-content idempotency", async (t) => {
+  const f = await fixture(t);
+  const artifact = await f.create();
+  const port = strictInstalledPort(f);
+  await f.install(f.installer(), artifact);
+  port.events.length = 0;
+  const invalid = structuredClone(artifact);
+  invalid.signature.value = Buffer.alloc(64).toString("base64");
+  await assert.rejects(f.install(f.installer(), invalid), /signature/i);
+  assert.deepEqual(port.events, []);
+  assert.equal(port.registrations.length, 0);
+});
+
+test("repair registration rejection precedes journal and directory publication", async (t) => {
+  const f = await fixture(t);
+  const artifact = await f.create();
+  const port = strictInstalledPort(f, async () => {
+    throw Error("wrong repair owner");
+  });
+  await f.install(f.installer(), artifact);
+  const before = await f.storage.readPointer("release/demo");
+  port.events.length = 0;
+  await assert.rejects(
+    f.install(f.installer(), f.signArtifact(artifact.manifest)),
+    /wrong repair owner/,
+  );
+  assert.equal(port.events.length, 1);
+  assert.match(port.events[0]!, /^register:journal/);
+  assert.equal(port.registrations.length, 0);
+  assert.equal((await f.storage.listChildren("journals")).length, 0);
+  assert.equal((await f.storage.listChildren("quarantine")).length, 0);
+  assert.deepEqual(await f.storage.readPointer("release/demo"), before);
+});
+
+for (const cut of ["prepared", "isolated", "published", "committed"] as const) {
+  test(`changed-envelope cold recovery after ${cut} preserves exact old/new signed bytes`, async (t) => {
+    const f = await fixture(t);
+    const artifact = await f.create();
+    const port = strictInstalledPort(f);
+    await f.install(f.installer(), artifact);
+    await f.healthy(f.installer());
+    const before = await f.storage.readPointer("release/demo");
+    const renewed = f.signArtifact(artifact.manifest);
+    const write = f.storage.writeTextAtomic.bind(f.storage);
+    const move = f.storage.moveDirectory.bind(f.storage);
+    f.storage.writeTextAtomic = async (handle, text) => {
+      await write(handle, text);
+      if (handle.startsWith("journals/") && JSON.parse(text).phase === cut)
+        throw Error(`cut-${cut}`);
+    };
+    f.storage.moveDirectory = async (from, to) => {
+      await move(from, to);
+      if (
+        (cut === "isolated" && to.startsWith("quarantine/")) ||
+        (cut === "published" && from.startsWith("staging/"))
+      )
+        throw Error(`cut-${cut}`);
+    };
+    await assert.rejects(
+      f.install(f.installer(), renewed),
+      new RegExp(`cut-${cut}`),
+    );
+    assert.equal(port.registrations.length, 1);
+    f.storage.writeTextAtomic = write;
+    f.storage.moveDirectory = move;
+    const cold = new NodeModuleStorage(f.storage.root);
+    await cold.withExclusiveLock(() => recoverRepairs(cold));
+    const target = await cold.installedHandle(
+      "release/demo",
+      artifact.manifest.artifactId,
+    );
+    assert.deepEqual(
+      await cold.readManifest(target),
+      cut === "prepared" || cut === "isolated" ? artifact : renewed,
+    );
+    await cold.verifyInventory(target, renewed);
+    assert.deepEqual(await cold.readPointer("release/demo"), before);
+    assert.equal((await cold.listChildren("journals")).length, 0);
+    assert.equal((await cold.listChildren("staging")).length, 0);
+    await cold.withExclusiveLock(() => recoverRepairs(cold));
+    assert.deepEqual(await cold.readPointer("release/demo"), before);
+  });
+}
+
+for (const damage of ["missing", "corrupt"] as const) {
+  test(`${damage} staged content is rejected before an identical target can hide it`, async (t) => {
+    const f = await fixture(t);
+    const artifact = await f.create();
+    const port = strictInstalledPort(f);
+    await f.install(f.installer(), artifact);
+    const target = await f.storage.installedHandle(
+      "release/demo",
+      artifact.manifest.artifactId,
+    );
+    const stage = await f.storage.createStage(
+      "release/demo",
+      artifact.manifest.artifactId,
+    );
+    const file = await f.storage.resolve(`${stage}/entry.bundle`);
+    await fs.copyFile(path.join(f.source, "entry.bundle"), file);
+    await f.storage.writeManifest(stage, artifact);
+    if (damage === "missing") await fs.unlink(file);
+    else await fs.writeFile(file, "invalid staged bytes");
+    port.events.length = 0;
+    await f.storage.withExclusiveLock(async () => {
+      await assert.rejects(
+        f.storage.commitStage(
+          stage,
+          "release/demo",
+          artifact.manifest.artifactId,
+        ),
+        /Staged inventory invalid/,
+      );
+    });
+    assert.deepEqual(port.events, []);
+    assert.equal(port.registrations.length, 0);
+    assert.deepEqual(await f.storage.readManifest(target), artifact);
+    assert.equal((await f.storage.listChildren("quarantine")).length, 0);
+  });
+}
