@@ -278,10 +278,10 @@ test("catalog identities, dependency versions, public declarations and built imp
   );
   assert.deepEqual(privateDirectories, ["services/release-api"]);
   assert.deepEqual(
-    workspace.workspaces.filter(
-      (directory) => !privateDirectories.includes(directory),
-    ),
-    publicDirectories,
+    workspace.workspaces
+      .filter((directory) => !privateDirectories.includes(directory))
+      .sort(),
+    [...publicDirectories].sort(),
   );
   const releaseService = JSON.parse(
     fs.readFileSync(

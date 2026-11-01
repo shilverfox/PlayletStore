@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.1
+
+- 精确依赖 NativeSession `0.1.0-next.3`；DeepLink/Inbox 算法、原生 API、存储与密钥格式不变。
+
 ## 0.1.0-next.0
 
 - DeepLink/Inbox 独立原生库与窄 facade；主 App 通过 Gradle／静态 Pod 引用唯一库 owner，移除宿主重复实现。原 P1 截点由 Git `70feedb` 保留。

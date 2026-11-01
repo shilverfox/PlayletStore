@@ -1,5 +1,7 @@
 # Native Debug
 
+Version: `0.1.0-next.2`; optional NativeSession peer and Bridge Pod require `0.1.0-next.3`.
+
 The default entry exports `createNativeDebug`, the JS owner/cancellation adapter for an existing host bridge. Installing this package does not autolink native code or add camera permissions.
 
 The optional `@foundation/native-debug/devtools` entry exports `createDevtoolsController`. It is a React-free controller for an explicitly internal **Android/iOS, Session V3, Re.Pack Federation** host. It reuses the public DebugSessionController, NativeModuleStorage, ModuleInstaller, RepackLocalRuntime, NativeNetwork V3 and native Security verifier. It does not contain a second installer, Session ledger, signing implementation or test service.

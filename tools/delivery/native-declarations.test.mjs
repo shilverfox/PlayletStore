@@ -120,10 +120,19 @@ test("unknown native subspecs, unpinned external Pods and scanner projects fail 
   const bom = buildBom(),
     base = fs.mkdtempSync(path.join(os.tmpdir(), "foundation-native-bom-"));
   try {
-    for (const source of bom.generation.sources) {
-      const destination = path.join(base, source.path);
+    // Native API files are catalog validation inputs even when they do not
+    // declare BOM dependencies. Include them so each mutation reaches its gate.
+    const inputs = new Set(bom.generation.sources.map((source) => source.path));
+    const catalogInputs = JSON.parse(
+      fs.readFileSync(path.join(root, "foundation.packages.json"), "utf8"),
+    );
+    for (const item of catalogInputs.packages)
+      for (const file of item.nativeApiFiles ?? [])
+        inputs.add(path.posix.join(item.directory, file));
+    for (const source of inputs) {
+      const destination = path.join(base, source);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
-      fs.copyFileSync(path.join(root, source.path), destination);
+      fs.copyFileSync(path.join(root, source), destination);
     }
     const pod = path.join(
         base,

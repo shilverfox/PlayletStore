@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.2
+
+- 将 optional NativeSession peer 与 Bridge Pod 精确配对到 `0.1.0-next.3`，消费原生 enrollment／恢复修复；JS、Scanner 和公开 API 不变。
+
 ## 开发中（未发布）
 
 - Track the native Host, Package and Scanner integration contract alongside JS declarations; enforce the shared native API snapshot for this hybrid package.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.4
+
+- 将 optional NativeSession peer 精确配对到 `0.1.0-next.3`；公开 JS 行为、声明与协议不变。
+
 ## 开发中（未发布）
 
 - 原生 anonymous-only 模式允许无账号／无到期凭据的中断游客状态完成真实恢复；仍校验 cleanupPrevious，认证状态不得降为游客成功。

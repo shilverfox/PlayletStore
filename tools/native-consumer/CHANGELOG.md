@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.13
+
+- Generate exact repaired NativeSession `.3`, Session `.4`, NativeDebug `.2`, NativeDeepLink `.1` and optional ReleaseRuntime `.2` coordinates. Native source fixes require real Android/iOS rebuilds; Harmony HAR coordinates and generic DevTools behavior remain unchanged.
+
 ## Unreleased
 
 - Add explicit `--release-runtime true` for reviewed mobile V3 + Federation: initialize public Release native owners on the same authority/network, enable Boot failure journal before startup and generate only a thin public native-io-v3 binding. Business policy, credentials and full OTA qualification remain explicit consumer work.

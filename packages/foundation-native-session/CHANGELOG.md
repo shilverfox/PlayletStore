@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- 修复 Android/iOS 正代际首次 Debug/Network enrollment：采用独立原生事实类型，将覆盖 head 与 enrollment 原子写入同一 typed WAL，并保留旧事实精确重放。
+- iOS 接受真实 Keychain 非同步属性的整数零及原有缺省语义；拒绝其他非布尔值。Android 复用已验证的私有解码结果，保持授权、恢复与受保护账本校验。
+- 必须重建 Android/iOS 原生消费者；公开 wire/API、旧事实重放语义和 Harmony HAR `0.1.0-next.2` 保持。新私有 WAL 类型不被旧二进制识别；回退前必须由支持新类型的宿主完成待恢复事务，不能声称任意待处理状态都可双向回退。
+
 ## 开发中（未发布）
 
 - Android/iOS 增加同一 Session authority／Network owner 下的受控 Release 文件、签名下载接收、同步脚本执行和真实关闭排空；宿主只配置策略与平台 evaluator，不借用 Debug 授权。

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.2
+
+- 精确依赖 NativeSession `0.1.0-next.3`；公开 Release JS 行为、声明与协议不变。
+
 ## 开发中（未发布）
 
 - 原生脚本执行与 Debug 共用 ModuleRuntime 路由，保留文件 owner、当前启动和退役检查，拒绝未知受控文件默认执行。
