@@ -1,0 +1,9 @@
+// Explicit test fixture only; never part of the production/consumer graph.
+gradle.settingsEvaluated { settings ->
+    def repository = settings.settingsDir
+    while (repository != null && !new File(repository, 'foundation.packages.json').isFile()) repository = repository.parentFile
+    if (repository != null && settings.settingsDir == new File(repository, 'apps/mobile/android')) {
+        settings.include ':foundation-files-copy-probe'
+        settings.project(':foundation-files-copy-probe').projectDir = new File(repository, 'packages/foundation-native-files/tests/fixtures/android-copy-runtime')
+    }
+}

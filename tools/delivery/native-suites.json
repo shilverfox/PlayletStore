@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "63 original opt-in files / 68 runs plus 2 P1 DeepLink candidate files / 2 runs and 2 installed-policy fixture files / 2 runs. Two host suites apply to all platforms, run once. No scheduling policy.",
+  "description": "Original opt-in suites plus explicit DeepLink, installed-policy and Android module-copy build fixtures. Device execution is separate and requires an explicit serial.",
   "suites": [
     {
       "file": "apps/mobile/scripts/debug-capacity-lifecycle.test.mjs",
@@ -1048,6 +1048,24 @@
       ],
       "clearEnvironment": [],
       "notes": "Actual Objective-C++ policy with temporary NSBundle resources, strict JSON and Foundation/Security P256; also compiles against the iOS simulator SDK. No iOS App, device, Session authority or user Keychain access."
+    },
+    {
+      "file": "packages/foundation-native-files/tests/android-copy-build.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_FILES_COPY_BUILD_TESTS": "1"
+          },
+          "requirements": ["jdk", "android-sdk"]
+        }
+      ],
+      "clearEnvironment": [
+        "ANDROID_SERIAL",
+        "FOUNDATION_FILES_COPY_DEVICE_SERIAL"
+      ],
+      "notes": "Compile-only actual Android untrusted-app copy probe; never invokes adb in the registered run. Explicit tests/android-copy-runtime.py --serial ... independently runs real production copy/JNI/flock/inodes/fsync with ByteArrayInputStream and a compiled publish callback; no full Session/net3 authority claim."
     }
   ]
 }

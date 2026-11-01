@@ -52,13 +52,35 @@ test("native manifest retains original suites and every declared gate exists in 
       fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
     ),
   );
-  // 63 originals, two P1 candidate suites and two actual policy fixture suites.
-  assert.equal(manifest.suites.length, 67);
+  // 63 originals, two P1 candidates, two policy fixtures and one copy build fixture.
+  assert.equal(manifest.suites.length, 68);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    72,
+    73,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
+});
+test("native copy probe registry builds only and never inherits a device selection", () => {
+  const manifest = validateManifest(
+    JSON.parse(
+      fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
+    ),
+  );
+  const file =
+    "packages/foundation-native-files/tests/android-copy-build.test.mjs";
+  const suite = manifest.suites.find((entry) => entry.file === file);
+  assert.equal(suite?.kind, "native-host");
+  assert.deepEqual(suite.runs, [
+    {
+      platforms: ["android"],
+      environment: { FOUNDATION_NATIVE_FILES_COPY_BUILD_TESTS: "1" },
+      requirements: ["jdk", "android-sdk"],
+    },
+  ]);
+  assert.deepEqual(suite.clearEnvironment, [
+    "ANDROID_SERIAL",
+    "FOUNDATION_FILES_COPY_DEVICE_SERIAL",
+  ]);
 });
 test("actual installed-policy fixture suites have explicit native gates and remain in default discovery", () => {
   const manifest = validateManifest(
