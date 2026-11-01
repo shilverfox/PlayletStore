@@ -533,7 +533,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         current();
         await command("prepare", {}, "prepared");
       },
-      beforeInstall: async (value, namespace) => {
+      beforeInstall: async (value, namespace, signal) => {
         session = value;
         if (!Object.hasOwn(config.identities, value.moduleId))
           throw Error("E_DEBUG_MODULE_UNDECLARED");
@@ -542,6 +542,8 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
           { ...sessionInput(namespace), owner: owner.identity },
           "registered",
         );
+        if (signal.aborted) throw Error("E_CANCELLED");
+        publish({ status: "installing" });
       },
       beforeExecute: async (value, namespace) => {
         if (value.sessionId !== session?.sessionId)
@@ -825,7 +827,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       ready?.reject(Error("E_DEBUG_RENDER_FAILED"));
       ready = undefined;
       publish({ status: "error", errorCode: "render-failed" });
-      const closing = controller.close("failed");
+      const closing = close("failed");
       actions.add(closing);
       void closing
         .catch(() =>

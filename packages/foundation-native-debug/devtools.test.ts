@@ -376,6 +376,7 @@ async function signedBundleFlow(
   failCleanup = false,
   scenario?: {
     pauseAt:
+      | "download"
       | "launch"
       | "bind"
       | "before-evaluate"
@@ -641,6 +642,7 @@ async function signedBundleFlow(
         },
         downloader: {
           async downloadWithResult(input: { url: string }) {
+            await pause("download");
             const file = decodeURIComponent(
               new URL(input.url).pathname.split("/").pop()!,
             );
@@ -710,6 +712,13 @@ async function signedBundleFlow(
   );
   if (scenario) {
     await paused;
+    if (scenario.pauseAt === "download") {
+      assert.equal(controller.snapshot().status, "installing");
+      assert.equal(controller.canRender(), false);
+      assert.equal(loads, 0);
+      assert.equal(launchWrites, 0);
+      assert.equal(healthy, false);
+    }
     if (scenario.advanceOutsideExecutionClock) {
       t.mock.timers.tick(16000);
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -992,5 +1001,133 @@ test("metadata delivered after provider default 5s still passes session validati
   await result;
   assert.equal(cancellations, 0);
   assert.equal(c.snapshot().phase, "module-register");
+  await c.dispose();
+});
+
+test("validated native registration publishes installing while the actual installer download is pending", async (t) =>
+  signedBundleFlow(t, false, { pauseAt: "download" }));
+
+for (const outcome of ["failed", "cancelled"] as const) {
+  test(`${outcome} native registration never publishes installing`, async () => {
+    const f = fixture();
+    f.respond(async () =>
+      JSON.stringify({
+        schemaVersion: 1,
+        sessionId: "session",
+        mode: "bundle",
+        appId: f.config.appId,
+        moduleId: "demo",
+        platform: "android",
+        runtimeId: f.config.host.runtimeId,
+        sdkVersionRange: "*",
+        expiresAt: Date.now() + 60000,
+        entryRoute: "App",
+        artifactManifestUrl: "https://artifacts.example/demo/signed.json",
+      }),
+    );
+    let entered!: () => void;
+    const registered = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let resolve!: (value: unknown) => void;
+    let reject!: (error: Error) => void;
+    let input: Record<string, unknown> = {};
+    const original = f.options.native.commandV3;
+    f.options.native.commandV3 = async (operation, value) => {
+      if (operation !== "register") return original(operation, value);
+      input = value;
+      entered();
+      return new Promise((yes, no) => {
+        resolve = yes;
+        reject = no;
+      });
+    };
+    const c = await createDevtoolsController(f.options);
+    const states: string[] = [];
+    c.subscribe(() => {
+      states.push(c.snapshot().status);
+    });
+    const opening = assert.rejects(
+      c.open(createDebugLink("https://debug.example/session")),
+    );
+    await registered;
+    assert.equal(c.snapshot().status, "resolving");
+    if (outcome === "failed")
+      reject(
+        Object.assign(Error("registration rejected"), {
+          code: "E_DEBUG_UNAVAILABLE",
+        }),
+      );
+    else {
+      await c.close();
+      resolve({
+        protocolVersion: 2,
+        status: "registered",
+        identity: input.identity,
+        namespace: input.namespace,
+        debugSessionId: input.debugSessionId,
+      });
+    }
+    await opening;
+    assert.equal(states.includes("installing"), false);
+    assert.equal(
+      f.stats().requests,
+      1,
+      "registration failure/cancellation cannot fetch artifact metadata",
+    );
+    assert.equal(c.canRender(), false);
+    await c.dispose();
+  });
+}
+
+test("render failure shares the raw metadata close barrier before another origin can open", async () => {
+  const f = fixture();
+  f.config.trustedSessionOrigins.push("https://other.example");
+  let reject!: (error: Error) => void;
+  let requests = 0;
+  let cancels = 0;
+  f.options.network.requestV3 = async (input) => {
+    requests++;
+    if (requests > 1)
+      return {
+        requestId: input.requestId,
+        status: 200,
+        headers: {},
+        bodyText: "{}",
+      };
+    return new Promise((_, no) => {
+      reject = no;
+    });
+  };
+  f.options.network.cancel = async () => {
+    cancels++;
+    return true;
+  };
+  useNativeNetwork(f);
+  const c = await createDevtoolsController(f.options);
+  const opening = assert.rejects(
+    c.open(createDebugLink("https://debug.example/session")),
+  );
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(requests, 1);
+  c.fail();
+  const reopening = assert.rejects(
+    c.open(createDebugLink("https://other.example/session")),
+    (error: unknown) =>
+      error instanceof DebugControllerError && error.code === "invalid-session",
+  );
+  let closed = false;
+  const closing = c.close().then(() => {
+    closed = true;
+  });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(cancels, 1);
+  assert.equal(closed, false);
+  assert.equal(requests, 1);
+  assert.equal(c.canRender(), false);
+  reject(Object.assign(Error("native cancelled"), { code: "E_CANCELLED" }));
+  await Promise.all([opening, closing, reopening]);
+  assert.equal(requests, 2);
+  assert.equal(closed, true);
   await c.dispose();
 });
