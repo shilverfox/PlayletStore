@@ -1,6 +1,6 @@
 {
   "name": "@foundation/release-runtime",
-  "version": "0.1.0-next.5",
+  "version": "0.1.0-next.6",
   "type": "module",
   "license": "UNLICENSED",
   "description": "Versioned release-runtime SDK with explicit native and host bindings",
@@ -69,7 +69,7 @@
     "dist/native-io-v3.d.ts"
   ],
   "dependencies": {
-    "@foundation/module-runtime": "0.1.0-next.1",
+    "@foundation/module-runtime": "0.1.0-next.2",
     "@foundation/native-network": "0.1.0-next.3",
     "@foundation/release-contracts": "0.1.0-next.1",
     "@foundation/boot": "0.1.0-next.3",

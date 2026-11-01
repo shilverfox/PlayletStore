@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.6
+
+- Pair exact ModuleRuntime .next.2 while preserving existing Release interfaces and three-argument health consumers; no new native Release or OTA runtime qualification is claimed.
+
 ## 0.1.0-next.5
 
 - Update exact first-party dependencies/optional peers for NativeHTTP .next.3 and its matching Session/network graph. This package does not add public API or alter platform behavior; native consumers must rebuild. Harmony HAR coordinates remain independent.

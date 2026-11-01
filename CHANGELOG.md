@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Debug 执行／健康阶段修复候选 — 2026-11-01
+
+- Debug `.next.2` 增加可选 prepareExecution／confirmExecution，将原执行预算用于实际 execute／ready，并等待取消后的真实任务排空；不提高预算、不删完整校验。ModuleRuntime `.next.2` 为 markHealthy 增加可选第四参数 signal，在完整验证后、健康写前拒绝取消。
+- NativeDebug `.next.7` 接线真实三阶段和迟到防护，ReleaseRuntime `.next.6` 配对新 ModuleRuntime，NativeConsumer `.next.19` 生成精确依赖；相对 R7 仅 5 包升版，37 包按原字节复用。
+- R7 曾完成 51 个文件安装但未进入 healthy，随后原数据恢复超时；这是一项尚待本轮实际回归的 SDK 产品化缺陷，不能归为只剩真机。保留原安装、数据、密钥和失败证据，不用重新安装或清状态替代修复。
+
 ## NativeHTTP 无订阅进度优化候选 — 2026-11-01
 
 - NativeHTTP `.next.3` 在 Android／iOS 无进度订阅者时跳过仅用于进度发布的 Session 校验，保留实际 emit、dispatch、结果发布、取消与原调用预算，不扩展权限或超时。

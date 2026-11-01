@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.19
+
+- Generate matching NativeDebug .next.7 and ReleaseRuntime .next.6 coordinates for the R8 execution-lifecycle fix. The minimal Foundation base pins and four-package CLI tool closure stay unchanged apart from the CLI own version.
+
 ## 0.1.0-next.18
 
 - Pair the generated iOS build identity hook with FederationBuild `.next.3`, which inventories the real Xcode project and signing entitlements.

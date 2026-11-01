@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-debug",
-  "version": "0.1.0-next.6",
+  "version": "0.1.0-next.7",
   "description": "Optional native internal DevTools and reusable V3 signed-module controller",
   "type": "module",
   "license": "UNLICENSED",
@@ -54,8 +54,8 @@
   },
   "dependencies": {
     "@foundation/core": "0.1.0-next.0",
-    "@foundation/debug": "0.1.0-next.1",
-    "@foundation/module-runtime": "0.1.0-next.1",
+    "@foundation/debug": "0.1.0-next.2",
+    "@foundation/module-runtime": "0.1.0-next.2",
     "@foundation/native-network": "0.1.0-next.3",
     "@foundation/security": "0.1.0-next.5"
   },

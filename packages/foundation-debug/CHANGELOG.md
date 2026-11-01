@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.2
+
+- Add optional preparation and confirmation phases around the actual execution/ready budget. Cancellation waits for the raw execution job to settle, including late results; timeout cannot leave a detached loader running. Existing callers can omit the added ports.
+
 ## 0.1.0-next.0
 
 - Initial explicit public ESM and declaration delivery of the existing product implementation.

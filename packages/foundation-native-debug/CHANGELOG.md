@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.7
+
+- Use the public Debug preparation/execution/confirmation stages for real ModuleInstaller verification and health acknowledgement. Keep fresh signal/task guards and drain actual late execution work; no signature/inventory validation is removed or authority cached.
+
 ## 0.1.0-next.6
 
 - Update exact first-party dependencies/optional peers for NativeHTTP .next.3 and its matching Session/network graph. This package does not add public API or alter platform behavior; native consumers must rebuild. Harmony HAR coordinates remain independent.

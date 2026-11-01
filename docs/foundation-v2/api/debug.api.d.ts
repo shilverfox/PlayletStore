@@ -12,6 +12,12 @@ export type DebugState = {
     errorCode?: string;
 };
 export { DebugControllerError } from "./errors.js";
+type DebugExecutionContext = {
+    session: DebugSession;
+    namespace: string;
+    manifest: ArtifactManifest;
+    signal: AbortSignal;
+};
 export interface DebugControllerOptions {
     /** Host-owned durable metadata hooks. No session/artifact bytes may be fetched
      * or executed until the corresponding exact identity binding is durable. */
@@ -37,12 +43,13 @@ export interface DebugControllerOptions {
         signal: AbortSignal;
         debugSessionId: string;
     }) => Promise<string>;
-    execute: (context: {
-        session: DebugSession;
-        namespace: string;
-        manifest: ArtifactManifest;
-        signal: AbortSignal;
-    }) => Promise<void>;
+    /** Prepare verified local content without executing module code. Cancellation
+     * must settle any real pending preparation before this callback returns. */
+    prepareExecution?: (context: DebugExecutionContext) => Promise<void>;
+    /** Only script execution and its actual ready acknowledgement use the execution budget. */
+    execute: (context: DebugExecutionContext) => Promise<void>;
+    /** Persist health only after the real execution acknowledgement. */
+    confirmExecution?: (context: DebugExecutionContext) => Promise<void>;
     cleanup: (namespace: string) => Promise<void>;
     reload: (reason: "exit" | "expired" | "failed") => Promise<void>;
     now?: () => number;

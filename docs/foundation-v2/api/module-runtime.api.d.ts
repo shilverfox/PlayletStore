@@ -162,7 +162,9 @@ export declare class ModuleInstaller {
         manifest: ArtifactManifest;
         launchGeneration: number;
     } | null>;
-    markHealthy(namespace: string, artifactId: string, launchGeneration: number): Promise<void>;
+    markHealthy(namespace: string, artifactId: string, launchGeneration: number, options?: {
+        signal?: AbortSignal;
+    }): Promise<void>;
     /** Cancel a module-only pending launch without recording artifact failure or health. */
     cancelLaunch(namespace: string, artifactId: string, launchGeneration: number): Promise<void>;
     recordLaunchFailure(namespace: string, artifactId: string, launchGeneration: number): Promise<void>;

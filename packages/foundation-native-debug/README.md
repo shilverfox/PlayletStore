@@ -1,10 +1,14 @@
 # Native Debug
 
-Version: `0.1.0-next.6`; optional NativeSession peer and Bridge Pod require `0.1.0-next.6`.
+Version: `0.1.0-next.7`; optional NativeSession peer and Bridge Pod require `0.1.0-next.6`.
 
 The default entry exports `createNativeDebug`, the JS owner/cancellation adapter for an existing host bridge. Installing this package does not autolink native code or add camera permissions.
 
 The optional `@foundation/native-debug/devtools` entry exports `createDevtoolsController`. It is a React-free controller for an explicitly internal **Android/iOS, Session V3, Re.Pack Federation** host. It reuses the public DebugSessionController, NativeModuleStorage, ModuleInstaller, RepackLocalRuntime, NativeNetwork V3 and native Security verifier. It does not contain a second installer, Session ledger, signing implementation or test service.
+
+The facade separates verified local preparation, actual execution/ready, and durable health confirmation. Begin-launch and final healthy inventory checks remain complete; only actual execution/ready uses the existing execution budget. Every real begin/health result is awaited, and a late begin receipt is retained only to cancel that exact selection, never to start loading. Cancellation/close/dispose drains tracked work and awaits its real cancellation result before settling; signal, task and Current guards are checked again before remote load and health publication. A completed installation alone is not successful execution or health.
+
+Cancellation does not grant permission to reuse an identity binding for a different Debug namespace. The existing conservative binding/realm boundary remains: a failed rebind or reload can still require an explicit application restart. This patch does not authorize arbitrary binding reuse or unloading executed JavaScript.
 
 The controller retains its finite public failure code when failure cleanup succeeds; a cleanup failure still requires reload. This changes no public shape or authorization. RN hosts must initialize a standards-capable URL implementation before parsing custom Debug links. NativeConsumer `.16` adds exact `react-native-url-polyfill@4.0.0` to generated App dependencies and imports its auto entry before host consumers; installing this SDK alone does not patch global URL.
 

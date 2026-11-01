@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 个公开包的版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成，随 Git 评审。NativeHTTP `.next.3` 修复无人订阅进度时的多余 Session 校验，相关 9 包使用 R7 新坐标，NativeConsumer 为 `.next.18`；其余 33 包坐标保持 R6。FederationBuild `.next.3` 同时修复实际 iOS Xcode 工程／签名输入的清单收集。Harmony HAR 按各自坐标管理，不随 npm 同步升版。BOM 不改写旧 SDK 归档，也不证明完整扫码、模块执行或 OTA 已通过。
+[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 个公开包的版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成，随 Git 评审。R8 的 Debug `.next.2`／ModuleRuntime `.next.2` 增加可选执行阶段与健康写前取消检查，NativeDebug `.next.7`、ReleaseRuntime `.next.6`、NativeConsumer `.next.19` 精确配对；其余 37 包保持 R7 原坐标。原 R7 的 51 文件安装并未完成健康确认，随后发生恢复超时，仍是待修复验收的完整 SDK 执行／生命周期问题。BOM 不改写旧归档，不代表本轮完整扫码、运行或 OTA 已通过；Harmony HAR 独立管理。
 
 ## 内容与使用边界
 

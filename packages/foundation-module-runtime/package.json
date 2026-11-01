@@ -1,6 +1,6 @@
 {
   "name": "@foundation/module-runtime",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "type": "module",
   "license": "UNLICENSED",
   "description": "Versioned module-runtime SDK with explicit native and host bindings",
