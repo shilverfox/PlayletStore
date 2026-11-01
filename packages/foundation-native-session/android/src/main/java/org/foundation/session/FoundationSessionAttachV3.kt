@@ -35,6 +35,7 @@ private constructor(
     private val uuidPattern = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
     private val digestPattern = Regex("[a-f0-9]{64}")
     private val base64Pattern = Regex("[A-Za-z0-9+/]*={0,2}")
+    private val jsonEscapePattern = java.util.regex.Pattern.compile("[\\x00-\\x1f\\x22\\x5c]")
 
     const val PURPOSE = "session-schema3-attach-v1"
     const val FORMAL = "session-attach-prepare.enc"
@@ -218,6 +219,7 @@ private constructor(
     Charsets.UTF_8.newEncoder()
         .onMalformedInput(CodingErrorAction.REPORT)
         .encode(java.nio.CharBuffer.wrap(s))
+    if (!jsonEscapePattern.matcher(s).find()) return "\"" + s + "\""
     return buildString {
       append('"')
       for (c in s) when (c) {
