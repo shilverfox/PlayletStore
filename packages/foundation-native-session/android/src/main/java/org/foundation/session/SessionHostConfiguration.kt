@@ -114,6 +114,16 @@ object FoundationSessionHost {
     }
   }
 
+  /** Existing compiled composition only; never invokes the owner factory. */
+  @Synchronized
+  internal fun existingDomainOwner(context: Context, domain: String): ResourceDomainOwnerV3 {
+    check(context.applicationContext.packageName == configuration().applicationId) {
+      "E_LIFECYCLE_OWNERS_INVALID"
+    }
+    return frozenDomainOwners?.singleOrNull { it.domain == domain }
+        ?: error("E_DEBUG_OWNER_CONFIGURATION")
+  }
+
   /** Native composition only; no filesystem recovery or business grant. */
   fun initializeResourceOwners(context: Context): List<ResourceDomainOwnerV3> =
       domainOwners(context)

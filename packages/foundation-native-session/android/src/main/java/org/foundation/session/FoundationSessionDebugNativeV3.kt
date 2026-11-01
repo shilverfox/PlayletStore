@@ -53,6 +53,14 @@ object FoundationSessionDebugNativeV3 {
   ): T {
     val check = caller(context, request)
     check()
-    return owner(context).executeScript(request, check, prepare)
+    // Typed execution performs its first full Current gate before module IO or prepare.
+    // This only selects an already initialized native object, never authority.
+    check(FoundationSessionHost.configuration().candidateKeyProviderEnabled) {
+      "E_DEBUG_V3_REQUIRED"
+    }
+    val existing =
+        FoundationSessionHost.existingDomainOwner(context, "debug")
+            as? FoundationSessionDebugDomainV3 ?: error("E_DEBUG_OWNER_CONFIGURATION")
+    return existing.executeScript(request, check, prepare)
   }
 }

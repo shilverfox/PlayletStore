@@ -334,3 +334,161 @@ fun main(){
     }
   },
 );
+
+test(
+  "typed NativeV3 entry and actual frozen lookup component never initialize an owner or bypass a rejected domain",
+  { skip: !enabled },
+  () => {
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "debug-entry-native-"));
+    try {
+      const session = path.join(
+        root,
+        "packages/foundation-native-session/android/src/main/java/org/foundation/session",
+      );
+      const hostSource = fs.readFileSync(
+        path.join(session, "SessionHostConfiguration.kt"),
+        "utf8",
+      );
+      const start = hostSource.indexOf(
+          "  @Synchronized\n  internal fun existingDomainOwner(",
+        ),
+        end = hostSource.indexOf("  /** Native composition only;", start);
+      assert.ok(start >= 0 && end > start);
+      const getter = hostSource.slice(start, end);
+      const packageSource = fs.readFileSync(
+        path.join(session, "FoundationSessionPackage.kt"),
+        "utf8",
+      );
+      const callerStart = packageSource.indexOf(
+          "  internal fun checkDebugCallerFenceV3(",
+        ),
+        callerEnd = packageSource.indexOf("  private fun clone(", callerStart);
+      assert.ok(callerStart >= 0 && callerEnd > callerStart);
+      const caller = packageSource.slice(callerStart, callerEnd);
+      const write = (name, text) => {
+        const file = path.join(work, name);
+        fs.writeFileSync(file, text);
+        return file;
+      };
+      const context = write(
+        "Context.kt",
+        String.raw`package android.content
+open class Context(val packageName:String="com.boilerplate") { val applicationContext get()=this }
+`,
+      );
+      const react = write(
+        "React.kt",
+        String.raw`package com.facebook.react.bridge
+class ReactApplicationContext(name:String="com.boilerplate"):android.content.Context(name) {
+ var module:org.foundation.session.FoundationSessionModule?=org.foundation.session.FoundationSessionModule()
+ fun <T> getNativeModule(type:Class<T>):T?=module?.let { if(type.isInstance(it))type.cast(it) else null }
+}
+`,
+      );
+      const ports = write(
+        "EntryPorts.kt",
+        `package org.foundation.session\nimport android.content.Context\nimport org.foundation.storage.*\nimport org.json.JSONObject\nobject FoundationSessionHost {\n data class Configuration(val applicationId:String="com.boilerplate",val candidateKeyProviderEnabled:Boolean=true)\n var configured=Configuration()\n fun configuration()=configured\n var factoryCalls=0\n private var frozenDomainOwners:List<ResourceDomainOwnerV3>?=null\n fun installFixture(enabled:Boolean,owners:List<ResourceDomainOwnerV3>?){configured=Configuration(candidateKeyProviderEnabled=enabled);frozenDomainOwners=owners;factoryCalls=0}\n fun domainOwner(context:Context,domain:String):ResourceDomainOwnerV3{factoryCalls++;error("E_FIXTURE_FACTORY_CALLED")}\n fun domainOwners(context:Context):List<ResourceDomainOwnerV3>{factoryCalls++;error("E_FIXTURE_FACTORY_CALLED")}\n${getter}\n}\nclass FoundationSessionModule { var closed=false;var attachedBoot:String?="boot-a";var realm="realm-a"\n${caller}\n}\n` +
+          String.raw`
+// These ports never grant Current. Real Domain/Current positives stay in the
+// first test above; a domain rejection here proves entry delegation is not swallowed.
+object FoundationSessionDebugGateway {var selectors=0;fun usesV3(context:Context):Boolean{selectors++;error("E_FIXTURE_GENERIC_SELECTOR")}}
+open class OtherOwner(override val domain:String="debug"):ResourceDomainOwnerV3 {
+ override fun inspectHead(installation:String):String?=error("unused inspect")
+ override fun enrollCurrent(identity:ResourceIdentityV3,fence:ResourceFenceV3):Unit=error("unused enroll")
+ override fun admitCandidate(identity:ResourceIdentityV3,currentFence:ResourceFenceV3,transitionTicket:String):Unit=error("unused admit")
+ override fun closeAndConfirm(previousIdentity:ResourceIdentityV3,currentFence:ResourceFenceV3,cleanupTicket:String):Unit=error("unused cleanup")
+}
+class FoundationSessionDebugDomainV3:OtherOwner() {
+ var entries=0;var rejection="E_FIXTURE_DOMAIN_HANDOFF"
+ fun lifecycle(operation:String,request:JSONObject):JSONObject=error("unused lifecycle")
+ fun moduleFile(request:JSONObject,check:()->Unit):Any?=error("unused module file")
+ fun receiveTransfer(request:JSONObject,check:()->Unit):JSONObject=error("unused transfer")
+ fun <T> executeScript(request:JSONObject,check:()->Unit,prepare:(String,()->Unit)->(()->T)):T {entries++;check();error(rejection)}
+}
+fun main(){
+ val context=com.facebook.react.bridge.ReactApplicationContext();val owner=FoundationSessionDebugDomainV3()
+ val request=JSONObject().put("fence",JSONObject().put("installation","installation-a").put("bootId","boot-a").put("realmId","realm-a").put("environment","development").put("generation",0).put("revision",3))
+ var prepares=0;var evaluations=0;var cases=0
+ fun invoke(ctx:Context=context):Boolean=FoundationSessionDebugNativeV3.executeScript(ctx,request){_,_->prepares++;{evaluations++;true}}
+ fun rejected(code:String,ctx:Context=context){val before=owner.entries;val error=runCatching{invoke(ctx)}.exceptionOrNull();check(error?.message==code){"expected $code got $error"};check(FoundationSessionHost.factoryCalls==0&&prepares==0&&evaluations==0&&FoundationSessionDebugGateway.selectors==0);cases++}
+ FoundationSessionHost.installFixture(false,null);rejected("E_DEBUG_V3_REQUIRED");check(owner.entries==0)
+ FoundationSessionHost.installFixture(true,null);rejected("E_DEBUG_OWNER_CONFIGURATION");check(owner.entries==0)
+ // Direct getter missing/wrong-app checks exercise its actual production body.
+ check(runCatching{FoundationSessionHost.existingDomainOwner(context,"debug")}.exceptionOrNull()?.message=="E_DEBUG_OWNER_CONFIGURATION");check(FoundationSessionHost.factoryCalls==0);cases++
+ FoundationSessionHost.installFixture(true,listOf(owner));check(FoundationSessionHost.existingDomainOwner(context,"debug")===owner&&FoundationSessionHost.factoryCalls==0);cases++
+ rejected("E_LIFECYCLE_OWNERS_INVALID",com.facebook.react.bridge.ReactApplicationContext("wrong.app"));check(owner.entries==0)
+ context.module=null;rejected("E_DEBUG_CALLER_REALM");check(owner.entries==0);context.module=FoundationSessionModule()
+ context.module!!.realm="old-realm";rejected("E_DEBUG_CALLER_REALM");check(owner.entries==0);context.module!!.realm="realm-a"
+ context.module!!.closed=true;rejected("E_DEBUG_CALLER_REALM");check(owner.entries==0);context.module!!.closed=false
+ rejected("E_DEBUG_CALLER_REALM",Context());check(owner.entries==0)
+ FoundationSessionHost.installFixture(true,listOf(OtherOwner()));rejected("E_DEBUG_OWNER_CONFIGURATION");check(owner.entries==0)
+ FoundationSessionHost.installFixture(true,listOf(owner));rejected("E_FIXTURE_DOMAIN_HANDOFF");check(owner.entries==1)
+ // Explicit rejected-Current/codec/FINAL ports, NOT proof of real decryption or OS FINAL.
+ for(code in listOf("E_FIXTURE_SCHEMA2","E_FIXTURE_MISSING","E_FIXTURE_CORRUPT","E_FIXTURE_NOT_FINAL","E_RECOVERY_REQUIRED")){owner.rejection=code;rejected(code)}
+ check(owner.entries==6&&prepares==0&&evaluations==0)
+ val generic=runCatching{FoundationSessionDebugNativeV3.moduleFile(context,request)}.exceptionOrNull();check(generic?.message=="E_FIXTURE_GENERIC_SELECTOR"&&FoundationSessionDebugGateway.selectors==1&&FoundationSessionHost.factoryCalls==0);cases++
+ println(JSONObject().put("componentCases",cases).put("factoryCalls",FoundationSessionHost.factoryCalls).put("prepareCalls",prepares).put("evaluationCalls",evaluations).put("OSCodecOrCurrentQualification",false).toString())
+}
+`,
+      );
+      const cache = path.join(
+        os.homedir(),
+        ".gradle/caches/modules-2/files-2.1",
+      );
+      const jars = [
+        "org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20",
+        "org.jetbrains.kotlin/kotlin-stdlib/2.1.20",
+        "org.jetbrains.kotlin/kotlin-script-runtime/2.1.20",
+        "org.jetbrains.kotlin/kotlin-reflect/1.6.10",
+        "org.jetbrains.intellij.deps/trove4j/1.0.20181211",
+        "org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0",
+        "org.jetbrains/annotations/13.0",
+      ].map((x) => jar(path.join(cache, x)));
+      const java = path.join(
+        process.env.FOUNDATION_NATIVE_TEST_JDK ??
+          "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
+        "bin/java",
+      );
+      const classes = path.join(work, "classes");
+      fs.mkdirSync(classes);
+      const cp = [
+        classes,
+        jars[1],
+        jars.at(-1),
+        jar(path.join(cache, "org.json/json/20180813")),
+      ].join(path.delimiter);
+      const storage = path.join(
+        root,
+        "packages/foundation-native-storage/android/src/main/java/org/foundation/storage",
+      );
+      run(java, [
+        "-cp",
+        jars.join(path.delimiter),
+        "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+        "-no-stdlib",
+        "-no-reflect",
+        "-classpath",
+        cp,
+        "-d",
+        classes,
+        context,
+        react,
+        ports,
+        path.join(session, "FoundationSessionDebugNativeV3.kt"),
+        path.join(storage, "ResourceSessionAuthorityV3.kt"),
+        path.join(storage, "FoundationResourceJsonV3.kt"),
+      ]);
+      const observed = JSON.parse(
+        run(java, ["-cp", cp, "org.foundation.session.EntryPortsKt"]),
+      );
+      assert.equal(observed.componentCases, 17);
+      assert.equal(observed.factoryCalls, 0);
+      assert.equal(observed.prepareCalls, 0);
+      assert.equal(observed.evaluationCalls, 0);
+      assert.equal(observed.OSCodecOrCurrentQualification, false);
+      console.info("native-entry-component", JSON.stringify(observed));
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+  },
+);
