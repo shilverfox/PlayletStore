@@ -470,6 +470,7 @@ export declare class SessionLifecycleDriverV3 {
     constructor(native: NativeSessionLifecycleV3, options: LifecycleV3Options, timeout: number | (() => number), nextId: () => string, fail: Fail, publicState: (raw: unknown) => PublicSessionV2, bootstrapTimeout?: number);
     private timeoutMs;
     private call;
+    private settledCall;
     private guard;
     negotiate(): Promise<void>;
     inspectBusiness(bootId: string, environment: string, operationId: string): Promise<unknown>;

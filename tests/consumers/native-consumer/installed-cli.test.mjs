@@ -307,7 +307,7 @@ test("packed generator installs without workspace links and its actual npm bin c
         );
         assert.equal(
           generated.dependencies["@foundation/session"],
-          "0.1.0-next.8",
+          "0.1.0-next.9",
         );
         assert.equal(
           generated.dependencies["@foundation/native-session"],

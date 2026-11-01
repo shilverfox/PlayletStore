@@ -5,7 +5,7 @@ Session 状态协调、恢复及原生围栏协议 SDK。当前开发版本提�
 <!-- foundation-current-packages:start -->
 
 ```sh
-npm install --save-exact @foundation/session@0.1.0-next.8
+npm install --save-exact @foundation/session@0.1.0-next.9
 ```
 
 <!-- foundation-current-packages:end -->
@@ -69,3 +69,5 @@ node --test packages/foundation-session/session.test.ts packages/foundation-sess
 ```
 
 这些 JS 合同测试包含受控原生端口；实际原生持久化、系统密钥、安装升级与三端构建须另行验收。
+
+Managed V3 cleanup begin/complete and candidate admission dispatch one domain at a time. A timed-out native command must actually settle before the next dispatch; its original failure remains a failure. All eligible attempts, aggregation, tickets, ACKs and budgets are preserved; cancellation prevents new work. This scheduling change still requires real bundle-upgrade and retained-data recovery validation.

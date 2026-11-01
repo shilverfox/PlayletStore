@@ -16,7 +16,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const core = require("@foundation/core");
 const fixed = {
   "@foundation/boot": "0.1.0-next.4",
-  "@foundation/session": "0.1.0-next.8",
+  "@foundation/session": "0.1.0-next.9",
   "@foundation/native-network": "0.1.0-next.4",
   "@foundation/native-boot": "0.1.0-next.4",
   "@foundation/native-session": "0.1.0-next.7",

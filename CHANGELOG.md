@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Session 原生域串行派发候选 — 2026-11-01
+
+- Session `.next.9` 串行派发 cleanup begin／complete 与 candidate admit，观察超时后仍等待原生原 Promise 真实结算再派下一域；迟到成功不能抹掉原失败。非取消失败继续尝试其余域并聚合，取消停止新派发；预算、原生校验、票据与 ACK 不变。
+- R10 仅 2 包新坐标：Session `.next.9`、NativeConsumer `.next.21`，其余 40 包按 R9 原字节复用；不重发旧坐标，不更新无关原生／HAR／Pod 图。真实 bundle 升级与保留数据运行仍待验证。
+
 ## RecoverableCommit Base64 解析候选 — 2026-11-01
 
 - NativeStorage `.next.3` 仅优化 Android canonical Base64 纯解析，保留接受／拒绝语义、边界、逐次密钥／加解密与恢复校验；源码差分 17,072,095 输入及 42 恢复回归通过，不代替实际 App 恢复。

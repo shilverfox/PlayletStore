@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.9
+
+- Dispatch native cleanup begin/complete and candidate admission domains sequentially under the shared native authority. Preserve tickets, current checks, budgets, all non-cancelled attempts and failure aggregation. Await raw native settlement after an observed timeout before dispatching another domain; a late reply cannot turn the original failure into a success or ACK. Public signatures remain unchanged.
+
 ## 0.1.0-next.8
 
 - Pair exact first-party dependencies/optional peers with the NativeStorage .next.3 Android parsing fix. This package changes dependency metadata rather than implementation; rebuild and verify the actual consumed graph. Independent Harmony HAR coordinates remain unchanged.

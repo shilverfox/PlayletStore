@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 包的精确版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R9 的 NativeStorage `.next.3` 优化 Android RecoverableCommit canonical Base64 纯解析；19 包反向精确依赖闭包使用新坐标，NativeConsumer 为 `.next.20`，其余 23 包保持 R8 原字节。iOS 原已验 19 包中有 13 包坐标／归档改变，R9 重建／运行待验，不能沿用整体资格。Harmony HAR 独立管理，不随 npm 升版。BOM 不改写旧归档，不代表完整恢复、扫码／健康执行或 OTA 通过。
+[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R10 只更新 Session `.next.9` 与 NativeConsumer `.next.21`，其余 40 包保持 R9 字节。四域 cleanup／admit 改为逐域派发并等待原生真实结算，原预算、票据、失败聚合和 ACK 语义保留；不改变原生／Pod／Harmony HAR 坐标。JS 包图、bundle 与构建身份改变，R10 实际恢复和模块运行仍需验收，不能把 R9 iOS ready 直接当 R10 重跑。
 
 ## 内容与使用边界
 

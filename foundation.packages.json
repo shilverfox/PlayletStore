@@ -57,7 +57,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.20"
+      "version": "0.1.0-next.21"
     },
     {
       "directory": "packages/foundation-native-storage",
@@ -762,7 +762,7 @@
       "versionedDocuments": [
         { "file": "README.md", "packages": ["@foundation/session"] }
       ],
-      "version": "0.1.0-next.8"
+      "version": "0.1.0-next.9"
     },
     {
       "directory": "packages/foundation-native-boot",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.21
+
+- Generate exact Session .next.9 for serial native-domain dispatch with actual settlement. All other generated coordinates and the four-package CLI tool closure remain unchanged; native API/Pod coordinates are not bumped.
+
 ## 0.1.0-next.20
 
 - Generate the exact NativeStorage .next.3 dependency/peer closure for Foundation and optional Devtools/Release profiles. The CLI minimal tool closure stays four packages. Native App rebuild and new dependency graph verification are required; earlier iOS qualification is not an exact R9 run.
