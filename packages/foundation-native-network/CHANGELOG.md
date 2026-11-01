@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- Update exact first-party dependencies/optional peers for NativeHTTP .next.3 and its matching Session/network graph. This package does not add public API or alter platform behavior; native consumers must rebuild. Harmony HAR coordinates remain independent.
+
 ## 0.1.0-next.1
 
 Pin the NativeHTTP .1 optional peer; publish the fenced transport through versioned public package imports.

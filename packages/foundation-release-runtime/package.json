@@ -1,6 +1,6 @@
 {
   "name": "@foundation/release-runtime",
-  "version": "0.1.0-next.4",
+  "version": "0.1.0-next.5",
   "type": "module",
   "license": "UNLICENSED",
   "description": "Versioned release-runtime SDK with explicit native and host bindings",
@@ -70,12 +70,12 @@
   ],
   "dependencies": {
     "@foundation/module-runtime": "0.1.0-next.1",
-    "@foundation/native-network": "0.1.0-next.2",
+    "@foundation/native-network": "0.1.0-next.3",
     "@foundation/release-contracts": "0.1.0-next.1",
     "@foundation/boot": "0.1.0-next.3",
     "@foundation/network": "0.1.0-next.0",
     "@foundation/module-policy": "0.1.0-next.0",
-    "@foundation/native-session": "0.1.0-next.5"
+    "@foundation/native-session": "0.1.0-next.6"
   },
   "engines": {
     "node": ">=24"

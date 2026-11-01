@@ -2,7 +2,7 @@
 
 <!-- foundation-coordinate:start -->
 
-Current package: `@foundation/federation-build@0.1.0-next.2`.
+Current package: `@foundation/federation-build@0.1.0-next.3`.
 
 <!-- foundation-coordinate:end -->
 
@@ -13,7 +13,7 @@ Reusable Android/iOS Re.Pack configuration, exact Core sharing, and the existing
 Install the package and Core as real project dependencies. A pure Node consumer can use ordinary npm installation, keep the generated lockfile, and run `npm ci` without installing the mobile build toolchain:
 
 ```sh
-npm install --save-exact @foundation/core@0.1.0-next.0 @foundation/federation-build@0.1.0-next.2
+npm install --save-exact @foundation/core@0.1.0-next.0 @foundation/federation-build@0.1.0-next.3
 npm ci
 ```
 
@@ -89,7 +89,7 @@ Settings use schema version 1 and reject unknown fields. Supply `appName`,
 `platformName` (`iphoneos` or `iphonesimulator`) and `deploymentTarget`.
 Optional known fields are `versionCode` and `versionName`. Input arrays contain
 application-relative files/directories; each inventory needs real native source
-files. Production requires `debuggable=false` and `internalHost=false`.
+files, including the actual iOS `.pbxproj` and `.entitlements` inputs selected by the native build hooks. Production requires `debuggable=false` and `internalHost=false`.
 
 The producer binds installed React/RN, RN's Hermes configuration, public SDK
 manifests/dist/native files, JS locks, selected native sources and generated

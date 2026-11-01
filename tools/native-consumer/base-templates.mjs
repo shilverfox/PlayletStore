@@ -19,11 +19,11 @@ import {
 
 const fixedPackages = {
   "@foundation/boot": "0.1.0-next.3",
-  "@foundation/session": "0.1.0-next.6",
-  "@foundation/native-network": "0.1.0-next.2",
+  "@foundation/session": "0.1.0-next.7",
+  "@foundation/native-network": "0.1.0-next.3",
   "@foundation/native-boot": "0.1.0-next.3",
-  "@foundation/native-session": "0.1.0-next.5",
-  "@foundation/native-http": "0.1.0-next.2",
+  "@foundation/native-session": "0.1.0-next.6",
+  "@foundation/native-http": "0.1.0-next.3",
   "@foundation/native-storage": "0.1.0-next.2",
   "@foundation/native-security": "0.1.0-next.5",
   "@foundation/native-files": "0.1.0-next.2",
@@ -602,11 +602,11 @@ export function generateFoundation({
   const requiredPackages = {
     ...fixedPackages,
     ...(releaseRuntime
-      ? { "@foundation/release-runtime": "0.1.0-next.4" }
+      ? { "@foundation/release-runtime": "0.1.0-next.5" }
       : {}),
     ...(devtools
       ? {
-          "@foundation/native-debug": "0.1.0-next.5",
+          "@foundation/native-debug": "0.1.0-next.6",
           "@foundation/native-permissions": "0.1.0-next.1",
         }
       : {}),
@@ -615,13 +615,13 @@ export function generateFoundation({
           "@foundation/scoped-storage": "0.1.0-next.1",
           "@foundation/security": "0.1.0-next.5",
           "@foundation/native-image": "0.1.0-next.4",
-          "@foundation/federation-build": "0.1.0-next.2",
+          "@foundation/federation-build": "0.1.0-next.3",
         }
       : {}),
     ...(platforms.some(
       (platform) => platform === "android" || platform === "ios",
     )
-      ? { "@foundation/native-deeplink": "0.1.0-next.3" }
+      ? { "@foundation/native-deeplink": "0.1.0-next.4" }
       : {}),
   };
   const { dependencies, inputs } = packageDependencies(
@@ -630,7 +630,7 @@ export function generateFoundation({
       ? {
           ...requiredPackages,
           "@foundation/core": "0.1.0-next.0",
-          "@foundation/federation-build": "0.1.0-next.2",
+          "@foundation/federation-build": "0.1.0-next.3",
         }
       : requiredPackages,
   );

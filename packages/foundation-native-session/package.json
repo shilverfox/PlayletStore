@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-session",
-  "version": "0.1.0-next.5",
+  "version": "0.1.0-next.6",
   "description": "Native persistent fenced Session, recovery and trusted platform services for Android, iOS and Harmony",
   "license": "UNLICENSED",
   "exports": {
@@ -121,7 +121,7 @@
   "dependencies": {
     "@foundation/native-boot": "0.1.0-next.3",
     "@foundation/native-storage": "0.1.0-next.2",
-    "@foundation/native-http": "0.1.0-next.2",
+    "@foundation/native-http": "0.1.0-next.3",
     "@foundation/native-security": "0.1.0-next.5",
     "@foundation/native-files": "0.1.0-next.2"
   },

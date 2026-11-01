@@ -17,6 +17,6 @@ Pod::Spec.new do |s|
   s.dependency 'FoundationNativeBoot', '0.1.0-next.3'
   s.dependency 'FoundationNativeStorage', '0.1.0-next.2'
   s.dependency 'FoundationNativeFiles', '0.1.0-next.2'
-  s.dependency 'FoundationNativeHttp', '0.1.0-next.2'
+  s.dependency 'FoundationNativeHttp', '0.1.0-next.3'
   s.pod_target_xcconfig = { 'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20' }
 end

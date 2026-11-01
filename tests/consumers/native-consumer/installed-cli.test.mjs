@@ -307,11 +307,11 @@ test("packed generator installs without workspace links and its actual npm bin c
         );
         assert.equal(
           generated.dependencies["@foundation/session"],
-          "0.1.0-next.6",
+          "0.1.0-next.7",
         );
         assert.equal(
           generated.dependencies["@foundation/native-session"],
-          "0.1.0-next.5",
+          "0.1.0-next.6",
         );
         if (platform === "harmony") {
           const adapter = fs.readFileSync(
@@ -343,7 +343,7 @@ test("packed generator installs without workspace links and its actual npm bin c
           assert.equal(receipt.bundler, "federation");
           assert.equal(
             generated.devDependencies["@foundation/federation-build"],
-            "0.1.0-next.2",
+            "0.1.0-next.3",
           );
           const config = fs.readFileSync(
             path.join(destination, "react-native.config.cjs"),

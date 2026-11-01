@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- Include actual `.pbxproj` and `.entitlements` native source inputs emitted by the public iOS generator in the runtime build-input inventory. Preserve strict materialized paths, nonempty source validation and build-inputs/deviceGate=false scope; this is not ABI or device qualification.
+
 ## 0.1.0-next.2
 
 - Configure Re.Pack extra chunks as local for host role only; retain remote defaults, public factory signatures, sharing and controlled-module routing. Pair with NativeConsumer `.15` for early main-only resolver registration.

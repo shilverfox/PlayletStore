@@ -70,7 +70,17 @@ test("BOM regenerates deterministically from all42 actual manifests without alte
   );
   assert.equal(
     byName(actual, "@foundation/native-consumer").version,
-    "0.1.0-next.17",
+    "0.1.0-next.18",
+  );
+  assert.equal(
+    byName(actual, "@foundation/federation-build").version,
+    "0.1.0-next.3",
+  );
+  assert.equal(
+    byName(actual, "@foundation/native-consumer").npm.dependencies[
+      "@foundation/federation-build"
+    ],
+    "0.1.0-next.3",
   );
 });
 test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates retain actual meaning", () => {
@@ -78,7 +88,7 @@ test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates
     {
       name: "@foundation/native-session",
       optional: true,
-      version: "0.1.0-next.5",
+      version: "0.1.0-next.6",
     },
   ]);
   const session = byName(baseline, "@foundation/native-session");

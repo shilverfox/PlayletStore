@@ -468,7 +468,7 @@ class FoundationNetworkModule(
     var uploadFile: File? = null
     var uploadSize = 0L
     var uploadHash: String? = null
-    var lastProgress = 0L
+    @Volatile var lastProgress = 0L
     var currentV3: NetworkCurrentV3? = null
     var flight: NetworkFlightV3? = null
     var releaseWork: NativeReleaseWorkV3? = null
@@ -589,6 +589,7 @@ class FoundationNetworkModule(
   private val retired = mutableSetOf<String>()
   private val history = ArrayDeque<String>()
   private var closed = false
+  @Volatile private var progressListeners = 0
   private val destinations = mutableSetOf<String>()
   // Dedicated transport: no shared RN cookies, cache, redirect, authenticator or policy retry.
   private val client =
@@ -1955,14 +1956,38 @@ class FoundationNetworkModule(
     }
   }
 
-  @ReactMethod fun addListener(eventName: String) {}
+  @ReactMethod
+  fun addListener(eventName: String) {
+    if (eventName != "FoundationNetworkProgress") return
+    synchronized(lock) {
+      if (!closed && progressListeners < Int.MAX_VALUE) progressListeners++
+    }
+  }
 
-  @ReactMethod fun removeListeners(count: Double) {}
+  @ReactMethod
+  fun removeListeners(count: Double) {
+    synchronized(lock) {
+      // RN supplies a count without an event name. Invalid or excessive removal
+      // conservatively disables optional events; it never creates a subscriber.
+      progressListeners =
+          if (!count.isFinite() ||
+              count < 0 ||
+              count % 1.0 != 0.0 ||
+              count >= progressListeners.toDouble())
+              0
+          else progressListeners - count.toInt()
+    }
+  }
 
   private fun progress(task: Task, direction: String, transferred: Long, total: Long) {
+    // This is only an optional event. Transport admission and publication keep
+    // their independent fresh Current checks even when nobody observes progress.
+    if (progressListeners == 0 || task.finished.get()) return
+    val observedAt = android.os.SystemClock.elapsedRealtime()
+    if (transferred != total && observedAt - task.lastProgress < 100) return
     val emit: () -> Unit = emit@{
       synchronized(lock) {
-        if (task.finished.get()) return@emit
+        if (progressListeners == 0 || task.finished.get()) return@emit
         val now = android.os.SystemClock.elapsedRealtime()
         if (transferred != total && now - task.lastProgress < 100) return@emit
         task.lastProgress = now
@@ -2338,6 +2363,7 @@ class FoundationNetworkModule(
     val active =
         synchronized(lock) {
           closed = true
+          progressListeners = 0
           tasks.values.toList()
         }
     active.forEach { cancelTask(it) }

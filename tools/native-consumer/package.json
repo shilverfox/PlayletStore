@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-consumer",
-  "version": "0.1.0-next.17",
+  "version": "0.1.0-next.18",
   "description": "Generate independent Connectivity, Foundation Boot/Session/HTTP and optional Federation mobile thin shells",
   "type": "module",
   "exports": {
@@ -80,6 +80,6 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "@foundation/federation-build": "0.1.0-next.2"
+    "@foundation/federation-build": "0.1.0-next.3"
   }
 }

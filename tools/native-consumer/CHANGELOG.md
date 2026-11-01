@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-next.18
+
+- Pair the generated iOS build identity hook with FederationBuild `.next.3`, which inventories the real Xcode project and signing entitlements.
+- Select the NativeHTTP progress-fix dependency closure through exact generated Foundation, Devtools, Release and DeepLink pins. Update the complete matching app dependency graph and rebuild native hosts; the minimal CLI tool closure remains four packages.
+
 ## 0.1.0-next.17
 
 - Select the new NativeFiles dependency closure through exact generated Foundation, Devtools and Release pins. Existing applications must update the complete matching package graph and rebuild their native host; CLI tool dependencies remain independent of app runtime packages.

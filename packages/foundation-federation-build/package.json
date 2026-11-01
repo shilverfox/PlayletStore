@@ -1,6 +1,6 @@
 {
   "name": "@foundation/federation-build",
-  "version": "0.1.0-next.2",
+  "version": "0.1.0-next.3",
   "description": "Reusable React Native Re.Pack federation configuration, exact Core sharing and remote fallback",
   "type": "module",
   "main": "./index.mjs",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- Avoid progress-related fresh Session authorization work when no progress listener is subscribed on Android/iOS. Actual progress emission, request dispatch, result publication, cancellation and timeout checks keep their existing authorization requirements. Rebuild native hosts; Harmony HAR coordinates and behavior are unchanged.
+
 ## 开发中（未发布）
 
 - Android/iOS 增加 Release 专属签名下载与取消排空接口，沿用同一四域 Network owner；控制面凭据与 Session bearer 隔离。

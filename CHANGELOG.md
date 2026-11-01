@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## NativeHTTP 无订阅进度优化候选 — 2026-11-01
+
+- NativeHTTP `.next.3` 在 Android／iOS 无进度订阅者时跳过仅用于进度发布的 Session 校验，保留实际 emit、dispatch、结果发布、取消与原调用预算，不扩展权限或超时。
+- 相对 R6 的 9 包精确依赖闭包使用 R7 新坐标，NativeConsumer `.next.18` 生成匹配依赖；其余 33 包保留原坐标。R6 staging 和旧归档保持原字节。
+- FederationBuild `.next.3` 将生成器已明确选取的真实 `.pbxproj`／`.entitlements` 纳入 iOS 构建输入，修复外仓 Xcode 构建时的 E_RUNTIME_EMPTY_INPUT；没有移除必需输入或声称新 ABI／设备资格。
+- 升级须正常更新完整依赖图并重建原生宿主；独立回归、库编译与新 SDK 端上完整扫码／运行分别验收，鸿蒙 HAR 不在本修复范围。
+
 ## NativeFiles Android stage 修复候选 — 2026-11-01
 
 - NativeFiles `.next.2` 在 SELinux 拒绝硬链接时复用既有 no-replace 移动发布；保留哈希、fsync、模块锁和已存在目标保护，不改变公开接口。
