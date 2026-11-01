@@ -22,7 +22,7 @@ parser.add_argument("--round", type=int, default=1)
 args = parser.parse_args()
 scope = args.scope.resolve(strict=True)
 relative = scope.relative_to(ROOT).as_posix()
-if not re.fullmatch(r"artifacts/foundation-v2/(?:debug-v3-qualification|revalidation-\d{8}T\d{4}/debug-v3-qualification)/android-r[1-9]\d*", relative):
+if not re.fullmatch(r"artifacts/foundation-v2/(?:(?:debug-v3-qualification|revalidation-\d{8}T\d{4}/debug-v3-qualification)/android-r[1-9]\d*|revalidation-\d{8}T\d{4}/sdk-native-consumer-android-r[1-9]\d*/device-public-host-r[1-9]\d*)", relative):
     raise SystemExit("Owned Android validation scope required")
 if not re.fullmatch(r"[a-f0-9]{64}", args.apk_sha256):
     raise SystemExit("Actual installed APK hash required")
