@@ -1404,6 +1404,14 @@ RCT_EXPORT_METHOD(cancelAndDrainReleaseTaskV3 : (NSDictionary *)input resolver :
        direction:(NSString *)direction
      transferred:(uint64_t)transferred
            total:(uint64_t)total {
+  // No event is delivered here. Admission is still fresh for every actual
+  // emission below and for the independent transfer publication/receipt.
+  @synchronized(_ownerV3) {
+    if (item.terminal || !_observing)
+      return;
+    if (transferred != total && NSProcessInfo.processInfo.systemUptime - item.lastProgress < 0.1)
+      return;
+  }
   id (^emit)(void) = ^id {
     @synchronized(self->_ownerV3) {
       if (item.terminal || !_observing)
