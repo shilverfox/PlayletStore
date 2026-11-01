@@ -1,9 +1,11 @@
-# @foundation/release-runtime@0.1.0-next.12
+# @foundation/release-runtime@0.1.0-next.13
 
 组合发布协调、票据、健康确认、取消恢复和持久outbox。native-installer与native-storage通过公开ModuleRuntime／NativeNetwork连接真实平台实现；签名验证、可信作用域和持久化绑定由宿主提供，缺失能力保持拒绝。
 
+JS execution permit／健康计时只在完整 launch 准备、真实 native begin 返回及 fresh policy 检查后启动。NativeBoot 独立的原生 15 秒截止保持原样，不延长或重置；它仍可能比 JS 计时更严格。dispose 等待迟到 native begin 的实际结果及其取消，并在 outcome／started／pending、installer、local 真正收尾后才最后关闭共享 NativeIO。有限阶段诊断不扩大公开 DTO／声明；组件测试不等于当前 OTA 运行或健康通过。
+
 ```sh
-npm install --save-exact @foundation/release-runtime@0.1.0-next.12
+npm install --save-exact @foundation/release-runtime@0.1.0-next.13
 ```
 
 公开子入口：., ./validator, ./native-installer, ./native-storage, ./health-commit, ./health-outbox。升级保持原记录、签名与安装身份。专项验证与平台验证分别记录，不以主机端口替代原生运行。

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.13
+
+Start the JS execution permit and health clock only after complete launch preparation, the actual native begin reply and fresh policy validation. Keep the independent native Boot 15-second deadline unchanged: it is not extended or reset. Disposal owns delayed native begin and real outcome/started/pending/installer/local settlement before finally closing shared NativeIO. Bounded phase diagnostics preserve the existing public DTO/declarations. System OTA health remains unqualified.
+
 ## 0.1.0-next.12
 
 Pair the exact NativeSession .next.10 dependency. JavaScript implementation and declarations are unchanged; ModuleRuntime remains .next.3 and this metadata update is not an OTA qualification.

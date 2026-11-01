@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.30
+
+Select the exact optional ReleaseRuntime .next.13 coordinate. All other SDK pins and generated host behavior remain unchanged; this dependency pairing does not qualify native deadline changes or OTA success.
+
 ## 0.1.0-next.29
 
 Select NativeSession .next.10, Session .next.13, NativeDebug .next.15, ReleaseRuntime .next.12 and NativeDeepLink .next.8. ModuleRuntime .next.3 and Debug .next.4 remain unchanged through the dependency closure; other generator behavior and reviewed policy formats are unchanged.
