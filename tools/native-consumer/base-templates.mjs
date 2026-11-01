@@ -612,7 +612,7 @@ export function generateFoundation({
           "@foundation/scoped-storage": "0.1.0-next.1",
           "@foundation/security": "0.1.0-next.4",
           "@foundation/native-image": "0.1.0-next.3",
-          "@foundation/federation-build": "0.1.0-next.1",
+          "@foundation/federation-build": "0.1.0-next.2",
         }
       : {}),
     ...(platforms.some(
@@ -627,7 +627,7 @@ export function generateFoundation({
       ? {
           ...requiredPackages,
           "@foundation/core": "0.1.0-next.0",
-          "@foundation/federation-build": "0.1.0-next.1",
+          "@foundation/federation-build": "0.1.0-next.2",
         }
       : requiredPackages,
   );

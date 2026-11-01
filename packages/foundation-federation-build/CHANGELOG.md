@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-next.2
+
+- Configure Re.Pack extra chunks as local for host role only; retain remote defaults, public factory signatures, sharing and controlled-module routing. Pair with NativeConsumer `.15` for early main-only resolver registration.
+- Existing consumers must migrate generated entries/build-input wiring and rebuild their native host. Actual production JS bundle validation is separate from device/module execution qualification.
+
 ## 0.1.0-next.0
 
 - Add the portable runtime-identity entry and CLI, binding installed SDK/RN/Hermes, locks and actual native/codegen inputs with immutable detailed reports.

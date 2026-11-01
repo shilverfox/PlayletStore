@@ -2,7 +2,7 @@
 
 <!-- foundation-coordinate:start -->
 
-Current package: `@foundation/federation-build@0.1.0-next.0`.
+Current package: `@foundation/federation-build@0.1.0-next.2`.
 
 <!-- foundation-coordinate:end -->
 
@@ -13,7 +13,7 @@ Reusable Android/iOS Re.Pack configuration, exact Core sharing, and the existing
 Install the package and Core as real project dependencies. A pure Node consumer can use ordinary npm installation, keep the generated lockfile, and run `npm ci` without installing the mobile build toolchain:
 
 ```sh
-npm install --save-exact @foundation/core@0.1.0-next.0 @foundation/federation-build@0.1.0-next.0
+npm install --save-exact @foundation/core@0.1.0-next.0 @foundation/federation-build@0.1.0-next.2
 npm ci
 ```
 
@@ -49,6 +49,8 @@ export default ({ mode, platform }) =>
 ```
 
 A remote passes `role: 'remote'`, a distinct `name`, its own entry/output, and `exposes: { './App': './App.tsx' }`. Its default container filename is `${name}.container.bundle`; `filename` can override it. `output.path`, when supplied, must be absolute. `output.uniqueName` defaults to `name` and cannot conflict with it. A host may pass an empty output object when the normal Re.Pack CLI supplies the bundle output location. The caller controls paths, entries, exposed exports, remote URLs and platform; no private module catalog or environment-variable convention is built in.
+
+Host extra chunks are local native assets; remote configurations retain Re.Pack defaults. Pair this with an early main-only host resolver before lazy imports. Existing consumers must migrate generated entries/build-input wiring and rebuild the native host. Static bundle validation does not establish native/module execution.
 
 The factory returns a synchronous plain Rspack configuration. It adds Re.Pack resolution options, the Babel/SWC rule, asset rules (`inline` for remotes), RepackPlugin and ModuleFederationPluginV2. `resolve` extends the resolver configuration. Plugin order is `beforePlugins` → RepackPlugin → `plugins` → ModuleFederationPluginV2, allowing a host to retain its DefinePlugin and ReanimatedPlugin adapters.
 

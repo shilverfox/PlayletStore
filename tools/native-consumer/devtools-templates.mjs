@@ -174,7 +174,7 @@ export function applyDevtools(files, { name, identity, platforms, devtools }) {
   files.set("index.devtools.js", template("index.devtools.js"));
   files.set(
     "index.js",
-    `import React from 'react';\nimport {AppRegistry} from 'react-native';\nimport App from './App';\nAppRegistry.registerComponent('${name}',()=>App);\n`,
+    `import './federation/bootstrap';\nimport React from 'react';\nimport {AppRegistry} from 'react-native';\nimport App from './App';\nAppRegistry.registerComponent('${name}',()=>App);\n`,
   );
   files.set(
     "rspack.config.mjs",

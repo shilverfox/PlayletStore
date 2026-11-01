@@ -70,7 +70,7 @@ test("BOM regenerates deterministically from all42 actual manifests without alte
   );
   assert.equal(
     byName(actual, "@foundation/native-consumer").version,
-    "0.1.0-next.14",
+    "0.1.0-next.15",
   );
 });
 test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates retain actual meaning", () => {

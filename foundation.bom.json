@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "c01c3de3f6d114911f66a6f3cd21e35b7b2af6b69d2f36edcbd98321a662c49e"
+        "sha256": "cbf85a5585cbd644e27d5e781ca26732510bf4b89d66ee0b49930e61ec1a88e9"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -60,7 +60,7 @@
       },
       {
         "path": "packages/foundation-federation-build/package.json",
-        "sha256": "4a2671c5bf478dd42d0990d1c96506e763fc2e8c461a32447f487ccadd15ddac"
+        "sha256": "47a396688618931d4714915ae1ff01f4e705150ca8a1915cbd57b400ba970dc6"
       },
       {
         "path": "packages/foundation-files/package.json",
@@ -360,7 +360,7 @@
       },
       {
         "path": "tools/native-consumer/package.json",
-        "sha256": "508d2948a0ec20bc6025b5b46593136ab39651f2e2006b372fe98d2a4094545f"
+        "sha256": "016c284b6e3ed6d16f6099b1d6ce1f82e7679016e64951c90d5ed50d19220a2d"
       }
     ]
   },
@@ -653,7 +653,7 @@
         }
       },
       "peerPairs": [],
-      "version": "0.1.0-next.1"
+      "version": "0.1.0-next.2"
     },
     {
       "directory": "packages/foundation-files",
@@ -1046,7 +1046,7 @@
       "native": {},
       "npm": {
         "dependencies": {
-          "@foundation/federation-build": "0.1.0-next.1"
+          "@foundation/federation-build": "0.1.0-next.2"
         },
         "devDependencies": {},
         "engines": {
@@ -1057,7 +1057,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.14"
+      "version": "0.1.0-next.15"
     },
     {
       "directory": "packages/foundation-native-debug",

@@ -57,7 +57,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.14"
+      "version": "0.1.0-next.15"
     },
     {
       "directory": "packages/foundation-native-storage",
@@ -715,7 +715,7 @@
     {
       "directory": "packages/foundation-federation-build",
       "name": "@foundation/federation-build",
-      "version": "0.1.0-next.1",
+      "version": "0.1.0-next.2",
       "entry": "index.mjs",
       "legacyImports": {},
       "buildTool": true,

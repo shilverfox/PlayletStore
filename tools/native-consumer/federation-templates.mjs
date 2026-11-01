@@ -27,6 +27,7 @@ export function applyFederationFiles(files, { name, identity }) {
   for (const [source, target] of [
     ["rspack.config.mjs", "rspack.config.mjs"],
     ["host.js", "federation/host.js"],
+    ["bootstrap.js", "federation/bootstrap.js"],
     ["remote.js", "federation/remote.js"],
     ["bundle-remote.mjs", "federation/bundle-remote.mjs"],
     ["README.md", "federation/README.md"],
@@ -38,7 +39,10 @@ export function applyFederationFiles(files, { name, identity }) {
         .replaceAll("__APP_NAME__", name),
     );
   }
-  files.set("index.js", "import './federation/host';\n");
+  files.set(
+    "index.js",
+    "import './federation/bootstrap';\nimport './federation/host';\n",
+  );
   files.set(
     "react-native.config.cjs",
     "module.exports = { commands: require('@callstack/repack/commands') };\n",

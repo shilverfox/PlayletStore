@@ -55,6 +55,7 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
         generatedInputs: roots.unique().sort()
       ]
       if (file('../../rspack.config.mjs').exists()) settings.sourceInputs.add('rspack.config.mjs')
+      if (file('../../federation').exists()) settings.sourceInputs.add('federation')
       if (file('../../metro.config.cjs').exists()) settings.sourceInputs.add('metro.config.cjs')
       if (file('../../native-policy-review').exists()) settings.sourceInputs.add('native-policy-review')
       def settingsFile = new File(directory, 'settings.json')

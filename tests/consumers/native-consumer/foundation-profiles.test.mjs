@@ -103,6 +103,9 @@ function reviewedNativePolicy(root, identity) {
   return { directory, host, write };
 }
 function compiled(source, filename, modules) {
+  // These tests isolate readiness/remote admission. The host-only bootstrap's
+  // actual registration and resolver behavior execute in federation-bootstrap.test.mjs.
+  modules = { "./bootstrap": {}, ...modules };
   const output = ts.transpileModule(source, {
     fileName: filename,
     compilerOptions: {
@@ -284,7 +287,7 @@ test("Foundation registry mode composes exact public build dependencies and one 
     assert.equal(manifest.dependencies["@foundation/core"], "0.1.0-next.0");
     assert.equal(
       manifest.devDependencies["@foundation/federation-build"],
-      "0.1.0-next.1",
+      "0.1.0-next.2",
     );
     const configuration = compiled(
       read(options, "react-native.config.cjs"),
@@ -437,7 +440,7 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
       ...fixed,
       "@foundation/native-deeplink": "0.1.0-next.2",
       "@foundation/core": "0.1.0-next.0",
-      "@foundation/federation-build": "0.1.0-next.1",
+      "@foundation/federation-build": "0.1.0-next.2",
       "@foundation/release-contracts": "0.1.0-next.1",
     };
     for (const [name, version] of Object.entries(packages)) {
@@ -1103,7 +1106,7 @@ test("native V3 shell delegates real four-domain owners and generates actual bui
       JSON.parse(read(options, "package.json")).devDependencies[
         "@foundation/federation-build"
       ],
-      "0.1.0-next.1",
+      "0.1.0-next.2",
     );
   }));
 

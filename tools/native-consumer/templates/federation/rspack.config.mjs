@@ -29,7 +29,13 @@ export default ({ mode, platform }) => {
         platform,
         remote ? declaration.remote.name : "host",
       ),
-      publicPath: `${declaration.developmentOrigin}/${platform}/${remote ? declaration.remote.name : "host"}/`,
+      // Host chunks use the actual Repack dev-server public path supplied by
+      // the start command. This origin only belongs to the example remote.
+      ...(remote
+        ? {
+            publicPath: `${declaration.developmentOrigin}/${platform}/${declaration.remote.name}/`,
+          }
+        : {}),
     },
     ...(remote
       ? {

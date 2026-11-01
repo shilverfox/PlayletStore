@@ -1,11 +1,11 @@
 # Independent native consumer
 
-This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.14`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
+This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.15`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
 
 Use Node 24. Install the exact generator version from your self-hosted registry (credentials belong in your npm configuration):
 
 ```sh
-npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.14 --registry https://packages.your-company.example/
+npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.15 --registry https://packages.your-company.example/
 npx --no-install foundation-native-consumer \
   --destination /absolute/outside-repository/ConsumerA \
   --name ConsumerA \
@@ -130,7 +130,7 @@ fresh process. Generation, installed JS builds, Node-container execution and
 actual native/RN runtime acceptance are distinct evidence scopes. No native or
 OS support is inferred from template presence or mock tests.
 
-## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.14)
+## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.15)
 
 Select `--base foundation` to generate a minimal native host for the complete public native Session owner and its Boot/HTTP dependencies. Omitting this flag keeps the Connectivity example. This mode defaults to Metro. Android/iOS can add `--bundler federation` to the same Boot/Session/HTTP base; Harmony retains its separate Metro/RNOH toolchain.
 
@@ -234,7 +234,7 @@ foundation-native-consumer \
   --destination /absolute/outside-foundation/FoundationModules
 ```
 
-Use `--registry https://npm.example.com` instead of the archive directory for exact public registry coordinates. Foundation mode selects `@foundation/federation-build@0.1.0-next.1` and `@foundation/core@0.1.0-next.0` itself; do not supply the default Connectivity profile's `--federation-package` / `--core-package` overrides. Archive mode requires those actual tarballs and follows the complete declared Foundation dependency closure. The build package is installed as a development dependency and Core as a runtime dependency. The existing peer versions remain Repack `5.4.2`, SWC helpers `0.5.23`, enhanced/rspack Federation `2.9.1` and Rspack `2.2.6`.
+Use `--registry https://npm.example.com` instead of the archive directory for exact public registry coordinates. Foundation mode selects `@foundation/federation-build@0.1.0-next.2` and `@foundation/core@0.1.0-next.0` itself; do not supply the default Connectivity profile's `--federation-package` / `--core-package` overrides. Archive mode requires those actual tarballs and follows the complete declared Foundation dependency closure. The build package is installed as a development dependency and Core as a runtime dependency. The existing peer versions remain Repack `5.4.2`, SWC helpers `0.5.23`, enhanced/rspack Federation `2.9.1` and Rspack `2.2.6`.
 
 The normal `applyFederationFiles` glue selects the public factory and native Repack CLI, while the Foundation Android registration overrides are preserved. Boot, Session, HTTP, Security and Files are still registered once. iOS retains normal CocoaPods discovery. The Foundation App stays mounted as the host child and reports actual native state. Its successful Boot/Session attach, native host-ready confirmation and usable Session phase enable the remote button; unsupported, blocked, transitioning or cleanup-pending state does not. The load handler checks local readiness before importing the runtime loader and again before `loadRemote`, and requests no remote prefetch.
 
@@ -255,3 +255,24 @@ Use `--base foundation --bundler federation --release-runtime true` together wit
 Generation adds the exact public ReleaseRuntime dependency and `release-native.ts`, which only binds actual NativeModules and ScriptManager to `@foundation/release-runtime/native-io-v3`. Native initialization passes the same Session authority and Network owner into the SDK Release host, uses the actual Repack synchronous evaluator and enables Boot's scoped failure journal before startup. There is no copied installation, authentication or release algorithm. Its source is included in native build-input identity collection.
 
 After actual V3 Host restore, call `createReleaseIO` with its real resources, the reviewed scope key/origin, digest and owning signal. Register and await `io.network.dispose()` with the Host lifetime. Connect its file/downloader/execution ports to the public host-controller with real signed configuration, installed native runtime identity, module policy, credentials and health callbacks. The generated local remote example remains separate. This option does not invent credentials, signing keys, a release server or a successful OTA result; `consumer.json` keeps composition and full OTA unverified until actual native builds and end-to-end checks pass. Default profiles remain unchanged.
+
+## Migrate existing Foundation/Federation hosts to CLI .15
+
+The public host exposed a lazy bootstrap gap: `consumer.ts` could request a main chunk before its resolver existed. CLI `.15` registers a main-only resolver early; FederationBuild `.2` packages host extra chunks locally. Remote containers retain their controlled resolvers. Metro creates/imports no Federation bootstrap. This is a generator fix with static/actual bundle checks, not native startup, QR or module-run acceptance.
+
+Generate a separate review directory using the installed new CLI and the same identity/policies. Compare and migrate these files while preserving business edits:
+
+| Consumer file                           | Migration                                                                                                                                                                         |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `federation/bootstrap.js`               | Add the main-only resolver. Dev uses the actual Re.Pack server/platform query; production uses embedded chunks with no HTTP fallback.                                             |
+| `index.js`                              | Import bootstrap before host/App dependencies.                                                                                                                                    |
+| `federation/host.js`                    | Import bootstrap before host dependencies.                                                                                                                                        |
+| `index.devtools.js`                     | DevTools only: import bootstrap before App/registry setup.                                                                                                                        |
+| `rspack.config.mjs`                     | Keep the real Re.Pack host public path; the declared module origin belongs only to the remote example. Use FederationBuild `.2`; do not pass an unsupported `extraChunks` option. |
+| `android/app/foundation-runtime.gradle` | Include the `federation` directory in actual `sourceInputs`.                                                                                                                      |
+| `scripts/foundation-runtime-ios.mjs`    | Include the same directory in actual iOS `sourceInputs`.                                                                                                                          |
+| `package.json` and lock                 | Install exact FederationBuild `.2` normally; retain other SDK coordinates and third-party pins.                                                                                   |
+
+No `consumer.ts` rewrite, eager Host import or chunk collapse is required. Do not copy Main implementations, broaden remote resolver grants or reuse an old descriptor. Rebuild the native host from actual new inputs, then rebuild/sign modules against its emitted identity. Preserve App identity, Candidate policy, data and OS keys.
+
+The CLI tarball is not a self-contained offline installer. Supply its four real first-party packages for a registry-free tooling install: NativeConsumer `.15`, FederationBuild `.2`, Core `.0` and ModuleContracts `.0`. Retain the normal npm lock. A lone CLI tar with `--offline` depends on historical registry/cache state and does not establish clean offline installation.

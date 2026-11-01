@@ -68,6 +68,8 @@ const sourceInputs = [
   "scripts/foundation-runtime-ios.mjs",
   "scripts/foundation-runtime-ios.sh",
 ];
+if (fs.existsSync(path.join(root, "federation")))
+  sourceInputs.push("federation");
 for (const p of ["rspack.config.mjs", "metro.config.cjs"])
   if (fs.existsSync(path.join(root, p))) sourceInputs.push(p);
 if (fs.existsSync(path.join(root, "native-policy-review")))

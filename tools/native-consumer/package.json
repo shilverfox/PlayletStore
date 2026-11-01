@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-consumer",
-  "version": "0.1.0-next.14",
+  "version": "0.1.0-next.15",
   "description": "Generate independent Connectivity, Foundation Boot/Session/HTTP and optional Federation mobile thin shells",
   "type": "module",
   "exports": {
@@ -43,6 +43,7 @@
     "federation-templates.mjs",
     "templates/federation/rspack.config.mjs",
     "templates/federation/host.js",
+    "templates/federation/bootstrap.js",
     "templates/federation/remote.js",
     "templates/federation/bundle-remote.mjs",
     "templates/federation/README.md",
@@ -79,6 +80,6 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "@foundation/federation-build": "0.1.0-next.1"
+    "@foundation/federation-build": "0.1.0-next.2"
   }
 }

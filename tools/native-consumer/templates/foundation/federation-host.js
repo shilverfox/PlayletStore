@@ -1,3 +1,4 @@
+import "./bootstrap";
 import React from "react";
 import { AppRegistry, Button, Text, View } from "react-native";
 import { ModuleScope, ScopeError } from "@foundation/core";

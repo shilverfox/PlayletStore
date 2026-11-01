@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-next.15
+
+- Register the main-only Federation host resolver before App/Host V3 lazy imports; pin FederationBuild `.2` for local host chunk packaging while retaining remote defaults and the other SDK coordinates.
+- Include Federation sources in actual Android/iOS build identity inputs. Existing Apps must migrate the helper, entries and build scripts, then rebuild native hosts. Metro stays independent.
+- Fix the observed public generator bootstrap gap; actual production JS bundle checks do not claim a successful native startup, QR flow or module run.
+
 ## 0.1.0-next.14
 
 - Pin NativeSession `.4`, Session `.5`, NativeDebug `.3`, NativeDeepLink `.2` and optional ReleaseRuntime `.3` for the native public-host diagnostic-resource isolation fix. Rebuild Android/iOS consumers; no Main fixture is required by a `debug-host`-only public host. Harmony HAR coordinates and public generator/API behavior remain unchanged.

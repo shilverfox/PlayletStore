@@ -28,10 +28,33 @@ test("packed generator installs without workspace links and its actual npm bin c
         path.resolve(import.meta.dirname, "../../../tools/native-consumer"),
       ),
     )[0];
+    const companionArchives = [
+      "packages/foundation-federation-build",
+      "packages/foundation-core",
+      "packages/module-contracts",
+    ].map((relative) => {
+      const artifact = JSON.parse(
+        run(
+          "npm",
+          [
+            "pack",
+            "--ignore-scripts",
+            "--json",
+            "--pack-destination",
+            directory,
+          ],
+          path.resolve(import.meta.dirname, "../../..", relative),
+        ),
+      )[0];
+      return path.join(directory, artifact.filename);
+    });
     const paths = packed.files.map((entry) => entry.path).sort();
     const manifest = JSON.parse(
       fs.readFileSync(
-        path.join(import.meta.dirname, "../../../tools/native-consumer/package.json"),
+        path.join(
+          import.meta.dirname,
+          "../../../tools/native-consumer/package.json",
+        ),
       ),
     );
     assert.deepEqual(paths, [...manifest.files, "package.json"].sort());
@@ -51,7 +74,10 @@ test("packed generator installs without workspace links and its actual npm bin c
         "--ignore-scripts",
         "--no-audit",
         "--no-fund",
+        "--cache",
+        path.join(directory, "empty-npm-cache"),
         path.join(directory, packed.filename),
+        ...companionArchives,
       ],
       directory,
     );
@@ -64,6 +90,14 @@ test("packed generator installs without workspace links and its actual npm bin c
       JSON.parse(fs.readFileSync(path.join(installed, "package.json"))).version,
       manifest.version,
     );
+    for (const name of [
+      "@foundation/federation-build",
+      "@foundation/core",
+      "@foundation/module-contracts",
+    ]) {
+      const dependency = path.join(directory, "node_modules", name);
+      assert.equal(fs.lstatSync(dependency).isSymbolicLink(), false);
+    }
     const lock = JSON.parse(
       fs.readFileSync(path.join(directory, "package-lock.json")),
     );
@@ -273,11 +307,11 @@ test("packed generator installs without workspace links and its actual npm bin c
         );
         assert.equal(
           generated.dependencies["@foundation/session"],
-          "0.1.0-next.2",
+          "0.1.0-next.5",
         );
         assert.equal(
           generated.dependencies["@foundation/native-session"],
-          "0.1.0-next.1",
+          "0.1.0-next.4",
         );
         if (platform === "harmony") {
           const adapter = fs.readFileSync(
@@ -309,7 +343,7 @@ test("packed generator installs without workspace links and its actual npm bin c
           assert.equal(receipt.bundler, "federation");
           assert.equal(
             generated.devDependencies["@foundation/federation-build"],
-            "0.1.0-next.0",
+            "0.1.0-next.2",
           );
           const config = fs.readFileSync(
             path.join(destination, "react-native.config.cjs"),
