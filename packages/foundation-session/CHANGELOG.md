@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.13
+
+Pair the exact optional NativeSession .next.10 peer. JavaScript implementation, declarations and lifecycle budgets are unchanged.
+
 ## 0.1.0-next.12
 
 Pair the exact optional NativeSession .next.9 peer after the quote branch withdrawal. JavaScript implementation and declarations are unchanged.

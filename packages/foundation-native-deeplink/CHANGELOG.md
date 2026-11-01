@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.8
+
+Pair the exact NativeSession .next.10 dependency. Preserve the existing verified native source formatting, behavior and public API.
+
 ## 0.1.0-next.7
 
 Pair the exact NativeSession .next.9 dependency. Keep the previously verified native formatting; DeepLink source, behavior and public API are unchanged in this release.

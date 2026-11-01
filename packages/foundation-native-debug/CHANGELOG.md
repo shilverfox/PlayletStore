@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.15
+
+Pair the exact NativeSession .next.10 peer and native Bridge Pod. JavaScript implementation, bounded diagnostic reporting and declarations are unchanged.
+
 ## 0.1.0-next.14
 
 Before failure cleanup/reload, synchronously emit one bounded diagnostic event per actual Core flight using the existing finite errorCode/phase/cause whitelist. Logger errors cannot replace the original close/drain outcome. Preserve diagnostic snapshots and existing budgets; pair Debug .next.4 and ModuleRuntime .next.3.

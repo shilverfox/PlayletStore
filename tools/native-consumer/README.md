@@ -2,12 +2,12 @@
 
 <!-- foundation-current-packages:start -->
 
-This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.28`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
+This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.29`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
 
 Use Node 24. Install the exact generator version from your self-hosted registry (credentials belong in your npm configuration):
 
 ```sh
-npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.28 --registry https://packages.your-company.example/
+npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.29 --registry https://packages.your-company.example/
 npx --no-install foundation-native-consumer \
   --destination /absolute/outside-repository/ConsumerA \
   --name ConsumerA \
@@ -134,7 +134,7 @@ fresh process. Generation, installed JS builds, Node-container execution and
 actual native/RN runtime acceptance are distinct evidence scopes. No native or
 OS support is inferred from template presence or mock tests.
 
-## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.28)
+## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.29)
 
 Select `--base foundation` to generate a minimal native host for the complete public native Session owner and its Boot/HTTP dependencies. Omitting this flag keeps the Connectivity example. This mode defaults to Metro. Android/iOS can add `--bundler federation` to the same Boot/Session/HTTP base; Harmony retains its separate Metro/RNOH toolchain.
 

@@ -2,7 +2,9 @@
 
 Native persistent Session implementation for Android, iOS and HarmonyOS. This native-only package has no JavaScript root entry. Use `@foundation/session` for typed JavaScript coordinators.
 
-Version: `0.1.0-next.9`. Harmony HAR remains `0.1.0-next.2`. Exact native dependency coordinates: NativeBoot `0.1.0-next.4`, NativeStorage `0.1.0-next.3`, NativeFiles `0.1.0-next.3`, NativeHTTP `0.1.0-next.4`. Harmony HAR separately requires NativeBoot `0.1.0-next.2` and RNOH; no NativeStorage HAR is implied.
+Version: `0.1.0-next.10`. Harmony HAR remains `0.1.0-next.2`. Exact native dependency coordinates: NativeBoot `0.1.0-next.4`, NativeStorage `0.1.0-next.3`, NativeFiles `0.1.0-next.3`, NativeHTTP `0.1.0-next.4`. Harmony HAR separately requires NativeBoot `0.1.0-next.2` and RNOH; no NativeStorage HAR is implied.
+
+Android typed V3 script execution reads the existing frozen owner and retains all three actual Current checks. In candidate-enabled legacy or not-FINAL state, the first real Current rejection can have a different code from the old standalone schema discriminator; this is not a claim that every rejection behavior is identical. Candidate-disabled still returns `E_DEBUG_V3_REQUIRED`. RN wire, DTOs, TypeScript declarations and the public error allowlist are unchanged; no system performance qualification is implied.
 
 Main diagnostic fixtures are read only for an explicitly internal native host whose compiled manifest declares the reserved `host-native-diagnostics` module. A public host declaring only `debug-host` uses its public policies and has no Main fixture dependency. This implementation fix retains the public API and requires an Android/iOS native rebuild.
 

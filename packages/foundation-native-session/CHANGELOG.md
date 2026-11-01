@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.10
+
+For Android typed V3 script execution, use the already frozen native domain owner rather than re-entering legacy schema discovery or the owner factory. Keep all three fresh Current checks, signature/file validation and rejection paths. The new helper is native internal; RN wire, TypeScript declarations and the public error allowlist are unchanged. For candidate-enabled legacy or not-FINAL state, typed execute now reports the first real Current rejection rather than the old standalone discriminator, so the refusal code can differ. Candidate-disabled still rejects with E_DEBUG_V3_REQUIRED. No system latency benefit is claimed.
+
 ## 0.1.0-next.9
 
 Withdraw the escape-free Regex quote branch after the bounded actual ART comparison showed regressions for small, mixed and large public fixtures. Restore the exact retained quote implementation, including UTF-8 validation and escaping. Keep the reviewed same-realm reducer-proven no-op guard; no budget, bridge or persistence format changes.

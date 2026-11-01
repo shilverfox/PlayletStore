@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.12
+
+Pair the exact NativeSession .next.10 dependency. JavaScript implementation and declarations are unchanged; ModuleRuntime remains .next.3 and this metadata update is not an OTA qualification.
+
 ## 0.1.0-next.11
 
 Pair the exact ModuleRuntime .next.3 dependency. Release implementation and declarations are unchanged; this dependency update does not establish OTA execution or health.

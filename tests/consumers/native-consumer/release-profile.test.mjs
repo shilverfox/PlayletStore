@@ -151,7 +151,7 @@ test("explicit Release profile shares native owners, real evaluator and public I
       JSON.parse(read("package.json")).dependencies[
         "@foundation/release-runtime"
       ],
-      "0.1.0-next.11",
+      "0.1.0-next.12",
     );
     assert.deepEqual(JSON.parse(read("consumer.json")).releaseRuntime, {
       enabled: true,
