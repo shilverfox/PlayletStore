@@ -1,7 +1,8 @@
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { createDebugLink } from "@foundation/debug";
+import { DebugControllerError } from "@foundation/debug/controller";
 import {
   createDevtoolsController,
   type DevtoolsOptions,
@@ -63,7 +64,7 @@ function fixture() {
   const never = async () => {
     throw Error("unexpected IO");
   };
-  const network = Object.fromEntries(
+  const network: Record<string, () => Promise<unknown>> = Object.fromEntries(
     [
       "admitIdentityV3",
       "beginIdentityCleanupV3",
@@ -181,6 +182,7 @@ test("V3 bridge prepares the full fresh native fence before QR session network I
     fence: { ...f.current().fence, revision: 7 },
   });
   await assert.rejects(c.scan());
+  assert.equal(c.snapshot().errorCode, "invalid-session");
   assert.equal(f.calls[0]?.operation, "prepare");
   assert.equal((f.calls[0]?.input.fence as { revision: number }).revision, 7);
   assert.equal(f.calls[0]?.input.protocolVersion, 3);
@@ -209,9 +211,80 @@ test("untrusted paste never gets transport; diagnostics omit URL tokens", async 
   const c = await createDevtoolsController(f.options);
   await assert.rejects(
     c.open(createDebugLink("https://evil.example/session?token=secret")),
+    (error: unknown) =>
+      error instanceof DebugControllerError &&
+      error.code === "untrusted-origin",
   );
   assert.equal(f.stats().requests, 0);
+  assert.equal(c.snapshot().status, "closed");
+  assert.equal(c.snapshot().errorCode, "untrusted-origin");
   assert.doesNotMatch(JSON.stringify(c.snapshot()), /secret|https/);
+  await c.dispose();
+});
+test("beforeResolve native rejection retains only the controller failure code after closing", async () => {
+  const f = fixture();
+  f.options.native.commandV3 = async () => {
+    throw {
+      code: "E_PRIVATE",
+      message: "https://private.example/?token=secret",
+      native: { secret: true },
+    };
+  };
+  const c = await createDevtoolsController(f.options);
+  await assert.rejects(
+    c.open(createDebugLink("https://debug.example/session")),
+    (error: unknown) => {
+      assert.ok(error instanceof DebugControllerError);
+      assert.equal(error.code, "debug-session-failed");
+      assert.doesNotMatch(error.message, /secret|https|E_PRIVATE/);
+      return true;
+    },
+  );
+  assert.deepEqual(c.snapshot(), {
+    status: "closed",
+    errorCode: "debug-session-failed",
+  });
+  assert.equal(f.stats().requests, 0);
+  await c.dispose();
+});
+test("session request rejection preserves its finite code without exposing transport errors", async () => {
+  const f = fixture();
+  f.respond(async () => {
+    throw Error("https://private.example/?token=secret");
+  });
+  const c = await createDevtoolsController(f.options);
+  await assert.rejects(
+    c.open(createDebugLink("https://debug.example/session")),
+    { code: "debug-session-failed" },
+  );
+  assert.deepEqual(c.snapshot(), {
+    status: "closed",
+    errorCode: "debug-session-failed",
+  });
+  assert.equal(f.stats().requests, 1);
+  assert.equal(
+    f.stats().networkDrains,
+    0,
+    "close does not fabricate a native runtime drain",
+  );
+  assert.doesNotMatch(JSON.stringify(c.snapshot()), /secret|https/);
+  await c.dispose();
+  assert.equal(f.stats().networkDrains, 1);
+});
+test("arbitrary DebugControllerError code is not published or rethrown as private diagnostics", async () => {
+  const f = fixture();
+  f.options.native.commandV3 = async () => {
+    throw new DebugControllerError("https://private.example/?token=secret");
+  };
+  const c = await createDevtoolsController(f.options);
+  await assert.rejects(
+    c.open(createDebugLink("https://debug.example/session")),
+    { code: "session-rejected", message: "session-rejected" },
+  );
+  assert.deepEqual(c.snapshot(), {
+    status: "closed",
+    errorCode: "session-rejected",
+  });
   await c.dispose();
 });
 test("disposal waits an actual pending session read and drops late results", async () => {
@@ -240,7 +313,7 @@ test("disposal waits an actual pending session read and drops late results", asy
   assert.equal(c.canRender(), false);
 });
 
-test("signed bundle completes native transfer ports, installation, local Federation and mounted readiness", async (t) => {
+async function signedBundleFlow(t: TestContext, failCleanup = false) {
   const fs = await import("node:fs/promises");
   const path = await import("node:path");
   const os = await import("node:os");
@@ -403,6 +476,7 @@ test("signed bundle completes native transfer ports, installation, local Federat
     }
   };
   const transfers = new Map<string, Buffer>();
+  let rejectSessionRead = false;
   let transferSequence = 0;
   let resolver: any, hook: any;
   f.options.native.receiveTransferV3 = async (input) => {
@@ -419,56 +493,61 @@ test("signed bundle completes native transfer ports, installation, local Federat
       sha256: createHash("sha256").update(data).digest("hex"),
     };
   };
-  f.options.resources.ownNetwork = async () =>
-    ({
-      client: {
-        request({ path: url }: { path: string }) {
-          return {
-            promise: Promise.resolve({
-              status: 200,
-              headers: {},
-              data: JSON.stringify(
-                url.includes("envelope")
-                  ? signed
-                  : {
-                      schemaVersion: 1,
-                      sessionId: "s1",
-                      mode: "bundle",
-                      appId: f.config.appId,
-                      moduleId: "demo",
-                      platform: "android",
-                      runtimeId: f.config.host.runtimeId,
-                      sdkVersionRange: "*",
-                      expiresAt: Date.now() + 60000,
-                      entryRoute: "App",
-                      artifactManifestUrl:
-                        "https://artifacts.example/envelope.json",
-                    },
-              ),
-            }),
-          };
+  f.options.resources = {
+    ...f.options.resources,
+    ownNetwork: async () =>
+      ({
+        client: {
+          request({ path: url }: { path: string }) {
+            return {
+              promise: rejectSessionRead
+                ? Promise.reject(Error("private-session-transport-secret"))
+                : Promise.resolve({
+                    status: 200,
+                    headers: {},
+                    data: JSON.stringify(
+                      url.includes("envelope")
+                        ? signed
+                        : {
+                            schemaVersion: 1,
+                            sessionId: "s1",
+                            mode: "bundle",
+                            appId: f.config.appId,
+                            moduleId: "demo",
+                            platform: "android",
+                            runtimeId: f.config.host.runtimeId,
+                            sdkVersionRange: "*",
+                            expiresAt: Date.now() + 60000,
+                            entryRoute: "App",
+                            artifactManifestUrl:
+                              "https://artifacts.example/envelope.json",
+                          },
+                    ),
+                  }),
+            };
+          },
         },
-      },
-      downloader: {
-        async downloadWithResult(input: { url: string }) {
-          const file = decodeURIComponent(
-            new URL(input.url).pathname.split("/").pop()!,
-          );
-          const bytes = await fs.readFile(path.join(source, file));
-          const handle = "net3:test" + ++transferSequence;
-          transfers.set(handle, bytes);
-          return {
-            handle,
-            size: bytes.length,
-            sha256: createHash("sha256").update(bytes).digest("hex"),
-          };
+        downloader: {
+          async downloadWithResult(input: { url: string }) {
+            const file = decodeURIComponent(
+              new URL(input.url).pathname.split("/").pop()!,
+            );
+            const bytes = await fs.readFile(path.join(source, file));
+            const handle = "net3:test" + ++transferSequence;
+            transfers.set(handle, bytes);
+            return {
+              handle,
+              size: bytes.length,
+              sha256: createHash("sha256").update(bytes).digest("hex"),
+            };
+          },
         },
-      },
-      async releaseTransfer(handle: string) {
-        transfers.delete(handle);
-      },
-      async dispose() {},
-    }) as any;
+        async releaseTransfer(handle: string) {
+          transfers.delete(handle);
+        },
+        async dispose() {},
+      }) as any,
+  };
   f.options.scriptManager = {
     addResolver(value) {
       resolver = value;
@@ -498,7 +577,7 @@ test("signed bundle completes native transfer ports, installation, local Federat
     return { default: Component, foundationModuleIdentity: "demo:v1" };
   };
   const controller = await createDevtoolsController(f.options);
-  t.after(() => controller.close().catch(() => {}));
+  t.after(() => controller.dispose().catch(() => {}));
   let sent = false;
   const remove = controller.subscribe(() => {
     if (controller.snapshot().component && !sent) {
@@ -515,6 +594,29 @@ test("signed bundle completes native transfer ports, installation, local Federat
   assert.equal(healthy, true);
   assert.equal(transfers.size, 0);
   remove();
-  await controller.close();
-  await controller.dispose();
-});
+  if (failCleanup) {
+    rejectSessionRead = true;
+    f.options.native.reload = async () => {
+      throw { code: "E_UNAVAILABLE", message: "private-reload-secret" };
+    };
+    await assert.rejects(
+      controller.open(createDebugLink("https://debug.example/next-session")),
+      { code: "reload-required" },
+    );
+    assert.equal(controller.snapshot().status, "reload-required");
+    assert.equal(controller.snapshot().errorCode, "reload-required");
+    assert.doesNotMatch(
+      JSON.stringify(controller.snapshot()),
+      /private|secret|https/,
+    );
+    // A rejected reload barrier is retained; disposal must not invent a successful drain ACK.
+    await assert.rejects(controller.dispose());
+  } else {
+    await controller.close();
+    await controller.dispose();
+  }
+}
+test("signed bundle completes native transfer ports, installation, local Federation and mounted readiness", async (t) =>
+  signedBundleFlow(t));
+test("failed native reload during close takes priority over the earlier session failure", async (t) =>
+  signedBundleFlow(t, true));

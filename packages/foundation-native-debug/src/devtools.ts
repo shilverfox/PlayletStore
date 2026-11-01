@@ -101,6 +101,25 @@ export type DevtoolsOptions<C> = {
   ): Promise<{ default: C; foundationModuleIdentity: string } | null>;
 };
 let sequence = 0;
+const controllerFailureCodes = new Set([
+  "cancelled",
+  "debug-disabled",
+  "debug-session-failed",
+  "debug-cleanup-failed",
+  "dev-server-not-supported",
+  "invalid-debug-namespace",
+  "invalid-link",
+  "invalid-session",
+  "invalid-trusted-origin",
+  "invalid-url",
+  "module-route-mismatch",
+  "redirect-rejected",
+  "reload-required",
+  "session-expired",
+  "session-identity-conflict",
+  "trusted-origins-required",
+  "untrusted-origin",
+]);
 function configuration(
   input: NativeDevtoolsConfiguration,
 ): NativeDevtoolsConfiguration {
@@ -614,6 +633,13 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         publish({ ...snapshot, status: result.status });
         return result;
       } catch (error) {
+        const failure = controller.snapshot();
+        const code =
+          error instanceof DebugControllerError
+            ? error.code
+            : failure.errorCode;
+        const errorCode =
+          code && controllerFailureCodes.has(code) ? code : "session-rejected";
         try {
           await controller.close("failed");
         } catch {
@@ -622,9 +648,11 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         }
         publish({
           status: controller.snapshot().status,
-          errorCode: controller.snapshot().errorCode ?? "session-rejected",
+          errorCode,
         });
-        throw error;
+        throw error instanceof DebugControllerError && error.code === errorCode
+          ? error
+          : new DebugControllerError(errorCode);
       }
     },
     async scan() {
