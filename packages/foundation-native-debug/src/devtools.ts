@@ -9,6 +9,7 @@ import type { DebugSession } from "@foundation/debug";
 import {
   ModuleInstaller,
   canonicalJson,
+  safePath,
   type HostCompatibility,
 } from "@foundation/module-runtime";
 import {
@@ -199,8 +200,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
   });
   const debug = createNativeDebug(options.native, owner);
   const digest = createNativeDigest(options.security);
-  const registry = getNativeScriptRegistry(options.scriptManager),
-    registryOwner = {};
+  const registry = getNativeScriptRegistry(options.scriptManager);
   const networks = new Map<string, Promise<NetworkRuntimeV3>>();
   const listeners = new Set<() => void>();
   const pending = new Set<Promise<unknown>>();
@@ -222,6 +222,9 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     >;
     cancellation?: Promise<void>;
     confirmed: boolean;
+    registryOwner: object;
+    scriptURLs: Readonly<Record<string, string>> | undefined;
+    releaseOnAbort?: () => void;
   };
   let launchEpoch = 0;
   let launch: Launch | undefined;
@@ -271,6 +274,12 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       );
     }
     await value.cancellation;
+  }
+  function releaseScripts(value: Launch) {
+    value.scriptURLs = undefined;
+    registry.releaseOwner(value.registryOwner);
+    if (value.releaseOnAbort)
+      value.parentSignal.removeEventListener("abort", value.releaseOnAbort);
   }
   function selectedLaunch(namespace: string, sessionId: string) {
     const value = launch;
@@ -387,36 +396,8 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       const value = launch;
       if (!value) throw Error("E_DEBUG_NO_LAUNCH");
       assertLaunch(value);
-      const url = await file<string>("fileUrl", { path });
-      assertLaunch(value);
-      const match =
-        /^installed\/(debug\/([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9][A-Za-z0-9._-]*))\/([a-f0-9]{64})\/(.+)$/.exec(
-          path,
-        );
-      if (!match) throw Error("E_DEBUG_SCRIPT_OWNER");
-      sessionInput(match[1]!);
-      if (
-        value.namespace !== match[1] ||
-        value.selection?.artifactId !== `sha256:${match[4]}`
-      )
-        throw Error("E_DEBUG_SCRIPT_OWNER");
-      registry.set(url, {
-        owner: registryOwner,
-        run() {
-          assertLaunch(value);
-          if (!value.executionSignal) throw Error("E_DEBUG_NO_EXECUTION");
-          sessionInput(match[1]!);
-          return options.native.evaluateScriptV3(
-            request({
-              namespace: match[1],
-              debugSessionId: match[2],
-              moduleId: match[3],
-              artifactId: `sha256:${match[4]}`,
-              relativePath: match[5],
-            }),
-          );
-        },
-      });
+      const url = value.scriptURLs?.[path];
+      if (!url) throw Error("E_DEBUG_SCRIPT_OWNER");
       return url;
     },
   };
@@ -576,6 +557,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     install: (artifact, base, options) =>
       track(installer.install(artifact, base, options)),
     prepareExecution: async ({ namespace, session: active, signal }) => {
+      if (launch) releaseScripts(launch);
       const value: Launch = {
         epoch: ++launchEpoch,
         namespace,
@@ -583,8 +565,12 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         moduleId: active.moduleId,
         parentSignal: signal,
         confirmed: false,
+        registryOwner: {},
+        scriptURLs: undefined,
       };
       launch = value;
+      value.releaseOnAbort = () => releaseScripts(value);
+      signal.addEventListener("abort", value.releaseOnAbort, { once: true });
       assertLaunch(value);
       try {
         // Capture a late native receipt before checking cancellation so its
@@ -597,9 +583,59 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
           storage.installedHandle(namespace, selected.artifactId),
         );
         assertLaunch(value);
+        safePath(directory);
+        const prefix = `installed/${namespace}/${selected.artifactId.slice(7)}`;
+        if (directory !== prefix) throw Error("E_DEBUG_SCRIPT_OWNER");
+        const scripts = selected.manifest.files
+          .map((entry) => safePath(entry.path))
+          .filter((path) => path.endsWith(".js") || path.endsWith(".bundle"));
+        if (!scripts.includes(safePath(selected.manifest.entry)))
+          throw Error("E_DEBUG_SCRIPT_OWNER");
+        const urls: Record<string, string> = Object.create(null);
+        const minted = new Set<string>();
+        for (const relative of scripts) {
+          assertLaunch(value);
+          const path = `${directory}/${relative}`;
+          const url = await file<string>("fileUrl", { path });
+          assertLaunch(value);
+          if (
+            !url.startsWith("file:///") ||
+            new URL(url).search ||
+            new URL(url).hash ||
+            minted.has(url)
+          )
+            throw Error("E_DEBUG_SCRIPT_OWNER");
+          minted.add(url);
+          urls[path] = url;
+        }
+        // Addresses only: publish the complete launch-local map at once. Every
+        // actual evaluation still checks fresh native Current and signed bytes.
+        value.scriptURLs = Object.freeze(urls);
+        for (const relative of scripts) {
+          const path = `${directory}/${relative}`;
+          const url = urls[path]!;
+          registry.set(url, {
+            owner: value.registryOwner,
+            run() {
+              assertLaunch(value);
+              if (!value.executionSignal) throw Error("E_DEBUG_NO_EXECUTION");
+              if (value.scriptURLs?.[path] !== url)
+                throw Error("E_DEBUG_SCRIPT_OWNER");
+              sessionInput(namespace);
+              return options.native.evaluateScriptV3(
+                request({
+                  ...sessionInput(namespace),
+                  artifactId: selected.artifactId,
+                  relativePath: relative,
+                }),
+              );
+            },
+          });
+        }
         await track(local.bind(selected.manifest, directory));
         assertLaunch(value);
       } catch (error) {
+        releaseScripts(value);
         await cancelSelection(value);
         throw error;
       }
@@ -613,6 +649,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         // This is the first JS execution dispatch. Neither preparation nor a
         // late receipt is permitted to start it after this launch was aborted.
         assertLaunch(value);
+        publish({ status: "executing" });
         const remote = await track(
           options.loadRemote(`${active.moduleId}/${declared.expose.slice(2)}`),
         );
@@ -649,6 +686,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         });
         assertLaunch(value);
       } catch (error) {
+        releaseScripts(value);
         await cancelSelection(value);
         throw error;
       }
@@ -672,6 +710,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         assertLaunch(value);
         publish({ ...snapshot, status: "active" });
       } catch (error) {
+        releaseScripts(value);
         await cancelSelection(value);
         throw error;
       }
@@ -680,7 +719,11 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       ready?.reject(Error("E_CANCELLED"));
       ready = undefined;
       publish({ status: "closed" });
-      if (launch?.namespace === namespace) await cancelSelection(launch);
+      const value = launch;
+      if (value?.namespace === namespace && value.parentSignal.aborted) {
+        releaseScripts(value);
+        await cancelSelection(value);
+      }
       await Promise.allSettled([...pending]);
     },
     // Executed JS is never treated as unloadable. Current must still be valid to mint a reload task.
@@ -697,6 +740,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     if (networkClosing) return networkClosing;
     const closing = (async () => {
       try {
+        if (launch) releaseScripts(launch);
         await controller.close(reason);
       } finally {
         // An observer timeout can settle client.promise before requestV3 or
@@ -743,7 +787,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
         );
         const failed = drains.find((result) => result.status === "rejected");
         if (failed?.status === "rejected") throw failed.reason;
-        registry.releaseOwner(registryOwner);
+        if (launch) releaseScripts(launch);
         stopped = true;
         debug.dispose();
         publish({ status: "disposed" });
@@ -824,6 +868,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       selected.resolve();
     },
     fail() {
+      if (launch) releaseScripts(launch);
       ready?.reject(Error("E_DEBUG_RENDER_FAILED"));
       ready = undefined;
       publish({ status: "error", errorCode: "render-failed" });

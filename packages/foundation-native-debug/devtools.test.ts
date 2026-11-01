@@ -377,6 +377,7 @@ async function signedBundleFlow(
   scenario?: {
     pauseAt:
       | "download"
+      | "uri"
       | "launch"
       | "bind"
       | "before-evaluate"
@@ -418,6 +419,10 @@ async function signedBundleFlow(
   await fs.writeFile(
     path.join(source, "demo.container.bundle"),
     "globalThis.__testModule=1;",
+  );
+  await fs.writeFile(
+    path.join(source, "lazy.chunk.bundle"),
+    "globalThis.__testLazy=1;",
   );
   await fs.writeFile(
     path.join(source, "mf-manifest.json"),
@@ -483,6 +488,7 @@ async function signedBundleFlow(
   const actual = new NodeModuleStorage(path.join(root, "foundation"));
   let lock: string | undefined;
   let receives = 0,
+    uriMints = 0,
     evaluations = 0,
     healthy = false;
   let launchWrites = 0,
@@ -582,8 +588,12 @@ async function signedBundleFlow(
       case "removeTree":
         await fs.rm(await resolve(p), { recursive: true, force: true });
         return;
-      case "fileUrl":
-        return "file://" + (await resolve(p));
+      case "fileUrl": {
+        uriMints++;
+        const uri = "file://" + (await resolve(p));
+        await pause("uri");
+        return uri;
+      }
       default:
         assert.fail("unexpected operation " + input.operation);
     }
@@ -673,7 +683,16 @@ async function signedBundleFlow(
     },
   };
   f.options.native.evaluateScriptV3 = (input) => {
-    assert.equal(input.relativePath, "demo.container.bundle");
+    assert.ok(
+      ["demo.container.bundle", "lazy.chunk.bundle"].includes(
+        input.relativePath as string,
+      ),
+    );
+    assert.equal(
+      (input.fence as { revision: number }).revision,
+      f.current().fence.revision,
+      "cached address must not cache native evaluation authority/fence",
+    );
     assert.equal(input.artifactId, manifest.artifactId);
     assert.equal(input.namespace, "debug/s1/demo");
     evaluations++;
@@ -682,10 +701,32 @@ async function signedBundleFlow(
   const Component = {};
   f.options.loadRemote = async (expose) => {
     loads++;
+    assert.equal(controller.snapshot().status, "executing");
+    assert.equal(controller.snapshot().component, undefined);
+    assert.equal(controller.canRender(), false);
+    assert.equal(
+      uriMints,
+      2,
+      "both signed script addresses were prepared serially before execution",
+    );
+    const before = uriMints;
+    await assert.rejects(
+      resolver("metadata", "demo", "prefetch:///mf-manifest.json"),
+      /E_DEBUG_SCRIPT_OWNER/,
+    );
+    assert.equal(
+      uriMints,
+      before,
+      "cache miss cannot call native fileUrl during execution",
+    );
     assert.equal(expose, "demo/App");
     const locator = await resolver("demo");
     assert.ok(locator?.url);
     await pause("before-evaluate");
+    f.setCurrent({
+      ...f.current(),
+      fence: { ...f.current().fence, revision: f.current().fence.revision + 1 },
+    });
     await hook({
       script: { locator },
       loadScript: async () => assert.fail("generic evaluator bypass"),
@@ -712,6 +753,24 @@ async function signedBundleFlow(
   );
   if (scenario) {
     await paused;
+    if (scenario.pauseAt === "uri") {
+      assert.equal(loads, 0);
+      assert.equal(evaluations, 0);
+      assert.equal(controller.canRender(), false);
+      const pendingURI =
+        "file://" +
+        (await resolve(
+          `installed/debug/s1/demo/${manifest.artifactId.slice(7)}/demo.container.bundle`,
+        ));
+      await assert.rejects(
+        hook({
+          script: { locator: { url: pendingURI } },
+          loadScript: async () =>
+            assert.fail("unprepared native script bypass"),
+        }),
+        /E_NATIVE_SCRIPT_UNREGISTERED/,
+      );
+    }
     if (scenario.pauseAt === "download") {
       assert.equal(controller.snapshot().status, "installing");
       assert.equal(controller.canRender(), false);
@@ -724,7 +783,7 @@ async function signedBundleFlow(
       await new Promise<void>((resolve) => setImmediate(resolve));
       assert.equal(
         loads,
-        scenario.pauseAt === "launch" ? 0 : 1,
+        ["launch", "uri"].includes(scenario.pauseAt) ? 0 : 1,
         "preparation and confirmation remain outside the 15s JS execution timer",
       );
       assert.notEqual(
@@ -774,6 +833,26 @@ async function signedBundleFlow(
         "any dispatched execute requires fresh realm even if registry rejected later eval",
       );
       assert.throws(() => controller.ready("demo:v1"), /E_CANCELLED/);
+      const oldURI =
+        "file://" +
+        (await resolve(
+          `installed/debug/s1/demo/${manifest.artifactId.slice(7)}/demo.container.bundle`,
+        ));
+      const mintedBefore = uriMints;
+      await assert.rejects(
+        hook({
+          script: { locator: { url: oldURI } },
+          loadScript: async () => assert.fail("cancelled native script bypass"),
+        }),
+        /E_NATIVE_SCRIPT_UNREGISTERED/,
+      );
+      assert.equal(uriMints, mintedBefore);
+      if (scenario.pauseAt === "uri")
+        assert.equal(
+          uriMints,
+          1,
+          "late cancelled URI cannot mint or register remaining scripts",
+        );
       remove();
       await controller.dispose();
       return;
@@ -807,7 +886,40 @@ async function signedBundleFlow(
     // A rejected reload barrier is retained; disposal must not invent a successful drain ACK.
     await assert.rejects(controller.dispose());
   } else {
-    await controller.close();
+    if (!scenario) {
+      const before = uriMints;
+      const lazy = await resolver(
+        "lazy",
+        "demo",
+        "prefetch:///lazy.chunk.bundle",
+      );
+      assert.equal(
+        uriMints,
+        before,
+        "active launch retains prepared lazy addresses",
+      );
+      f.setCurrent({
+        ...f.current(),
+        fence: {
+          ...f.current().fence,
+          revision: f.current().fence.revision + 1,
+        },
+      });
+      await hook({
+        script: { locator: lazy },
+        loadScript: async () => assert.fail("lazy native evaluator bypass"),
+      });
+      assert.equal(evaluations, 2);
+      await controller.close();
+      await assert.rejects(
+        hook({
+          script: { locator: lazy },
+          loadScript: async () =>
+            assert.fail("old launch native evaluator bypass"),
+        }),
+        /E_NATIVE_SCRIPT_UNREGISTERED/,
+      );
+    } else await controller.close();
     await controller.dispose();
   }
 }
@@ -821,8 +933,14 @@ test("slow native launch preparation does not consume the 15s JS execution budge
     pauseAt: "launch",
     advanceOutsideExecutionClock: true,
   }));
+test("slow native script URI preparation remains outside fixed 15s execute/ready budget", async (t) =>
+  signedBundleFlow(t, false, {
+    pauseAt: "uri",
+    advanceOutsideExecutionClock: true,
+  }));
 for (const phase of [
   "launch",
+  "uri",
   "bind",
   "before-evaluate",
   "health-verify",

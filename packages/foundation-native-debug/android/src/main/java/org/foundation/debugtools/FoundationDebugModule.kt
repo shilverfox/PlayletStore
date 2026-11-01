@@ -111,8 +111,110 @@ class FoundationDebugModule(private val context: ReactApplicationContext) :
         }
       }
 
-  private fun fail(promise: Promise, error: Throwable) {
-    val code = error.message?.takeIf { it.matches(Regex("E_[A-Z0-9_]+")) } ?: "E_DEBUG_UNAVAILABLE"
+  private enum class FailureOperation(val label: String) {
+    BRIDGE("bridge"),
+    MODULE_FILE("module-file"),
+    RECEIVE("receive"),
+    EVALUATE("evaluate")
+  }
+
+  // Exact native diagnostic vocabulary only; wire codes remain independently unchanged.
+  private val diagnosticCodes =
+      setOf(
+          "E_AUTH_REQUIRED",
+          "E_BACKGROUND",
+          "E_BUSY",
+          "E_CANCELLED",
+          "E_CANDIDATE_MISMATCH",
+          "E_CLEANUP_REQUIRED",
+          "E_DEBUG_CALLER_REALM",
+          "E_DEBUG_CAPACITY",
+          "E_DEBUG_CLEANUP_PENDING",
+          "E_DEBUG_CONFIGURATION",
+          "E_DEBUG_CONFIGURATION_BUDGET",
+          "E_DEBUG_FILES_HOST",
+          "E_DEBUG_FILE_CHANGED",
+          "E_DEBUG_FILE_IO",
+          "E_DEBUG_FILE_SIZE",
+          "E_DEBUG_HOST_CONFIGURED",
+          "E_DEBUG_IDENTITY_UNAVAILABLE",
+          "E_DEBUG_MIGRATION_REQUIRED",
+          "E_DEBUG_MODULE_FILE_OWNER",
+          "E_DEBUG_MODULE_PATH",
+          "E_DEBUG_NOT_RETIRED",
+          "E_DEBUG_OWNER",
+          "E_DEBUG_OWNER_CONFIGURATION",
+          "E_DEBUG_RECEIPT",
+          "E_DEBUG_REQUEST_CODES_EXHAUSTED",
+          "E_DEBUG_RUNTIME_COMPATIBILITY",
+          "E_DEBUG_SCRIPT_CHANGED",
+          "E_DEBUG_SCRIPT_CONSUMED",
+          "E_DEBUG_SCRIPT_FORMAT",
+          "E_DEBUG_STAGE_CHANGED",
+          "E_DEBUG_STAGE_PUBLISH",
+          "E_DEBUG_STAGE_UNPUBLISHED",
+          "E_DEBUG_TASK_CONSUMED",
+          "E_DEBUG_TASK_RETIRED",
+          "E_DEBUG_TRANSFER_HASH",
+          "E_DEBUG_TRANSFER_SIZE",
+          "E_DEBUG_UNAVAILABLE",
+          "E_DEBUG_V3_NATIVE_SCOPE_REQUIRED",
+          "E_DEBUG_V3_REQUIRED",
+          "E_DOMAIN_NOT_ENROLLED",
+          "E_DUPLICATE",
+          "E_IDENTITY_METADATA_CAPACITY",
+          "E_INVALID_REQUEST",
+          "E_MODULE_LOCK",
+          "E_MODULE_LOCK_BUSY",
+          "E_MODULE_LOCK_OWNER",
+          "E_MODULE_LOCK_REPLACED",
+          "E_MODULE_LOCK_REVOKED",
+          "E_NATIVE",
+          "E_NATIVE_DEBUG_CLOCK",
+          "E_NOT_INTERNAL",
+          "E_NO_CAMERA",
+          "E_OWNER",
+          "E_RESOURCE_NOT_CURRENT",
+          "E_RESOURCE_RETIRED",
+          "E_RESTART_REQUIRED",
+          "E_SESSION_UNAVAILABLE",
+          "E_STALE_FENCE",
+          "E_UNAVAILABLE",
+      )
+
+  private fun failureCode(error: Throwable) =
+      error.message?.takeIf { it.matches(Regex("E_[A-Z0-9_]+")) } ?: "E_DEBUG_UNAVAILABLE"
+
+  private fun logFailure(operation: FailureOperation, code: String, error: Throwable) {
+    // Diagnostics must never acquire authority, expose payloads or replace the original failure.
+    runCatching {
+      if (!FoundationDebugHost.available(context)) return@runCatching
+      val diagnosticCode = code.takeIf { it in diagnosticCodes } ?: "E_DEBUG_UNAVAILABLE"
+      val name = error.javaClass.simpleName
+      val exception =
+          name.takeIf { it.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]{0,127}")) } ?: "Throwable"
+      val first = error.stackTrace.firstOrNull { it.className.startsWith("org.foundation.") }
+      val frame =
+          first
+              ?.takeIf {
+                it.className.matches(Regex("org\\.foundation\\.[A-Za-z0-9_.$]{1,240}")) &&
+                    (it.methodName.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]{0,127}")) ||
+                        it.methodName in setOf("<init>", "<clinit>"))
+              }
+              ?.let { "${it.className}.${it.methodName}:${it.lineNumber}" } ?: "none"
+      android.util.Log.d(
+          "FoundationDevtools",
+          "operation=${operation.label} code=$diagnosticCode exception=$exception sdkFrame=$frame")
+    }
+  }
+
+  private fun fail(
+      promise: Promise,
+      error: Throwable,
+      operation: FailureOperation = FailureOperation.BRIDGE
+  ) {
+    val code = failureCode(error)
+    logFailure(operation, code, error)
     promise.reject(code, "Native DevTools operation rejected")
   }
 
@@ -140,7 +242,11 @@ class FoundationDebugModule(private val context: ReactApplicationContext) :
     return org.foundation.storage.FoundationResourceJsonV3.parse(bytes) as JSONObject
   }
 
-  private fun async(promise: Promise, work: () -> Any?) {
+  private fun async(
+      promise: Promise,
+      operation: FailureOperation = FailureOperation.BRIDGE,
+      work: () -> Any?
+  ) {
     try {
       worker.execute {
         try {
@@ -149,11 +255,11 @@ class FoundationDebugModule(private val context: ReactApplicationContext) :
           checked()
           resolve(promise, value)
         } catch (error: Exception) {
-          fail(promise, error)
+          fail(promise, error, operation)
         }
       }
     } catch (error: Exception) {
-      fail(promise, error)
+      fail(promise, error, operation)
     }
   }
 
@@ -391,14 +497,20 @@ class FoundationDebugModule(private val context: ReactApplicationContext) :
   }
 
   private fun native(operation: String, raw: ReadableMap, promise: Promise) {
+    val category =
+        when (operation) {
+          "moduleFile" -> FailureOperation.MODULE_FILE
+          "receiveTransfer" -> FailureOperation.RECEIVE
+          else -> FailureOperation.BRIDGE
+        }
     val request =
         try {
           capture(raw)
         } catch (error: Exception) {
-          fail(promise, error)
+          fail(promise, error, category)
           return
         }
-    async(promise) {
+    async(promise, category) {
       when (operation) {
         "moduleFile" -> FoundationSessionDebugNativeV3.moduleFile(context, request)
         "receiveTransfer" -> FoundationSessionDebugNativeV3.receiveTransfer(context, request)
@@ -438,54 +550,59 @@ class FoundationDebugModule(private val context: ReactApplicationContext) :
   @OptIn(com.facebook.react.common.annotations.FrameworkAPI::class)
   @ReactMethod(isBlockingSynchronousMethod = true)
   fun evaluateScriptV3(raw: ReadableMap): Boolean {
-    checked()
-    val request = capture(raw)
-    val runtime = context.javaScriptContextHolder?.get() ?: 0L
-    check(runtime != 0L) { "E_DEBUG_CALLER_REALM" }
-    return FoundationSessionDebugNativeV3.executeScript(context, request) { path, held ->
-      held()
-      val bytes = org.foundation.files.FoundationDebugModuleStoreV3(context).readScriptBytes(path)
-      val hash =
-          java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
-            "%02x".format(it)
-          }
-      val manifest =
-          FoundationDebugHost.required(context)
-              .installedPolicy
-              .assertArtifactFile(
-                  request.getString("namespace"),
-                  request.getString("moduleId"),
-                  request.getString("artifactId"),
-                  request.getString("relativePath"),
-                  bytes.size.toLong(),
-                  hash)
-      check(manifest.getString("bundleFormat") == "repack-federation-js") {
-        "E_DEBUG_SCRIPT_FORMAT"
+    try {
+      checked()
+      val request = capture(raw)
+      val runtime = context.javaScriptContextHolder?.get() ?: 0L
+      check(runtime != 0L) { "E_DEBUG_CALLER_REALM" }
+      return FoundationSessionDebugNativeV3.executeScript(context, request) { path, held ->
+        held()
+        val bytes = org.foundation.files.FoundationDebugModuleStoreV3(context).readScriptBytes(path)
+        val hash =
+            java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+              "%02x".format(it)
+            }
+        val manifest =
+            FoundationDebugHost.required(context)
+                .installedPolicy
+                .assertArtifactFile(
+                    request.getString("namespace"),
+                    request.getString("moduleId"),
+                    request.getString("artifactId"),
+                    request.getString("relativePath"),
+                    bytes.size.toLong(),
+                    hash)
+        check(manifest.getString("bundleFormat") == "repack-federation-js") {
+          "E_DEBUG_SCRIPT_FORMAT"
+        }
+        val text =
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        check(!text.contains('\u0000')) { "E_DEBUG_SCRIPT_FORMAT" }
+        held()
+        val evaluate: () -> Boolean = {
+          checked()
+          check(context.javaScriptContextHolder?.get() == runtime) { "E_DEBUG_CALLER_REALM" }
+          com.callstack.repack
+              .NativeScriptLoader(context)
+              .evaluate(
+                  bytes,
+                  "foundation-debug3://" +
+                      request.getString("moduleId") +
+                      "/" +
+                      request.getString("artifactId") +
+                      "/" +
+                      request.getString("relativePath"))
+          true
+        }
+        evaluate
       }
-      val text =
-          Charsets.UTF_8.newDecoder()
-              .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-              .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-              .decode(java.nio.ByteBuffer.wrap(bytes))
-              .toString()
-      check(!text.contains('\u0000')) { "E_DEBUG_SCRIPT_FORMAT" }
-      held()
-      val evaluate: () -> Boolean = {
-        checked()
-        check(context.javaScriptContextHolder?.get() == runtime) { "E_DEBUG_CALLER_REALM" }
-        com.callstack.repack
-            .NativeScriptLoader(context)
-            .evaluate(
-                bytes,
-                "foundation-debug3://" +
-                    request.getString("moduleId") +
-                    "/" +
-                    request.getString("artifactId") +
-                    "/" +
-                    request.getString("relativePath"))
-        true
-      }
-      evaluate
+    } catch (error: Exception) {
+      runCatching { logFailure(FailureOperation.EVALUATE, failureCode(error), error) }
+      throw error
     }
   }
 
