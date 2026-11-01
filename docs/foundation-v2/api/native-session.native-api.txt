@@ -7643,6 +7643,12 @@ private constructor(
       }
     }
   }
+  // DevTools is internal too; only the compiled Main diagnostic role grants fixture access.
+  private val diagnosticFixturesEnabled =
+      internal &&
+          host.getJSONArray("internalModules").let { modules ->
+            (0 until modules.length()).any { modules.getString(it) == "host-native-diagnostics" }
+          }
   private val artifactKeys =
       buildMap<String, String> {
         val compiled = host.getJSONObject("artifactPublicKeys")
@@ -7662,9 +7668,9 @@ private constructor(
             put(name, value)
           }
         }
-        if (internal) {
-          val value =
-              asset("installationFixture.json").getJSONObject("android").getString("publicKey")
+        if (diagnosticFixturesEnabled) {
+          val value = asset("installationFixture.json").getJSONObject("android").get("publicKey")
+          check(value is String && value.isNotEmpty()) { "E_MODULE_POLICY_CONFIGURATION" }
           check(get("diagnostic-only") == null || get("diagnostic-only") == value) {
             "E_MODULE_POLICY_CONFIGURATION"
           }
@@ -8116,18 +8122,20 @@ private constructor(
           c,
           c.getString("provisionOrigin") + "/provision")
     }
-    if (internal) {
-      if (acceptance.opt("enabled") == true) {
-        val c =
-            JSONObject(acceptance.getJSONObject("configuration").toString())
-                .put("scope", acceptance.getJSONObject("scope"))
-        addRules("host-configuration", c, c.getString("provisionOrigin") + "/provision")
-      } else {
-        val c = asset("configFixture.json")
-        if (c.opt("enabled") == true) addRules("host-configuration", c, c.getString("provisionUrl"))
-      }
+    if (internal && acceptance.opt("enabled") == true) {
+      val c =
+          JSONObject(acceptance.getJSONObject("configuration").toString())
+              .put("scope", acceptance.getJSONObject("scope"))
+      addRules("host-configuration", c, c.getString("provisionOrigin") + "/provision")
+    } else if (diagnosticFixturesEnabled) {
+      val c = asset("configFixture.json")
+      check(c.get("enabled") is Boolean) { "E_MODULE_POLICY_CONFIGURATION" }
+      if (c.getBoolean("enabled")) addRules("host-configuration", c, c.getString("provisionUrl"))
+    }
+    if (diagnosticFixturesEnabled) {
       val u = asset("upgradeFixture.json")
-      if (u.opt("enabled") == true) addRules("host-upgrade", u, u.getString("provisionUrl"))
+      check(u.get("enabled") is Boolean) { "E_MODULE_POLICY_CONFIGURATION" }
+      if (u.getBoolean("enabled")) addRules("host-upgrade", u, u.getString("provisionUrl"))
     }
   }
 

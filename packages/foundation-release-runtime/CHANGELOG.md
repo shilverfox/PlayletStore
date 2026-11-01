@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- 精确依赖 NativeSession `0.1.0-next.4`；公开 Release JS、声明与协议不变。
+
 ## 0.1.0-next.2
 
 - 精确依赖 NativeSession `0.1.0-next.3`；公开 Release JS 行为、声明与协议不变。

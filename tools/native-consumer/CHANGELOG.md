@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.14
+
+- Pin NativeSession `.4`, Session `.5`, NativeDebug `.3`, NativeDeepLink `.2` and optional ReleaseRuntime `.3` for the native public-host diagnostic-resource isolation fix. Rebuild Android/iOS consumers; no Main fixture is required by a `debug-host`-only public host. Harmony HAR coordinates and public generator/API behavior remain unchanged.
+
 ## 0.1.0-next.13
 
 - Generate exact repaired NativeSession `.3`, Session `.4`, NativeDebug `.2`, NativeDeepLink `.1` and optional ReleaseRuntime `.2` coordinates. Native source fixes require real Android/iOS rebuilds; Harmony HAR coordinates and generic DevTools behavior remain unchanged.

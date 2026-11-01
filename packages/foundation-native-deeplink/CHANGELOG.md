@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.2
+
+- 精确依赖 NativeSession `0.1.0-next.4`；DeepLink/Inbox 原生 API、算法、持久化与密钥格式不变。
+
 ## 0.1.0-next.1
 
 - 精确依赖 NativeSession `0.1.0-next.3`；DeepLink/Inbox 算法、原生 API、存储与密钥格式不变。

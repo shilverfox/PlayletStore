@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-next.4
+
+- Android/iOS 安装模块策略将 Main 诊断资源与通用公开宿主隔离：只有编译为 internal 且 manifest 明确声明保留模块 `host-native-diagnostics` 的宿主读取对应 Main fixtures；仅 `debug-host` 的公开消费者不依赖这些资源。
+- 保持既有公开原生/RN API、签名清单验证与缺策略拒绝语义；属于原生实现修复，Android/iOS 消费者必须重建。Harmony HAR `0.1.0-next.2` 与旧归档不变。
+
 ## 0.1.0-next.3
 
 - 修复 Android/iOS 正代际首次 Debug/Network enrollment：采用独立原生事实类型，将覆盖 head 与 enrollment 原子写入同一 typed WAL，并保留旧事实精确重放。

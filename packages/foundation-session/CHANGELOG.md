@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.5
+
+- optional NativeSession peer 精确配对 `0.1.0-next.4`；公开协调器 JS、声明与协议不变。
+
 ## 0.1.0-next.4
 
 - 将 optional NativeSession peer 精确配对到 `0.1.0-next.3`；公开 JS 行为、声明与协议不变。

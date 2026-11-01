@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 个公开包的版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成，随 Git 评审。本轮仅 NativeSession 原生修复及其 6 包精确版本闭包前移；其他 36 个已封包坐标及 Harmony HAR 保持。BOM 更新不改写 RC3／candidate-r1 归档，也不代表新 SDK 已封版。
+[foundation.bom.json](../../foundation.bom.json) 是当前开发候选 42 个公开包的版本交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成，随 Git 评审。本轮仅 NativeSession 公开宿主诊断资源隔离修复及其 6 包精确版本闭包前移；其他 36 个已封包坐标及 Harmony HAR 保持。BOM 更新不改写 RC3／candidate-r1 归档，也不代表新 SDK 已封版。
 
 ## 内容与使用边界
 

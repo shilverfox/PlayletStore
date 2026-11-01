@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.3
+
+- optional NativeSession peer 与 Bridge Pod 精确配对 `0.1.0-next.4`，消费公开宿主诊断资源隔离修复；DevTools API、Scanner 和 metadata wire 不变。
+
 ## 0.1.0-next.2
 
 - 将 optional NativeSession peer 与 Bridge Pod 精确配对到 `0.1.0-next.3`，消费原生 enrollment／恢复修复；JS、Scanner 和公开 API 不变。

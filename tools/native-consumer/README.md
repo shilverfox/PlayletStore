@@ -1,11 +1,11 @@
 # Independent native consumer
 
-This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.13`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
+This static thin-shell generator creates independent native Connectivity consumers, an optional Foundation Boot/Session/HTTP base and an optional public Federation build profile. It never reads or copies `apps/mobile`, `apps/harmony`, foundation implementation source, installed dependencies, Pods, or build caches. It is separately versioned as `@foundation/native-consumer@0.1.0-next.14`, with the `foundation-native-consumer` executable and ESM `generate` / `parseArgs` exports. The existing application-copy generator is not used. The package includes static templates, including a mock contract test that is generated as `contract.test.mjs`; repository verification tools and generator tests are excluded from its publish allowlist.
 
 Use Node 24. Install the exact generator version from your self-hosted registry (credentials belong in your npm configuration):
 
 ```sh
-npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.13 --registry https://packages.your-company.example/
+npm install --save-dev --save-exact @foundation/native-consumer@0.1.0-next.14 --registry https://packages.your-company.example/
 npx --no-install foundation-native-consumer \
   --destination /absolute/outside-repository/ConsumerA \
   --name ConsumerA \
@@ -130,7 +130,7 @@ fresh process. Generation, installed JS builds, Node-container execution and
 actual native/RN runtime acceptance are distinct evidence scopes. No native or
 OS support is inferred from template presence or mock tests.
 
-## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.13)
+## Foundation Boot / Session / HTTP base (CLI 0.1.0-next.14)
 
 Select `--base foundation` to generate a minimal native host for the complete public native Session owner and its Boot/HTTP dependencies. Omitting this flag keeps the Connectivity example. This mode defaults to Metro. Android/iOS can add `--bundler federation` to the same Boot/Session/HTTP base; Harmony retains its separate Metro/RNOH toolchain.
 
@@ -160,7 +160,7 @@ foundation-native-consumer \
 
 The generator inspects each archive's actual `package/package.json`, selects exact name/version coordinates and follows its Foundation runtime dependencies. Missing, ambiguous or conflicting coordinates fail before the destination is created. Every Foundation archive in the selected closure becomes an ordinary absolute `file:...tgz` dependency; no workspace source aliases, symlinks or library implementation copies are generated. Third-party packages still use normal npm resolution. Keep the resulting lock file and use `npm ci` for repeat installations.
 
-This profile pins native Boot `.2`, Session `.3`, HTTP `.2`, Storage `.2`, Security `.4`, Files `.1`, and public Boot JS `.2`, Session JS `.4`, NativeNetwork JS `.2`. Android/iOS additionally pin NativeDeepLink `.1`; opt-in DevTools pins NativeDebug `.2`, and opt-in Release pins ReleaseRuntime `.2`. Harmony HAR coordinates remain independent and unchanged. All coordinates use the `0.1.0-next` version prefix. NativeHTTP receives the real native Session fence provider and an immutable HTTPS-only transport policy. Session native configuration is installed before Boot preflight and the first native `beginHostBoot`. Candidate enrollment is disabled in fixed native configuration; this template adds no business authentication or diagnostic bridge.
+This profile pins native Boot `.2`, Session `.4`, HTTP `.2`, Storage `.2`, Security `.4`, Files `.1`, and public Boot JS `.2`, Session JS `.5`, NativeNetwork JS `.2`. Android/iOS additionally pin NativeDeepLink `.2`; opt-in DevTools pins NativeDebug `.3`, and opt-in Release pins ReleaseRuntime `.3`. Harmony HAR coordinates remain independent and unchanged. All coordinates use the `0.1.0-next` version prefix. NativeHTTP receives the real native Session fence provider and an immutable HTTPS-only transport policy. Session native configuration is installed before Boot preflight and the first native `beginHostBoot`. Candidate enrollment is disabled in fixed native configuration; this template adds no business authentication or diagnostic bridge.
 
 Android uses explicit installed-package Gradle projects and one registration for Boot, Session, HTTP, Security and Files. Their Android autolinking is disabled only in the generated app to avoid duplicate instances; iOS retains normal CocoaPods discovery. Storage is a native compile dependency with no invented RN package. The generated iOS Objective-C++ adapter is included in the project and exposed to Swift through a small bridging header.
 
