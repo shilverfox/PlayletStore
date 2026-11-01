@@ -718,7 +718,12 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
     cleanup: async (namespace) => {
       ready?.reject(Error("E_CANCELLED"));
       ready = undefined;
-      publish({ status: "closed" });
+      publish({
+        status: "closed",
+        ...(snapshot.errorCode ? { errorCode: snapshot.errorCode } : {}),
+        ...(snapshot.phase ? { phase: snapshot.phase } : {}),
+        ...(snapshot.causeCode ? { causeCode: snapshot.causeCode } : {}),
+      });
       const value = launch;
       if (value?.namespace === namespace && value.parentSignal.aborted) {
         releaseScripts(value);
@@ -822,13 +827,19 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
             : failure.errorCode;
         const errorCode =
           code && controllerFailureCodes.has(code) ? code : "session-rejected";
-        const diagnostic =
+        const bounded = new DebugControllerError(
+          errorCode,
           error instanceof DebugControllerError
-            ? {
-                ...(error.phase ? { phase: error.phase } : {}),
-                ...(error.causeCode ? { causeCode: error.causeCode } : {}),
-              }
-            : {};
+            ? { phase: error.phase, causeCode: error.causeCode }
+            : {},
+        );
+        const diagnostic = {
+          ...(bounded.phase ? { phase: bounded.phase } : {}),
+          ...(bounded.causeCode ? { causeCode: bounded.causeCode } : {}),
+        };
+        // Publish only the existing bounded diagnostic before cleanup can
+        // initiate a real RN reload and destroy this JS realm.
+        publish({ status: "error", errorCode, ...diagnostic });
         try {
           await close("failed");
         } catch {

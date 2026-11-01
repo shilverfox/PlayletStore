@@ -386,12 +386,21 @@ async function signedBundleFlow(
     cancel?: boolean;
     advanceOutsideExecutionClock?: boolean;
   },
+  observeFailedReload = false,
 ) {
   let entered!: () => void;
   let resume!: () => void;
   const paused = new Promise<void>((resolve) => (entered = resolve));
   const released = new Promise<void>((resolve) => (resume = resolve));
   let pausedOnce = false;
+  let reloadEntered!: () => void;
+  let releaseReload!: () => void;
+  const reloadStarted = new Promise<void>((resolve) => {
+    reloadEntered = resolve;
+  });
+  const reloadReleased = new Promise<void>((resolve) => {
+    releaseReload = resolve;
+  });
   async function pause(phase: NonNullable<typeof scenario>["pauseAt"]) {
     if (scenario?.pauseAt === phase && !pausedOnce) {
       pausedOnce = true;
@@ -499,6 +508,15 @@ async function signedBundleFlow(
   const originalReload = f.options.native.reload;
   f.options.native.reload = async (...args) => {
     reloads++;
+    if (observeFailedReload) {
+      const state = controller.snapshot();
+      assert.equal(state.phase, "execute");
+      assert.equal(state.causeCode, "E_DEBUG_UNAVAILABLE");
+      assert.equal(state.errorCode, "debug-session-failed");
+      reloadEntered();
+      await reloadReleased;
+      throw Error("https://private.example/?token=private-reload-secret");
+    }
     return originalReload(...args);
   };
   const resolve = (handle: string) => actual.resolve(handle);
@@ -696,6 +714,11 @@ async function signedBundleFlow(
     assert.equal(input.artifactId, manifest.artifactId);
     assert.equal(input.namespace, "debug/s1/demo");
     evaluations++;
+    if (observeFailedReload)
+      throw Object.assign(
+        Error("https://private.example/?token=private-eval-secret"),
+        { code: "E_DEBUG_UNAVAILABLE" },
+      );
     return true;
   };
   const Component = {};
@@ -736,7 +759,9 @@ async function signedBundleFlow(
   const controller = await createDevtoolsController(f.options);
   t.after(() => controller.dispose().catch(() => {}));
   let sent = false;
+  const observedStates: unknown[] = [];
   const remove = controller.subscribe(() => {
+    observedStates.push(controller.snapshot());
     if (controller.snapshot().component && !sent) {
       sent = true;
       queueMicrotask(() => {
@@ -751,6 +776,46 @@ async function signedBundleFlow(
     (value) => ({ value, error: undefined }),
     (error: unknown) => ({ value: undefined, error }),
   );
+  if (observeFailedReload) {
+    await reloadStarted;
+    const states = observedStates as {
+      status: string;
+      errorCode?: string;
+      phase?: string;
+      causeCode?: string;
+    }[];
+    const errorIndex = states.findIndex(
+      (state) => state.status === "error" && state.phase === "execute",
+    );
+    const closedIndex = states.findIndex(
+      (state) => state.status === "closed" && state.phase === "execute",
+    );
+    assert.ok(
+      errorIndex >= 0 && closedIndex > errorIndex,
+      "original failure is observable before cleanup and retained when cleanup closes",
+    );
+    assert.equal(controller.snapshot().status, "closed");
+    assert.equal(controller.canRender(), false);
+    assert.equal(healthy, false);
+    assert.doesNotMatch(
+      JSON.stringify(observedStates),
+      /https|private|secret|token|stack/,
+    );
+    releaseReload();
+    const result = await observedOpening;
+    assert.ok(result.error instanceof DebugControllerError);
+    assert.equal(result.error.code, "reload-required");
+    assert.equal(result.error.phase, "execute");
+    assert.equal(result.error.causeCode, "E_DEBUG_UNAVAILABLE");
+    assert.equal(controller.snapshot().errorCode, "reload-required");
+    assert.doesNotMatch(
+      JSON.stringify(controller.snapshot()),
+      /https|private|secret|token|stack/,
+    );
+    remove();
+    await assert.rejects(controller.dispose());
+    return;
+  }
   if (scenario) {
     await paused;
     if (scenario.pauseAt === "uri") {
@@ -1249,3 +1314,6 @@ test("render failure shares the raw metadata close barrier before another origin
   assert.equal(closed, true);
   await c.dispose();
 });
+
+test("actual bounded execution error is observable before async cleanup reload and survives failed reload", async (t) =>
+  signedBundleFlow(t, false, undefined, true));
