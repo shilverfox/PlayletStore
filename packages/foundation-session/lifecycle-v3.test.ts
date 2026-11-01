@@ -410,3 +410,278 @@ test("V3 ambiguous refresh outcome inspects the original UUID and blocks without
   assert.equal(f.trace.filter((x) => x === "begin").length, begins);
   assert.throws(() => manager.currentV3(), /outcome-unknown/);
 });
+
+test("V3 cleanup dispatches shared native transactions sequentially within each unchanged 60s call budget", async (t) => {
+  const f = fixture();
+  f.options.bootstrapTimeoutMs = 60000;
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
+  let queue: Promise<unknown> = Promise.resolve();
+  let outstanding = 0,
+    peak = 0;
+  const requests: unknown[] = [];
+  for (const domain of LIFECYCLE_DOMAINS_V3) {
+    for (const name of [
+      "beginIdentityCleanupV3",
+      "completeIdentityCleanupV3",
+      "admitIdentityV3",
+    ] as const) {
+      const original = f.domains[domain][name];
+      f.domains[domain][name] = async (request: any) => {
+        requests.push(JSON.parse(JSON.stringify(request)));
+        outstanding++;
+        peak = Math.max(peak, outstanding);
+        const work = queue.then(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 30000));
+          return original(request);
+        });
+        queue = work.catch(() => {});
+        try {
+          return await work;
+        } finally {
+          outstanding--;
+        }
+      };
+    }
+  }
+  let done = false;
+  const restoring = manager.restore().finally(() => {
+    done = true;
+  });
+  const checked = assert.doesNotReject(restoring);
+  for (let tick = 0; tick < 40 && !done; tick++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(30000);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  await checked;
+  assert.equal(peak, 1);
+  assert.equal(requests.length, 12);
+  const binding = (r: any) =>
+    JSON.stringify([r.previousIdentity, r.currentFence, r.cleanupTicket]);
+  assert.equal(new Set(requests.slice(0, 8).map(binding)).size, 1);
+  assert.equal(
+    new Set(requests.slice(8).map((r: any) => JSON.stringify(r.candidate)))
+      .size,
+    1,
+  );
+  assert.equal(manager.snapshot().phase, "anonymous");
+  assert(
+    f.trace.indexOf("native-ack") > f.trace.lastIndexOf("complete-network"),
+  );
+});
+
+test("V3 sequential cleanup still attempts every domain and preserves aggregate restart priority", async (t) => {
+  for (const phase of [
+    "beginIdentityCleanupV3",
+    "completeIdentityCleanupV3",
+  ] as const) {
+    const f = fixture();
+    const attempted: string[] = [];
+    const manager = await FencedSessionCoordinator.createV3(f.options);
+    t.after(() => manager.dispose());
+    for (const domain of LIFECYCLE_DOMAINS_V3) {
+      const original = f.domains[domain][phase];
+      f.domains[domain][phase] = async (request: any) => {
+        attempted.push(domain);
+        if (domain === "debug") throw Error("fixture-failure");
+        if (phase === "beginIdentityCleanupV3" && domain === "network")
+          throw Object.assign(Error("fixture-restart"), {
+            code: "restart-required",
+          });
+        return original(request);
+      };
+    }
+    await assert.rejects(
+      manager.restore(),
+      phase === "beginIdentityCleanupV3"
+        ? /restart-required/
+        : /authentication-failed/,
+    );
+    assert.deepEqual(attempted, LIFECYCLE_DOMAINS_V3);
+    assert.equal(f.trace.includes("native-ack"), false);
+    assert.equal(f.trace.includes("prepare"), false);
+    assert.equal(f.trace.includes("commit"), false);
+  }
+});
+
+test("V3 cancellation during a dispatched cleanup never dispatches the remaining domains or ACK", async () => {
+  const f = fixture();
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  let entered!: () => void, release!: () => void;
+  const entering = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const attempts: string[] = [];
+  for (const domain of LIFECYCLE_DOMAINS_V3) {
+    const original = f.domains[domain].beginIdentityCleanupV3;
+    f.domains[domain].beginIdentityCleanupV3 = async (request: any) => {
+      attempts.push(domain);
+      if (domain === "debug") {
+        entered();
+        await waiting;
+      }
+      return original(request);
+    };
+  }
+  const rejected = assert.rejects(manager.restore(), /cancelled|disposed/);
+  await entering;
+  manager.dispose();
+  release();
+  await rejected;
+  assert.deepEqual(attempts, ["debug"]);
+  assert.equal(f.trace.filter((v) => v === "begin").length, 1);
+  assert.equal(f.trace.includes("native-ack"), false);
+  assert.equal(f.trace.includes("prepare"), false);
+});
+
+test("V3 pending physical domain is retried only with its exact cleanup binding after other domains drain", async (t) => {
+  const f = fixture();
+  f.modes.delayedImage = true;
+  const replies: Record<string, any[]> = {};
+  for (const domain of LIFECYCLE_DOMAINS_V3) {
+    replies[domain] = [];
+    const original = f.domains[domain].completeIdentityCleanupV3;
+    f.domains[domain].completeIdentityCleanupV3 = async (request: any) => {
+      replies[domain].push(JSON.parse(JSON.stringify(request)));
+      if (domain === "image" && replies[domain].length === 1)
+        assert.equal(f.trace.includes("native-ack"), false);
+      return original(request);
+    };
+  }
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  await manager.restore();
+  assert.deepEqual(replies.image[0], replies.image[1]);
+  assert.equal(replies.image.length, 2);
+  for (const domain of ["debug", "storage", "network"])
+    assert.equal(replies[domain].length, 1);
+  assert.equal(f.trace.filter((v) => v === "begin").length, 1);
+  assert(f.trace.indexOf("native-ack") > f.trace.lastIndexOf("complete-image"));
+});
+
+test("V3 observed timeouts retain the actual cleanup/admission promise before dispatching another domain", async (t) => {
+  for (const phase of [
+    "beginIdentityCleanupV3",
+    "completeIdentityCleanupV3",
+    "admitIdentityV3",
+  ] as const) {
+    const f = fixture();
+    f.options.bootstrapTimeoutMs = 20;
+    const manager = await FencedSessionCoordinator.createV3(f.options);
+    t.after(() => manager.dispose());
+    let entered!: () => void, release!: () => void;
+    const entering = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const actual = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const attempts: string[] = [];
+    for (const domain of LIFECYCLE_DOMAINS_V3) {
+      const original = f.domains[domain][phase];
+      f.domains[domain][phase] = async (request: any) => {
+        attempts.push(domain);
+        if (domain === "debug") {
+          entered();
+          await actual;
+        }
+        return original(request);
+      };
+    }
+    let finished = false;
+    const rejected = assert
+      .rejects(
+        manager.restore(),
+        phase === "beginIdentityCleanupV3" ? /cleanup-failed/ : /timeout/,
+      )
+      .then(() => {
+        finished = true;
+      });
+    await entering;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.deepEqual(attempts, ["debug"], phase);
+    assert.equal(finished, false, phase);
+    assert.equal(f.trace.includes("commit"), false);
+    release();
+    await rejected;
+    assert.deepEqual(attempts, LIFECYCLE_DOMAINS_V3, phase);
+    if (phase !== "admitIdentityV3")
+      assert.equal(f.trace.includes("native-ack"), false);
+    assert.equal(f.trace.includes("commit"), false);
+  }
+});
+
+test("V3 candidate admission serializes shared-lock work and still attempts other domains after rejection", async (t) => {
+  const f = fixture();
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  t.after(() => manager.dispose());
+  let active = 0,
+    peak = 0;
+  const requests: any[] = [];
+  for (const domain of LIFECYCLE_DOMAINS_V3) {
+    const original = f.domains[domain].admitIdentityV3;
+    f.domains[domain].admitIdentityV3 = async (request: any) => {
+      requests.push(JSON.parse(JSON.stringify(request)));
+      active++;
+      peak = Math.max(peak, active);
+      try {
+        await new Promise((resolve) => setImmediate(resolve));
+        if (domain === "debug") throw Error("first-admission-rejected");
+        return original(request);
+      } finally {
+        active--;
+      }
+    };
+  }
+  await assert.rejects(manager.restore(), /authentication-failed/);
+  assert.equal(peak, 1);
+  assert.deepEqual(
+    requests.map((r) => r.domain),
+    LIFECYCLE_DOMAINS_V3,
+  );
+  assert.equal(
+    new Set(requests.map((r) => JSON.stringify(r.candidate))).size,
+    1,
+  );
+  assert.equal(f.trace.includes("commit"), false);
+});
+
+test("V3 cancellation after an admission observer timeout waits actual settlement without further admissions", async () => {
+  const f = fixture();
+  f.options.bootstrapTimeoutMs = 20;
+  const manager = await FencedSessionCoordinator.createV3(f.options);
+  let entered!: () => void, release!: () => void;
+  const entering = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const actual = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const attempts: string[] = [];
+  for (const domain of LIFECYCLE_DOMAINS_V3) {
+    const original = f.domains[domain].admitIdentityV3;
+    f.domains[domain].admitIdentityV3 = async (request: any) => {
+      attempts.push(domain);
+      if (domain === "debug") {
+        entered();
+        await actual;
+      }
+      return original(request);
+    };
+  }
+  const rejected = assert.rejects(manager.restore(), /cancelled|disposed/);
+  await entering;
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepEqual(attempts, ["debug"]);
+  manager.dispose();
+  release();
+  await rejected;
+  assert.deepEqual(attempts, ["debug"]);
+  assert.equal(f.trace.includes("commit"), false);
+  assert.equal(f.trace.filter((v) => v === "begin").length, 1);
+});

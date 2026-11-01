@@ -144,6 +144,21 @@ export class SessionLifecycleDriverV3 {
   ): Promise<T> {
     return bounded(work, timeout, this.fail);
   }
+  private async settledCall<T>(invoke: () => Promise<T>): Promise<T> {
+    let actual: Promise<T> | undefined;
+    try {
+      actual = invoke();
+      return await this.call(actual);
+    } catch (failure) {
+      // A deadline rejects only the observer. The next domain must not be
+      // dispatched until this actual native operation has really settled.
+      await actual?.then(
+        () => {},
+        () => {},
+      );
+      throw failure;
+    }
+  }
   private guard(signal?: AbortSignal) {
     if (signal?.aborted) this.fail("cancelled");
   }
@@ -474,17 +489,28 @@ export class SessionLifecycleDriverV3 {
       cleanupTicket: context.ticket,
     };
     this.guard(context.signal);
-    const begun = await Promise.allSettled(
-      LIFECYCLE_DOMAINS_V3.map(async (domain) => {
-        const request = { ...cleanup, domain };
-        return this.cleanupReply(
-          await this.call(
-            this.options.domains[domain].beginIdentityCleanupV3(request),
+    // Every domain enters the same native Session authority. Dispatch only
+    // after the previous attempt settles so its budget measures its own work,
+    // rather than time queued behind another domain's durable transaction.
+    const begun: PromiseSettledResult<boolean>[] = [];
+    for (const domain of LIFECYCLE_DOMAINS_V3) {
+      this.guard(context.signal);
+      const request = { ...cleanup, domain };
+      try {
+        begun.push({
+          status: "fulfilled",
+          value: this.cleanupReply(
+            await this.settledCall(() =>
+              this.options.domains[domain].beginIdentityCleanupV3(request),
+            ),
+            request,
           ),
-          request,
-        );
-      }),
-    );
+        });
+      } catch (reason) {
+        begun.push({ status: "rejected", reason });
+      }
+      this.guard(context.signal);
+    }
     if (begun.some((r) => r.status === "rejected")) {
       const restart = begun.find(
         (r) =>
@@ -528,20 +554,26 @@ export class SessionLifecycleDriverV3 {
       attempt++
     ) {
       this.guard(context.signal);
-      const results = await Promise.allSettled(
-        [...pending].map(async (domain) => {
-          const request = { ...cleanup, domain };
+      const results: PromiseSettledResult<void>[] = [];
+      for (const domain of [...pending]) {
+        this.guard(context.signal);
+        const request = { ...cleanup, domain };
+        try {
           if (
             this.cleanupReply(
-              await this.call(
+              await this.settledCall(() =>
                 this.options.domains[domain].completeIdentityCleanupV3(request),
               ),
               request,
             )
           )
             pending.delete(domain);
-        }),
-      );
+          results.push({ status: "fulfilled", value: undefined });
+        } catch (reason) {
+          results.push({ status: "rejected", reason });
+        }
+        this.guard(context.signal);
+      }
       const failure = results.find((r) => r.status === "rejected");
       if (failure?.status === "rejected") throw failure.reason;
       if (!pending.size) break;
@@ -638,8 +670,10 @@ export class SessionLifecycleDriverV3 {
     associated(reply, { ...context, operationId }, this.fail);
     if (reply.status !== "prepared") this.fail("invalid-protocol");
     this.guard(signal);
-    await Promise.all(
-      LIFECYCLE_DOMAINS_V3.map(async (domain) => {
+    const failures: unknown[] = [];
+    for (const domain of LIFECYCLE_DOMAINS_V3) {
+      this.guard(signal);
+      try {
         const request = {
           protocolVersion: 3 as const,
           domain,
@@ -647,7 +681,7 @@ export class SessionLifecycleDriverV3 {
           candidate: context,
         };
         const admitted = object(
-          await this.call(
+          await this.settledCall(() =>
             this.options.domains[domain].admitIdentityV3(request),
           ),
           [
@@ -665,8 +699,12 @@ export class SessionLifecycleDriverV3 {
         identifier(admitted.coverageId, this.fail);
         integer(admitted.headRevision, this.fail);
         if (admitted.status !== "admitted") this.fail("invalid-protocol");
-      }),
-    );
+      } catch (failure) {
+        failures.push(failure);
+      }
+      this.guard(signal);
+    }
+    if (failures.length) throw failures[0];
     this.guard(signal);
   }
 }
