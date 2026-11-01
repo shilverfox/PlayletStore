@@ -1,24 +1,24 @@
 # 十项整改状态
 
-更新：2026-11-02；SDK 源码／候选：`794fbf3`／R13；Main 收尾修复：`11fcb63`。**项目尚未完成整体功能验收，缺口不限于真机或正式签名。**
+更新：2026-11-02；SDK 源码／候选：`b6f5a25`／R14；Main 收尾修复：`11fcb63`。**项目尚未完成整体功能验收，缺口不限于真机或正式签名。**
 
 ## 当前交付与运行
 
 <!-- prettier-ignore -->
 | 范围 | 已确认事实 | 当前限制 |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SDK | 本机 R13 已封 42 份不可变 npm tar、886 个发布成员；相对 R12 为 2 个新坐标、40 份原字节复用；最终编译产物组合 46 项通过 | 最新外层归档未封存；Git 中可下载的外层候选仍只有 R1，必须按各归档自己的 BOM 接入 |
+| SDK | 本机 R14 已封 42 份不可变 npm tar、886 个发布成员；相对 R13 为 6 个新坐标、36 份原字节复用；最终编译产物组合 47 项通过 | 最新外层归档未封存；Git 中可下载的外层候选仍只有 R1，必须按各归档自己的 BOM 接入 |
 | Android 公开消费者 | R13 同安装 Host3 ready G38／R124，31 保护文件、20 个密钥事实保持；扫码实际取得完整 10 文件响应并进入 executing | 随后 closed／自动 RN reload，重载后的 Host 又 timeout；未观察到 active／healthy。关闭前错误诊断丢失，原始原因未确定，正在修复诊断与重复处理 |
 | iOS 公开消费者 | R12 Release 构建、签名及归档通过；19 包／530 成员、305 输入。同安装实际 ready／anonymous／cleanupPending=false，generation 6／revision 26；原 installation、P/R、安装秘密及签名组保持 | 50.654 秒为截图观察边界，非精确启动耗时；不覆盖 Debug／远端模块／业务认证／OTA／真机 |
 | Harmony | 公开 HAR 和默认薄壳 HAP 实际构建通过；Session2／HUKS 受控 Image 首次／冷启通过 8 个 barrier、16 张系统截图 | 仅 owned API23 模拟器、fixture 账号及 unsigned 开发 HAP；保留 RN/RNOH 独立工具链和 Session 协议 2，不扩大为真机、生产认证或 Source3 支持 |
 
-当前证据：[R13 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r13-package-set-receipt.json)、[最终编译组合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-uri-prepare-r13/final-compiled-combination.json)、[R13 安装保留](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/install-preservation.json)、[R13 模块签发](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/module-build-r1/final-report.json)、[R12 自然扫码终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r11/device-public-host-r1/scan-natural-http11-result.json)、[iOS R12 运行](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-ios-r5/runtime-r1/runtime-terminal-report.json)。端口测试、文件安装和构建身份不替代执行／健康。
+当前证据：[R14 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r14-package-set-receipt.json)、[最终编译组合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-native-r14-metadata/final-compiled-combination.json)、[R13 安装保留](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/install-preservation.json)、[R13 模块签发](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/module-build-r1/final-report.json)、[R12 自然扫码终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r11/device-public-host-r1/scan-natural-http11-result.json)、[iOS R12 运行](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-ios-r5/runtime-r1/runtime-terminal-report.json)。端口测试、文件安装和构建身份不替代执行／健康。
 
 Android R12 的初始 HTTP1.0 fixture 连接故障已由同 UID、实际 APK 的 OkHttp 探针复现 EOF；[HTTP1.1 对照](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r11/service-r1/transport-probe-v2-r1/report.json)及后续无 debugger 自然扫码均完成响应。自然扫码至 2026-11-01 19:16:43 UTC 完成 10 文件 HTTP 200；19:21:23 expose App resolver 报 `Native DevTools operation rejected`，19:21:47 自动 RN reload，随后 Host 观察为 timeout。后续原生拒绝码仍未知，不能把 fixture 修复或文件下载称为执行／性能达标。R11 首次会话超时、第二次候选安装后取消／reload 保留为各自旧失败范围，不代表 R13。
 
-R13 的[实际扫码终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/scan-execution-result-r1.json)为：2026-11-01 20:22:59 UTC 观察 Host ready，20:24:23 单次扫码，20:28:56 全部文件服务端写完，20:33:49 观察 executing，20:34:35 closed／重载；[重载恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/post-reload-host-result.json)随后实际 timeout。启动中做过 8 秒系统方法采样，未连接 Inspector／JDB；这些时间只是观察边界，不是性能达标或健康回执。新诊断修复 `ebcc646` 已提交、27 项 Facade 用例通过，尚未进入已封 R13 包。
+R13 的[实际扫码终态](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/scan-execution-result-r1.json)为：2026-11-01 20:22:59 UTC 观察 Host ready，20:24:23 单次扫码，20:28:56 全部文件服务端写完，20:33:49 观察 executing，20:34:35 closed／重载；[重载恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/post-reload-host-result.json)随后实际 timeout。启动中做过 8 秒系统方法采样，未连接 Inspector／JDB；这些时间只是观察边界，不是性能达标或健康回执。失败前诊断修复 `ebcc646` 已进入 R14，系统复验仍待完成。
 
-R13 将已验签脚本 URI 的实际原生解析移入 prepare：串行解析后按 Launch 发布完整只读地址表，执行期只允许精确命中；取消／关闭／旧 Launch 释放自己的注册。缓存的是地址，native evaluate 仍重新校验 Current、签名和实际字节。原 15 秒 execute／ready 预算、完整 inventory 与健康持久 ACK 不变；executing 在 loadRemote 前显示但无组件时不能 render。46 项为 Facade 26＋V3 20（0 跳过），不与旧轮相加。有限 phase／causeCode、原始 requestV3／取消 ACK 关闭屏障仍保留，不声称物理 FD 排空或实际根因已经修复。
+R14 在 prepare 中解析已验签脚本 URI：串行解析后按 Launch 发布完整只读地址表，执行期只允许精确命中；取消／关闭／旧 Launch 释放自己的注册。缓存的是地址，native evaluate 仍重新校验 Current、签名和实际字节。原 15 秒 execute／ready 预算、完整 inventory 与健康持久 ACK 不变；executing 在 loadRemote 前显示但无组件时不能 render。R14 组合为 Facade 27＋V3 20＝47（0 跳过），不与旧轮相加。同 realm 的重复执行仅在 fresh Current 下通过原 reducer 全部验证、确认 head 不变后避开重复进入 committer；首次执行标记及所有签名／原生门禁保持。有限 phase／causeCode、原始 requestV3／取消 ACK 关闭屏障仍保留，不声称物理 FD 排空或实际根因已经修复。
 
 ## 十项整改
 
@@ -36,7 +36,7 @@ R13 将已验签脚本 URI 的实际原生解析移入 prepare：串行解析后
 | 9 | 工程化 | Git 分项提交、严格编译、统一回归清单／JUnit、CI 与自部署定义 | 干净 runner 复现；长期包源／远端 runner 依用户要求暂不部署，无远端执行或异机备份声明 |
 | 10 | 使用者文档 | 快速开始、公开 API、生成器、升级与排障入口 | 无原作者参与的接入、定位故障、维护与安全发版演练 |
 
-已按[审核计划执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)清理约 1.88 GiB 可重建缓存／中间对象，主 iOS DerivedData 约 8.56 GiB；36,158 个保留文件及 4,912 项关键 SHA 保持。最新 SDK 外层封存和 [DeepLink 格式欠账](native-host-retirement.md)仍未收口。
+已按[审核计划执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)清理约 1.88 GiB 可重建缓存／中间对象，主 iOS DerivedData 约 8.56 GiB；36,158 个保留文件及 4,912 项关键 SHA 保持。最新 SDK 外层仍待封存；[DeepLink 生产压行](native-host-retirement.md)已由 103 降为 0，tools 脚本格式仍需单独核对。
 
 ## 功能与验收缺口
 
@@ -62,7 +62,7 @@ schema3 是原生 Session 业务状态，module-only candidate／健康回退是
 - [x] 已完成修复分项提交，发布成员按新版本冻结，旧坐标不重发新字节。
 - [x] Node 24 持久工具链、API/BOM／锁、格式门禁和按能力保留最终轮规则已建立。
 - [x] 源码／端口、原生构建、保留数据运行与正式分发分别记录，不合并为“全部通过”。
-- [ ] 验证 R13 公开消费者 A/B 执行／持久健康、取消和恢复闭环；保留 R12 传输与执行失败、R11 旧失败的独立范围，不把 URI 准备或紧凑分块预称为根因修复。
+- [ ] 验证 R14 公开消费者 A/B 执行／持久健康、取消和恢复闭环；保留 R12 传输与执行失败、R11 旧失败的独立范围，不把 URI 准备或紧凑分块预称为根因修复。
 - [ ] 完成最新 SDK 外层校验与不可变封存，并按实际资格说明接入边界。
 - [ ] 完成登录态、生产 OTA、旧数据故障迁移、平台差异与正式发布验收。
 - [ ] 完成独立团队／干净 runner 的接入维护演练；部署暂缓项继续如实单列。

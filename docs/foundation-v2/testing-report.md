@@ -4,9 +4,9 @@
 
 ## 当前新批次验证
 
-当前 R13 SDK 源码为 `794fbf3`，本机 42 份不可变 npm tar／886 个发布成员核对通过：相对 R12 为 2 个新坐标、40 份原字节复用。[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r13-package-set-receipt.json)。最新外层 SDK 尚未封存；Git 中可下载的外层候选仍是 [R1](../../releases/foundation-sdk-20261101-candidate-r1/release.json)，按各归档自身 BOM 接入，不能追写旧包资格。
+当前 R14 SDK 源码为 `b6f5a25`，本机 42 份不可变 npm tar／886 个发布成员核对通过：相对 R13 为 6 个新坐标、36 份原字节复用。[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r14-package-set-receipt.json)。最新外层 SDK 尚未封存；Git 中可下载的外层候选仍是 [R1](../../releases/foundation-sdk-20261101-candidate-r1/release.json)，按各归档自身 BOM 接入，不能追写旧包资格。
 
-最终实际编译产物组合为 46 项通过、0 跳过（Facade 26、V3 20），[报告](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-uri-prepare-r13/final-compiled-combination.json)记录真实 dist 路径和 SHA。覆盖慢 URI 准备、取消后的迟到地址拒绝、缓存 miss／旧 Launch 拒绝、lazy chunk 与 revision 更新后的 fresh native fence、健康顺序和原始请求关闭屏障。URI 只缓存单次 Launch 的地址，实际 native evaluate 仍验证 Current、签名和实际字节；完整 inventory／maps 和原 15 秒执行预算未放宽。有限 phase／causeCode 不回显任意异常内容；原始 Promise／取消 ACK 不等于物理 callback／FD 排空。这些组件测试不替代系统执行。
+最终实际编译产物组合为 47 项通过、0 跳过（Facade 27、V3 20），[报告](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-native-r14-metadata/final-compiled-combination.json)记录真实 dist 路径和 SHA。覆盖慢 URI 准备、取消后的迟到地址拒绝、缓存 miss／旧 Launch 拒绝、lazy chunk 与 revision 更新后的 fresh native fence、健康顺序和原始请求关闭屏障。URI 只缓存单次 Launch 的地址，实际 native evaluate 仍验证 Current、签名和实际字节；完整 inventory／maps 和原 15 秒执行预算未放宽。有限 phase／causeCode 不回显任意异常内容；原始 Promise／取消 ACK 不等于物理 callback／FD 排空。这些组件测试不替代系统执行。
 
 <!-- prettier-ignore -->
 | 当前运行范围 | 实际结果与证据 | 不扩大的结论 |
@@ -21,7 +21,7 @@ R11 的[首次会话超时](../../artifacts/foundation-v2/revalidation-20261031T
 
 Main 适配器原任务收尾的 19 项竞态回归属于既有范围，不替代公开消费者闭环。完整 A/B 挂载／持久健康、切换／取消／reload／冷恢复、生产 OTA、真实认证迁入、旧数据故障迁移和正式分发仍待验，统一见[整改状态](remediation-status.md)。
 
-失败前有界诊断保留修复 `ebcc646` 的 27 项 Facade 回归通过，未改变关闭／raw drain／reload 次序或 15 秒执行预算；尚未封入 R13。方法样本和纯字符串候选比较只用于定位耗时，不授予实际系统收益或唯一根因结论。主 iOS DerivedData 已按精确计划清理 1.88 GiB，所有保留关键输入核对通过，见[执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)。
+失败前有界诊断保留修复 `ebcc646` 的 27 项 Facade 回归通过，未改变关闭／raw drain／reload 次序或 15 秒执行预算；已封入 R14，但系统执行／健康仍须实际复验。方法样本和纯字符串候选比较只用于定位耗时，不授予实际系统收益或唯一根因结论。主 iOS DerivedData 已按精确计划清理 1.88 GiB，所有保留关键输入核对通过，见[执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)。
 
 ## RC3 历史源码与冻结测试归档
 
@@ -79,7 +79,7 @@ tools/with-node24.sh npm run -s delivery:native -- --platform ios
 tools/with-node24.sh npm run -s delivery:native -- --platform android --report artifacts/native-suites/manual-android/report.json
 ```
 
-提交的 [native-suites.json](../../tools/delivery/native-suites.json) 登记 63 个逻辑文件；5 个双平台文件分开选择测试名称或 gate 值，共 68 个执行实例。两个平台无关 host 专项只执行一次；`--platform harmony` 仅选择这两个公共专项，不代表 Harmony 原生覆盖。每项先做只读工具链/输入探测；缺少 JDK、Kotlin 缓存、SDK、冻结输入或可安全写入的前提时记录 `not-run`，不算通过。`all-skipped` 单独列出；非零退出、超时或无有效测试汇总算失败。默认报告写到独立的 `artifacts/native-suites/<时间戳及随机标识>/report.json`，指定报告已存在则拒绝执行。继承的专项 gate、未声明的证据输出覆盖和可选设备 serial 会清除，防止误写旧证据或连接设备。
+提交的 [native-suites.json](../../tools/delivery/native-suites.json) 登记 70 个逻辑文件；5 个双平台文件分开选择测试名称或 gate 值，共 75 个执行实例。两个平台无关 host 专项只执行一次；`--platform harmony` 仅选择这两个公共专项，不代表 Harmony 原生覆盖。每项先做只读工具链/输入探测；缺少 JDK、Kotlin 缓存、SDK、冻结输入或可安全写入的前提时记录 `not-run`，不算通过。`all-skipped` 单独列出；非零退出、超时或无有效测试汇总算失败。默认报告写到独立的 `artifacts/native-suites/<时间戳及随机标识>/report.json`，指定报告已存在则拒绝执行。继承的专项 gate、未声明的证据输出覆盖和可选设备 serial 会清除，防止误写旧证据或连接设备。
 
 清单中的 `derivedInputs` 声明 `kotlin-deps` / `android-types`：从现有 JDK 17、固定版本 Gradle jar 缓存和 SDK 36 现场计算 SHA256，在本次报告目录生成不覆盖的 JSON；`workDirectories` 声明的证据目录必须新建。用户显式提供的依赖 JSON 和工作目录变量优先，工作目录已存在则拒绝复用；缺少任一输入时记为 `not-run`，不生成残缺清单。`--list` 只探测，不生成派生输入或工作目录。
 
