@@ -52,13 +52,33 @@ test("native manifest retains original suites and every declared gate exists in 
       fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
     ),
   );
-  // 63 originals, two P1 candidates, two policy fixtures and one copy build fixture.
-  assert.equal(manifest.suites.length, 68);
+  // Original suites plus explicitly gated extraction/policy/copy/progress regressions.
+  assert.equal(manifest.suites.length, 69);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    73,
+    74,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
+});
+test("iOS progress behavior remains an explicit native opt-in", () => {
+  const manifest = validateManifest(
+    JSON.parse(
+      fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
+    ),
+  );
+  const suite = manifest.suites.find(
+    (entry) =>
+      entry.file ===
+      "packages/foundation-native-http/tests/ios-progress.test.mjs",
+  );
+  assert.equal(suite?.kind, "native-host");
+  assert.deepEqual(suite.runs, [
+    {
+      platforms: ["ios"],
+      environment: { FOUNDATION_HTTP_IOS_PROGRESS_TESTS: "1" },
+      requirements: ["xcode"],
+    },
+  ]);
 });
 test("native copy probe registry builds only and never inherits a device selection", () => {
   const manifest = validateManifest(

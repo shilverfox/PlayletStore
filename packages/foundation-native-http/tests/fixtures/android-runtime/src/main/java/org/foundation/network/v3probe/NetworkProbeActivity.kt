@@ -24,9 +24,18 @@ import org.json.JSONObject
  * Session ledger are explicitly replaced by compiled native fixtures.
  */
 private class ProbeContext(context: android.content.Context) : BridgeReactContext(context) {
+  val progressEvents = java.util.concurrent.atomic.AtomicInteger()
+  @Volatile var onProgress: (() -> Unit)? = null
+
   @Suppress("UNCHECKED_CAST")
   override fun <T : JavaScriptModule> getJSModule(type: Class<T>): T =
-      Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, _, _ -> null } as T
+      Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
+        if (method.name == "emit" && args?.getOrNull(0) == "FoundationNetworkProgress") {
+          progressEvents.incrementAndGet()
+          onProgress?.invoke()
+        }
+        null
+      } as T
 }
 
 private class Result {
@@ -73,6 +82,9 @@ private fun fenceJSON(value: ResourceFenceV3) =
         .put("revision", value.revision)
 
 private class Authority(private val context: android.content.Context) : NativeHttpSessionServiceV3 {
+  val networkCalls = java.util.concurrent.atomic.AtomicInteger()
+  @Volatile var denyNetwork = false
+  @Volatile var denyNetworkCall = -1
   val installation = "network-probe-" + UUID.randomUUID()
   var identity =
       ResourceIdentityV3(installation, context.packageName, "development", "account-a", 1)
@@ -234,13 +246,15 @@ private class Authority(private val context: android.content.Context) : NativeHt
       moduleId: String,
       authentication: String,
       work: (ResourceSessionScopeV3, String?) -> T
-  ) =
-      withCurrent(identity, fence) { scope ->
-        scope.requireCurrentProducer("network", moduleId)
-        work(
-            scope,
-            if (authentication == "native-session") "Bearer isolated-native-fixture" else null)
-      }
+  ): T {
+    val call = networkCalls.incrementAndGet()
+    check(!denyNetwork && call != denyNetworkCall) { "E_STALE_FENCE" }
+    return withCurrent(identity, fence) { scope ->
+      scope.requireCurrentProducer("network", moduleId)
+      work(
+          scope, if (authentication == "native-session") "Bearer isolated-native-fixture" else null)
+    }
+  }
 }
 
 class NetworkProbeActivity : Activity() {
@@ -251,7 +265,7 @@ class NetworkProbeActivity : Activity() {
   private fun event(name: String) {
     report.put(name, true)
     save()
-    val snapshot=report.toString(2)
+    val snapshot = report.toString(2)
     runOnUiThread { display.text = snapshot }
   }
 
@@ -276,7 +290,7 @@ class NetworkProbeActivity : Activity() {
         android.util.Log.e("NetworkV3Probe", "failed", error)
       } finally {
         save()
-        val snapshot=report.toString(2)
+        val snapshot = report.toString(2)
         runOnUiThread { display.text = snapshot }
       }
     }
@@ -332,6 +346,114 @@ class NetworkProbeActivity : Activity() {
               "sessionId" to "session-probe",
               "url" to base + path,
               "headers" to emptyMap<String, String>())
+      if (intent.getBooleanExtra("progressOnly", false)) {
+        val observations = JSONArray()
+        fun download(path: String, size: Int): Result {
+          val result = Result()
+          module.downloadV3(
+              Arguments.makeNativeMap(
+                  input(path).apply {
+                    put("expectedSize", size)
+                    put("maxBytes", size)
+                  }),
+              result.promise)
+          return result
+        }
+        fun completed(name: String, path: String, size: Int): Int {
+          val calls = source.networkCalls.get()
+          val events = react.progressEvents.get()
+          val result = download(path, size).await() as ReadableMap
+          check(result.getString("handle")!!.startsWith("net3:"))
+          check(result.getDouble("size") == size.toDouble())
+          val delta = source.networkCalls.get() - calls
+          observations.put(
+              JSONObject()
+                  .put("case", name)
+                  .put("networkCurrentCalls", delta)
+                  .put("progressEvents", react.progressEvents.get() - events)
+                  .put("bytes", size))
+          return delta
+        }
+        val baseline = completed("small-no-observer", "/progress-small", 64)
+        check(baseline >= 2 && react.progressEvents.get() == 0)
+        check(completed("3MiB-no-observer", "/progress-large", 3 * 1024 * 1024) == baseline)
+        check(react.progressEvents.get() == 0)
+        event("unobservedLargeDownloadHasNoPerChunkCurrentChecks")
+
+        // A different RN event does not subscribe to network progress. Every
+        // malformed/over-removal disables optional emission without authorizing IO.
+        module.addListener("NotFoundationNetworkProgress")
+        check(completed("other-event", "/progress-small", 64) == baseline)
+        for (invalid in listOf(Double.NaN, Double.POSITIVE_INFINITY, -1.0, 0.5, 100.0)) {
+          module.addListener("FoundationNetworkProgress")
+          module.removeListeners(invalid)
+          check(completed("conservative-removal", "/progress-small", 64) == baseline)
+        }
+        check(react.progressEvents.get() == 0)
+        event("invalidListenerRemovalNeverCreatesObservers")
+
+        module.addListener("FoundationNetworkProgress")
+        val startEvents = react.progressEvents.get()
+        val subscribedCalls = completed("observed-throttled", "/progress-slow", 512 * 1024)
+        val emitted = react.progressEvents.get() - startEvents
+        check(emitted >= 2 && subscribedCalls == baseline + emitted)
+        event("eachObservedEventUsesFreshCurrent")
+        module.removeListeners(1.0)
+
+        module.addListener("FoundationNetworkProgress")
+        val removedEvents = react.progressEvents.get()
+        react.onProgress = { module.removeListeners(1.0) }
+        check(completed("remove-during-stream", "/progress-slow", 512 * 1024) == baseline + 1)
+        check(react.progressEvents.get() == removedEvents + 1)
+        react.onProgress = null
+        event("lastObserverRemovalStopsProgressChecksDuringDownload")
+
+        module.addListener("FoundationNetworkProgress")
+        val staleEvents = react.progressEvents.get()
+        val staleCalls = source.networkCalls.get()
+        react.onProgress = { source.denyNetwork = true }
+        val stale = download("/progress-slow", 512 * 1024)
+        check(stale.awaitCode() == "E_SESSION_UNAVAILABLE")
+        check(react.progressEvents.get() == staleEvents + 1)
+        check(source.networkCalls.get() > staleCalls + 2)
+        react.onProgress = null
+        source.denyNetwork = false
+        module.removeListeners(1.0)
+        event("subscribedLateCurrentRevocationRejectsNextEmission")
+
+        // Even with no subscribers, the independent final publication gate
+        // remains fresh; reject exactly that call after actual HTTP/body IO.
+        source.denyNetworkCall = source.networkCalls.get() + baseline
+        check(download("/progress-large", 3 * 1024 * 1024).awaitCode() == "E_FILE")
+        source.denyNetworkCall = -1
+        event("unobservedDownloadStillRejectsStalePublication")
+
+        module.addListener("FoundationNetworkProgress")
+        val cancelled = Result()
+        val cancelInput =
+            input("/progress-slow").apply {
+              put("expectedSize", 512 * 1024)
+              put("maxBytes", 512 * 1024)
+            }
+        val cancellation = Result()
+        react.onProgress = {
+          react.onProgress = null
+          module.cancel(
+              Arguments.makeNativeMap(
+                  mapOf(
+                      "requestId" to cancelInput["requestId"],
+                      "moduleId" to "probe",
+                      "sessionId" to "session-probe")),
+              cancellation.promise)
+        }
+        module.downloadV3(Arguments.makeNativeMap(cancelInput), cancelled.promise)
+        check(cancelled.awaitCode() == "E_CANCELLED")
+        check(cancellation.await() == true)
+        module.removeListeners(1.0)
+        event("observedDownloadCancellationPreservesTerminalOutcome")
+        report.put("progressObservation", observations)
+        return
+      }
       val request =
           input("/text").apply {
             put("method", "GET")
@@ -437,20 +559,62 @@ class NetworkProbeActivity : Activity() {
       val chosen = picked.await() as ReadableMap
       check(chosen.getDouble("size") == 12.0 && chosen.getString("sha256") == checksum)
       event("actualSystemFileSelection")
-      val oldPickerCode=module.javaClass.getDeclaredField("pickerCode").apply{isAccessible=true}.getInt(module)
-      val otherModule=FoundationNetworkModule(react,config)
+      val oldPickerCode =
+          module.javaClass
+              .getDeclaredField("pickerCode")
+              .apply { isAccessible = true }
+              .getInt(module)
+      val otherModule = FoundationNetworkModule(react, config)
       try {
-        val otherPick=Result()
-        otherModule.pickUploadV3(Arguments.makeNativeMap(HashMap(pick).apply{put("requestId","other-instance-picker");put("taskId","other-instance-task")}),otherPick.promise)
-        val newPickerCode=otherModule.javaClass.getDeclaredField("pickerCode").apply{isAccessible=true}.getInt(otherModule)
-        check(newPickerCode!=oldPickerCode)
-        val wrongResult=CountDownLatch(1)
-        runOnUiThread{try{react.onActivityResult(this,oldPickerCode,RESULT_OK,Intent().setData(android.provider.DocumentsContract.buildDocumentUri("org.foundation.network.v3probe.r1.documents","upload")))}finally{wrongResult.countDown()}}
-        check(wrongResult.await(5,TimeUnit.SECONDS))
-        check(otherModule.javaClass.getDeclaredField("picker").apply{isAccessible=true}.get(otherModule)!=null)
-        val cancelled=Result();otherModule.cancel(Arguments.makeNativeMap(mapOf("requestId" to "other-instance-picker","moduleId" to "probe","sessionId" to "session-probe")),cancelled.promise);cancelled.await();check(otherPick.awaitCode()!=null)
+        val otherPick = Result()
+        otherModule.pickUploadV3(
+            Arguments.makeNativeMap(
+                HashMap(pick).apply {
+                  put("requestId", "other-instance-picker")
+                  put("taskId", "other-instance-task")
+                }),
+            otherPick.promise)
+        val newPickerCode =
+            otherModule.javaClass
+                .getDeclaredField("pickerCode")
+                .apply { isAccessible = true }
+                .getInt(otherModule)
+        check(newPickerCode != oldPickerCode)
+        val wrongResult = CountDownLatch(1)
+        runOnUiThread {
+          try {
+            react.onActivityResult(
+                this,
+                oldPickerCode,
+                RESULT_OK,
+                Intent()
+                    .setData(
+                        android.provider.DocumentsContract.buildDocumentUri(
+                            "org.foundation.network.v3probe.r1.documents", "upload")))
+          } finally {
+            wrongResult.countDown()
+          }
+        }
+        check(wrongResult.await(5, TimeUnit.SECONDS))
+        check(
+            otherModule.javaClass
+                .getDeclaredField("picker")
+                .apply { isAccessible = true }
+                .get(otherModule) != null)
+        val cancelled = Result()
+        otherModule.cancel(
+            Arguments.makeNativeMap(
+                mapOf(
+                    "requestId" to "other-instance-picker",
+                    "moduleId" to "probe",
+                    "sessionId" to "session-probe")),
+            cancelled.promise)
+        cancelled.await()
+        check(otherPick.awaitCode() != null)
         event("processUniquePickerCodeRejectsOtherInstanceResult")
-      } finally {otherModule.invalidate()}
+      } finally {
+        otherModule.invalidate()
+      }
 
       val pickedUpload =
           HashMap(upload).apply {
