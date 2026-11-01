@@ -188,6 +188,229 @@ export async function createDurableHostSessionDebugProvider(
     ),
   );
   const controllers = new Map<string, Set<DebugSessionController>>();
+  type IdentityWork = {
+    jobs: Set<Promise<unknown>>;
+    retiring: boolean;
+    uncertain: boolean;
+    closing: Map<
+      DebugSessionController,
+      {
+        promise: Promise<void>;
+        status: 'pending' | 'fulfilled' | 'rejected';
+      }
+    >;
+    retirement?: Promise<void>;
+    retirementNative?: boolean;
+  };
+  const workByIdentity = new Map<string, IdentityWork>();
+  function workFor(identity: HostSessionIdentity) {
+    const key = hostSessionIdentityKey(identity);
+    let work = workByIdentity.get(key);
+    if (!work) {
+      work = {
+        jobs: new Set(),
+        retiring: false,
+        uncertain: false,
+        closing: new Map(),
+      };
+      workByIdentity.set(key, work);
+    }
+    return work;
+  }
+  function producer(work: IdentityWork) {
+    if (work.retiring || work.uncertain)
+      throw new Error('host-session-debug-retiring');
+  }
+  function track<T>(
+    work: IdentityWork,
+    job: () => Promise<T>,
+    positive = false,
+  ) {
+    if (positive) producer(work);
+    // Register before dispatch, including synchronous bridge throws. Retiring
+    // identities cannot start a positive job queued in an earlier microtask.
+    const raw = Promise.resolve().then(() => {
+      if (positive) producer(work);
+      return job();
+    });
+    work.jobs.add(raw);
+    void raw.then(
+      () => work.jobs.delete(raw),
+      () => work.jobs.delete(raw),
+    );
+    return raw;
+  }
+  async function mutate<T>(
+    work: IdentityWork,
+    job: (receive: <V>(pending: Promise<V>) => Promise<V>) => Promise<T>,
+    signal?: AbortSignal,
+    positive = true,
+  ): Promise<T> {
+    if (signal) check(signal);
+    const raw = track(
+      work,
+      async () => {
+        let replied = false;
+        const receive = async <V>(pending: Promise<V>): Promise<V> => {
+          // A native rejection never enters receipt validation. Only a resolved
+          // reply followed by local validation failure has an unproven outcome.
+          const value = await pending;
+          replied = true;
+          return value;
+        };
+        try {
+          return await job(receive);
+        } catch (error) {
+          if (replied) work.uncertain = true;
+          throw error;
+        }
+      },
+      positive,
+    );
+    try {
+      const result = await bounded(
+        raw,
+        timeoutMs,
+        () => {
+          work.uncertain = true;
+        },
+        signal,
+      );
+      if (signal) check(signal);
+      if (positive) producer(work);
+      return result;
+    } catch (error) {
+      if (signal?.aborted) work.uncertain = true;
+      throw error;
+    }
+  }
+  async function drain(work: IdentityWork) {
+    // Close callbacks may dispatch more native work while unwinding. Retain all
+    // originals and reach a fixed point instead of trusting a pending snapshot.
+    while (work.jobs.size) await Promise.allSettled([...work.jobs]);
+  }
+  function closeControllers(
+    identity: HostSessionIdentity,
+    work: IdentityWork,
+    retrySettledFailure = false,
+  ) {
+    for (const controller of controllers.get(
+      hostSessionIdentityKey(identity),
+    ) ?? []) {
+      const prior = work.closing.get(controller);
+      if (prior && !(retrySettledFailure && prior.status === 'rejected'))
+        continue;
+      const record = {
+        promise: track(work, () => controller.close()),
+        status: 'pending' as 'pending' | 'fulfilled' | 'rejected',
+      };
+      work.closing.set(controller, record);
+      void record.promise.then(
+        () => {
+          record.status = 'fulfilled';
+        },
+        () => {
+          record.status = 'rejected';
+        },
+      );
+    }
+  }
+  async function retire(
+    identity: HostSessionIdentity,
+    signal: AbortSignal,
+    native: boolean,
+  ) {
+    check(signal);
+    const key = hostSessionIdentityKey(identity),
+      work = workFor(identity);
+    work.retiring = true;
+    if (native && work.retirement && !work.retirementNative) {
+      // A local-only V3 drain is not a native retirement receipt. Join its real
+      // completion, then perform the requested exact native cleanup separately.
+      await bounded(
+        work.retirement,
+        timeoutMs,
+        () => {
+          work.uncertain = true;
+          closeControllers(identity, work);
+        },
+        signal,
+      );
+      return retire(identity, signal, true);
+    }
+    if (!work.retirement) {
+      work.retirementNative = native;
+      const raw = (async () => {
+        const begin = native
+          ? track(work, async () => {
+              validate(
+                await binding.beginIdentityCleanup({
+                  identity,
+                  protocolVersion: 2,
+                }),
+                identity,
+                'pending',
+              );
+            })
+          : undefined;
+        const beginResult = begin ? await Promise.allSettled([begin]) : [];
+        // Confirmed native retirement precedes cancellation on the normal path.
+        // An observer timeout/abort below still cancels captured controllers
+        // without pretending that an uncertain begin was acknowledged.
+        closeControllers(identity, work, true);
+        await drain(work);
+        const local = await Promise.allSettled(
+          [...work.closing.values()].map((record) => record.promise),
+        );
+        if (beginResult[0]?.status === 'rejected') throw beginResult[0].reason;
+        check(signal);
+        if (local.some((result) => result.status === 'rejected'))
+          throw new Error('host-session-debug-cleanup-incomplete');
+        if (native) {
+          const result = await track(work, async () => {
+            const receipt = receiptSchema.parse(
+              await binding.completeIdentityCleanup({
+                identity,
+                protocolVersion: 2,
+              }),
+            );
+            if (hostSessionIdentityKey(receipt.identity) !== key)
+              throw new Error('host-session-debug-receipt');
+            return receipt;
+          });
+          check(signal);
+          if (result.status === 'restart-required')
+            throw new SessionV2Error('restart-required');
+          if (result.status !== 'completed')
+            throw new Error('host-session-debug-cleanup-incomplete');
+        }
+        check(signal);
+        controllers.delete(key);
+        // Captured factories retain their retiring work object. New identities
+        // get independent ownership; completed history need not grow forever.
+        if (workByIdentity.get(key) === work) workByIdentity.delete(key);
+      })();
+      work.retirement = raw;
+      void raw.then(
+        () => {
+          if (work.retirement === raw) work.retirement = undefined;
+        },
+        () => {
+          if (work.retirement === raw) work.retirement = undefined;
+        },
+      );
+    }
+    await bounded(
+      work.retirement,
+      timeoutMs,
+      () => {
+        work.uncertain = true;
+        closeControllers(identity, work);
+      },
+      signal,
+    );
+    check(signal);
+  }
   const parseIdentity = (target: HostSessionIdentity) => {
     const stable = identitySchema.parse(target);
     if (
@@ -246,62 +469,23 @@ export async function createDurableHostSessionDebugProvider(
   ) => {
     check(signal);
     const input = current(identity, fence);
-    validate(
-      await bounded(binding.prepareIdentity(input), timeoutMs),
-      input.identity,
-      'prepared',
+    await mutate(
+      workFor(input.identity),
+      async (receive) => {
+        validate(
+          await receive(binding.prepareIdentity(input)),
+          input.identity,
+          'prepared',
+        );
+      },
+      signal,
     );
     check(signal);
   };
   const provider: HostSessionDebugProvider = {
     capabilities: { durableIdentityCleanup: 1 },
     async closeIdentity(target, signal) {
-      check(signal);
-      const identity = parseIdentity(target),
-        input = { identity, protocolVersion: 2 as const };
-      let beginFailure: unknown;
-      try {
-        validate(
-          await bounded(binding.beginIdentityCleanup(input), timeoutMs),
-          identity,
-          'pending',
-        );
-      } catch (error) {
-        beginFailure = error;
-      }
-      const owned = controllers.get(hostSessionIdentityKey(identity));
-      const results = await Promise.allSettled(
-        [...(owned ?? [])].map((controller) =>
-          bounded(controller.close(), timeoutMs),
-        ),
-      );
-      // A native timeout may have persisted retirement before its observer failed.
-      // Still cancel this realm's actual captured controllers, but no uncertain
-      // begin result may become an ACK or invoke unproven namespace cleanup.
-      if (beginFailure)
-        throw beginFailure instanceof Error
-          ? beginFailure
-          : new Error('host-session-debug-begin-unknown');
-      check(signal);
-      // Complete native cleanup even when local cleanup/reload failed, but never
-      // turn that local failure or an aborted observer into a session ACK.
-      const result = receiptSchema.parse(
-        await bounded(binding.completeIdentityCleanup(input), timeoutMs),
-      );
-      if (
-        hostSessionIdentityKey(result.identity) !==
-        hostSessionIdentityKey(identity)
-      )
-        throw new Error('host-session-debug-receipt');
-      check(signal);
-      if (result.status === 'restart-required')
-        throw new SessionV2Error('restart-required');
-      if (
-        result.status !== 'completed' ||
-        results.some((value) => value.status === 'rejected')
-      )
-        throw new Error('host-session-debug-cleanup-incomplete');
-      controllers.delete(hostSessionIdentityKey(identity));
+      await retire(parseIdentity(target), signal, true);
     },
     prepareIdentity,
   };
@@ -309,17 +493,7 @@ export async function createDurableHostSessionDebugProvider(
     ...provider,
     /** V3 owns native retirement separately. Drain only this host's captured JS controllers. */
     async settleControllers(target: HostSessionIdentity, signal: AbortSignal) {
-      check(signal);
-      const identity = parseIdentity(target);
-      const key = hostSessionIdentityKey(identity);
-      const captured = [...(controllers.get(key) ?? [])];
-      const results = await Promise.allSettled(
-        captured.map((controller) => bounded(controller.close(), timeoutMs)),
-      );
-      check(signal);
-      if (results.some((result) => result.status === 'rejected'))
-        throw new Error('host-session-debug-cleanup-incomplete');
-      controllers.delete(key);
+      await retire(parseIdentity(target), signal, false);
     },
     /** Persist the repair journal/quarantine mapping before either is created.
      * The stage has already been bound before download. Native validates all paths. */
@@ -327,7 +501,8 @@ export async function createDurableHostSessionDebugProvider(
       identity: HostSessionIdentity,
       captureFence: () => SessionFence,
     ) {
-      const stable = parseIdentity(identity);
+      const stable = parseIdentity(identity),
+        work = workFor(stable);
       return async (namespace: string, registration: RepairRegistration) => {
         const match = /^debug\/([\dA-Za-z][\w.-]*)\/([\dA-Za-z][\w.-]*)$/.exec(
           namespace,
@@ -340,23 +515,30 @@ export async function createDurableHostSessionDebugProvider(
           namespace,
           ...registration,
         };
-        const receipt = repairReceiptSchema.parse(
-          await bounded(binding.registerIdentityRepair(input), timeoutMs),
-        );
-        for (const key of ['journal', 'stage', 'target', 'quarantine'] as const)
-          if (receipt[key] !== registration[key])
-            throw new Error('host-session-debug-repair-receipt');
-        validateSession(
-          {
-            debugSessionId: receipt.debugSessionId,
-            identity: receipt.identity,
-            namespace: receipt.namespace,
-            protocolVersion: receipt.protocolVersion,
-            status: receipt.status,
-          },
-          input,
-          'registered',
-        );
+        await mutate(work, async (receive) => {
+          const receipt = repairReceiptSchema.parse(
+            await receive(binding.registerIdentityRepair(input)),
+          );
+          for (const key of [
+            'journal',
+            'stage',
+            'target',
+            'quarantine',
+          ] as const)
+            if (receipt[key] !== registration[key])
+              throw new Error('host-session-debug-repair-receipt');
+          validateSession(
+            {
+              debugSessionId: receipt.debugSessionId,
+              identity: receipt.identity,
+              namespace: receipt.namespace,
+              protocolVersion: receipt.protocolVersion,
+              status: receipt.status,
+            },
+            input,
+            'registered',
+          );
+        });
       };
     },
     /** Before reload: persist only an exact identity/session's validated link.
@@ -382,10 +564,16 @@ export async function createDurableHostSessionDebugProvider(
         ...value,
         owner: { ...owner },
       };
-      validateSession(
-        await bounded(binding.registerIdentityHandoff(input), timeoutMs),
-        input,
-        'registered',
+      await mutate(
+        workFor(stable),
+        async (receive) => {
+          validateSession(
+            await receive(binding.registerIdentityHandoff(input)),
+            input,
+            'registered',
+          );
+        },
+        signal,
       );
       check(signal);
     },
@@ -427,10 +615,17 @@ export async function createDurableHostSessionDebugProvider(
         protocolVersion: 2 as const,
         ...selected,
       };
-      validateSession(
-        await bounded(binding.clearIdentityHandoff(input), timeoutMs),
-        input,
-        'cleared',
+      await mutate(
+        workFor(stable),
+        async (receive) => {
+          validateSession(
+            await receive(binding.clearIdentityHandoff(input)),
+            input,
+            'cleared',
+          );
+        },
+        signal,
+        false,
       );
       check(signal);
     },
@@ -447,25 +642,33 @@ export async function createDurableHostSessionDebugProvider(
         ...current(identity, captureFence()),
         owner: { ...owner },
       };
-      const receipt = consumeReceiptSchema.parse(
-        await bounded(binding.consumeIdentityHandoff(input), timeoutMs),
+      return mutate(
+        workFor(input.identity),
+        async (receive) => {
+          const receipt = consumeReceiptSchema.parse(
+            await receive(binding.consumeIdentityHandoff(input)),
+          );
+          if (
+            hostSessionIdentityKey(receipt.identity) !==
+              hostSessionIdentityKey(input.identity) ||
+            (receipt.status === 'empty') !== (receipt.handoff === null)
+          )
+            throw new Error('host-session-debug-handoff-receipt');
+          check(signal);
+          if (
+            receipt.handoff &&
+            (receipt.handoff.namespace !==
+              `debug/${receipt.handoff.debugSessionId}/${receipt.handoff.moduleId}` ||
+              !receipt.handoff.link.startsWith(
+                'foundation-debug://session?url=',
+              ) ||
+              receipt.handoff.expiresAt <= Date.now())
+          )
+            throw new Error('host-session-debug-handoff-receipt');
+          return receipt.handoff;
+        },
+        signal,
       );
-      if (
-        hostSessionIdentityKey(receipt.identity) !==
-          hostSessionIdentityKey(input.identity) ||
-        (receipt.status === 'empty') !== (receipt.handoff === null)
-      )
-        throw new Error('host-session-debug-handoff-receipt');
-      check(signal);
-      if (
-        receipt.handoff &&
-        (receipt.handoff.namespace !==
-          `debug/${receipt.handoff.debugSessionId}/${receipt.handoff.moduleId}` ||
-          !receipt.handoff.link.startsWith('foundation-debug://session?url=') ||
-          receipt.handoff.expiresAt <= Date.now())
-      )
-        throw new Error('host-session-debug-handoff-receipt');
-      return receipt.handoff;
     },
     /** Use with NativeModuleStorage's beforeCreateStage. The stage is registered
      * durably BEFORE mkdir or download. The native registry verifies session owner. */
@@ -473,7 +676,8 @@ export async function createDurableHostSessionDebugProvider(
       identity: HostSessionIdentity,
       captureFence: () => SessionFence,
     ) {
-      const stable = parseIdentity(identity);
+      const stable = parseIdentity(identity),
+        work = workFor(stable);
       return async (namespace: string, stage: string) => {
         const match = /^debug\/([\dA-Za-z][\w.-]*)\/([\dA-Za-z][\w.-]*)$/.exec(
           namespace,
@@ -490,22 +694,24 @@ export async function createDurableHostSessionDebugProvider(
           namespace,
           stage,
         };
-        const receipt = stageReceiptSchema.parse(
-          await bounded(binding.registerIdentityStage(input), timeoutMs),
-        );
-        if (receipt.stage !== stage)
-          throw new Error('host-session-debug-stage-receipt');
-        validateSession(
-          {
-            debugSessionId: receipt.debugSessionId,
-            identity: receipt.identity,
-            namespace: receipt.namespace,
-            protocolVersion: receipt.protocolVersion,
-            status: receipt.status,
-          },
-          input,
-          'registered',
-        );
+        await mutate(work, async (receive) => {
+          const receipt = stageReceiptSchema.parse(
+            await receive(binding.registerIdentityStage(input)),
+          );
+          if (receipt.stage !== stage)
+            throw new Error('host-session-debug-stage-receipt');
+          validateSession(
+            {
+              debugSessionId: receipt.debugSessionId,
+              identity: receipt.identity,
+              namespace: receipt.namespace,
+              protocolVersion: receipt.protocolVersion,
+              status: receipt.status,
+            },
+            input,
+            'registered',
+          );
+        });
       };
     },
     createController(
@@ -516,7 +722,9 @@ export async function createDurableHostSessionDebugProvider(
       if (!options.controllerFactory)
         throw new Error('host-session-debug-controller-unavailable');
       const stable = parseIdentity(identity),
-        key = hostSessionIdentityKey(stable);
+        key = hostSessionIdentityKey(stable),
+        work = workFor(stable);
+      producer(work);
       if (
         [...controllers.values()].reduce(
           (count, values) => count + values.size,
@@ -537,9 +745,13 @@ export async function createDurableHostSessionDebugProvider(
             };
             let receipt: unknown;
             try {
-              receipt = await bounded(
-                binding.markIdentityExecuting(input),
-                timeoutMs,
+              await mutate(
+                work,
+                async (receive) => {
+                  receipt = await receive(binding.markIdentityExecuting(input));
+                  validateSession(receipt, input, 'executing');
+                },
+                signal,
               );
             } catch (error) {
               if (
@@ -565,15 +777,23 @@ export async function createDurableHostSessionDebugProvider(
               namespace,
               owner: controllerOptions.owner.identity,
             };
-            validateSession(
-              await bounded(binding.registerIdentitySession(input), timeoutMs),
-              input,
-              'registered',
+            await mutate(
+              work,
+              async (receive) => {
+                validateSession(
+                  await receive(binding.registerIdentitySession(input)),
+                  input,
+                  'registered',
+                );
+              },
+              signal,
             );
             check(signal);
           },
-          beforeResolve: (signal) =>
-            prepareIdentity(stable, captureFence(), signal),
+          beforeResolve: (signal) => {
+            producer(work);
+            return prepareIdentity(stable, captureFence(), signal);
+          },
         },
       });
       const owned = controllers.get(key) ?? new Set<DebugSessionController>();
@@ -583,19 +803,36 @@ export async function createDurableHostSessionDebugProvider(
     },
   };
 }
-async function bounded<T>(pending: Promise<T>, timeoutMs: number): Promise<T> {
+async function bounded<T>(
+  pending: Promise<T>,
+  timeoutMs: number,
+  onObserverFailure?: () => void,
+  signal?: AbortSignal,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let abort: (() => void) | undefined;
   try {
     return await Promise.race([
       pending,
       new Promise<never>((_, reject) => {
+        abort = () => {
+          onObserverFailure?.();
+          reject(new DebugControllerError('cancelled'));
+        };
+        signal?.addEventListener('abort', abort, { once: true });
+        if (signal?.aborted) {
+          abort();
+          return;
+        }
         timer = setTimeout(() => {
+          onObserverFailure?.();
           reject(new Error('host-session-debug-timeout'));
         }, timeoutMs);
       }),
     ]);
   } finally {
     clearTimeout(timer);
+    if (abort) signal?.removeEventListener('abort', abort);
   }
 }
 function check(signal: AbortSignal) {

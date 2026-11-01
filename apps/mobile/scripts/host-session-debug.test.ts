@@ -5,7 +5,7 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { ModuleScope } from '../../../packages/foundation-core/src/index.ts';
+import { ModuleScope } from '@foundation/core';
 import { createDebugLink } from '../../../packages/foundation-debug/src/index.ts';
 import { NativeModuleStorage } from '../../../packages/foundation-module-runtime/src/native-storage.ts';
 import { NodeModuleStorage } from '../../../packages/foundation-module-runtime/src/node.ts';
@@ -63,6 +63,7 @@ async function fixture(t: TestContext) {
   const trace: string[] = [];
   let previous: HostSessionIdentity | undefined;
   let unknownLegacy = false;
+  let failReload = false;
   const run = <T>(work: (rows: Record[]) => Promise<T>): Promise<T> =>
     files.withExclusiveLock(async () => {
       const raw = await files.readText('pointers/debug-model.json');
@@ -461,6 +462,7 @@ async function fixture(t: TestContext) {
     },
     async reload() {
       trace.push('reload-requested');
+      if (failReload) throw Error('reload-unavailable');
     },
   });
   return {
@@ -482,6 +484,9 @@ async function fixture(t: TestContext) {
     },
     unknownLegacy() {
       unknownLegacy = true;
+    },
+    reloadFailure(value: boolean) {
+      failReload = value;
     },
   };
 }
@@ -858,4 +863,392 @@ test('only exact native E_RESTART_REQUIRED reaches actual DebugSessionController
     assert.equal(f.trace.includes('execute'), false);
     await f.controller.close();
   }
+});
+
+function gate<T = void>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+async function prepareOnly(f: Awaited<ReturnType<typeof fixture>>) {
+  await f.provider.prepareIdentity(
+    f.identity,
+    f.captureFence(),
+    new AbortController().signal,
+  );
+  await f.binding.registerIdentitySession({
+    protocolVersion: 2,
+    identity: f.identity,
+    fence: f.captureFence(),
+    debugSessionId: 'session-a',
+    moduleId: 'demo',
+    namespace: 'debug/session-a/demo',
+    owner: { moduleId: 'debug-host', sessionId: 'owned-controller' },
+  });
+}
+for (const outcome of ['success', 'failure'] as const)
+  test(`timed-out stage original ${outcome} remains owned until exact retirement drains`, async (t) => {
+    const f = await fixture(t);
+    await prepareOnly(f);
+    const entered = gate(),
+      late = gate();
+    const original = f.binding.registerIdentityStage;
+    f.binding.registerIdentityStage = async (input) => {
+      const receipt = await original(input);
+      entered.resolve();
+      await late.promise;
+      if (outcome === 'failure') throw Error('late-native-observer-failure');
+      return receipt;
+    };
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const originalFence = f.captureFence();
+    const stage = f.provider.beforeCreateStage(f.identity, () => originalFence);
+    const registration = stage(
+      'debug/session-a/demo',
+      'staging/modules-debug-v2-late',
+    );
+    const rejected = assert.rejects(registration, /host-session-debug-timeout/);
+    await entered.promise;
+    t.mock.timers.tick(5000);
+    await rejected;
+    await assert.rejects(
+      stage('debug/session-a/demo', 'staging/modules-debug-v2-new'),
+      /retiring/,
+    );
+    f.retire();
+    let done = false;
+    const retirement = f.provider
+      .closeIdentity(f.identity, new AbortController().signal)
+      .then(() => {
+        done = true;
+      });
+    await new Promise<void>((r) => setImmediate(r));
+    assert.equal(done, false);
+    assert.equal(f.trace.includes('exact-native-cleanup'), false);
+    late.resolve();
+    await retirement;
+    assert.ok(f.trace.includes('exact-native-cleanup'));
+    // The captured old factory cannot turn a late reply into a new producer.
+    await assert.rejects(
+      stage('debug/session-a/demo', 'staging/modules-debug-v2-after'),
+      /retiring/,
+    );
+    const next = {
+      ...f.identity,
+      accountId: 'account-b',
+      generation: f.captureFence().generation,
+    };
+    await f.provider.prepareIdentity(
+      next,
+      f.captureFence(),
+      new AbortController().signal,
+    );
+    assert.equal(f.trace.filter((x) => x === 'stage-before-mkdir').length, 1);
+  });
+
+test('native begin observer timeout closes controllers but cannot complete before its actual receipt', async (t) => {
+  const f = await fixture(t);
+  await prepareOnly(f);
+  f.retire();
+  const entered = gate(),
+    late = gate();
+  const original = f.binding.beginIdentityCleanup;
+  let calls = 0;
+  f.binding.beginIdentityCleanup = async (input) => {
+    calls++;
+    const receipt = await original(input);
+    entered.resolve();
+    await late.promise;
+    return receipt;
+  };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const closing = f.provider.closeIdentity(
+    f.identity,
+    new AbortController().signal,
+  );
+  const rejected = assert.rejects(closing, /host-session-debug-timeout/);
+  await entered.promise;
+  t.mock.timers.tick(5000);
+  await rejected;
+  await new Promise<void>((r) => setImmediate(r));
+  assert.equal(f.controller.snapshot().status, 'closed');
+  assert.equal(f.trace.includes('exact-native-cleanup'), false);
+  const join = f.provider.closeIdentity(
+    f.identity,
+    new AbortController().signal,
+  );
+  late.resolve();
+  await join;
+  assert.equal(
+    calls,
+    1,
+    'join the exact in-flight begin, do not reissue after timeout',
+  );
+  assert.equal(f.trace.filter((x) => x === 'exact-native-cleanup').length, 1);
+});
+
+test('V3 settle waits the raw controller close after observer timeout, blocking old factories', async (t) => {
+  const f = await fixture(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await f.controller.open(link);
+  const entered = gate(),
+    late = gate();
+  const original = f.controller.close.bind(f.controller);
+  let closeCalls = 0;
+  f.controller.close = async () => {
+    closeCalls++;
+    await original();
+    entered.resolve();
+    await late.promise;
+  };
+  const closing = f.provider.settleControllers(
+    f.identity,
+    new AbortController().signal,
+  );
+  const rejected = assert.rejects(closing, /host-session-debug-timeout/);
+  await entered.promise;
+  t.mock.timers.tick(5000);
+  await rejected;
+  await assert.rejects(
+    f.provider.beforeCreateStage(f.identity, f.captureFence)(
+      'debug/session-a/demo',
+      'staging/modules-debug-v2-blocked',
+    ),
+    /retiring/,
+  );
+  let done = false;
+  const join = f.provider
+    .settleControllers(f.identity, new AbortController().signal)
+    .then(() => {
+      done = true;
+    });
+  await new Promise<void>((r) => setImmediate(r));
+  assert.equal(done, false);
+  assert.equal(
+    closeCalls,
+    1,
+    'an observer timeout never redispatches a pending close',
+  );
+  late.resolve();
+  await join;
+  assert.equal(closeCalls, 1);
+  assert.equal(
+    f.trace.includes('exact-native-cleanup'),
+    false,
+    'V3 native retirement remains owned by the lifecycle coordinator',
+  );
+});
+
+test('observer abort does not abandon original registration or acknowledge cleanup early', async (t) => {
+  const f = await fixture(t);
+  const entered = gate(),
+    late = gate();
+  const original = f.binding.prepareIdentity;
+  f.binding.prepareIdentity = async (input) => {
+    const receipt = await original(input);
+    entered.resolve();
+    await late.promise;
+    return receipt;
+  };
+  const lifetime = new AbortController();
+  const preparing = f.provider.prepareIdentity(
+    f.identity,
+    f.captureFence(),
+    lifetime.signal,
+  );
+  const rejected = assert.rejects(preparing, /cancelled/);
+  await entered.promise;
+  lifetime.abort();
+  await rejected;
+  f.retire();
+  let done = false;
+  const closing = f.provider
+    .closeIdentity(f.identity, new AbortController().signal)
+    .then(() => {
+      done = true;
+    });
+  await new Promise<void>((r) => setImmediate(r));
+  assert.equal(done, false);
+  late.resolve();
+  await closing;
+});
+
+test('retirement reaches pending fixed point and a local drain never substitutes for native cleanup', async (t) => {
+  const f = await fixture(t);
+  await prepareOnly(f);
+  const handoff = {
+    debugSessionId: 'session-a',
+    moduleId: 'demo',
+    namespace: 'debug/session-a/demo',
+    link,
+    digest: createHash('sha256').update(link).digest('hex'),
+    expiresAt: Date.now() + 60000,
+  };
+  const owner = { moduleId: 'debug-host', sessionId: 'owned-controller' };
+  await f.provider.registerHandoff(
+    f.identity,
+    f.captureFence,
+    owner,
+    handoff,
+    new AbortController().signal,
+  );
+  const entered = gate(),
+    late = gate();
+  const originalClear = f.binding.clearIdentityHandoff;
+  f.binding.clearIdentityHandoff = async (input) => {
+    const receipt = await originalClear(input);
+    entered.resolve();
+    await late.promise;
+    return receipt;
+  };
+  const originalClose = f.controller.close.bind(f.controller);
+  let clearing: Promise<void> | undefined;
+  f.controller.close = async () => {
+    await originalClose();
+    // This native negative-only cleanup outlives the close callback itself.
+    clearing = f.provider.clearHandoff(
+      f.identity,
+      f.captureFence,
+      owner,
+      handoff,
+      new AbortController().signal,
+    );
+    void clearing.catch(() => {});
+  };
+  let localDone = false;
+  const local = f.provider
+    .settleControllers(f.identity, new AbortController().signal)
+    .then(() => {
+      localDone = true;
+    });
+  await entered.promise;
+  await new Promise<void>((r) => setImmediate(r));
+  assert.equal(
+    localDone,
+    false,
+    'new raw native work cannot escape a one-time snapshot',
+  );
+  f.retire();
+  const native = f.provider.closeIdentity(
+    f.identity,
+    new AbortController().signal,
+  );
+  assert.equal(f.trace.includes('exact-native-cleanup'), false);
+  late.resolve();
+  await local;
+  await clearing;
+  await native;
+  assert.ok(f.trace.includes('retire-first'));
+  assert.ok(
+    f.trace.includes('exact-native-cleanup'),
+    'local-only settle is not a native cleanup ACK',
+  );
+});
+
+test('explicit retirement retry may retry a truly rejected Core close after reload recovers', async (t) => {
+  const f = await fixture(t);
+  await f.controller.open(link);
+  f.reloadFailure(true);
+  await assert.rejects(
+    f.provider.settleControllers(f.identity, new AbortController().signal),
+    /cleanup-incomplete/,
+  );
+  assert.equal(f.controller.snapshot().status, 'reload-required');
+  assert.equal(f.trace.filter((x) => x === 'reload-requested').length, 1);
+  // The first raw close has actually rejected. This is an explicit later
+  // attempt, not a redispatch caused by an observer timeout.
+  f.reloadFailure(false);
+  await f.provider.settleControllers(f.identity, new AbortController().signal);
+  assert.equal(f.controller.snapshot().status, 'closed');
+  assert.equal(f.trace.filter((x) => x === 'reload-requested').length, 2);
+});
+
+test('resolved invalid receipt quarantines positive producers until exact native retirement', async (t) => {
+  const f = await fixture(t);
+  const original = f.binding.prepareIdentity;
+  let calls = 0;
+  f.binding.prepareIdentity = async (input) => {
+    calls++;
+    const receipt = await original(input);
+    return calls === 1
+      ? {
+          ...(receipt as object),
+          identity: { ...input.identity, generation: 99 },
+        }
+      : receipt;
+  };
+  await assert.rejects(
+    f.provider.prepareIdentity(
+      f.identity,
+      f.captureFence(),
+      new AbortController().signal,
+    ),
+    /receipt/,
+  );
+  await assert.rejects(
+    f.provider.prepareIdentity(
+      f.identity,
+      f.captureFence(),
+      new AbortController().signal,
+    ),
+    /retiring/,
+  );
+  assert.equal(
+    calls,
+    1,
+    'invalid resolved receipt cannot permit a second positive dispatch',
+  );
+  f.retire();
+  await f.provider.closeIdentity(f.identity, new AbortController().signal);
+  assert.ok(
+    f.trace.includes('exact-native-cleanup'),
+    'negative retirement still accepts only its real receipt',
+  );
+  const next = {
+    ...f.identity,
+    accountId: 'account-b',
+    generation: f.captureFence().generation,
+  };
+  await f.provider.prepareIdentity(
+    next,
+    f.captureFence(),
+    new AbortController().signal,
+  );
+  assert.equal(
+    calls,
+    2,
+    'a separate new identity has its own authorization context',
+  );
+});
+
+test('explicit native rejection retains its existing retry semantics without receipt quarantine', async (t) => {
+  const f = await fixture(t);
+  const original = f.binding.prepareIdentity;
+  let calls = 0;
+  f.binding.prepareIdentity = async (input) => {
+    calls++;
+    if (calls === 1)
+      throw Object.assign(new Error('known-native-rejection'), {
+        code: 'E_DEBUG_OWNER',
+      });
+    return original(input);
+  };
+  await assert.rejects(
+    f.provider.prepareIdentity(
+      f.identity,
+      f.captureFence(),
+      new AbortController().signal,
+    ),
+    /known-native-rejection/,
+  );
+  await f.provider.prepareIdentity(
+    f.identity,
+    f.captureFence(),
+    new AbortController().signal,
+  );
+  assert.equal(calls, 2);
 });
