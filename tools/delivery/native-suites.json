@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "63 original opt-in files / 68 runs plus 2 P1 DeepLink candidate files / 2 runs. Two host suites apply to all platforms, run once. No scheduling policy.",
+  "description": "63 original opt-in files / 68 runs plus 2 P1 DeepLink candidate files / 2 runs and 2 installed-policy fixture files / 2 runs. Two host suites apply to all platforms, run once. No scheduling policy.",
   "suites": [
     {
       "file": "apps/mobile/scripts/debug-capacity-lifecycle.test.mjs",
@@ -1013,6 +1013,41 @@
         }
       ],
       "notes": "Separate static Storage/DeepLink archives and facade-only external macOS host consumer. Dynamic USE_FRAMEWORKS unsupported; no iOS App build."
+    },
+    {
+      "file": "packages/foundation-native-session/tests/android-installed-module-policy.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_INSTALLED_POLICY_TESTS": "1"
+          },
+          "requirements": [
+            "fixed-jdk",
+            "fixed-kotlin",
+            "android-36",
+            "json-jar"
+          ]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual policy/strict JSON/ResourceSessionAuthority/HttpHostConfiguration with explicit Context/assets/Base64 host ports and real JCA P256/OkHttp. Requires shared cached Kotlin 2.1.20, annotations, OkHttp 4.12.0 and Okio-jvm 3.6.0; missing cached inputs fail, no downloads or device/OS authority claim."
+    },
+    {
+      "file": "packages/foundation-native-session/tests/installed-module-policy-fixture-ios.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_INSTALLED_POLICY_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual Objective-C++ policy with temporary NSBundle resources, strict JSON and Foundation/Security P256; also compiles against the iOS simulator SDK. No iOS App, device, Session authority or user Keychain access."
     }
   ]
 }

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { root } from "./catalog.mjs";
+import { testFiles } from "./run-tests.mjs";
 import {
   validateManifest,
   parseArguments,
@@ -45,19 +46,50 @@ const tap = (pass, skipped = 0, fail = 0) => ({
   stdout: `# tests ${pass + skipped + fail}\n# pass ${pass}\n# fail ${fail}\n# skipped ${skipped}\n`,
 });
 
-test("native manifest: 63 files and every declared gate exists in source", () => {
+test("native manifest retains original suites and every declared gate exists in source", () => {
   const manifest = validateManifest(
     JSON.parse(
       fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
     ),
   );
-  // Preserve the original test identity; P1 adds two candidate-only suites.
-  assert.equal(manifest.suites.length, 65);
+  // 63 originals, two P1 candidate suites and two actual policy fixture suites.
+  assert.equal(manifest.suites.length, 67);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    70,
+    72,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
+});
+test("actual installed-policy fixture suites have explicit native gates and remain in default discovery", () => {
+  const manifest = validateManifest(
+    JSON.parse(
+      fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
+    ),
+  );
+  const defaults = testFiles();
+  for (const [file, platform, requirements] of [
+    [
+      "packages/foundation-native-session/tests/android-installed-module-policy.test.mjs",
+      "android",
+      ["fixed-jdk", "fixed-kotlin", "android-36", "json-jar"],
+    ],
+    [
+      "packages/foundation-native-session/tests/installed-module-policy-fixture-ios.test.mjs",
+      "ios",
+      ["xcode"],
+    ],
+  ]) {
+    const suite = manifest.suites.find((entry) => entry.file === file);
+    assert.equal(suite?.kind, "native-host");
+    assert.deepEqual(suite.runs, [
+      {
+        platforms: [platform],
+        environment: { FOUNDATION_NATIVE_INSTALLED_POLICY_TESTS: "1" },
+        requirements,
+      },
+    ]);
+    assert.ok(defaults.includes(file), file);
+  }
 });
 for (const [label, change] of [
   ["missing file", (m) => (m.suites[0].file = "missing.test.mjs")],
