@@ -205,6 +205,7 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
   const listeners = new Set<() => void>();
   const pending = new Set<Promise<unknown>>();
   const actions = new Set<Promise<unknown>>();
+  const reportedFailures = new WeakSet<Promise<unknown>>();
   let stopped = false,
     disposing: Promise<void> | undefined,
     networkClosing: Promise<void> | undefined,
@@ -812,11 +813,13 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
       await networkClosing;
       current();
       publish({ status: "resolving" });
+      let flight: ReturnType<typeof controller.open> | undefined;
       try {
-        const flight = controller.open(link);
-        actions.add(flight);
-        void flight.finally(() => actions.delete(flight)).catch(() => {});
-        const result = await flight;
+        const running = controller.open(link);
+        flight = running;
+        actions.add(running);
+        void running.finally(() => actions.delete(running)).catch(() => {});
+        const result = await running;
         publish({ ...snapshot, status: result.status });
         return result;
       } catch (error) {
@@ -837,6 +840,17 @@ export async function createDevtoolsController<C>(options: DevtoolsOptions<C>) {
           ...(bounded.phase ? { phase: bounded.phase } : {}),
           ...(bounded.causeCode ? { causeCode: bounded.causeCode } : {}),
         };
+        if (!flight || !reportedFailures.has(flight)) {
+          if (flight) reportedFailures.add(flight);
+          try {
+            console.debug(
+              "FoundationDebugFailure " +
+                JSON.stringify({ errorCode, ...diagnostic }),
+            );
+          } catch {
+            // Diagnostics cannot replace the original close/drain outcome.
+          }
+        }
         // Publish only the existing bounded diagnostic before cleanup can
         // initiate a real RN reload and destroy this JS realm.
         publish({ status: "error", errorCode, ...diagnostic });

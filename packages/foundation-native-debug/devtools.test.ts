@@ -387,7 +387,15 @@ async function signedBundleFlow(
     advanceOutsideExecutionClock?: boolean;
   },
   observeFailedReload = false,
+  throwingLogger = false,
 ) {
+  const loggedFailures: unknown[][] = [];
+  if (observeFailedReload)
+    t.mock.method(console, "debug", (...args: unknown[]) => {
+      loggedFailures.push(args);
+      if (throwingLogger)
+        throw Error("https://private.example/?token=private-logger-secret");
+    });
   let entered!: () => void;
   let resume!: () => void;
   const paused = new Promise<void>((resolve) => (entered = resolve));
@@ -509,6 +517,7 @@ async function signedBundleFlow(
   f.options.native.reload = async (...args) => {
     reloads++;
     if (observeFailedReload) {
+      assert.equal(loggedFailures.length, 1);
       const state = controller.snapshot();
       assert.equal(state.phase, "execute");
       assert.equal(state.causeCode, "E_DEBUG_UNAVAILABLE");
@@ -762,6 +771,8 @@ async function signedBundleFlow(
   const observedStates: unknown[] = [];
   const remove = controller.subscribe(() => {
     observedStates.push(controller.snapshot());
+    if (observeFailedReload && controller.snapshot().status === "closed")
+      assert.equal(loggedFailures.length, 1, "log precedes cleanup snapshot");
     if (controller.snapshot().component && !sent) {
       sent = true;
       queueMicrotask(() => {
@@ -778,6 +789,23 @@ async function signedBundleFlow(
   );
   if (observeFailedReload) {
     await reloadStarted;
+    assert.equal(loggedFailures.length, 1);
+    assert.equal(loggedFailures[0]!.length, 1);
+    const event = loggedFailures[0]![0];
+    assert.equal(typeof event, "string");
+    assert.ok((event as string).startsWith("FoundationDebugFailure "));
+    assert.deepEqual(
+      JSON.parse((event as string).slice("FoundationDebugFailure ".length)),
+      {
+        errorCode: "debug-session-failed",
+        phase: "execute",
+        causeCode: "E_DEBUG_UNAVAILABLE",
+      },
+    );
+    assert.doesNotMatch(
+      JSON.stringify(loggedFailures),
+      /https|private|secret|token|stack|identity|fence/,
+    );
     const states = observedStates as {
       status: string;
       errorCode?: string;
@@ -808,6 +836,11 @@ async function signedBundleFlow(
     assert.equal(result.error.phase, "execute");
     assert.equal(result.error.causeCode, "E_DEBUG_UNAVAILABLE");
     assert.equal(controller.snapshot().errorCode, "reload-required");
+    assert.equal(
+      loggedFailures.length,
+      1,
+      "reload failure is not another event",
+    );
     assert.doesNotMatch(
       JSON.stringify(controller.snapshot()),
       /https|private|secret|token|stack/,
@@ -1317,3 +1350,41 @@ test("render failure shares the raw metadata close barrier before another origin
 
 test("actual bounded execution error is observable before async cleanup reload and survives failed reload", async (t) =>
   signedBundleFlow(t, false, undefined, true));
+
+test("throwing diagnostic logger cannot change the original async cleanup/reload outcome", async (t) =>
+  signedBundleFlow(t, false, undefined, true, true));
+
+test("concurrent observers of one actual Core failure emit one bounded event", async (t) => {
+  const f = fixture();
+  const events: unknown[][] = [];
+  t.mock.method(console, "debug", (...args: unknown[]) => events.push(args));
+  let reject!: (error: Error) => void;
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => (entered = resolve));
+  const raw = new Promise<never>((_, fail) => (reject = fail));
+  let commands = 0;
+  f.options.native.commandV3 = async () => {
+    commands++;
+    entered();
+    return raw;
+  };
+  const controller = await createDevtoolsController(f.options);
+  t.after(() => controller.dispose());
+  const link = createDebugLink("https://debug.example/session");
+  const first = controller.open(link).catch((error: unknown) => error);
+  const second = controller.open(link).catch((error: unknown) => error);
+  await started;
+  reject(
+    Object.assign(Error("https://private.example/?token=private-secret"), {
+      code: "E_DEBUG_UNAVAILABLE",
+    }),
+  );
+  const outcomes = await Promise.all([first, second]);
+  assert.equal(commands, 1);
+  assert.ok(outcomes.every((error) => error instanceof DebugControllerError));
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0], [
+    'FoundationDebugFailure {"errorCode":"debug-session-failed","phase":"session-prepare","causeCode":"E_DEBUG_UNAVAILABLE"}',
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /https|private|secret|token/);
+});
