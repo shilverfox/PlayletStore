@@ -269,13 +269,13 @@ test(
         String.raw`
 fun main(){
  val a=Baseline();val b=Actual();var cases=0;var rejected=0
- fun result(work:()->String)=try{work() to ""}catch(e:Exception){null to e.javaClass.name}
+ fun result(work:()->String)=try{Triple(work(),"",0)}catch(e:Exception){Triple(null,e.javaClass.name,(e as? java.nio.charset.MalformedInputException)?.inputLength ?: 0)}
  val vectors=mutableListOf("","plain","\"","\\","a\"b\\c","中文é€","\u2028\u2029","\u0000\u001f","\uD83D\uDE00")
  for(i in 0..255)vectors.add(i.toChar().toString())
  for(i in 0xd800..0xdfff)vectors.add("x"+i.toChar()+"y")
  for(i in 0..1023)vectors.add("x"+(0xd800+i).toChar()+(0xdc00+i).toChar()+"y")
  val random=java.util.Random(17201);repeat(1500){vectors.add(String(CharArray(random.nextInt(32)){random.nextInt(65536).toChar()}))}
- for(v in vectors){val x=result{a.q(v)};check(x==result{b.q(v)});if(x.second!="")rejected++;cases++}
+ for(v in vectors){val x=result{a.q(v)};check(x==result{b.q(v)});if(x.second!=""){check(x.second==java.nio.charset.MalformedInputException::class.java.name && x.third==1);rejected++};cases++}
  var canonicalCases=0
  for(v in vectors.take(256)){val obj=JSONObject().put("key\"\\",v).put("counter",1L).put("nested",JSONArray().put(true).put(JSONObject.NULL).put(v));check(result{a.c(obj)}==result{b.c(obj)});canonicalCases++}
  for(v in listOf("A".repeat(140*1024),java.util.Base64.getEncoder().encodeToString(ByteArray(105*1024){(it%251).toByte()}))){check(a.q(v)==b.q(v));check(a.c(JSONObject().put("cipher",v))==b.c(JSONObject().put("cipher",v)))}
@@ -487,6 +487,183 @@ fun main(){
       assert.equal(observed.evaluationCalls, 0);
       assert.equal(observed.OSCodecOrCurrentQualification, false);
       console.info("native-entry-component", JSON.stringify(observed));
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "actual Debug cleanup body fuses finish and confirmation after durable clear with fresh guards",
+  { skip: !enabled },
+  () => {
+    const work = fs.mkdtempSync(
+      path.join(os.tmpdir(), "debug-cleanup-native-"),
+    );
+    try {
+      const source = fs.readFileSync(
+        path.join(
+          root,
+          "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionDebugDomainV3.kt",
+        ),
+        "utf8",
+      );
+      const slice = (a, b) => {
+        const start = source.indexOf(a),
+          end = source.indexOf(b, start);
+        assert.ok(start >= 0 && end > start, a);
+        return source.slice(start, end);
+      };
+      const methods =
+        slice("  private fun copy(", "  override fun inspectHead(") +
+        slice("  override fun closeAndConfirm(", "  fun operate(").replace(
+          "override fun closeAndConfirm",
+          "fun closeAndConfirm",
+        );
+      const write = (n, s) => {
+        const p = path.join(work, n);
+        fs.writeFileSync(p, s);
+        return p;
+      };
+      const boundary = write(
+        "CleanupBoundary.kt",
+        `package org.foundation.session\nimport org.foundation.storage.*\nimport org.json.*\nclass CleanupBoundary(private val authority:CleanupPort,private val runtime:PhysicalPort){private val domain="debug";private val monitor=Any();private fun ownCancellation(id:ResourceIdentityV3):()->Unit= {check(!authority.held);runtime.cancelled=true}\n${methods}\nfun preview(scope:ResourceSessionScopeV3,head:JSONObject)=finishedCleanupHead(scope,head)\n}\n`,
+      );
+      const port = write(
+        "CleanupPorts.kt",
+        String.raw`package org.foundation.session
+import org.foundation.storage.*
+import org.json.*
+import java.io.File
+fun clone(v:JSONObject)=JSONObject(v.toString())
+fun identityOf(v:JSONObject):JSONObject {val s=v.getJSONObject("state");val f=s.getJSONObject("fence");return JSONObject().put("installation",f.get("installation")).put("appId","com.boilerplate").put("environment",f.get("environment")).put("accountId",s.get("accountId")).put("generation",f.get("generation"))}
+fun nativeIdentity(v:JSONObject)=ResourceIdentityV3(v.getString("installation"),v.getString("appId"),v.getString("environment"),if(v.isNull("accountId"))null else v.getString("accountId"),v.getLong("generation"))
+fun nativeFence(v:JSONObject)=ResourceFenceV3(v.getString("installation"),v.getString("bootId"),v.getString("realmId"),v.getString("environment"),v.getLong("generation"),v.getLong("revision"))
+class PhysicalPort(val authority:CleanupPort){var held=false;var cancelled=false;var removed=false;var rejectPhysical=false;var rejectLock=false;var physicalCommitCalls=0
+ fun captureCancellation(row:JSONObject):()->Unit {check(authority.held&&!held);return {check(!authority.held);cancelled=true}}
+ fun <T> withModuleLock(work:()->T):T {check(!authority.held&&cancelled);check(!rejectLock){"E_FIXTURE_MODULE_LOCK"};held=true;try{return work()}finally{held=false}}
+ fun validateInventory(registry:JSONObject){check(held&&authority.held)}
+ fun cleanupAndVerify(registry:JSONObject,row:JSONObject){check(held&&authority.held&&cancelled);check(!rejectPhysical){"E_FIXTURE_PHYSICAL"};physicalCommitCalls=authority.commitCalls;removed=true}
+}
+class CleanupPort(var value:JSONObject){var held=false;var calls=0;var commitCalls=0;var durableWrites=0;var confirmations=0;var interruptClear=false;var rejectConfirmation=false
+ internal val reducer=FoundationSessionBusinessReducerV3("com.boilerplate","installation-a"){"cleanup-ticket"}
+ private val policy=FoundationSessionLifecyclePolicyV3("com.boilerplate","installation-a",JSONObject().put("lifecycleBytes",65536))
+ fun jsonId(id:ResourceIdentityV3)=JSONObject().put("installation",id.installation).put("appId",id.appId).put("environment",id.environment).put("accountId",id.accountId?:JSONObject.NULL).put("generation",id.generation)
+ fun jsonFence(f:ResourceFenceV3)=JSONObject().put("installation",f.installation).put("bootId",f.bootId).put("realmId",f.realmId).put("environment",f.environment).put("generation",f.generation).put("revision",f.revision)
+ fun <T> withCleanup(id:ResourceIdentityV3,f:ResourceFenceV3,ticket:String,work:(ResourceSessionScopeV3)->T):T {
+  check(!held);calls++;val target=jsonId(id);val fence=jsonFence(f)
+  policy.pendingCleanup(JSONObject().put("protocolVersion",3).put("previousIdentity",target).put("currentFence",fence).put("cleanupTicket",ticket),value.getJSONObject("state"),value.getJSONObject("pending"),value.getJSONObject("lifecycle"))
+  val life=value.getJSONObject("lifecycle");val all=life.getJSONObject("enrollment");val enrollments=all.keys().asSequence().associateWith{val e=all.getJSONObject(it);ResourceEnrollmentV3(e.getString("coverageId"),e.getString("environment"),e.getLong("startGeneration"))}
+  held=true;try{return ResourceSessionScopeV3.runAuthorized(ResourceAuthorizationKindV3.CLEANUP,id,f,ticket,life.getLong("producerClosedThrough"),enrollments,authorizeModule={error("unused producer")},leaseMinter={error("unused lease")},publication=object:ResourceSessionPublicationV3{
+   override fun recordEnrollment(domain:String,head:String):Unit=error("unused enrollment")
+   override fun recordAdmission(domain:String,head:String):Unit=error("unused admission")
+   override fun readEmbeddedDomainHead(domain:String)=value.getJSONObject(domain+"Head").toString()
+   override fun applyEmbeddedDomainCommand(domain:String,raw:String):String {check(held);commitCalls++;val command=JSONObject(raw);val result=reducer.embeddedDomainFact(value,JSONObject().put("kind","native-embedded-domain-command").put("domain",domain).put("command",command).put("context",JSONObject().put("kind","cleanup").put("identity",target).put("fence",fence).put("ticket",ticket)).put("admittedAt",System.currentTimeMillis()));value=result.payload;if(result.changed)durableWrites++;if(interruptClear&&command.getString("kind")=="debug-clear-retired")throw IllegalStateException("E_FIXTURE_CLEAR_CUT");return result.reply.toString()}
+   override fun recordCleanupConfirmation(domain:String,head:String,basis:String){check(held);commitCalls++;check(!rejectConfirmation){"E_FIXTURE_CONFIRMATION"};val fact=reducer.domainFact(value,"native-cleanup-confirmation",domain,JSONObject(head),target,fence,ticket,basis);val result=reducer.applyDomainFact(value,fact);value=result.payload;if(result.changed)durableWrites++;confirmations++}
+   override fun cachedCleanupConfirmation(domain:String):ResourceNativeConfirmationV3? {val c=value.getJSONObject("lifecycle").optJSONObject("cleanupConfirmation")?:return null;val p=c.getJSONObject("domains").optJSONObject(domain)?:return null;return ResourceNativeConfirmationV3(p.getString("coverageId"),p.getLong("headRevision"),p.getString("basis"))}
+  },retainedPins=listOf(id),work=work)}finally{held=false}
+ }
+}
+fun main(args:Array<String>){val template=JSONObject(File(args[0]).readText()).getJSONArray("cases").getJSONObject(0).getJSONObject("android")
+ fun fixture():Triple<CleanupPort,PhysicalPort,CleanupBoundary>{val value=clone(template);val id=identityOf(value);val session=JSONObject().put("debugSessionId","debug-a").put("moduleId","module-a").put("namespace","debug/debug-a/module-a").put("owner",JSONObject().put("moduleId","debug-controller").put("sessionId","controller-a")).put("creatorRealmId","realm-old").put("executionRealmId",JSONObject.NULL).put("stages",JSONArray()).put("repairs",JSONArray()).put("handoff",JSONObject.NULL);value.getJSONObject("debugHead").getJSONArray("live").put(JSONObject().put("identity",id).put("status","prepared").put("payload",JSONObject().put("sessions",JSONArray().put(session))));val p=CleanupPort(value);p.value=p.reducer.negativeTransition(value,JSONObject().put("protocolVersion",2).put("kind","begin").put("operationId","cleanup-begin").put("fence",value.getJSONObject("state").getJSONObject("fence")).put("intent","logout").put("nextEnvironment","development")).payload;val m=PhysicalPort(p);return Triple(p,m,CleanupBoundary(p,m))}
+ fun invoke(p:CleanupPort,d:CleanupBoundary,id:JSONObject?=null,f:JSONObject?=null,ticket:String="cleanup-ticket"){val pending=p.value.getJSONObject("pending");val old=id?:identityOf(JSONObject().put("state",pending.get("cleanupPrevious")));d.closeAndConfirm(nativeIdentity(old),nativeFence(f?:p.value.getJSONObject("state").getJSONObject("fence")),ticket)}
+ var cases=0
+ fun reject(work:()->Unit){check(runCatching(work).isFailure);cases++}
+ run{val(p,m,d)=fixture();invoke(p,d);check(m.removed&&p.confirmations==1&&p.commitCalls==3&&p.durableWrites==3&&p.commitCalls-m.physicalCommitCalls==2);val head=clone(p.value.getJSONObject("debugHead"));val proof=p.value.getJSONObject("lifecycle").getJSONObject("cleanupConfirmation").getJSONObject("domains").getJSONObject("debug");check(head.getLong("revision")==3L&&proof.getLong("headRevision")==3L);check(head.getJSONArray("live").getJSONObject(0).getString("status")=="completed");invoke(p,d);check(p.commitCalls==3&&p.value.getJSONObject("debugHead").toString()==head.toString());cases++}
+ run{val(p,m,d)=fixture();p.interruptClear=true;reject{invoke(p,d)};check(m.removed&&p.confirmations==0);check(p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getString("status")=="retiring");p.interruptClear=false;invoke(p,d);check(p.confirmations==1);cases++}
+ run{val(p,m,d)=fixture();p.rejectConfirmation=true;reject{invoke(p,d)};check(m.removed&&p.confirmations==0&&p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getString("status")=="retiring");p.rejectConfirmation=false;invoke(p,d);check(p.confirmations==1);cases++}
+ run{val(p,m,d)=fixture();m.rejectLock=true;reject{invoke(p,d)};check(!m.removed&&p.confirmations==0)}
+ run{val(p,m,d)=fixture();val id=identityOf(template);val target=nativeIdentity(id);val f=nativeFence(p.value.getJSONObject("state").getJSONObject("fence"));p.withCleanup(target,f,"cleanup-ticket"){scope->scope.applyEmbeddedDomainCommand("debug","{\"kind\":\"retire\"}");reject{d.preview(scope,p.value.getJSONObject("debugHead"))}};check(p.confirmations==0)}
+ for(kind in listOf("ticket","fence","producer","realm","physical","identity")){val(p,m,d)=fixture();when(kind){"producer"->p.value.getJSONObject("lifecycle").put("producerClosedThrough",-1);"realm"->p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getJSONObject("payload").getJSONArray("sessions").getJSONObject(0).put("executionRealmId","realm-a");"physical"->m.rejectPhysical=true};reject{invoke(p,d,if(kind=="identity")identityOf(template).put("accountId","wrong")else null,if(kind=="fence")clone(p.value.getJSONObject("state").getJSONObject("fence")).put("revision",999)else null,if(kind=="ticket")"wrong-ticket"else "cleanup-ticket")};check(p.confirmations==0)}
+ println(JSONObject().put("cases",cases).put("actualCleanupBody",true).put("realReducerAndScope",true).put("fixtureLedgerAndPhysicalPorts",true).put("osAuthorityQualified",false).toString())
+}
+`,
+      );
+      const cache = path.join(
+        os.homedir(),
+        ".gradle/caches/modules-2/files-2.1",
+      );
+      const jars = [
+        "org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20",
+        "org.jetbrains.kotlin/kotlin-stdlib/2.1.20",
+        "org.jetbrains.kotlin/kotlin-script-runtime/2.1.20",
+        "org.jetbrains.kotlin/kotlin-reflect/1.6.10",
+        "org.jetbrains.intellij.deps/trove4j/1.0.20181211",
+        "org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0",
+        "org.jetbrains/annotations/13.0",
+      ].map((x) => jar(path.join(cache, x)));
+      const cp = [
+        path.join(work, "classes"),
+        jars[1],
+        jars.at(-1),
+        jar(path.join(cache, "org.json/json/20180813")),
+      ].join(path.delimiter);
+      const native = path.join(
+        root,
+        "packages/foundation-native-session/android/src/main/java/org/foundation/session",
+      );
+      const storage = path.join(
+        root,
+        "packages/foundation-native-storage/android/src/main/java/org/foundation/storage",
+      );
+      const sources = [
+        "FoundationSessionBusinessReducerV3",
+        "FoundationSessionEmbeddedDomainReducerV3",
+        "FoundationSessionDebugCommandsV3",
+        "FoundationSessionPayloadCodecV3",
+        "FoundationSessionLifecyclePolicyV3",
+        "FoundationSessionCandidateCommitmentV3",
+        "FoundationSessionPersistenceV3",
+        "FoundationDebugIdentityRegistry",
+        "FoundationSessionReferenceGraphV3",
+        "SessionAuthentication",
+        "FoundationSessionAnonymousPolicyV3",
+        "FoundationSessionDebugTransitionV3",
+        "FoundationSessionDebugFilesV3",
+      ].map((n) => path.join(native, n + ".kt"));
+      sources.push(
+        ...[
+          "CommitContracts",
+          "ResourceSessionAuthorityV3",
+          "FoundationResourceJsonV3",
+        ].map((n) => path.join(storage, n + ".kt")),
+        path.join(
+          root,
+          "packages/foundation-native-http/android/src/main/java/org/foundation/http/FoundationNetworkFenceGuard.kt",
+        ),
+      );
+      const java =
+        "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home/bin/java";
+      run(java, [
+        "-cp",
+        jars.join(path.delimiter),
+        "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+        "-no-stdlib",
+        "-no-reflect",
+        "-classpath",
+        cp,
+        "-d",
+        path.join(work, "classes"),
+        ...sources,
+        boundary,
+        port,
+      ]);
+      const observed = JSON.parse(
+        run(java, [
+          "-cp",
+          cp,
+          "org.foundation.session.CleanupPortsKt",
+          path.join(
+            root,
+            "tests/native/mobile-host/test-cases/session-payload-v3.json",
+          ),
+        ]),
+      );
+      assert.equal(observed.actualCleanupBody, true);
+      assert.equal(observed.realReducerAndScope, true);
+      assert.equal(observed.osAuthorityQualified, false);
+      assert.equal(observed.cases, 13);
+      console.info("native-debug-cleanup-fixture", JSON.stringify(observed));
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
     }

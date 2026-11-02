@@ -215,15 +215,28 @@ private constructor(
   }
 
   private fun quote(s: String): String {
-    Charsets.UTF_8.newEncoder()
-        .onMalformedInput(CodingErrorAction.REPORT)
-        .encode(java.nio.CharBuffer.wrap(s))
     return buildString {
       append('"')
-      for (c in s) when (c) {
-        '"' -> append("\\\"")
-        '\\' -> append("\\\\")
-        else -> if (c.code < 32) append("\\u" + c.code.toString(16).padStart(4, '0')) else append(c)
+      var i = 0
+      while (i < s.length) {
+        val c = s[i]
+        when (c) {
+          '"' -> append("\\\"")
+          '\\' -> append("\\\\")
+          else ->
+              when {
+                c.code < 32 -> append("\\u" + c.code.toString(16).padStart(4, '0'))
+                c.code in 0xd800..0xdbff -> {
+                  if (i + 1 >= s.length || s[i + 1].code !in 0xdc00..0xdfff)
+                      throw java.nio.charset.MalformedInputException(1)
+                  append(c)
+                  append(s[++i])
+                }
+                c.code in 0xdc00..0xdfff -> throw java.nio.charset.MalformedInputException(1)
+                else -> append(c)
+              }
+        }
+        i++
       }
       append('"')
     }

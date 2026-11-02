@@ -420,3 +420,125 @@ for (const legacy of [true, false]) {
     assert.equal(replay.nativeEntry, !legacy);
   });
 }
+
+
+for (const cut of [
+  "witness-renamed",
+  "wal:prepared",
+  "wal:floor:debug",
+  "wal:floor:commit",
+  "wal:candidate",
+  "attach-inner-gc",
+]) {
+  t(
+    `Debug finish-confirm existing encrypted WAL exact recovery at ${cut}`,
+    () => {
+      const f = fixture({ action: "init-first-zero" });
+      for (const action of ["enroll-prepare", "enroll-bind", "enroll-publish"])
+        assert.equal(run({ root: f.root, action, enabled: false }).ok, true);
+      const setup = run({
+        root: f.root,
+        action: "debug-cleanup-wal",
+        operation: "setup",
+        enabled: false,
+      });
+      assert.equal(setup.ok, true, JSON.stringify(setup));
+      assert.equal(setup.cleanup.proof, null);
+      assert.equal(setup.cleanup.head.live[0].status, "retiring");
+      const beforeRevision = setup.cleanup.head.revision;
+      const stopped = run({
+        root: f.root,
+        action: "debug-cleanup-wal",
+        operation: "combined",
+        cut,
+        enabled: false,
+      });
+      assert.ok(stopped.error, JSON.stringify(stopped));
+      const witness = run({
+        root: f.root,
+        action: "debug-cleanup-wal",
+        operation: "witness",
+        enabled: false,
+      });
+      assert.equal(witness.ok, true, JSON.stringify(witness));
+      assert.equal(witness.cleanup.requestKind, "native-cleanup-confirmation");
+      const recovered = run({
+        root: f.root,
+        action: "debug-cleanup-wal",
+        operation: "recover",
+        enabled: false,
+      });
+      assert.equal(recovered.cleanup.activeHash, witness.cleanup.candidateHash);
+      assert.equal(recovered.ok, true, JSON.stringify(recovered));
+      assert.equal(recovered.cleanup.head.live[0].status, "completed");
+      assert.equal(recovered.cleanup.head.revision, beforeRevision + 1);
+      assert.equal(
+        recovered.cleanup.proof.headRevision,
+        recovered.cleanup.head.revision,
+      );
+      assert.equal(recovered.cleanup.proof.basis, "physical");
+      assert.equal(recovered.cleanup.businessWitness, false);
+      const again = run({
+        root: f.root,
+        action: "debug-cleanup-wal",
+        operation: "recover",
+        enabled: false,
+      });
+      assert.deepEqual(again.cleanup, recovered.cleanup);
+    },
+  );
+}
+
+t(
+  `old split Debug finish WAL remains recoverable before its separate confirmation`,
+  () => {
+    const f = fixture({ action: "init-first-zero" });
+    for (const action of ["enroll-prepare", "enroll-bind", "enroll-publish"])
+      assert.equal(run({ root: f.root, action, enabled: false }).ok, true);
+    const setup = run({
+      root: f.root,
+      action: "debug-cleanup-wal",
+      operation: "setup",
+      enabled: false,
+    });
+    assert.equal(setup.ok, true, JSON.stringify(setup));
+    const stopped = run({
+      root: f.root,
+      action: "debug-cleanup-wal",
+      operation: "split-finish",
+      cut: "witness-renamed",
+      enabled: false,
+    });
+    assert.ok(stopped.error, JSON.stringify(stopped));
+    const witness = run({
+      root: f.root,
+      action: "debug-cleanup-wal",
+      operation: "witness",
+      enabled: false,
+    });
+    assert.equal(witness.ok, true, JSON.stringify(witness));
+    assert.equal(witness.cleanup.requestKind, "native-embedded-domain-command");
+    const recovered = run({
+      root: f.root,
+      action: "debug-cleanup-wal",
+      operation: "recover",
+      enabled: false,
+    });
+    assert.equal(recovered.cleanup.activeHash, witness.cleanup.candidateHash);
+    assert.equal(recovered.ok, true, JSON.stringify(recovered));
+    assert.equal(recovered.cleanup.head.live[0].status, "completed");
+    assert.equal(recovered.cleanup.proof, null);
+    const confirmed = run({
+      root: f.root,
+      action: "debug-cleanup-wal",
+      operation: "confirmation",
+      enabled: false,
+    });
+    assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+    assert.deepEqual(confirmed.cleanup.head, recovered.cleanup.head);
+    assert.equal(
+      confirmed.cleanup.proof.headRevision,
+      recovered.cleanup.head.revision,
+    );
+  },
+);

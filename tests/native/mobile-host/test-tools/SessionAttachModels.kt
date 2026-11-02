@@ -282,3 +282,73 @@ internal fun testAttachActionMemo(
       .put("actualNativeMethods", true)
   return result
 }
+
+/** Actual Store/Attach/encrypted WAL; host filesystem and KeyStore are the existing explicit models. */
+internal fun debugCleanupWalModel(context: Context, store: FoundationSessionStore, base: File, operation: String): org.json.JSONObject {
+  val helper = typedAttachModel(context, store, base, true)
+  val bindingFile = File(base, "test-debug-cleanup-binding.json")
+  fun payload() = store.attachV3Payload(store.attachV3Active())
+  fun identity(value: org.json.JSONObject): org.json.JSONObject {
+    val state = value.getJSONObject("state")
+    val fence = state.getJSONObject("fence")
+    return org.json.JSONObject().put("installation", fence.get("installation")).put("appId", context.packageName)
+        .put("environment", fence.get("environment")).put("accountId", state.get("accountId")).put("generation", fence.get("generation"))
+  }
+  if (operation == "witness") {
+    val raw = File(store.candidateEnrollmentRootExisting(), "session-business-prepare.enc").readBytes()
+    val open = helper.javaClass.getDeclaredMethod("open", ByteArray::class.java).apply { isAccessible = true }
+    val body = open.invoke(helper, raw) as org.json.JSONObject
+    return org.json.JSONObject().put("candidateHash", body.getJSONObject("inner").getString("candidateHash"))
+        .put("requestKind", body.getJSONObject("request").getString("kind"))
+  }
+  if (operation == "setup") {
+    var value = payload()
+    var id = identity(value)
+    var fence = value.getJSONObject("state").getJSONObject("fence")
+    for (domain in listOf("debug", "network")) {
+      helper.commitEmbeddedDomain(domain, org.json.JSONObject().put("kind", "enroll").put("coverageId", "cleanup-$domain"), "enrollment", id, fence, null)
+    }
+    for (domain in listOf("image", "storage")) {
+      value = payload()
+      val head = org.json.JSONObject(value.getJSONObject("debugHead").toString()).put("domain", domain)
+          .put("references", if (domain == "image") org.json.JSONObject().put("selection", org.json.JSONObject.NULL) else org.json.JSONObject())
+      head.getJSONObject("environments").getJSONObject("development").put("coverageId", "cleanup-$domain")
+      helper.commitEnrollment(domain, head)
+    }
+    value = payload(); id = identity(value); fence = value.getJSONObject("state").getJSONObject("fence")
+    helper.commitEmbeddedDomain("debug", org.json.JSONObject().put("kind", "debug-session").put("debugSessionId", "debug-a")
+        .put("moduleId", "module-a").put("namespace", "debug/debug-a/module-a")
+        .put("owner", org.json.JSONObject().put("moduleId", "debug-controller").put("sessionId", "controller-a")), "current", id, fence, null)
+    helper.commitNegative(org.json.JSONObject().put("protocolVersion", 2).put("kind", "begin").put("operationId", "cleanup-begin")
+        .put("fence", fence).put("intent", "logout").put("nextEnvironment", "development"))
+    value = payload(); fence = value.getJSONObject("state").getJSONObject("fence")
+    val ticket = value.getJSONObject("pending").getString("ticket")
+    helper.commitEmbeddedDomain("debug", org.json.JSONObject().put("kind", "retire"), "cleanup", id, fence, ticket)
+    value = payload()
+    helper.commitEmbeddedDomain("debug", org.json.JSONObject().put("kind", "debug-clear-retired")
+        .put("expectedRevision", value.getJSONObject("debugHead").get("revision")), "cleanup", id, fence, ticket)
+    bindingFile.writeText(org.json.JSONObject().put("identity", id).put("fence", fence).put("ticket", ticket).toString())
+  } else if (operation in setOf("combined", "split-finish", "confirmation")) {
+    val binding = org.json.JSONObject(bindingFile.readText())
+    val id = binding.getJSONObject("identity"); val fence = binding.getJSONObject("fence"); val ticket = binding.getString("ticket")
+    if (operation == "split-finish") {
+      helper.commitEmbeddedDomain("debug", org.json.JSONObject().put("kind", "finish"), "cleanup", id, fence, ticket)
+    } else {
+      val value = payload()
+      val head = value.getJSONObject("debugHead")
+      val next = if (operation == "combined") {
+        val reducer = FoundationSessionBusinessReducerV3(context.packageName, id.getString("installation"))
+        val scope = reducer.embeddedDomainContext(value, "debug", "cleanup", id, fence, ticket, System.currentTimeMillis())
+        FoundationSessionEmbeddedDomainReducerV3.apply(head, org.json.JSONObject().put("kind", "finish"), scope)
+      } else head
+      helper.commitDomainFact("native-cleanup-confirmation", "debug", next, id, fence, ticket, "physical")
+    }
+  } else if (operation == "recover") helper.recoverPendingExact()
+  else if (operation != "read") error("debug cleanup fixture operation")
+  val value = payload(); val head = value.getJSONObject("debugHead")
+  val proof = value.getJSONObject("lifecycle").optJSONObject("cleanupConfirmation")?.getJSONObject("domains")?.optJSONObject("debug")
+  val result = org.json.JSONObject().put("head", head).put("proof", proof ?: org.json.JSONObject.NULL)
+      .put("activeHash", FoundationRecoverableCommit.hash(store.attachV3Active()))
+      .put("businessWitness", File(store.candidateEnrollmentRootExisting(), "session-business-prepare.enc").exists())
+  return result
+}

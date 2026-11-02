@@ -169,6 +169,40 @@ class FoundationSessionDebugDomainV3(
       JSONObject(
           scope.applyEmbeddedDomainCommand(domain, JSONObject().put("kind", kind).toString()))
 
+  private fun finishedCleanupHead(scope: ResourceSessionScopeV3, cleared: JSONObject): JSONObject {
+    scope.assertActive()
+    check(scope.kind == ResourceAuthorizationKindV3.CLEANUP) { "E_RESOURCE_AUTHORITY_KIND" }
+    val enrollment = checkNotNull(scope.enrollment(domain)) { "E_DOMAIN_NOT_ENROLLED" }
+    val f = scope.fence
+    val context =
+        JSONObject()
+            .put("kind", "cleanup")
+            .put("identity", identity(scope.identity))
+            .put(
+                "fence",
+                JSONObject()
+                    .put("installation", f.installation)
+                    .put("bootId", f.bootId)
+                    .put("realmId", f.realmId)
+                    .put("environment", f.environment)
+                    .put("generation", f.generation)
+                    .put("revision", f.revision))
+            .put("ticket", checkNotNull(scope.ticket))
+            .put("producerClosedThrough", scope.producerClosedThrough)
+            .put(
+                "enrollment",
+                JSONObject()
+                    .put("coverageId", enrollment.coverageId)
+                    .put("environment", enrollment.environment)
+                    .put("startGeneration", enrollment.startGeneration))
+            .put("retainedPins", JSONArray(scope.retainedPins.map { identity(it) }))
+            .put("admittedAt", System.currentTimeMillis())
+    // Clear is already durable. The existing confirmation fact accepts this exact
+    // next head (+1 revision), publishing finish and its proof in the same WAL.
+    return FoundationSessionEmbeddedDomainReducerV3.apply(
+        cleared, JSONObject().put("kind", "finish"), context)
+  }
+
   override fun inspectHead(installation: String): String? = authority.inspectDebugHead(installation)
 
   override fun enrollCurrent(identity: ResourceIdentityV3, fence: ResourceFenceV3) =
@@ -255,7 +289,7 @@ class FoundationSessionDebugDomainV3(
                                   .put("kind", "debug-clear-retired")
                                   .put("expectedRevision", current.getLong("revision"))
                                   .toString()))
-                  current = command(scope, "finish")
+                  current = finishedCleanupHead(scope, current)
                   "physical"
                 } else {
                   val coverage =
