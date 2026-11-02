@@ -791,15 +791,29 @@ class FSC3Parser {
   NSString *string() {
     take('"');
     NSMutableString *out = [NSMutableString new];
+    unichar buffer[256];
+    NSUInteger used = 0;
+    auto flush = [&]() {
+      if (used) {
+        CFStringAppendCharacters((__bridge CFMutableStringRef)out, buffer, used);
+        used = 0;
+      }
+    };
+    auto append = [&](unichar unit) {
+      buffer[used++] = unit;
+      if (used == 256)
+        flush();
+    };
     while (p < s.length) {
       unichar c = [s characterAtIndex:p++];
       if (c == '"') {
+        flush();
         FSC3Tree(out);
         return out;
       }
       FSC3Check(c >= 32);
       if (c != '\\') {
-        [out appendFormat:@"%C", c];
+        append(c);
         continue;
       }
       FSC3Check(p < s.length);
@@ -808,22 +822,22 @@ class FSC3Parser {
       case '"':
       case '\\':
       case '/':
-        [out appendFormat:@"%C", e];
+        append(e);
         break;
       case 'b':
-        [out appendString:@"\b"];
+        append('\b');
         break;
       case 'f':
-        [out appendString:@"\f"];
+        append('\f');
         break;
       case 'n':
-        [out appendString:@"\n"];
+        append('\n');
         break;
       case 'r':
-        [out appendString:@"\r"];
+        append('\r');
         break;
       case 't':
-        [out appendString:@"\t"];
+        append('\t');
         break;
       case 'u': {
         FSC3Check(p + 4 <= s.length);
@@ -831,7 +845,7 @@ class FSC3Parser {
         FSC3Match(hex, @"^[a-fA-F0-9]{4}$");
         unsigned n = 0;
         FSC3Check([[NSScanner scannerWithString:hex] scanHexInt:&n]);
-        [out appendFormat:@"%C", (unichar)n];
+        append((unichar)n);
         p += 4;
         break;
       }
