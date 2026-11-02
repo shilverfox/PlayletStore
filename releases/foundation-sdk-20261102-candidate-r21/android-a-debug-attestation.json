@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUTC": "2026-11-02T02:58:37.809734+00:00",
+  "candidateArchiveSHA256": "a800d346387e3e20f62df81169a8b3bc47849b968a2989c7dc5284fd78dc4830",
+  "candidateArchiveUnchanged": true,
+  "sourceCommit": "571d327",
+  "actualAPK_SHA256": "ca9d6715b4c7d4765e8fb55e77708b3121507ca5eb9694b6849d90ee61a2251e",
+  "runtimeId": "android:sha256:845a8aa559805b2e9a218405a50141f11a30420501c1248badea574ceff06cb7",
+  "result": "passed-android-a-signed-qr-debug-render-and-durable-module-health",
+  "evidenceReceiptSHA256": "7faa7f91076fa72eb55d21ff905d8f7ec3379f8d47cae4f0118186b29c79e8cd",
+  "checks": {
+    "actualScannerFrameDecodedExactSavedLink": true,
+    "signedInventoryFilesRehashed": 10,
+    "signedEnvelopeMatchesFrozenArtifact": true,
+    "allStaticBytesComplete": true,
+    "nativePointerGeneration": 3,
+    "candidateAndLaunchingCleared": true,
+    "moduleFailures": 0,
+    "actualRenderScreenshotSHA256": "6575f995104927ca04710e71a8c24532a7e421b2060c666442e1bd53ab0f76db"
+  },
+  "qualificationExclusions": [
+    "B cancellation and recovery",
+    "B2 successful load",
+    "GUI close and reload",
+    "Production OTA and NativeBoot release health",
+    "performance SLO",
+    "physical-device and production release"
+  ],
+  "overallCandidateAcceptance": "incomplete"
+}

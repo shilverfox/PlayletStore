@@ -4,7 +4,7 @@
 
 ## 当前新批次验证
 
-最新本机交付为 R21，源码 `571d327`：42 份 npm tar／886 发布成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员对本提交发布白名单逐 SHA、66 条精确依赖边核对。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r21-package-set-receipt.json)。[可下载外层候选](../../releases/foundation-sdk-20261102-candidate-r21/release.json)为9,856,501字节，SHA `a800d346…dc4830`；封存后重新验证47个外层文件及886个内层发布成员，资格快照明确包含已知失败，不是整体通过版。当前系统结果分别属于下表的实际 SDK／应用范围，不能按最新包集合重贴标签。
+最新本机集合为 R22，源码 `18bf35a`：42份npm tar／886成员，2新包80成员、40包原字节复用806成员，66条精确依赖边核对。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r22-package-set-receipt.json)。R22尚待外仓新运行；可下载归档仍为R21。[可下载外层候选](../../releases/foundation-sdk-20261102-candidate-r21/release.json)为9,856,501字节，SHA `a800d346…dc4830`；封存后重新验证47个外层文件及886个内层发布成员，资格快照明确包含已知失败，不是整体通过版。当前系统结果分别属于下表的实际 SDK／应用范围，不能按最新包集合重贴标签。
 
 R21 `42970ee` 仅将 canonical 改为共享局部 StringBuilder，数值／授权／协议不变；实际编码差分及原3项 typed／加密回归通过，见[冻结](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-product-r21/source-freeze.json)。测试 Kotlin 夹具再做纯空白整理，[PSI／非空白字符与幂等证明](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-product-r21/source-freeze-formatted-tests.json)关联原执行结果，不伪称重新执行。另有[7项 WAL 故障／旧记录回放及唯一原生库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/canonical-builder-product-r21/h-validation.json)通过、0跳过；237 TS 源／dist 及原 compiled28 仅原字节沿用。公开 fixture 混合 CPU 约改善17%不证明系统超时已消除，整数快路径未采用；后续两端重型运行串行验证。
 
@@ -15,6 +15,7 @@ R19 ReleaseRuntime `.13` 严格编译 8 个源码，仅 `host-controller.js` 变
 <!-- prettier-ignore -->
 | 当前范围 | 实际结果 | 限制／下一步 |
 | --- | --- | --- |
+| Android R21 A Debug | 实际ScannerActivity预览帧解码为本次签发链接；会话GET200、11次完整下载、P256签名及10文件全SHA核对，实际render且native指针generation3/current正确、candidate及launching为null、failure0。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r2/scan-active-a-result.json)，SHA `7faa7f91…9e8cd`；[关联固定归档的声明](../../releases/foundation-sdk-20261102-candidate-r21/android-a-debug-attestation.json) | 只证明该A Debug路径；此前相机海报同名缓存读到旧链接404单列保留。无GUI重载／B／OTA／时延资格；后续进程已停止，恢复须重新观察 |
 | Android R20 A Debug | 实际公开 SDK QR→唯一正确会话／11次完整下载→验签／完整 inventory→render→native 持久模块指针健康通过。A artifact `234678…a750e`、generation3；10 inventory 全 SHA 匹配，current 正确，launching／candidate 为 null，模块 failure0。[通过回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/scan-active-a-result.json)，SHA `9a93aa96…58b46`；[active 截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/active-a.png) | 仅该 A Debug 路径，不是 Production OTA 或 NativeBoot release health ACK；相机预览帧未捕获，扫码依据真实 GUI→唯一 SID 请求／下载链，不补造像素证明；恢复约500秒，无性能 SLO／真机扩展 |
 | Android B／恢复 | R20 A 公开 GUI 关闭／RN reload 后 Host 实际 timeout；[失败现场](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/post-a-reload-host-result.json) SHA `1007ad67…0176a`，最长返回 STORE_LOCK 96.89秒／线程CPU43.19秒、1次WAL提交；尚不能唯一定位到方法／域。R20 B 未签发 | 当前修复不足，原60秒预算保持；原调用确已返回，不能推断写入未提交。B 取消／冷恢复及 B2 成功仍待验；旧R18结果不改标 |
 | iOS R17 正常 OTA | 重复安装 no-op 实际证明 20 文件＋2 元数据的 SHA／mtime／inode 不变；[实际终态](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r2-build/normal-ota-good-r1/failed-execution-terminal.json) | 随后 execution failed、native pending generation2；无正常 OTA 健康。no-op 通过不抹去执行失败 |
@@ -30,6 +31,8 @@ R20 APK 仅一次 assembleDebug（8秒），Root 独立复核361个实际输入�
 历史失败只保留原身份索引：[R15 执行／重载](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r14/device-public-host-r1/scan-execution-result-r1.json)、[R13 扫码／重载](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r12/device-public-host-r1/scan-execution-result-r1.json)、[R12 HTTP1.1 后运行失败](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r11/device-public-host-r1/scan-natural-http11-result.json)。[R14 ART quote 比较](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r13/device-public-host-r1/quote-art-r1/report.json)显示小串／混合／大串 CPU 回归45.1%／15.1%／15.5%，APK 从未安装，`36821d3` 已撤回分支；这不是 SLO 证明。旧失败不扩大或改标为当前成功。
 
 [缓存清理](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)约 1.88 GiB、保留关键输入校验及[DeepLink 长行103→0](native-host-retirement.md)事实不变。完整登录态、B 取消／恢复、多模块切换、正常 OTA／回退／outbox、旧数据迁移及正式分发仍待验，见[整改状态](remediation-status.md)；远端部署依用户要求暂缓。
+
+R22 可选控制面预算的实际 compiled **3 pass／0 fail／0 skipped**，[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/release-control-timeout-r22/compiled-regression.json)；其他dist及Controller28用例仅原字节继承，未重跑。iOS1.0.10独立QA实际失败（NativeBoot failed／acknowledged），[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-operation-budget-r1/runtime-qa-r1/final-qa-failure-report.json)；没有提交gate或publish。下一消费者显式控制面15秒、Config整体45秒仅属App配置，JS／NativeBoot原15秒不变。外仓R22依赖安装成功，Pod规格解析失败待修复，不授予新系统资格。
 
 ## RC3 历史源码与冻结测试归档
 
