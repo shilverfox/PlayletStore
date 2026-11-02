@@ -741,44 +741,47 @@ private constructor(
       r: FoundationSessionCandidateEnrollmentSidecarsV1.Record
   ): Unit =
       timed(DiagnosticPhase.ATTACH_ORIGIN) {
-        for (n in
-            listOf(
-                "candidate-key-composite.enc",
-                ".candidate-key-composite.enc.part",
-                "network-legacy-v3/outer.prepare")) check(
-            files.read(File(root, n), 4194304) == null)
-        check(if (mode == Mode.Attach) !hasBusinessWitness(root) else !hasWitness(root))
-        val active = store.attachV3Active()
-        val value = store.attachV3Payload(active)
-        val ref =
-            value
-                .getJSONObject("networkHead")
-                .getJSONObject("references")
-                .getJSONObject("legacyNegative")
-        val src = p.body().getJSONObject("source")
-        check(
-            ref.get("sourceSessionCipherHash") == src.get("sessionCipherHash") &&
-                same(ref.get("sourceFloors"), src.get("fullFloors")))
-        val floors = store.attachV3Floors()
-        val initial =
-            src.getJSONObject("fullFloors").optJSONObject("commit")?.let { uint(it.get("version")) }
-                ?: 0L
-        val current = floors.getJSONObject("commit")
-        check(uint(current.get("version")) >= initial + 1)
-        if (uint(current.get("version")) == initial + 1)
-            check(current.get("digest") == r.body().get("sessionCandidateCipherHash"))
-        if (body != null) {
-          val sourceCommit = body.getJSONObject("sourceFloors").getJSONObject("commit")
+        store.withOriginPayloadCapsule {
+          for (n in
+              listOf(
+                  "candidate-key-composite.enc",
+                  ".candidate-key-composite.enc.part",
+                  "network-legacy-v3/outer.prepare")) check(
+              files.read(File(root, n), 4194304) == null)
+          check(if (mode == Mode.Attach) !hasBusinessWitness(root) else !hasWitness(root))
+          val active = store.attachV3Active()
+          val value = store.attachV3Payload(active)
+          val ref =
+              value
+                  .getJSONObject("networkHead")
+                  .getJSONObject("references")
+                  .getJSONObject("legacyNegative")
+          val src = p.body().getJSONObject("source")
           check(
-              uint(sourceCommit.get("version")) >= initial + 1 &&
-                  body.get("transactionId") != r.body().get("sessionTransactionId"))
-          if (uint(sourceCommit.get("version")) == initial + 1)
-              check(sourceCommit.get("digest") == r.body().get("sessionCandidateCipherHash"))
-          position(body)
-        } else {
-          check(files.read(File(root, "commit.prepare"), actualLimit) == null)
-          store.attachV3Validate(active, floors)
-          check(current.get("digest") == hash(active))
+              ref.get("sourceSessionCipherHash") == src.get("sessionCipherHash") &&
+                  same(ref.get("sourceFloors"), src.get("fullFloors")))
+          val floors = store.attachV3Floors()
+          val initial =
+              src.getJSONObject("fullFloors").optJSONObject("commit")?.let {
+                uint(it.get("version"))
+              } ?: 0L
+          val current = floors.getJSONObject("commit")
+          check(uint(current.get("version")) >= initial + 1)
+          if (uint(current.get("version")) == initial + 1)
+              check(current.get("digest") == r.body().get("sessionCandidateCipherHash"))
+          if (body != null) {
+            val sourceCommit = body.getJSONObject("sourceFloors").getJSONObject("commit")
+            check(
+                uint(sourceCommit.get("version")) >= initial + 1 &&
+                    body.get("transactionId") != r.body().get("sessionTransactionId"))
+            if (uint(sourceCommit.get("version")) == initial + 1)
+                check(sourceCommit.get("digest") == r.body().get("sessionCandidateCipherHash"))
+            position(body)
+          } else {
+            check(files.read(File(root, "commit.prepare"), actualLimit) == null)
+            store.attachV3Validate(active, floors)
+            check(current.get("digest") == hash(active))
+          }
         }
       }
 

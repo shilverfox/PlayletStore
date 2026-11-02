@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Android: reuse only an exact plaintext's pure decoded snapshot inside one synchronous origin scope, after every fresh key, AEAD, application, installation and root check. Dynamic floors, witness and Current authority remain fresh; owned plaintext is cleared on scope exit.
+- Replace three fixed ASCII identifier/digest regex languages at their original validation sites with equivalent character checks. Storage formats, first-failure order and 15/60-second deadlines remain unchanged. Device execution qualification is pending.
+
 ## 0.1.0-next.13
 
 On iOS, append parsed JSON UTF-16 code units into an owned local buffer instead of using per-character NSString formatting. Preserve strict UTF-8, escape, surrogate, duplicate-key, numeric and typed payload validation; no authority, persistence format, cache, bridge or deadline change. Bounded codec comparisons do not establish system startup or OTA performance qualification.

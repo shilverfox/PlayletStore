@@ -13,9 +13,6 @@ import java.util.UUID
  * capability, clock, migration execution or default fields.
  */
 internal object FoundationSessionPayloadCodecV3 {
-  private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9:._-]{0,255}")
-  private val segmentPattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}")
-  private val digestPattern = Regex("[a-f0-9]{64}")
   private val stagingPattern = Regex("staging/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*")
   private val journalPattern = Regex("journals/debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*\\.json")
   private val unicodeEscapePattern = Regex("[a-fA-F0-9]{4}")
@@ -56,19 +53,40 @@ internal object FoundationSessionPayloadCodecV3 {
 
   private fun nul(v: Any?) = v === JSONObject.NULL
 
+  // These exact ASCII languages are hot in retained payload validation. Keep
+  // validation at the original call sites (and preserve their failure order),
+  // while avoiding Android ICU MatcherNative allocation for every digest/id.
+  private fun asciiAlphanumeric(c: Char): Boolean = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9'
+
+  private fun asciiIdentifier(value: String, colon: Boolean): Boolean {
+    if (value.length !in 1..256 || !asciiAlphanumeric(value[0])) return false
+    for (i in 1 until value.length) {
+      val c = value[i]
+      if (!asciiAlphanumeric(c) && c != '.' && c != '_' && c != '-' && !(colon && c == ':'))
+          return false
+    }
+    return true
+  }
+
+  private fun asciiDigest(value: String): Boolean {
+    if (value.length != 64) return false
+    for (c in value) if (c !in 'a'..'f' && c !in '0'..'9') return false
+    return true
+  }
+
   private fun id(v: Any?): String =
       text(v).also {
-        check(it.matches(idPattern))
+        check(asciiIdentifier(it, true))
       }
 
   private fun segment(v: Any?): String =
       text(v).also {
-        check(it.matches(segmentPattern) && it != "." && it != "..")
+        check(asciiIdentifier(it, false) && it != "." && it != "..")
       }
 
   private fun digest(v: Any?): String =
       text(v).also {
-        check(it.matches(digestPattern))
+        check(asciiDigest(it))
       }
 
   private fun bool(v: Any?): Boolean = v as? Boolean ?: fail()

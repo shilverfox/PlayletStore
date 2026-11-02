@@ -255,7 +255,7 @@ fun main(args:Array<String>){
  // This invokes the actual private pure decoder; it grants no producer/current
  // authority. AES/GCM, composite construction, full codec and OS FileLock are real;
  // only Android KeyStore/host policy surfaces above are explicit host models.
- "memo-probe"->{
+ "memo-probe", "memo-origin"->{
    val kind=x.getString("kind")
    val cipher=File(root,"state.enc").readBytes()
    val before=cipher.copyOf()
@@ -266,8 +266,9 @@ fun main(args:Array<String>){
    fun refused(work:()->Unit){var failed=false;try{work()}catch(e:Exception){failed=true};check(failed){"expected real native refusal"}}
    val reports=JSONArray()
    fun report(work:()->Unit){android.util.Log.messages.clear();work();reports.put(JSONArray(android.util.Log.messages.toList()))}
+   fun scope(work:()->Unit){if(x.getString("action")=="memo-origin")store.withOriginPayloadCapsule(work)else store.locked(work)}
    when(kind){
-     "repeat"->report{store.locked{
+     "repeat"->report{scope{
        val first=raw()
        val original=first.toString()
        check(first.get("schema") is Long)
@@ -287,31 +288,31 @@ fun main(args:Array<String>){
        val plain=cryptMethod.invoke(store,cipher,false,"state") as ByteArray
        val a=seal(plain);val b=seal(plain+byteArrayOf(10));val c=seal(plain+byteArrayOf(32))
        plain.fill(0)
-       report{store.locked{for(bytes in listOf(a,b,a,c,a,b))raw(bytes=bytes)}}
+       report{scope{for(bytes in listOf(a,b,a,c,a,b))raw(bytes=bytes)}}
      }
-     "schema2"->report{store.locked{raw();raw()}}
-     "operation"->{report{store.locked{raw();raw()}};report{store.locked{raw();raw()}};report{raw();raw()}}
-     "exception"->{report{try{store.locked{raw();error("synthetic-work-failure")}}catch(e:IllegalStateException){check(e.message=="synthetic-work-failure")}};report{store.locked{raw();raw()}}}
-     "thread"->report{store.locked{
+     "schema2"->report{scope{raw();raw()}}
+     "operation"->{report{scope{raw();raw()}};report{scope{raw();raw()}};report{raw();raw()}}
+     "exception"->{report{try{scope{raw();error("synthetic-work-failure")}}catch(e:IllegalStateException){check(e.message=="synthetic-work-failure")}};report{scope{raw();raw()}}}
+     "thread"->report{scope{
        raw();var failure:Throwable?=null
        val t=Thread{try{raw();raw()}catch(e:Throwable){failure=e}}
        t.start();t.join();failure?.let{throw it};raw()
      }}
-     "installation"->report{store.locked{
+     "installation"->report{scope{
        raw();val marker=File(root,"installation.id");val original=marker.readBytes()
        try{marker.writeText("12345678-1234-1234-1234-123456789abc");refused{raw()}}finally{marker.writeBytes(original)}
        raw()
      }}
-     "key"->report{store.locked{
+     "key"->report{scope{
        raw();val keys=KeyStore.getInstance("AndroidKeyStore").apply{load(null)};val alias="foundation.session.v2.aes."+context.packageName
        val original=keys.getKey(alias,null)
        try{keys.deleteEntry(alias);refused{raw()}}finally{keys.setKeyEntry(alias,original,null,null)}
        raw()
      }}
-     "environment"->report{store.locked{
+     "environment"->report{scope{
        raw();try{FoundationSessionHost.internalHost=false;refused{raw()}}finally{FoundationSessionHost.internalHost=true};raw()
      }}
-     "root"->report{store.locked{
+     "root"->report{scope{
        raw();val otherContext=Context(File(base,"other-no-backup").apply{mkdirs()});val otherRoot=File(otherContext.noBackupFilesDir,"foundation-session-v2").apply{mkdirs()}
        File(otherRoot,"installation.id").writeBytes(File(root,"installation.id").readBytes())
        raw(FoundationSessionStore(otherContext));raw()
@@ -320,8 +321,21 @@ fun main(args:Array<String>){
        val plain=cryptMethod.invoke(store,cipher,false,"state") as ByteArray
        val duplicate=seal(("{\"schema\":3,"+String(plain,Charsets.UTF_8).drop(1)).toByteArray())
        plain.fill(0)
-       report{store.locked{raw();refused{raw(bytes=duplicate)};refused{raw(bytes=duplicate)};raw()}}
+       report{scope{raw();refused{raw(bytes=duplicate)};refused{raw(bytes=duplicate)};raw()}}
      }
+     "owned-zeroing"->{
+       var owned:ByteArray?=null
+       report{scope{
+         raw()
+         val local=FoundationSessionStore::class.java.getDeclaredField("originPayloadCapsules").apply{isAccessible=true}.get(null) as ThreadLocal<*>
+         val capsule=local.get()!!
+         val entry=capsule.javaClass.getDeclaredField("entry").apply{isAccessible=true}.get(capsule)!!
+         owned=entry.javaClass.getDeclaredField("plain").apply{isAccessible=true}.get(entry) as ByteArray
+         check(owned!!.any{it.toInt()!=0});raw()
+       }}
+       check(owned!!.all{it.toInt()==0});out.put("ownedPlainZeroed",true)
+     }
+     "nested"->report{scope{raw();scope{raw();raw()};raw()}}
      else->error("unknown memo case")
    }
    check(cipher.contentEquals(before))
@@ -882,9 +896,13 @@ function phaseCounts(messages) {
   }
   return result;
 }
-function memoProbe(kind, expected, schema2 = false) {
+function memoProbe(kind, expected, schema2 = false, origin = false) {
   const f = schema2 ? fixture() : migrated().f;
-  const r = run({ root: f.root, action: "memo-probe", kind });
+  const r = run({
+    root: f.root,
+    action: origin ? "memo-origin" : "memo-probe",
+    kind,
+  });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.callerCipherUnchanged, true);
   if (expected)
@@ -1012,4 +1030,40 @@ t(
     assert.equal(r.canonicalReferenceAndLongsPreserved, true);
     assert.equal(r.witnessMutationIsolated, true);
   },
+);
+
+for (const [kind, expected] of [
+  ["repeat", [[3, 1, 1]]],
+  ["bytes-lru", [[6, 6, 6]]],
+  [
+    "operation",
+    [
+      [2, 1, 1],
+      [2, 1, 1],
+      [2, 2, 2],
+    ],
+  ],
+  [
+    "exception",
+    [
+      [1, 1, 1],
+      [2, 1, 1],
+    ],
+  ],
+  ["thread", [[4, 3, 3]]],
+  ["installation", [[3, 1, 1]]],
+  ["key", [[3, 1, 1]]],
+  ["root", [[3, 2, 2]]],
+  ["invalid", [[4, 3, 1]]],
+  ["owned-zeroing", [[2, 1, 1]]],
+  ["nested", [[4, 3, 3]]],
+])
+  t(`origin-only capsule retains actual fresh reads/isolation: ${kind}`, () =>
+    memoProbe(kind, expected, false, true),
+  );
+t("origin-only capsule preserves compiled environment rejection", () =>
+  memoProbe("environment", null, false, true),
+);
+t("origin-only capsule never memoizes legacy schema2", () =>
+  memoProbe("schema2", [[2, 2, 2]], true, true),
 );
