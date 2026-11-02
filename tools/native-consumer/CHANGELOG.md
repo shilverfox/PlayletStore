@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.32
+
+Select exact NativeSession .next.12, Session .next.15, NativeDebug .next.17, ReleaseRuntime .next.15 and NativeDeepLink .next.10 coordinates. ModuleRuntime .next.3, Debug .next.4 and other SDK pins remain unchanged. Generated host behavior and policy formats are unchanged; this dependency pairing does not establish system latency or release health.
+
 ## 0.1.0-next.31
 
 Select exact NativeSession .next.11, Session .next.14, NativeDebug .next.16, ReleaseRuntime .next.14 and NativeDeepLink .next.9 coordinates. ModuleRuntime .next.3, Debug .next.4 and other SDK pins remain unchanged. This dependency pairing does not qualify application latency or extend the existing bootstrap, JS execution or NativeBoot deadlines.

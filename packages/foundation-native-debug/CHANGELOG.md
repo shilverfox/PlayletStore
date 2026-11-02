@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.17
+
+Pair the exact NativeSession .next.12 peer and native Bridge Pod. JavaScript implementation, bounded diagnostics, URI preparation, raw-reply ownership and declarations are unchanged.
+
 ## 0.1.0-next.16
 
 Pair the exact NativeSession .next.11 peer and native Bridge Pod. JavaScript implementation, bounded failure diagnostics, raw-reply ownership and declarations are unchanged.

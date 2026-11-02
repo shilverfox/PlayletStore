@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.15
+
+Pair the exact NativeSession .next.12 dependency. JavaScript implementation, declarations, execution clock placement and real-settlement disposal are unchanged. The independent NativeBoot 15-second deadline is unchanged; this dependency pairing is not OTA health qualification.
+
 ## 0.1.0-next.14
 
 Pair the exact NativeSession .next.11 dependency. Retain the existing JS clock placement and real-settlement disposal behavior; JavaScript implementation and declarations are unchanged. The independent NativeBoot 15-second deadline is not extended or reset, and OTA health is not qualified by this dependency update.

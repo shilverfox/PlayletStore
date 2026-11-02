@@ -57,7 +57,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.31",
+      "version": "0.1.0-next.32",
       "versionedDocuments": [
         {
           "file": "README.md",
@@ -771,7 +771,7 @@
       "versionedDocuments": [
         { "file": "README.md", "packages": ["@foundation/session"] }
       ],
-      "version": "0.1.0-next.14"
+      "version": "0.1.0-next.15"
     },
     {
       "directory": "packages/foundation-native-boot",
@@ -1040,7 +1040,7 @@
         "ios/FoundationSessionReleaseV3.h",
         "ios/FoundationSessionSource2Authentication.h"
       ],
-      "version": "0.1.0-next.11",
+      "version": "0.1.0-next.12",
       "nativeTypeExports": {
         "./release-v3": "release-v3.d.ts"
       }
@@ -1061,7 +1061,7 @@
     {
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
-      "version": "0.1.0-next.16",
+      "version": "0.1.0-next.17",
       "nativeAndroidSubprojects": {
         "foundation-native-debug-scanner": "android/scanner"
       },
@@ -1114,7 +1114,7 @@
     {
       "directory": "packages/foundation-release-runtime",
       "name": "@foundation/release-runtime",
-      "version": "0.1.0-next.14",
+      "version": "0.1.0-next.15",
       "entry": "src/index.ts",
       "sourceFiles": [
         "src/index.ts",
@@ -1169,7 +1169,7 @@
     {
       "directory": "packages/foundation-native-deeplink",
       "name": "@foundation/native-deeplink",
-      "version": "0.1.0-next.9",
+      "version": "0.1.0-next.10",
       "nativeOnly": true,
       "platforms": ["android", "ios"],
       "nativeFiles": [

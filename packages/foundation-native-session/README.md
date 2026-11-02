@@ -2,7 +2,9 @@
 
 Native persistent Session implementation for Android, iOS and HarmonyOS. This native-only package has no JavaScript root entry. Use `@foundation/session` for typed JavaScript coordinators.
 
-Version: `0.1.0-next.11`. Harmony HAR remains `0.1.0-next.2`. Exact native dependency coordinates: NativeBoot `0.1.0-next.4`, NativeStorage `0.1.0-next.3`, NativeFiles `0.1.0-next.3`, NativeHTTP `0.1.0-next.4`. Harmony HAR separately requires NativeBoot `0.1.0-next.2` and RNOH; no NativeStorage HAR is implied.
+Version: `0.1.0-next.12`. Harmony HAR remains `0.1.0-next.2`. Exact native dependency coordinates: NativeBoot `0.1.0-next.4`, NativeStorage `0.1.0-next.3`, NativeFiles `0.1.0-next.3`, NativeHTTP `0.1.0-next.4`. Harmony HAR separately requires NativeBoot `0.1.0-next.2` and RNOH; no NativeStorage HAR is implied.
+
+Android canonical JSON writes into one owned builder per call, retaining sorted keys, quote-before-get and array access order, UTF-16 rejection and canonical bytes. `uint` and all other validation remain unchanged; no authority result is cached. Canonical uses `appendQuoted` directly rather than the standalone quote wrapper. Pure-fixture results do not establish an all-input speedup or that the actual bootstrap budget is met.
 
 Android canonical quoting validates surrogate pairs in its existing escape loop without a UTF-8 encoder temporary buffer; malformed UTF-16 still rejects with `MalformedInputException(1)` and canonical bytes are unchanged. Debug finish and the existing confirmation fact use one typed WAL commit; clear remains separate, and validation, cancellation and physical readback remain complete. No authority result is cached. These changes do not establish application latency or a passed 60-second bootstrap deadline; existing 15-second JS/native Boot limits are unchanged.
 

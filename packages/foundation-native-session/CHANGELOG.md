@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.12
+
+On Android, encode canonical JSON recursively into one owned StringBuilder instead of allocating intermediate strings for every field and subtree. Preserve sorted keys, quote-before-get and array access order, the existing UTF-16 rejection, unchanged uint/Number semantics and canonical bytes. No authority/cache/timeout/persistent-format/public-protocol change. Canonical calls appendQuoted directly; a standalone quote-wrapper microbenchmark does not establish all-input speedup or application bootstrap-budget success.
+
 ## 0.1.0-next.11
 
 On Android, validate UTF-16 surrogate pairs in the existing quote escape loop instead of allocating a UTF-8 encoder and its temporary buffer. Preserve canonical bytes and MalformedInputException inputLength=1 rejection; no authority cache is added. Combine the existing Debug finish transition and confirmation fact in one typed WAL commit, retaining separate clear, complete validation, cancellation and physical readback. RN wire, declarations, storage formats and budgets remain unchanged. Pure-fixture CPU results do not establish application latency or a passed bootstrap deadline.
