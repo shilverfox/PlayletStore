@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.12
+
+Pair exact NativeSession .next.14 for the Android origin decode and ASCII validation optimization. DeepLink implementation and public protocol remain unchanged; native consumer rebuild and runtime qualification remain separate.
+
 ## 0.1.0-next.11
 
 Pair the exact NativeSession .next.13 dependency/optional peer. JavaScript implementation, declarations and lifecycle budgets remain unchanged; rebuild the consumed native dependency graph.
