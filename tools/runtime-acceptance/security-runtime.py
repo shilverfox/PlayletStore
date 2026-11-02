@@ -274,7 +274,18 @@ def execute(args):
         fixture_script = (
             "const c=require('crypto');const k=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'});const payload="
             + payload_expression
-            + ";const sign=v=>c.sign('sha256',Buffer.from(v),k.privateKey).toString('base64'),hash=v=>c.createHash('sha256').update(v).digest('hex');const cases=[['ascii','abc'],['unicode','中文🔐'],['nul','a'+String.fromCharCode(0)+'b'],['composed','legacy 🔐 中文'+String.fromCharCode(0)+'record']].map(([name,value])=>({name,value,byteLength:Buffer.byteLength(value),hashes:{full:hash(value),prefix:hash(value.split(String.fromCharCode(0))[0]),space:hash(value.replaceAll(String.fromCharCode(0),' '))}}));process.stdout.write(JSON.stringify({payload,publicKey:k.publicKey.export({type:'spki',format:'der'}).toString('base64'),signature:sign(payload),prefixSignature:sign(payload.split(String.fromCharCode(0))[0]),spaceSignature:sign(payload.replaceAll(String.fromCharCode(0),' ')),diagnosticCases:cases,sha256:hash('abc'),payloadSha256:hash(payload),prefixHash:hash('a'),size:3}));"
+            + (
+                ";const sign=v=>c.sign('sha256',Buffer.from(v),k.privateKey).toString('base64'),"
+                "hash=v=>c.createHash('sha256').update(v).digest('hex');const cases=[['ascii','abc'],['unicode','中文🔐'],['nul',"
+                "'a'+String.fromCharCode(0)+'b'],['composed','legacy 🔐 中文'+String.fromCharCode(0)+'record']].map(([name,"
+                'value])=>({name,value,byteLength:Buffer.byteLength(value),hashes:{full:hash(value),'
+                "prefix:hash(value.split(String.fromCharCode(0))[0]),space:hash(value.replaceAll(String.fromCharCode(0),' "
+                "'))}}));process.stdout.write(JSON.stringify({payload,publicKey:k.publicKey.export({type:'spki',"
+                "format:'der'}).toString('base64'),signature:sign(payload),"
+                'prefixSignature:sign(payload.split(String.fromCharCode(0))[0]),'
+                "spaceSignature:sign(payload.replaceAll(String.fromCharCode(0),' ')),diagnosticCases:cases,sha256:hash('abc'),"
+                "payloadSha256:hash(payload),prefixHash:hash('a'),size:3}));"
+            )
         )
         if upgrade and args.native_version == "0.1.0-next.2":
             fixture_script = fixture_script.replace(
@@ -393,9 +404,19 @@ def execute(args):
             else:
                 config_file = consumer / "metro.security-probe.cjs"
                 config_file.write_text(
-                    """const fs=require('fs'),crypto=require('crypto');const config=require('./metro.config.cjs'),rows=[],out=OUTPUT;
-    config.server={...config.server,enhanceMiddleware:middleware=>(req,res,next)=>{if(req.url.startsWith('/index.bundle')||req.url.startsWith('/index.map'))req.url=req.url.replace('/index.','/security-probe-entry-android.');if(req.url.includes('.bundle')){const chunks=[],write=res.write.bind(res),end=res.end.bind(res);res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));return write(b,...rest)};res.end=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));const bytes=Buffer.concat(chunks),hash=crypto.createHash('sha256').update(bytes).digest('hex');fs.writeFileSync(out+'/served-'+hash+'.bundle',bytes);rows.push({url:req.url,status:res.statusCode,bytes:bytes.length,sha256:hash});fs.writeFileSync(out+'/metro-responses.json',JSON.stringify(rows,null,2));return end(b,...rest)}}return middleware(req,res,next)}};module.exports=config;
-    """.replace(
+                    (
+                        "const fs=require('fs'),crypto=require('crypto');const config=require('./metro.config.cjs'),rows=[],out=OUTPUT;\n"
+                        '    config.server={...config.server,enhanceMiddleware:middleware=>(req,res,'
+                        "next)=>{if(req.url.startsWith('/index.bundle')||req.url.startsWith('/index.map'))req.url=req.url.replace('/ind"
+                        "ex.','/security-probe-entry-android.');if(req.url.includes('.bundle')){const chunks=[],"
+                        'write=res.write.bind(res),end=res.end.bind(res);res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));'
+                        'return write(b,...rest)};res.end=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));const '
+                        "bytes=Buffer.concat(chunks),hash=crypto.createHash('sha256').update(bytes).digest('hex');"
+                        "fs.writeFileSync(out+'/served-'+hash+'.bundle',bytes);rows.push({url:req.url,status:res.statusCode,"
+                        "bytes:bytes.length,sha256:hash});fs.writeFileSync(out+'/metro-responses.json',JSON.stringify(rows,null,2));"
+                        'return end(b,...rest)}}return middleware(req,res,next)}};module.exports=config;\n'
+                        '    '
+                    ).replace(
                         "OUTPUT", json.dumps(str(output))
                     )
                 )

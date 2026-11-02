@@ -364,32 +364,96 @@ export function smokeConsumer({ archives: suppliedArchives } = {}) {
       // Typecheck a real downstream import using installed declaration files.
       fs.writeFileSync(
         path.join(consumer, "consumer.ts"),
-        'import { ModuleScope } from "@foundation/core";\nimport { FoundationClient } from "@foundation/sdk";\nimport { validateConnectivity } from "@foundation/connectivity";\nconst client = new FoundationClient(new ModuleScope({moduleId:"typed",sessionId:"s"}), []);\nclient.supports("echo");\nconst state = validateConnectivity({});\nstate.connection;\nimport { ImageService, ScopedImageLoader } from "@foundation/image";\nimport { createImageIdentityCleanup } from "@foundation/image/identity";\nconst publicTypecheck: [typeof ImageService, typeof ScopedImageLoader, typeof createImageIdentityCleanup] = [ImageService, ScopedImageLoader, createImageIdentityCleanup];\npublicTypecheck;\nimport { createNativeFileAdapter, type NativeInstallationFileBinding } from "@foundation/files/native";\nimport { FileService } from "@foundation/files";\nimport {createNativeNetworkTransport} from "@foundation/native-network";\nimport {createFencedNativeSessionNetworkProvider} from "@foundation/native-network/fenced";\nexport type InstalledFiles = NativeInstallationFileBinding;\nexport const installationApi = { FileService, createNativeFileAdapter, createNativeNetworkTransport, createFencedNativeSessionNetworkProvider };\n',
+        'import { ModuleScope } from "@foundation/core";\n' +
+          'import { FoundationClient } from "@foundation/sdk";\n' +
+          'import { validateConnectivity } from "@foundation/connectivity";\n' +
+          'const client = new FoundationClient(new ModuleScope({moduleId:"typed",sessionId:"s"}), []);\n' +
+          'client.supports("echo");\n' +
+          "const state = validateConnectivity({});\n" +
+          "state.connection;\n" +
+          'import { ImageService, ScopedImageLoader } from "@foundation/image";\n' +
+          'import { createImageIdentityCleanup } from "@foundation/image/identity";\n' +
+          "const publicTypecheck: [typeof ImageService, typeof ScopedImageLoader, typeof createImageIdentityCleanup] = " +
+          "[ImageService, ScopedImageLoader, createImageIdentityCleanup];\n" +
+          "publicTypecheck;\n" +
+          'import { createNativeFileAdapter, type NativeInstallationFileBinding } from "@foundation/files/native";\n' +
+          'import { FileService } from "@foundation/files";\n' +
+          'import {createNativeNetworkTransport} from "@foundation/native-network";\n' +
+          'import {createFencedNativeSessionNetworkProvider} from "@foundation/native-network/fenced";\n' +
+          "export type InstalledFiles = NativeInstallationFileBinding;\n" +
+          "export const installationApi = { FileService, createNativeFileAdapter, createNativeNetworkTransport, " +
+          "createFencedNativeSessionNetworkProvider };\n",
       );
       fs.appendFileSync(
         path.join(consumer, "consumer.ts"),
-        '\nimport {createAppInfoProvider, type NativeAppInfoBinding} from "@foundation/app-info";\nimport {validateEnvironmentConfig, validateAppInfo, namespace, type AppInfo} from "@foundation/environment";\nexport type InstalledAppInfo = AppInfo;\nexport type InstalledAppInfoBinding = NativeAppInfoBinding;\nexport const metadataApi = {createAppInfoProvider, validateEnvironmentConfig, validateAppInfo, namespace};\n',
+        "\n" +
+          'import {createAppInfoProvider, type NativeAppInfoBinding} from "@foundation/app-info";\n' +
+          'import {validateEnvironmentConfig, validateAppInfo, namespace, type AppInfo} from "@foundation/environment";\n' +
+          "export type InstalledAppInfo = AppInfo;\n" +
+          "export type InstalledAppInfoBinding = NativeAppInfoBinding;\n" +
+          "export const metadataApi = {createAppInfoProvider, validateEnvironmentConfig, validateAppInfo, namespace};\n",
       );
       fs.appendFileSync(
         path.join(consumer, "consumer.ts"),
-        '\nimport {LifecycleCoordinator, type NativeLifecycleBinding, type LifecycleEvents} from "@foundation/lifecycle";\nexport function lifecycleTypes(binding: NativeLifecycleBinding, events: LifecycleEvents) { const coordinator = new LifecycleCoordinator(binding, events); const scope: ModuleScope = coordinator.createScope({moduleId:"typed-lifecycle",sessionId:"s"}).scope; return {coordinator,scope,current:coordinator.current}; }\n',
+        "\n" +
+          'import {LifecycleCoordinator, type NativeLifecycleBinding, type LifecycleEvents} from "@foundation/lifecycle";' +
+          "\n" +
+          "export function lifecycleTypes(binding: NativeLifecycleBinding, events: LifecycleEvents) { const coordinator = " +
+          "new LifecycleCoordinator(binding, events); const scope: ModuleScope = " +
+          'coordinator.createScope({moduleId:"typed-lifecycle",sessionId:"s"}).scope; return {coordinator,scope,' +
+          "current:coordinator.current}; }\n",
       );
       fs.appendFileSync(
         path.join(consumer, "consumer.ts"),
-        '\nimport {createSecureStore, createNativeSignatureVerifier, createNativeDigest, createNativeFileInspector, createNativeIntegrity, SecurityError, type NativeSecurityBinding, type NativeIntegrityBinding, type NativeReleaseRealmBinding, type NativeEncodedSecurityBinding} from "@foundation/security";\nexport function securityTypes(binding: NativeSecurityBinding & NativeIntegrityBinding & NativeEncodedSecurityBinding, host?: NativeReleaseRealmBinding) { const store = createSecureStore(binding,"typed"); const integrity = createNativeIntegrity(binding,"a".repeat(64)); return {store, integrity, digest:createNativeDigest(binding), inspector:createNativeFileInspector(binding), verifier:createNativeSignatureVerifier(binding,{}), host, SecurityError}; }\n',
+        "\n" +
+          "import {createSecureStore, createNativeSignatureVerifier, createNativeDigest, createNativeFileInspector, " +
+          "createNativeIntegrity, SecurityError, type NativeSecurityBinding, type NativeIntegrityBinding, type " +
+          'NativeReleaseRealmBinding, type NativeEncodedSecurityBinding} from "@foundation/security";\n' +
+          "export function securityTypes(binding: NativeSecurityBinding & NativeIntegrityBinding & " +
+          "NativeEncodedSecurityBinding, host?: NativeReleaseRealmBinding) { const store = createSecureStore(binding," +
+          '"typed"); const integrity = createNativeIntegrity(binding,"a".repeat(64)); return {store, integrity, ' +
+          "digest:createNativeDigest(binding), inspector:createNativeFileInspector(binding), " +
+          "verifier:createNativeSignatureVerifier(binding,{}), host, SecurityError}; }\n",
       );
       fs.appendFileSync(
         path.join(consumer, "consumer.ts"),
-        '\nimport {PermissionProvider, validateStatus, type NativePermissions, type Request, type Owner, type PermissionStatus} from "@foundation/permissions";\nexport function permissionTypes(binding: NativePermissions, owner: Owner, request: Request) { const provider = new PermissionProvider(binding); const status: Readonly<PermissionStatus> = validateStatus({permission:"camera",status:"unavailable",canRequest:false}); return {provider,owner,request,status}; }\n',
+        "\n" +
+          "import {PermissionProvider, validateStatus, type NativePermissions, type Request, type Owner, type " +
+          'PermissionStatus} from "@foundation/permissions";\n' +
+          "export function permissionTypes(binding: NativePermissions, owner: Owner, request: Request) { const provider = " +
+          "new PermissionProvider(binding); const status: Readonly<PermissionStatus> = " +
+          'validateStatus({permission:"camera",status:"unavailable",canRequest:false}); return {provider,owner,request,' +
+          "status}; }\n",
       );
       fs.appendFileSync(
         path.join(consumer, "consumer.ts"),
-        '\nimport * as ConfigAPI from "@foundation/config";\nimport * as ConfigSchema from "@foundation/config/schema";\nimport * as ConfigStorage from "@foundation/config/native-storage";\nimport * as UpgradeAPI from "@foundation/app-upgrade";\nimport * as UpgradeSchema from "@foundation/app-upgrade/schema";\nimport * as UpgradeNative from "@foundation/app-upgrade/native";\nimport * as UpgradeTransport from "@foundation/app-upgrade/transport";\nimport type {UpgradeGuide} from "@foundation/app-upgrade/UpgradeGuide";\nexport type InstalledUpgradeGuide = typeof UpgradeGuide;\nexport type InstalledConfigStore = ConfigStorage.NativeConfigStore;\nexport type InstalledUpgradeSource = UpgradeAPI.TrustedSource;\nexport const configurationPublicAPIs = {ConfigAPI,ConfigSchema,ConfigStorage,UpgradeAPI,UpgradeSchema,UpgradeNative,UpgradeTransport};\n',
+        "\n" +
+          'import * as ConfigAPI from "@foundation/config";\n' +
+          'import * as ConfigSchema from "@foundation/config/schema";\n' +
+          'import * as ConfigStorage from "@foundation/config/native-storage";\n' +
+          'import * as UpgradeAPI from "@foundation/app-upgrade";\n' +
+          'import * as UpgradeSchema from "@foundation/app-upgrade/schema";\n' +
+          'import * as UpgradeNative from "@foundation/app-upgrade/native";\n' +
+          'import * as UpgradeTransport from "@foundation/app-upgrade/transport";\n' +
+          'import type {UpgradeGuide} from "@foundation/app-upgrade/UpgradeGuide";\n' +
+          "export type InstalledUpgradeGuide = typeof UpgradeGuide;\n" +
+          "export type InstalledConfigStore = ConfigStorage.NativeConfigStore;\n" +
+          "export type InstalledUpgradeSource = UpgradeAPI.TrustedSource;\n" +
+          "export const configurationPublicAPIs = {ConfigAPI,ConfigSchema,ConfigStorage,UpgradeAPI,UpgradeSchema," +
+          "UpgradeNative,UpgradeTransport};\n",
       );
       if (sessionDelivery)
         fs.appendFileSync(
           path.join(consumer, "consumer.ts"),
-          '\nimport * as SessionAPI from "@foundation/session";\nimport * as SessionRestoration from "@foundation/session/restoration";\nimport * as SessionFenced from "@foundation/session/fenced-v2";\nimport * as SessionStorageCleanup from "@foundation/session/storage-cleanup";\nimport * as SessionImageCleanup from "@foundation/session/image-cleanup";\nimport * as ScopedStorageAPI from "@foundation/scoped-storage";\nexport const sessionPublicAPIs = {SessionAPI,SessionRestoration,SessionFenced,SessionStorageCleanup,SessionImageCleanup,ScopedStorageAPI};\n',
+          "\n" +
+            'import * as SessionAPI from "@foundation/session";\n' +
+            'import * as SessionRestoration from "@foundation/session/restoration";\n' +
+            'import * as SessionFenced from "@foundation/session/fenced-v2";\n' +
+            'import * as SessionStorageCleanup from "@foundation/session/storage-cleanup";\n' +
+            'import * as SessionImageCleanup from "@foundation/session/image-cleanup";\n' +
+            'import * as ScopedStorageAPI from "@foundation/scoped-storage";\n' +
+            "export const sessionPublicAPIs = {SessionAPI,SessionRestoration,SessionFenced,SessionStorageCleanup," +
+            "SessionImageCleanup,ScopedStorageAPI};\n",
         );
       if (bootDelivery)
         fs.appendFileSync(

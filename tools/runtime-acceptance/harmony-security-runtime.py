@@ -206,8 +206,15 @@ def main():
             [
                 NODE,
                 "-e",
-                "const c=require('node:crypto');const{privateKey,publicKey}=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'});"
-                "const payload='Harmony Security runtime verification';console.log(JSON.stringify({payload,publicKey:publicKey.export({type:'spki',format:'der'}).toString('base64'),signature:c.sign('sha256',Buffer.from(payload),privateKey).toString('base64'),sha256:c.createHash('sha256').update('abc').digest('hex'),size:3,handle:'staging/security-runtime/fixture.txt',symlinkHandle:'staging/security-runtime/link.txt',directoryHandle:'staging/security-runtime/dir'}));",
+                (
+                    "const c=require('node:crypto');const{privateKey,publicKey}=c.generateKeyPairSync('ec',"
+                    "{namedCurve:'prime256v1'});const payload='Harmony Security runtime verification';"
+                    "console.log(JSON.stringify({payload,publicKey:publicKey.export({type:'spki',format:'der'}).toString('base64'),"
+                    "signature:c.sign('sha256',Buffer.from(payload),privateKey).toString('base64'),"
+                    "sha256:c.createHash('sha256').update('abc').digest('hex'),size:3,"
+                    "handle:'staging/security-runtime/fixture.txt',symlinkHandle:'staging/security-runtime/link.txt',"
+                    "directoryHandle:'staging/security-runtime/dir'}));"
+                ),
             ],
         )
         fixture = json.loads(fixture_json)

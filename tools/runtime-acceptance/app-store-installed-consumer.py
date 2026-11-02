@@ -59,11 +59,20 @@ def npm_members(archive, installed, quarantine=None):
     return result
 
 
-JS = """import React,{useState} from 'react';import {AppRegistry,NativeModules,Platform,View,Text,Button} from 'react-native';
-const request={protocolVersion:1,appId:'external-appstore-fixture',binaryAppId:'org.example.appstoreconsumer',environment:'development',platform:Platform.OS,channel:'internal',targetId:'approved-fixture',uri:'https://example.invalid/app-store-fixture'};
-function App(){const [result,setResult]=useState({ready:true,platform:Platform.OS,nativeMethod:typeof NativeModules.FoundationAppStore?.openAppStore==='function'});async function open(){try{setResult({receipt:await NativeModules.FoundationAppStore.openAppStore(request)});}catch(error){setResult({error:String(error?.code||error?.message||error)});}}return <View style={{paddingTop:70,paddingHorizontal:20}}><Text>Native AppStore fixture</Text><Text>Only compiled native catalog authorizes this example.invalid request</Text><Button title="Open approved fixture" testID="appstore-open" onPress={()=>{void open();}}/><Text testID="appstore-result">{JSON.stringify(result)}</Text></View>;}
-AppRegistry.registerComponent('AppStoreConsumer',()=>App);
-"""
+JS = (
+    "import React,{useState} from 'react';import {AppRegistry,NativeModules,Platform,View,Text,Button} from 'react-native';\n"
+    "const request={protocolVersion:1,appId:'external-appstore-fixture',binaryAppId:'org.example.appstoreconsumer',"
+    "environment:'development',platform:Platform.OS,channel:'internal',targetId:'approved-fixture',"
+    "uri:'https://example.invalid/app-store-fixture'};\n"
+    'function App(){const [result,setResult]=useState({ready:true,platform:Platform.OS,nativeMethod:typeof '
+    "NativeModules.FoundationAppStore?.openAppStore==='function'});async function "
+    'open(){try{setResult({receipt:await NativeModules.FoundationAppStore.openAppStore(request)});'
+    '}catch(error){setResult({error:String(error?.code||error?.message||error)});}}return <View '
+    'style={{paddingTop:70,paddingHorizontal:20}}><Text>Native AppStore fixture</Text><Text>Only compiled native '
+    'catalog authorizes this example.invalid request</Text><Button title="Open approved fixture" '
+    'testID="appstore-open" onPress={()=>{void open();}}/><Text testID="appstore-result">{JSON.stringify(result)}</Text></View>;}\n'
+    "AppRegistry.registerComponent('AppStoreConsumer',()=>App);\n"
+)
 
 
 def main():
@@ -368,7 +377,14 @@ def main():
             before = kotlin.read_text()
             for variant in ["default", "fixture"]:
                 if variant == "fixture":
-                    code = """org.foundation.appstore.FoundationAppStoreConfiguration.configure(org.foundation.appstore.AppStoreHostConfiguration(mapOf("appId" to "external-appstore-fixture", "binaryAppId" to "org.example.appstoreconsumer", "environment" to "development", "platform" to "android", "channel" to "internal"), listOf(mapOf("appId" to "external-appstore-fixture", "binaryAppId" to "org.example.appstoreconsumer", "environment" to "development", "platform" to "android", "channel" to "internal", "targetId" to "approved-fixture", "uri" to "https://example.invalid/app-store-fixture", "distribution" to "internal"))))"""
+                    code = (
+                        'org.foundation.appstore.FoundationAppStoreConfiguration.configure(org.foundation.appstore.AppStoreHostConfigur'
+                        'ation(mapOf("appId" to "external-appstore-fixture", "binaryAppId" to "org.example.appstoreconsumer", '
+                        '"environment" to "development", "platform" to "android", "channel" to "internal"), listOf(mapOf("appId" to '
+                        '"external-appstore-fixture", "binaryAppId" to "org.example.appstoreconsumer", "environment" to "development", '
+                        '"platform" to "android", "channel" to "internal", "targetId" to "approved-fixture", "uri" to '
+                        '"https://example.invalid/app-store-fixture", "distribution" to "internal"))))'
+                    )
                     write(
                         kotlin,
                         before.replace(

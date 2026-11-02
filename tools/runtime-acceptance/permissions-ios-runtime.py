@@ -234,12 +234,21 @@ def execute(a):
                 "const config="
                 + json.dumps(config)
                 + ";\n"
-                + """const {NativeModules}=require('react-native');
-const originalLog=console.log.bind(console);let rawCancelObserved=false;
-const send=record=>{fetch(config.endpoint+'/records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record)}).catch(()=>{})};
-console.log=(...values)=>{originalLog(...values);const text=values[0];if(typeof text==='string'&&text.startsWith('PERMISSIONS_RUNTIME ')){const record=JSON.parse(text.slice('PERMISSIONS_RUNTIME '.length));send(record);if(record.kind==='mounted'&&!rawCancelObserved){rawCancelObserved=true;Promise.resolve().then(()=>NativeModules.FoundationPermissions.cancel({requestId:'ios-raw-cancel',moduleId:'permissions-ios',sessionId:config.runId})).then(value=>send({runId:config.runId,realmId:record.realmId,kind:'ios-raw-cancel',value,actualNativeBridge:true}),error=>send({runId:config.runId,kind:'ios-raw-cancel-error',error:String(error.code||error)}));}}};
-require('./permissions-ios-shared-fixed').registerPermissionsProbe(config);
-"""
+                + (
+                    "const {NativeModules}=require('react-native');\n"
+                    'const originalLog=console.log.bind(console);let rawCancelObserved=false;\n'
+                    "const send=record=>{fetch(config.endpoint+'/records',{method:'POST',"
+                    "headers:{'Content-Type':'application/json'},body:JSON.stringify(record)}).catch(()=>{})};\n"
+                    'console.log=(...values)=>{originalLog(...values);const text=values[0];if(typeof '
+                    "text==='string'&&text.startsWith('PERMISSIONS_RUNTIME ')){const "
+                    "record=JSON.parse(text.slice('PERMISSIONS_RUNTIME '.length));send(record);"
+                    "if(record.kind==='mounted'&&!rawCancelObserved){rawCancelObserved=true;"
+                    "Promise.resolve().then(()=>NativeModules.FoundationPermissions.cancel({requestId:'ios-raw-cancel',"
+                    "moduleId:'permissions-ios',sessionId:config.runId})).then(value=>send({runId:config.runId,"
+                    "realmId:record.realmId,kind:'ios-raw-cancel',value,actualNativeBridge:true}),error=>send({runId:config.runId,"
+                    "kind:'ios-raw-cancel-error',error:String(error.code||error)}));}}};\n"
+                    "require('./permissions-ios-shared-fixed').registerPermissionsProbe(config);\n"
+                )
             )
             bundle = out / (variant + "-probe.jsbundle")
             sm = out / (variant + "-probe.map")

@@ -130,19 +130,33 @@ export function stageBootFixtures(consumer, fixtures) {
   return { regressionFiles, inputs, transformations };
 }
 
-export const bootDeclarationFixture = `
-import {createNativeBoot, BootError, type NativeBootBinding, type BootState, type ReleaseAttempt} from "@foundation/boot";
-import {ReleaseError, validateHealthCommit, type HealthCommit, type HealthCommitAuthority, type LaunchTicket, type PolicyCancellation, type PolicyCancellationAuthority} from "@foundation/release-contracts";
-import {ReleaseError as ValidationError, object, fail} from "@foundation/release-contracts/validation";
-export function bootPublicTypes(binding: NativeBootBinding, ticket: LaunchTicket, proof: HealthCommit, cancellation: PolicyCancellation) {
- const boot=createNativeBoot(binding); const health: HealthCommitAuthority=boot.healthAuthority(proof.scopeKey); const policy: PolicyCancellationAuthority=boot.policyAuthority(cancellation.scopeKey);
- const state: Promise<BootState>=boot.attach(); const attempt: ReleaseAttempt=ticket;
- const native11=[binding.getState(),binding.markHostReady("boot"),binding.beginRelease("boot","release","id",1),binding.markRelease("boot","release","id",1,true),binding.beginReleaseScoped?.("boot","release","id",1,"scope"),binding.cancelRelease?.("boot","release","id",1),binding.getPolicyCancellation?.("boot","scope"),binding.ackPolicyCancellation?.("boot","scope","release","id",1,"old"),binding.prepareReleaseHealth?.("boot","release","id",1,"scope"),binding.getReleaseHealth?.("boot","scope"),binding.ackReleaseHealth?.("boot","scope","release","id",1,"old")];
- // @ts-expect-error Health preparation retains the full LaunchTicket contract.
- void health.prepare({id:"id",releaseId:"release",generation:1});
- return {state,attempt,native11,host:boot.markHostReady(),begin:boot.beginRelease(ticket),mark:boot.markRelease(ticket,true),scoped:boot.beginReleaseScoped(ticket,proof.scopeKey),cancel:boot.cancelRelease(ticket),prepare:health.prepare(ticket),read:health.read(),ack:health.ack(proof),policyRead:policy.read(),policyAck:policy.ack(cancellation),validateHealthCommit,ReleaseError,ValidationError,object,fail,BootError};
-}
-`;
+export const bootDeclarationFixture =
+  "\n" +
+  "import {createNativeBoot, BootError, type NativeBootBinding, type BootState, type ReleaseAttempt} from " +
+  '"@foundation/boot";\n' +
+  "import {ReleaseError, validateHealthCommit, type HealthCommit, type HealthCommitAuthority, type LaunchTicket, " +
+  'type PolicyCancellation, type PolicyCancellationAuthority} from "@foundation/release-contracts";\n' +
+  'import {ReleaseError as ValidationError, object, fail} from "@foundation/release-contracts/validation";\n' +
+  "export function bootPublicTypes(binding: NativeBootBinding, ticket: LaunchTicket, proof: HealthCommit, " +
+  "cancellation: PolicyCancellation) {\n" +
+  " const boot=createNativeBoot(binding); const health: " +
+  "HealthCommitAuthority=boot.healthAuthority(proof.scopeKey); const policy: " +
+  "PolicyCancellationAuthority=boot.policyAuthority(cancellation.scopeKey);\n" +
+  " const state: Promise<BootState>=boot.attach(); const attempt: ReleaseAttempt=ticket;\n" +
+  ' const native11=[binding.getState(),binding.markHostReady("boot"),binding.beginRelease("boot","release","id",' +
+  '1),binding.markRelease("boot","release","id",1,true),binding.beginReleaseScoped?.("boot","release","id",1,' +
+  '"scope"),binding.cancelRelease?.("boot","release","id",1),binding.getPolicyCancellation?.("boot","scope"),' +
+  'binding.ackPolicyCancellation?.("boot","scope","release","id",1,"old"),binding.prepareReleaseHealth?.("boot",' +
+  '"release","id",1,"scope"),binding.getReleaseHealth?.("boot","scope"),binding.ackReleaseHealth?.("boot","scope",' +
+  '"release","id",1,"old")];\n' +
+  " // @ts-expect-error Health preparation retains the full LaunchTicket contract.\n" +
+  ' void health.prepare({id:"id",releaseId:"release",generation:1});\n' +
+  " return {state,attempt,native11,host:boot.markHostReady(),begin:boot.beginRelease(ticket)," +
+  "mark:boot.markRelease(ticket,true),scoped:boot.beginReleaseScoped(ticket,proof.scopeKey)," +
+  "cancel:boot.cancelRelease(ticket),prepare:health.prepare(ticket),read:health.read(),ack:health.ack(proof)," +
+  "policyRead:policy.read(),policyAck:policy.ack(cancellation),validateHealthCommit,ReleaseError,ValidationError," +
+  "object,fail,BootError};\n" +
+  "}\n";
 
 export const bootIdentityFixture = `import test from "node:test";
 import assert from "node:assert/strict";

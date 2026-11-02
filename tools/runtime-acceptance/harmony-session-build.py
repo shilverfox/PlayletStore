@@ -690,7 +690,13 @@ def main():
             save(out / "test-only-debug-host-source.json", rows)
             write(
                 h / "entry/src/main/ets/ProbePackage.ets",
-                "import { RNOHPackage, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';\nimport { FoundationDebug } from './foundation/FoundationDebug';\nexport class ProbePackage extends RNOHPackage { override getUITurboModuleFactoryByNameMap():Map<string,(ctx:UITurboModuleContext)=>UITurboModule|null>{return new Map<string,(ctx:UITurboModuleContext)=>UITurboModule|null>().set('FoundationDebug',(ctx:UITurboModuleContext)=>new FoundationDebug(ctx));}}\n",
+                (
+                    "import { RNOHPackage, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';\n"
+                    "import { FoundationDebug } from './foundation/FoundationDebug';\n"
+                    'export class ProbePackage extends RNOHPackage { override getUITurboModuleFactoryByNameMap():Map<string,'
+                    '(ctx:UITurboModuleContext)=>UITurboModule|null>{return new Map<string,'
+                    "(ctx:UITurboModuleContext)=>UITurboModule|null>().set('FoundationDebug',(ctx:UITurboModuleContext)=>new FoundationDebug(ctx));}}\n"
+                ),
             )
             f = h / "entry/src/main/ets/PackageProvider.ets"
             write(

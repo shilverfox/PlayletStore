@@ -11,16 +11,26 @@ SDK = Path.home() / "Library/Android/sdk"
 ADB = SDK / "platform-tools/adb"
 PACKAGE = "org.example.appstoreconsumer"
 AVD = "foundation_connectivity_delivery_api34_20261024"
-PROBE = r"""import React,{useEffect,useRef,useState} from 'react';
-import {AppRegistry,NativeModules,Platform,Text,View,Button} from 'react-native';
-export function register({runId}) {
- function App(){const [state,setState]=useState('ready');const realm=useRef('realm-'+Date.now()+'-'+Math.random());
- const emit=(kind,more={})=>console.log('APPSTORE_DEFAULT_RUNTIME '+JSON.stringify({runId,realm:realm.current,kind,at:Date.now(),platform:Platform.OS,hermes:!!globalThis.HermesInternal,...more}));
- useEffect(()=>{emit('mounted',{openMethod:typeof NativeModules.FoundationAppStore?.openAppStore==='function'});},[]);
- async function invoke(){emit('call-start');try{const value=await NativeModules.FoundationAppStore.openAppStore({protocolVersion:1,appId:'external-appstore-fixture',binaryAppId:'org.example.appstoreconsumer',environment:'development',platform:Platform.OS,channel:'internal',targetId:'approved-fixture',uri:'https://example.invalid/app-store-fixture'});emit('unexpected-success',{value});setState('UNEXPECTED_SUCCESS');}catch(error){const code=String(error?.code||error?.message||error);emit('rejected',{code});setState(code);}}
- return React.createElement(View,{style:{paddingTop:80,paddingHorizontal:20}},React.createElement(Text,null,'AppStore default verification'),React.createElement(Text,null,'Empty native catalog; rejection only'),React.createElement(Button,{title:'Invoke empty catalog',onPress:invoke}),React.createElement(Text,{testID:'appstore-result'},state));}
- AppRegistry.registerComponent('AppStoreConsumer',()=>App);
-}"""
+PROBE = (
+    "import React,{useEffect,useRef,useState} from 'react';\n"
+    "import {AppRegistry,NativeModules,Platform,Text,View,Button} from 'react-native';\n"
+    'export function register({runId}) {\n'
+    " function App(){const [state,setState]=useState('ready');const realm=useRef('realm-'+Date.now()+'-'+Math.random());\n"
+    " const emit=(kind,more={})=>console.log('APPSTORE_DEFAULT_RUNTIME '+JSON.stringify({runId,realm:realm.current,"
+    'kind,at:Date.now(),platform:Platform.OS,hermes:!!globalThis.HermesInternal,...more}));\n'
+    " useEffect(()=>{emit('mounted',{openMethod:typeof NativeModules.FoundationAppStore?.openAppStore==='function'});},[]);\n"
+    " async function invoke(){emit('call-start');try{const value=await "
+    "NativeModules.FoundationAppStore.openAppStore({protocolVersion:1,appId:'external-appstore-fixture',"
+    "binaryAppId:'org.example.appstoreconsumer',environment:'development',platform:Platform.OS,channel:'internal',"
+    "targetId:'approved-fixture',uri:'https://example.invalid/app-store-fixture'});emit('unexpected-success',"
+    "{value});setState('UNEXPECTED_SUCCESS');}catch(error){const code=String(error?.code||error?.message||error);"
+    "emit('rejected',{code});setState(code);}}\n"
+    ' return React.createElement(View,{style:{paddingTop:80,paddingHorizontal:20}},React.createElement(Text,null,'
+    "'AppStore default verification'),React.createElement(Text,null,'Empty native catalog; rejection only'),"
+    "React.createElement(Button,{title:'Invoke empty catalog',onPress:invoke}),React.createElement(Text,{testID:'appstore-result'},state));}\n"
+    " AppRegistry.registerComponent('AppStoreConsumer',()=>App);\n"
+    '}'
+)
 
 
 def main():
@@ -248,7 +258,19 @@ def main():
         (work / "babel.config.cjs").write_text(
             'module.exports={presets:[require.resolve("@react-native/babel-preset")]};\n'
         )
-        config = """const fs=require('fs'),crypto=require('crypto');const {getDefaultConfig}=require(METRO);const base=getDefaultConfig(__dirname);let responses=[];module.exports={...base,maxWorkers:2,projectRoot:__dirname,watchFolders:[MODULES],cacheStores:[],fileMapCacheDirectory:CACHE,resolver:{...base.resolver,disableHierarchicalLookup:false,nodeModulesPaths:[MODULES]},server:{...base.server,enhanceMiddleware:(middleware)=>(req,res,next)=>{if(req.url.includes('.bundle')){let chunks=[];const write=res.write.bind(res),end=res.end.bind(res);res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));return write(b,...rest)};res.end=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));const bytes=Buffer.concat(chunks),hash=crypto.createHash('sha256').update(bytes).digest('hex');fs.writeFileSync(OUT+'/served-'+hash+'.bundle',bytes);responses.push({url:req.url,status:res.statusCode,bytes:bytes.length,sha256:hash});fs.writeFileSync(OUT+'/served-responses.json',JSON.stringify(responses,null,2));return end(b,...rest)}}return middleware(req,res,next)}}};"""
+        config = (
+            "const fs=require('fs'),crypto=require('crypto');const {getDefaultConfig}=require(METRO);const "
+            'base=getDefaultConfig(__dirname);let responses=[];module.exports={...base,maxWorkers:2,projectRoot:__dirname,'
+            'watchFolders:[MODULES],cacheStores:[],fileMapCacheDirectory:CACHE,resolver:{...base.resolver,'
+            'disableHierarchicalLookup:false,nodeModulesPaths:[MODULES]},server:{...base.server,'
+            "enhanceMiddleware:(middleware)=>(req,res,next)=>{if(req.url.includes('.bundle')){let chunks=[];const "
+            'write=res.write.bind(res),end=res.end.bind(res);res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));'
+            'return write(b,...rest)};res.end=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));const '
+            "bytes=Buffer.concat(chunks),hash=crypto.createHash('sha256').update(bytes).digest('hex');"
+            "fs.writeFileSync(OUT+'/served-'+hash+'.bundle',bytes);responses.push({url:req.url,status:res.statusCode,"
+            "bytes:bytes.length,sha256:hash});fs.writeFileSync(OUT+'/served-responses.json',JSON.stringify(responses,null,"
+            '2));return end(b,...rest)}}return middleware(req,res,next)}}};'
+        )
         for key, value in {
             "METRO": str(modules / "@react-native/metro-config/dist/index.js"),
             "MODULES": str(modules),

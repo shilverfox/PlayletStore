@@ -388,7 +388,14 @@ def main():
             )
             device(phase + "-hilog", "shell", "hilog", "-x", "-P", pid, check=False)
             if resume is not None and status is None:
-                ocr = 'import Foundation; import Vision; let request=VNRecognizeTextRequest(); request.recognitionLevel = .accurate; request.usesLanguageCorrection=false; try VNImageRequestHandler(url:URL(fileURLWithPath:CommandLine.arguments[1])).perform([request]); let rows=(request.results ?? []).map { x in ["text":x.topCandidates(1).first?.string ?? "","confidence":String(x.topCandidates(1).first?.confidence ?? 0)] }; let data=try JSONSerialization.data(withJSONObject:rows,options:[.prettyPrinted,.sortedKeys]);print(String(data:data,encoding:.utf8)!)'
+                ocr = (
+                    'import Foundation; import Vision; let request=VNRecognizeTextRequest(); request.recognitionLevel = .accurate; '
+                    'request.usesLanguageCorrection=false; try '
+                    'VNImageRequestHandler(url:URL(fileURLWithPath:CommandLine.arguments[1])).perform([request]); let '
+                    'rows=(request.results ?? []).map { x in ["text":x.topCandidates(1).first?.string ?? "",'
+                    '"confidence":String(x.topCandidates(1).first?.confidence ?? 0)] }; let data=try '
+                    'JSONSerialization.data(withJSONObject:rows,options:[.prettyPrinted,.sortedKeys]);print(String(data:data,encoding:.utf8)!)'
+                )
                 raw = run(
                     phase + "-raw-vision-ocr",
                     ["swift", "-e", ocr, out / (phase + ".jpeg")],

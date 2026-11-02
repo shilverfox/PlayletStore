@@ -23,7 +23,14 @@ public protocol UIApplicationDelegate: AnyObject {}
 public class UIApplication: NSObject {
   public static let shared = UIApplication()
   public var delegate: UIApplicationDelegate?
-  public struct LaunchOptionsKey: Hashable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let url = Self(rawValue: "url"); public static let sourceApplication = Self(rawValue: "sourceApplication"); public static let annotation = Self(rawValue: "annotation"); public static let userActivityDictionary = Self(rawValue: "userActivityDictionary") }
+  public struct LaunchOptionsKey: Hashable {
+    public let rawValue: String;
+    public init(rawValue: String) { self.rawValue = rawValue };
+    public static let url = Self(rawValue: "url");
+    public static let sourceApplication = Self(rawValue: "sourceApplication");
+    public static let annotation = Self(rawValue: "annotation");
+    public static let userActivityDictionary = Self(rawValue: "userActivityDictionary")
+  }
   public struct OpenURLOptionsKey: Hashable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let sourceApplication = Self(rawValue: "sourceApplication"); public static let annotation = Self(rawValue: "annotation"); public static let openInPlace = Self(rawValue: "openInPlace") }
 }
 public class UIScreen: NSObject { public static let main = UIScreen(); public var bounds = CGRect(x: 0, y: 0, width: 320, height: 640) }
