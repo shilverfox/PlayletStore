@@ -5,6 +5,10 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import {
+  currentSdkVersion,
+  assertCurrentSdkCoordinates,
+} from "./current-sdk-packages.mjs";
 
 function run(command, args, cwd) {
   const result = spawnSync(command, args, {
@@ -307,12 +311,13 @@ test("packed generator installs without workspace links and its actual npm bin c
         );
         assert.equal(
           generated.dependencies["@foundation/session"],
-          "0.1.0-next.16",
+          currentSdkVersion("@foundation/session"),
         );
         assert.equal(
           generated.dependencies["@foundation/native-session"],
-          "0.1.0-next.13",
+          currentSdkVersion("@foundation/native-session"),
         );
+        assertCurrentSdkCoordinates(generated);
         if (platform === "harmony") {
           const adapter = fs.readFileSync(
             path.join(

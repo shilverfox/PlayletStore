@@ -1342,7 +1342,10 @@
         "ios/FoundationDiagnosticsPLCrashAdapter.h",
         "ios/FoundationDiagnosticsPLCrashAdapter.mm",
         "ios/FoundationNativeDiagnostics.mm",
-        "react-native.config.cjs"
+        "react-native.config.cjs",
+        "android/README.md",
+        "ios/README.md",
+        "harmony/README.md"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/observability/DiagnosticsModel.kt",

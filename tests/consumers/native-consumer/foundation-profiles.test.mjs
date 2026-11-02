@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import ts from "typescript";
 import { generate } from "../../../tools/native-consumer/generate.mjs";
 import { candidateSigningPolicyHash } from "@foundation/federation-build/runtime-identity";
+import { currentSdkVersion } from "./current-sdk-packages.mjs";
 
 const require = createRequire(import.meta.url);
 const React = require("react");
@@ -15,18 +16,20 @@ const { create, act } = require("react-test-renderer");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const core = require("@foundation/core");
 const fixed = {
-  "@foundation/boot": "0.1.0-next.4",
-  "@foundation/session": "0.1.0-next.16",
-  "@foundation/native-network": "0.1.0-next.5",
-  "@foundation/native-boot": "0.1.0-next.4",
-  "@foundation/native-session": "0.1.0-next.13",
-  "@foundation/native-http": "0.1.0-next.4",
-  "@foundation/native-storage": "0.1.0-next.3",
-  "@foundation/native-security": "0.1.0-next.6",
-  "@foundation/native-files": "0.1.0-next.3",
-  "@foundation/scoped-storage": "0.1.0-next.1",
-  "@foundation/security": "0.1.0-next.6",
-  "@foundation/native-image": "0.1.0-next.5",
+  "@foundation/boot": currentSdkVersion("@foundation/boot"),
+  "@foundation/session": currentSdkVersion("@foundation/session"),
+  "@foundation/native-network": currentSdkVersion("@foundation/native-network"),
+  "@foundation/native-boot": currentSdkVersion("@foundation/native-boot"),
+  "@foundation/native-session": currentSdkVersion("@foundation/native-session"),
+  "@foundation/native-http": currentSdkVersion("@foundation/native-http"),
+  "@foundation/native-storage": currentSdkVersion("@foundation/native-storage"),
+  "@foundation/native-security": currentSdkVersion(
+    "@foundation/native-security",
+  ),
+  "@foundation/native-files": currentSdkVersion("@foundation/native-files"),
+  "@foundation/scoped-storage": currentSdkVersion("@foundation/scoped-storage"),
+  "@foundation/security": currentSdkVersion("@foundation/security"),
+  "@foundation/native-image": currentSdkVersion("@foundation/native-image"),
 };
 async function fixture(work) {
   const root = fs.mkdtempSync(
@@ -276,7 +279,7 @@ test("Foundation registry mode composes exact public build dependencies and one 
     const manifest = JSON.parse(read(options, "package.json"));
     assert.equal(
       manifest.dependencies["@foundation/native-deeplink"],
-      "0.1.0-next.11",
+      currentSdkVersion("@foundation/native-deeplink"),
     );
     assert.match(
       read(options, "android/settings.gradle"),
@@ -442,10 +445,16 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
     fs.mkdirSync(directory);
     const packages = {
       ...fixed,
-      "@foundation/native-deeplink": "0.1.0-next.11",
-      "@foundation/core": "0.1.0-next.0",
-      "@foundation/federation-build": "0.1.0-next.3",
-      "@foundation/release-contracts": "0.1.0-next.1",
+      "@foundation/native-deeplink": currentSdkVersion(
+        "@foundation/native-deeplink",
+      ),
+      "@foundation/core": currentSdkVersion("@foundation/core"),
+      "@foundation/federation-build": currentSdkVersion(
+        "@foundation/federation-build",
+      ),
+      "@foundation/release-contracts": currentSdkVersion(
+        "@foundation/release-contracts",
+      ),
     };
     for (const [name, version] of Object.entries(packages)) {
       const stage = path.join(root, "stage");
@@ -455,7 +464,11 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
         version,
         ...(name === "@foundation/boot"
           ? {
-              dependencies: { "@foundation/release-contracts": "0.1.0-next.1" },
+              dependencies: {
+                "@foundation/release-contracts": currentSdkVersion(
+                  "@foundation/release-contracts",
+                ),
+              },
             }
           : {}),
       };
@@ -520,7 +533,10 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
       JSON.stringify({
         name: "@foundation/boot",
         version: fixed["@foundation/boot"],
-        dependencies: { "@foundation/core": "0.1.0-next.1" },
+        dependencies: {
+          "@foundation/core":
+            currentSdkVersion("@foundation/core") + "-conflict",
+        },
       }),
     );
     execFileSync("tar", [

@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "74ded9194e7cbffe335d031a123ac962259eb60c675a9fefe17b880e113e527e"
+        "sha256": "67a701ce50de6e50ada66a96df07a85415b376ace1d0fa610c59a8b71961c38c"
       },
       {
         "path": "packages/foundation-app-info/package.json",

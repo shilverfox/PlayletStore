@@ -8,6 +8,10 @@ import { generate } from "../../../tools/native-consumer/generate.mjs";
 import { candidateSigningPolicyHash } from "@foundation/federation-build/runtime-identity";
 import ts from "typescript";
 import { renderDevtoolsEntry } from "../../../tools/native-consumer/devtools-templates.mjs";
+import {
+  assertCurrentSdkCoordinates,
+  currentSdkVersion,
+} from "./current-sdk-packages.mjs";
 function fixture(work) {
   const root = fs.mkdtempSync(
     path.join(os.tmpdir(), "foundation-devtools-profile-"),
@@ -344,3 +348,81 @@ test("generated DevTools status renders finite public snapshot codes without exp
       "Debug: error · debug-session-failed ",
     );
   }));
+
+for (const profile of ["foundation", "devtools", "release", "module"]) {
+  test(`registry ${profile} generation selects current manifest/BOM coordinates`, () =>
+    fixture((root) => {
+      const options = input(root);
+      const policyDirectory = options["foundation-native-policy-directory"];
+      const hostFile = path.join(policyDirectory, "native-host-manifest.json");
+      const host = JSON.parse(fs.readFileSync(hostFile, "utf8"));
+      host.hostModules.push("host-release");
+      if (profile === "foundation" || profile === "release")
+        host.internalModules = [];
+      host.controlServices.release = {
+        scope: {
+          appId: "logical-service",
+          environment: "production",
+          channel: "stable",
+        },
+        origin: "https://release.example",
+        provisionOrigin: "https://release.example",
+      };
+      fs.writeFileSync(hostFile, JSON.stringify(host));
+      const modulesFile = path.join(policyDirectory, "host-modules.json");
+      const modules = JSON.parse(fs.readFileSync(modulesFile, "utf8"));
+      modules.modules.demo.usages = ["debug", "release"];
+      fs.writeFileSync(modulesFile, JSON.stringify(modules));
+      if (profile === "foundation") options.bundler = "metro";
+      if (profile === "foundation" || profile === "release")
+        delete options.devtools;
+      if (profile === "release" || profile === "module")
+        options["release-runtime"] = "true";
+      const result = generate(options);
+      assert.equal(result.nativeRuntimeVerified, false);
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(options.destination, "package.json"), "utf8"),
+      );
+      const selected = assertCurrentSdkCoordinates(manifest);
+      console.log(
+        JSON.stringify({
+          currentBomRegistryProfile: profile,
+          coordinates: Object.fromEntries(
+            selected
+              .sort()
+              .map((name) => [
+                name,
+                manifest.dependencies?.[name] ??
+                  manifest.devDependencies?.[name] ??
+                  manifest.optionalDependencies?.[name],
+              ]),
+          ),
+        }),
+      );
+      assert.equal(
+        selected.includes("@foundation/native-debug"),
+        profile === "devtools" || profile === "module",
+      );
+      assert.equal(
+        selected.includes("@foundation/release-runtime"),
+        profile === "release" || profile === "module",
+      );
+      assert.equal(
+        manifest.dependencies["@foundation/native-deeplink"],
+        currentSdkVersion("@foundation/native-deeplink"),
+      );
+      if (profile === "module") {
+        assert.ok(
+          fs.existsSync(
+            path.join(options.destination, "federation/bootstrap.js"),
+          ),
+        );
+        assert.ok(
+          fs.existsSync(path.join(options.destination, "index.devtools.js")),
+        );
+        assert.ok(
+          fs.existsSync(path.join(options.destination, "release-native.ts")),
+        );
+      }
+    }));
+}
