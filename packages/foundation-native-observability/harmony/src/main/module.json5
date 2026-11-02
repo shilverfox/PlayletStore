@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "foundation_native_observability",
+    "type": "har",
+    "deviceTypes": ["default"]
+  }
+}

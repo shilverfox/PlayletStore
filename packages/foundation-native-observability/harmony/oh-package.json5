@@ -1,0 +1,10 @@
+{
+  "name": "@foundation/native-observability",
+  "version": "0.1.0-next.0",
+  "description": "Native-host opted-in HiAppEvent crash/freeze diagnostics",
+  "license": "UNLICENSED",
+  "main": "Index.ets",
+  "dependencies": {
+    "@rnoh/react-native-openharmony": "0.84.4"
+  }
+}
