@@ -6,7 +6,7 @@
 
 原生包没有 JavaScript 根入口。Android 使用 Gradle library，iOS 使用 `FoundationNativeSession` Pod，Harmony 使用独立 HAR。npm 依赖固定配套 NativeBoot、NativeStorage、NativeHTTP、NativeSecurity 和 NativeFiles；具体坐标由发布包依赖及 BOM 共同约束，不能自行混配。Harmony HAR 单独依赖 RNOH 与 NativeBoot，不存在 NativeStorage HAR。各端消费者应按平台实际依赖安装，不能从 npm 版本推断 HAR 已发布到远端。
 
-RN 模块为 `FoundationSession`，四个方法是 `getCapabilities`、`attach`、`execute`、`inspect`。公开 wire 为 `protocolVersion: 2`；完整类型见 [Session 声明](api/session.api.d.ts)。`execute` 接受 begin、acknowledgeCleanup、commit、beginRefresh、commitRefresh、fail。每个操作绑定 installation、bootId、realmId、environment、generation、revision。结果未知时查询原 operationId 的持久回执，不能换 ID 重做提交。
+RN模块为`FoundationSession`。V2基本接口的四个方法是 `getCapabilities`、`attach`、`execute`、`inspect`。这些V2方法的wire为`protocolVersion: 2`；Source3原生常量与新增生命周期／域方法由安装版本提供，使用`@foundation/session/host-v3`并严格检查能力，不在V3失败后退回V2。完整类型见 [Session 声明](api/session.api.d.ts)。`execute` 接受 begin、acknowledgeCleanup、commit、beginRefresh、commitRefresh、fail。每个操作绑定 installation、bootId、realmId、environment、generation、revision。结果未知时查询原 operationId 的持久回执，不能换 ID 重做提交。
 
 network、query、images、debug、storage 五个域的真实清理完成后，协调器才能确认新身份。回执不保存 token 或候选凭证。原生权限、密钥与围栏不能通过安装 JS 包或返回模拟 capability 获得。
 
@@ -28,13 +28,13 @@ Android／iOS 的原有目录、安装标记、系统密钥身份、AAD、密封
 
 Harmony 使用私有 `foundation-session-v2` 数据域、安装标记、HUKS AES-GCM 密封、受保护的序号／密文摘要水位、prepare WAL 和 OS 文件锁。配套 NativeBoot 的 `withSessionGate` 在认证 Boot 账本、校验 bootId 后，持有同一个 queue／ledger.lock，直到原生异步事务结束；可信 callback 不得重入 Boot。Session 再持有自己的事务锁；网络只在授权派发及结果发布时进入围栏，等待远端响应时释放事务锁。
 
-Harmony 系统能力要求包含 API 23 的 HUKS alias 查询；不满足时明确拒绝。candidate／schema3 业务 reducer 尚未交付可用业务语义，各端不能据恢复检查成功伪造 schema3 就绪。平台保护水位不等于硬件断电或完整设备备份回滚保证。
+Harmony 系统能力要求包含 API 23 的 HUKS alias 查询；不满足时明确拒绝。Harmony当前未交付与移动Source3等价的业务reducer；Android／iOS已提供Source3实现及受控系统验证。各端应读取原生声明和当前测试范围，不能据恢复检查或JS返回值伪造schema3就绪。平台保护水位不等于硬件断电或完整设备备份回滚保证。
 
 ## 版本升级和排障
 
 先升级匹配的公开依赖与 HAR，再通过正常原生构建产生新宿主。不要复制 Session 实现到 App、换目录或清空旧记录。已签发的旧制品继续使用原归档；本轮新原生接口采用新版本，不覆盖已封存旧版本。
 
-开发分支的 V3 embedded 域登记使用独立的原生私有事务类型，将 head 和登记记录一次持久化；旧类型继续按原有 head-only 语义恢复，不重解释旧 WAL。旧、新加密 WAL 的进程中断与冷恢复已在明确系统端口下验证，端上资格仍以对应安装包的报告为准。这些后续修复尚未进入已封存候选 SDK；旧原生二进制不认识新事务类型，回退前应先由支持该类型的宿主完成待恢复事务。
+开发分支的 V3 embedded 域登记使用独立的原生私有事务类型，将 head 和登记记录一次持久化；旧类型继续按原有 head-only 语义恢复，不重解释旧 WAL。旧、新加密 WAL 的进程中断与冷恢复已在明确系统端口下验证，端上资格仍以对应安装包的报告为准。这些修复随各NativeSession版本交付，以所用SDK的BOM／变更记录为准；旧原生二进制不认识新事务类型，回退前应先由支持该类型的宿主完成待恢复事务。
 
 - `E_SESSION_HOST_NOT_CONFIGURED`：初始化晚于首次 Session 使用，修正宿主启动顺序。
 - `E_SESSION_UNAVAILABLE`：缺失原生 provider、未 attach、恢复或能力准入失败；不能退回无围栏请求。

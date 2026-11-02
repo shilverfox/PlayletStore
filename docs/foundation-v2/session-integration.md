@@ -1,11 +1,12 @@
 # Session 与 ScopedStorage 公开 SDK
 
-`@foundation/session@0.1.0-next.2` 与 `@foundation/scoped-storage@0.1.0-next.0` 提供可安装 ESM、声明及完整依赖闭包。Session 精确依赖 Core `.0`、ScopedStorage `.0` 和 Image `.1`；图片清理使用 `@foundation/image/identity`，不加载 React 组件入口。NativeSession `.1` 为可选 peer，实际原生接入仍须显式安装与初始化，完整坐标见 [BOM](BOM.md)。
+`@foundation/session` 与 `@foundation/scoped-storage` 提供公开 ESM、声明和依赖闭包。当前源码为 Session `.18`／ScopedStorage `.1`，NativeSession `.15`为optional peer；封存SDK应使用其自身BOM和锁，不照抄开发分支版本。Session当前精确依赖Core `.0`、ScopedStorage `.1`、Image `.4`、Network `.0`和NativeNetwork `.5`；图片身份清理使用 `@foundation/image/identity`。原生库须显式安装和可信初始化，完整配对见[BOM](BOM.md)。
 
 ## 入口与责任
 
 | 入口                                  | 内容与边界                                                                       |
 | ------------------------------------- | -------------------------------------------------------------------------------- |
+| `@foundation/session/host-v3`         | Source3宿主生命周期、五域协调和真实原生围栏；须由原生声明支持，不回退到V2 |
 | `@foundation/session`                 | 原有 SessionManager，支持账号切换、清理、刷新与 scope 取消；不自动提供安全持久化 |
 | `@foundation/session/restoration`     | 恢复协调器、安全存储适配接口、认证 provider 与恢复错误                           |
 | `@foundation/session/fenced-v2`       | 原生协议、公开状态校验、FencedSessionCoordinator 与 SessionV2Error               |
@@ -16,7 +17,7 @@
 安装精确版本并保留应用锁文件。包源配置见[包源指南](package-registry.md)，长期服务按当前约定暂不部署。
 
 ```sh
-npm install --save-exact @foundation/session@0.1.0-next.2 @foundation/scoped-storage@0.1.0-next.0 --registry https://your-registry.example
+npm install --save-exact @foundation/session@0.1.0-next.18 @foundation/scoped-storage@0.1.0-next.1 --registry https://your-registry.example
 ```
 
 ```ts
@@ -29,7 +30,7 @@ import { createNativeIdentityImageCleanup } from "@foundation/session/image-clea
 import { ScopedStorage, StorageError } from "@foundation/scoped-storage";
 ```
 
-纯 JS 依赖闭包为这两个包加 Core、Image，共四包，不计显式选装的原生库和工具链；早期 SDK 切片的本机临时 registry 曾验证普通 install → npm ci，不代表重跑了当前版本的四包专项。`src`、`dist`、内部 canonical helper 及 Storage `/node` 不是公开路径。现有 Node 文件／Python 锁适配器仅保留给仓库开发测试，不随 SDK 发布。
+当前依赖闭包由实际包manifest和BOM解析，不能继续使用早期四包切片的列表；早期临时registry验证不代表当前全图重新验收。`src`、`dist`、内部 canonical helper 及 Storage `/node` 不是公开路径。现有 Node 文件／Python 锁适配器仅保留给仓库开发测试，不随 SDK 发布。
 
 ## 宿主接入
 
@@ -51,4 +52,4 @@ import { ScopedStorage, StorageError } from "@foundation/scoped-storage";
 
 当前系统证据另列：2026-10-25 的[三端测试报告](testing-report.md)包含独立测试薄壳、原生四方法和限定身份清理；[Harmony API23 首次／冷启](../../artifacts/foundation-v2/testing-20261025-harmony/runtime-r2/verification.json)保留 installation 并恢复真实 HUKS 中的合成认证凭据。2026-10-26 又补齐[移动双端 authenticated 跨进程恢复](release-acceptance-20261026.md)。这些使用测试认证 fixture，不能代替真实业务认证、外部 HTTPS 请求或全部清理域的实际 IO 删除。
 
-升级需要协调精确依赖图，重建宿主和模块并重新校验身份／收据；旧收据不会自动重写。指定旧生产安装的保留数据迁移、正式升级回退和设备故障仍待验收；NativeSession candidate／schema3 业务语义仍未交付，不能把恢复检查成功当作业务能力就绪。完整范围见[整改看板](remediation-status.md)；最初 SDK 的[源码验证](../../artifacts/foundation-v2/boot-session-productization/sdk-source-verification-r1.json)保留原截点。
+升级需要协调精确依赖图，重建宿主和模块并重新校验身份／收据；旧收据不会自动重写。指定旧生产安装的保留数据迁移、正式升级回退和设备故障仍待验收；Android／iOS的Source3 owner、业务reducer和公开host协调器已实现并有受控运行证据；Harmony仍按独立Source2支持范围接入，不能伪造三端Source3等价，也不能将fixture认证视为真实业务认证。完整范围见[整改看板](remediation-status.md)；最初 SDK 的[源码验证](../../artifacts/foundation-v2/boot-session-productization/sdk-source-verification-r1.json)保留原截点。

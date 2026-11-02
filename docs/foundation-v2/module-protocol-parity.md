@@ -1,6 +1,6 @@
 # 模块协议一致性与共享向量
 
-2026-10-25。本轮推进整改 3 / 4：固定现有规范、建立可复用输入并真实运行现有实现；随后经 Root 授权最小修复 portable SDK range 语法。未更换构建器、未修改生产签名帧/存储格式、未引入 C++。独立 runner 与长期包源按用户要求暂不部署。
+当前入口复核：2026-11-02。以下向量执行记录属于2026-10-25切片，不当作当前候选重跑。本切片推进整改 3 / 4：固定现有规范、建立可复用输入并真实运行现有实现；随后经 Root 授权最小修复 portable SDK range 语法。未更换构建器、未修改生产签名帧/存储格式、未引入 C++。独立 runner 与长期包源按用户要求暂不部署。
 
 ## 已有边界
 
@@ -9,7 +9,7 @@
 | 产物合同           | `packages/module-contracts/artifact-manifest.mjs`、对应 schema / declarations       | Node 构建/发布侧验证；不是设备运行时验证                                                                                                        |
 | RN 运行时合同      | `packages/foundation-module-runtime/src/portable-validator.ts`                      | Android/iOS `ReleaseHost.tsx` 和 Harmony `HarmonyReleaseContext.ts` 实际均引用此实现；不应当作三个独立原生解析器重写                            |
 | 安装与组合版本     | `ModuleInstaller`、`foundation-release-runtime`                                     | RN 侧共用，持久化、摘要、验签通过平台 adapter；全局组合事务与 module-only pointer 是不同边界                                                    |
-| 鸿蒙原生授权/执行  | `HarmonyReleasePlan.ets`、`FoundationReleaseRuntime.ets`、`HarmonyReleasePolicy.ts` | Plan 是原生执行前第二道门禁；当前还有两个模块/layout/resource 约束，不等同完整 manifest validator；`HARMONY_RELEASE_EXECUTION_READY` 仍为 false |
+| 鸿蒙原生授权/执行  | `HarmonyReleasePlan.ets`、`FoundationReleaseRuntime.ets`、`HarmonyReleasePolicy.ts` | Plan 是原生执行前第二道门禁；当前还有两个模块/layout/resource 约束，不等同完整 manifest validator；`HARMONY_RELEASE_EXECUTION_READY`当前为true；可信原生Host策略仍控制启用，标志本身不是正式分发资格 |
 | 原生验签/文件/Boot | Android Kotlin、iOS ObjC++、Harmony ArkTS / native                                  | 各平台实现保留，不由 Node 测试替代                                                                                                              |
 
 因此真正需要先收敛的是 Node 与 portable 的重复合同规则、原生最终授权与 RN 已验证状态之间的对应关系。已有共享层无需为了“统一”再迁入 C++。
@@ -81,7 +81,9 @@ Root 认可方案后，本切片只修改两个现有生产文件：`artifact-ma
 
 独立 review 后补充一项真实 HTTP 回归：渠道已由旧服务指向非法 Unicode Harmony published release，历史 artifact GET 仍为 200，但 resolve 返回 400 / `platform-path-incompatible`；SQLite grants 行数、渠道 state/generation、grant audit 及实际 signer 调用均未变化。此项没有生产代码修改，仅定向执行新增目标 1/1 通过（`platform-publication-resolve-targeted.log`）。当前 publication 文件共 55 项，新增后未重跑整套 85 项；之前 84/145 日志保留为当时版本证据，不能当作含新增用例的全量运行。
 
-## 仍待完成的验收
+## 原共享向量切片的未覆盖范围
+
+以下复选框针对上述历史向量专项，不表示当前SDK没有对应实现。当前iOS正常OTA／故障回滚及三端系统证据统一见[测试报告](testing-report.md)，不据旧截点重开已完成开发。
 
 - [x] 仓库内共享向量、真实 Node/portable 验证器与 module-only 故障回退适配。
 - [x] 记录实际共用层、平台差异、输入来源和未覆盖项。
