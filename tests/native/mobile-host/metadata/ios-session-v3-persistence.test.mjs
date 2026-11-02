@@ -88,10 +88,57 @@ void FoundationConfigureReleaseFailureJournal(BOOL enabled){FMCRequire(!enabled)
 @interface FoundationBootLedger:NSObject
 + (NSDictionary *)snapshot;
 + (id)withSessionGate:(NSString *)boot work:(id(^)(void))work;
++ (id)withReleaseLaunchGate:(NSString *)boot
+                   scopeKey:(NSString *)scope
+                  releaseId:(NSString *)release
+                   launchId:(NSString *)launch
+                 generation:(NSNumber *)generation
+                       work:(id (^)(void))work;
 @end
 @implementation FoundationBootLedger
++ (id)withReleaseLaunchGate:(NSString *)boot
+                   scopeKey:(NSString *)scope
+                  releaseId:(NSString *)release
+                   launchId:(NSString *)launch
+                 generation:(NSNumber *)generation
+                       work:(id (^)(void))work {
+  @throw
+      [NSException exceptionWithName:@"UnexercisedReleaseLaunchGatePort"
+                              reason:@"Persistence-only fixture must not imply "
+                                     @"a successful release launch authority"
+                            userInfo:nil];
+}
 + (NSDictionary *)snapshot{return @{@"bootId":@"boot"};}
 + (id)withSessionGate:(NSString *)boot work:(id(^)(void))work{FMCRequire([boot isEqual:@"boot"]);return work();}
+@end
+// Unused Release authority ports reject rather than model successful transport.
+#import "FoundationSessionReleaseV3Internal.h"
+static void S3UnavailableReleasePort(void) {
+  @throw [NSException
+      exceptionWithName:@"UnexercisedReleasePort"
+                 reason:@"Persistence-only fixture has no release authority"
+               userInfo:nil];
+}
+FoundationReleaseRuntimeV3 *FoundationReleaseRuntimeForCallerV3(id caller) {
+  S3UnavailableReleasePort();
+  return nil;
+}
+FoundationInstalledModulePolicyV3 *
+FoundationSessionReleaseRequiredPolicyV3(void) {
+  S3UnavailableReleasePort();
+  return nil;
+}
+@implementation FoundationReleaseCurrentV3
++ (instancetype)parse:(NSDictionary *)input {
+  S3UnavailableReleasePort();
+  return nil;
+}
+@end
+@implementation FoundationNetworkReleaseDownloadV3
+- (instancetype)init {
+  S3UnavailableReleasePort();
+  return nil;
+}
 @end
 static void S3Cut(NSString *phase){if([NSProcessInfo.processInfo.environment[@"PERSISTENCE_CUT"]isEqual:phase])kill(getpid(),SIGKILL);}
 #define FOUNDATION_SESSION_PERSISTENCE_V3_TEST_CUT S3Cut
@@ -155,16 +202,7 @@ int main(int argc,char **argv){@autoreleasepool{@try{NSString *action=@(argv[1])
     NATIVE,
     file,
     lib,
-    "-x",
-    "objective-c++",
-    path.join(
-      ROOT,
-      "packages/foundation-native-storage/ios/ResourceSessionAuthorityV3.m",
-    ),
-    path.join(
-      ROOT,
-      "packages/foundation-native-storage/ios/FoundationResourceJsonV3.mm",
-    ),
+    // native-port-process supplies these shared resource units once with host configuration.
     "-o",
     binary,
   ]);
