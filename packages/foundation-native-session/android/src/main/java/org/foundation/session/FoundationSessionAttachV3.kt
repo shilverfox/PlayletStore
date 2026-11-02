@@ -214,8 +214,43 @@ private constructor(
     return v
   }
 
-  private fun quote(s: String): String {
-    return buildString {
+  private fun quote(s: String): String = buildString { appendQuoted(s, this) }
+
+  private fun canonical(v: Any?): String = buildString { appendCanonical(v, this) }
+
+  private fun appendCanonical(v: Any?, out: StringBuilder) {
+    when (v) {
+      is JSONObject -> {
+        val keys = v.keys().asSequence().toList().sorted()
+        out.append('{')
+        for ((index, key) in keys.withIndex()) {
+          if (index != 0) out.append(',')
+          appendQuoted(key, out)
+          out.append(':')
+          appendCanonical(v.get(key), out)
+        }
+        out.append('}')
+      }
+      is JSONArray -> {
+        val length = v.length()
+        out.append('[')
+        for (index in 0 until length) {
+          if (index != 0) out.append(',')
+          appendCanonical(v.get(index), out)
+        }
+        out.append(']')
+      }
+      is String -> appendQuoted(v, out)
+      is Boolean -> out.append(v.toString())
+      is Number -> out.append(uint(v, -1).toString())
+      JSONObject.NULL,
+      null -> out.append("null")
+      else -> error("Attach value")
+    }
+  }
+
+  private fun appendQuoted(s: String, out: StringBuilder) {
+    with(out) {
       append('"')
       var i = 0
       while (i < s.length) {
@@ -241,21 +276,6 @@ private constructor(
       append('"')
     }
   }
-
-  private fun canonical(v: Any?): String =
-      when (v) {
-        is JSONObject ->
-            v.keys().asSequence().toList().sorted().joinToString(",", "{", "}") {
-              quote(it) + ":" + canonical(v.get(it))
-            }
-        is JSONArray -> (0 until v.length()).joinToString(",", "[", "]") { canonical(v.get(it)) }
-        is String -> quote(v)
-        is Boolean -> v.toString()
-        is Number -> uint(v, -1).toString()
-        JSONObject.NULL,
-        null -> "null"
-        else -> error("Attach value")
-      }
 
   private fun bytes(v: Any?) = canonical(v).toByteArray(Charsets.UTF_8)
 

@@ -223,21 +223,34 @@ test(
         "utf8",
       );
       const start = source.indexOf("  private fun quote("),
-        end = source.indexOf("  private fun canonical(", start);
+        end = source.indexOf("  private fun bytes(", start);
       assert.ok(start >= 0 && end > start);
       const actual = source.slice(start, end);
-      const canonical = source.slice(
-        end,
-        source.indexOf("  private fun bytes(", end),
+      // Independent original R20 canonical loop, not extracted from the candidate.
+      const baselineCanonical = String.raw`  private fun canonical(v: Any?): String =
+      when (v) {
+        is JSONObject ->
+            v.keys().asSequence().toList().sorted().joinToString(",", "{", "}") {
+              quote(it) + ":" + canonical(v.get(it))
+            }
+        is JSONArray -> (0 until v.length()).joinToString(",", "[", "]") { canonical(v.get(it)) }
+        is String -> quote(v)
+        is Boolean -> v.toString()
+        is Number -> uint(v, -1).toString()
+        JSONObject.NULL,
+        null -> "null"
+        else -> error("Attach value")
+      }
+
+`;
+      assert.equal(
+        createHash("sha256").update(baselineCanonical).digest("hex"),
+        "5780f422629922a4fe413856c670d29b96c65a788c2f460b931a45c71c3b5ef0",
       );
-      assert.ok(canonical.includes("private fun canonical"));
       const uint = source.slice(
         source.indexOf("  private fun uint("),
         source.indexOf("  private fun id("),
       );
-      const pattern = source.match(
-        /private val jsonEscapePattern = ([^\n]+)/,
-      )?.[1];
       const retained = JSON.parse(
         fs.readFileSync(
           path.join(
@@ -261,26 +274,194 @@ test(
         retained.quoteSHA256,
       );
       const baseline = retained.quoteSource;
-      const optionalPattern = pattern
-        ? `private val jsonEscapePattern=${pattern}\n`
-        : "";
       const code =
-        `import org.json.*\nimport java.math.BigDecimal\nimport java.nio.charset.CodingErrorAction\nprivate const val MAX=9007199254740991L\nclass Baseline {${baseline}\n${canonical}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\nclass Actual {${optionalPattern}${actual}\n${canonical}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\n` +
+        `import org.json.*\nimport java.math.BigDecimal\nimport java.nio.charset.CodingErrorAction\nprivate const val MAX=9007199254740991L\nclass Baseline {${baseline}\n${baselineCanonical}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\nclass Actual {${actual}\n${uint}\nfun q(s:String)=quote(s)\nfun c(v:Any?)=canonical(v)\n}\n` +
         String.raw`
-fun main(){
- val a=Baseline();val b=Actual();var cases=0;var rejected=0
- fun result(work:()->String)=try{Triple(work(),"",0)}catch(e:Exception){Triple(null,e.javaClass.name,(e as? java.nio.charset.MalformedInputException)?.inputLength ?: 0)}
- val vectors=mutableListOf("","plain","\"","\\","a\"b\\c","中文é€","\u2028\u2029","\u0000\u001f","\uD83D\uDE00")
- for(i in 0..255)vectors.add(i.toChar().toString())
- for(i in 0xd800..0xdfff)vectors.add("x"+i.toChar()+"y")
- for(i in 0..1023)vectors.add("x"+(0xd800+i).toChar()+(0xdc00+i).toChar()+"y")
- val random=java.util.Random(17201);repeat(1500){vectors.add(String(CharArray(random.nextInt(32)){random.nextInt(65536).toChar()}))}
- for(v in vectors){val x=result{a.q(v)};check(x==result{b.q(v)});if(x.second!=""){check(x.second==java.nio.charset.MalformedInputException::class.java.name && x.third==1);rejected++};cases++}
- var canonicalCases=0
- for(v in vectors.take(256)){val obj=JSONObject().put("key\"\\",v).put("counter",1L).put("nested",JSONArray().put(true).put(JSONObject.NULL).put(v));check(result{a.c(obj)}==result{b.c(obj)});canonicalCases++}
- for(v in listOf("A".repeat(140*1024),java.util.Base64.getEncoder().encodeToString(ByteArray(105*1024){(it%251).toByte()}))){check(a.q(v)==b.q(v));check(a.c(JSONObject().put("cipher",v))==b.c(JSONObject().put("cipher",v)))}
- println(JSONObject().put("quoteCases",cases).put("canonicalCases",canonicalCases).put("malformedRejected",rejected).put("largePublicFixtures",2).toString())
-}`;
+class QuotingObject(private val events: MutableList<String>) : JSONObject() {
+  override fun keys(): MutableIterator<String> {
+    events.add("keys");
+    return super.keys()
+  };
+
+  override fun get(key: String): Any {
+    events.add("get:" + key);
+    return super.get(key)
+  }
+}
+
+class QuotingArray(private val events: MutableList<String>) : JSONArray() {
+  override fun length(): Int {
+    events.add("length");
+    return super.length()
+  };
+
+  override fun get(index: Int): Any {
+    events.add("array:" + index);
+    return super.get(index)
+  }
+}
+
+class QuotingNumber : Number() {
+  var strings = 0;
+
+  override fun toString(): String {
+    strings++;
+    return "1.00"
+  };
+
+  override fun toByte(): Byte = error("unexpected-number-conversion");
+
+  override fun toShort(): Short = error("unexpected-number-conversion");
+
+  override fun toInt(): Int = error("unexpected-number-conversion");
+
+  override fun toLong(): Long = error("unexpected-number-conversion");
+
+  override fun toFloat(): Float = error("unexpected-number-conversion");
+
+  override fun toDouble(): Double = error("unexpected-number-conversion")
+}
+
+fun main(args: Array<String>) {
+  val a = Baseline();
+  val b = Actual();
+  var cases = 0;
+  var rejected = 0
+  fun result(work: () -> String) =
+      try {
+        Triple(work(), "", 0)
+      } catch (e: Exception) {
+        Triple(
+            null,
+            e.javaClass.name,
+            (e as? java.nio.charset.MalformedInputException)?.inputLength ?: 0)
+      }
+  val vectors =
+      mutableListOf(
+          "",
+          "plain",
+          "\"",
+          "\\",
+          "a\"b\\c",
+          "中文é€",
+          "\u2028\u2029",
+          "\u0000\u001f",
+          "\uD83D\uDE00")
+  for (i in 0..255) vectors.add(i.toChar().toString())
+  for (i in 0xd800..0xdfff) vectors.add("x" + i.toChar() + "y")
+  for (i in 0..1023) vectors.add("x" + (0xd800 + i).toChar() + (0xdc00 + i).toChar() + "y")
+  val random = java.util.Random(17201);
+  repeat(1500) {
+    vectors.add(String(CharArray(random.nextInt(32)) { random.nextInt(65536).toChar() }))
+  }
+  for (v in vectors) {
+    val x = result { a.q(v) };
+    check(x == result { b.q(v) });
+    if (x.second != "") {
+      check(x.second == java.nio.charset.MalformedInputException::class.java.name && x.third == 1);
+      rejected++
+    };
+    cases++
+  }
+  var canonicalCases = 0
+  for (v in vectors.take(256)) {
+    val obj =
+        JSONObject()
+            .put("key\"\\", v)
+            .put("counter", 1L)
+            .put("nested", JSONArray().put(true).put(JSONObject.NULL).put(v));
+    check(result { a.c(obj) } == result { b.c(obj) });
+    canonicalCases++
+  }
+  for (v in
+      listOf(
+          "A".repeat(140 * 1024),
+          java.util.Base64.getEncoder()
+              .encodeToString(ByteArray(105 * 1024) { (it % 251).toByte() }))) {
+    check(a.q(v) == b.q(v));
+    check(a.c(JSONObject().put("cipher", v)) == b.c(JSONObject().put("cipher", v)))
+  }
+
+  val traceResults =
+      (0..1).map { which ->
+        val e = mutableListOf<String>();
+        val obj = QuotingObject(e);
+        val array = QuotingArray(e);
+        array.put(1L).put("public");
+        obj.put("z", array).put("a", true);
+        e.clear();
+        val text = if (which == 0) a.c(obj) else b.c(obj);
+        text to e.toList()
+      };
+  check(traceResults[0] == traceResults[1]) {
+    "Public access trace differs: " + traceResults.map { it.second }
+  };
+  check(traceResults[0].second.take(4) == listOf("keys", "get:a", "get:z", "length"));
+  check(traceResults[0].second.filter { it.startsWith("array:") } == listOf("array:0", "array:1"))
+  for (which in 0..1) {
+    val events = mutableListOf<String>();
+    val bad = QuotingObject(events).put(0xd800.toChar().toString(), 1L);
+    events.clear();
+    val observed = result { if (which == 0) a.c(bad) else b.c(bad) };
+    check(
+        observed.second == java.nio.charset.MalformedInputException::class.java.name &&
+            observed.third == 1);
+    check(events == listOf("keys"));
+    val n = QuotingNumber();
+    check((if (which == 0) a.c(n) else b.c(n)) == "1");
+    check(n.strings == 1)
+  }
+  val publicCases = JSONObject(java.io.File(args[0]).readText()).getJSONArray("cases");
+  var payloadCases = 0
+  fun exactPayload(obj: JSONObject) {
+    val x = a.c(obj);
+    val y = b.c(obj);
+    check(x == y);
+    check(x.toByteArray(Charsets.UTF_8).contentEquals(y.toByteArray(Charsets.UTF_8)));
+    payloadCases++
+  }
+  for (index in 0 until publicCases.length()) {
+    val item = publicCases.getJSONObject(index);
+    if (item.getBoolean("accepted") && payloadCases < 3) exactPayload(item.getJSONObject("android"))
+  }
+  val nested =
+      JSONObject()
+          .put("schema", 3L)
+          .put(
+              "state",
+              JSONObject()
+                  .put(
+                      "identity",
+                      JSONObject()
+                          .put("installation", "public-installation")
+                          .put("environment", "development")
+                          .put("generation", 7L))
+                  .put("fence", JSONObject().put("revision", 31L)))
+          .put("receipts", JSONArray());
+  repeat(32) { i ->
+    nested
+        .getJSONArray("receipts")
+        .put(
+            JSONObject()
+                .put("sequence", i)
+                .put("retained", i % 2 == 0)
+                .put("data", JSONArray().put(i.toLong()).put(JSONObject.NULL).put("public-" + i)))
+  };
+  exactPayload(nested);
+  check(payloadCases == 4)
+  println(
+      JSONObject()
+          .put("quoteCases", cases)
+          .put("canonicalCases", canonicalCases)
+          .put("malformedRejected", rejected)
+          .put("largePublicFixtures", 2)
+          .put("publicPayloadStructures", payloadCases)
+          .put("accessOrderEqual", true)
+          .put("customNumberToStringOnce", true)
+          .put("outputUTF8BytesEqual", true)
+          .toString())
+}
+`;
       const file = path.join(work, "Quote.kt");
       fs.writeFileSync(file, code);
       const cache = path.join(
@@ -321,13 +502,27 @@ fun main(){
         classes,
         file,
       ]);
-      const observed = JSON.parse(run(java, ["-cp", cp, "QuoteKt"]));
+      const observed = JSON.parse(
+        run(java, [
+          "-cp",
+          cp,
+          "QuoteKt",
+          path.join(
+            root,
+            "tests/native/mobile-host/test-cases/session-payload-v3.json",
+          ),
+        ]),
+      );
       console.info("attach-quote-fixture", JSON.stringify(observed));
       assert.deepEqual(observed, {
         quoteCases: 4837,
         canonicalCases: 256,
         malformedRejected: 2565,
         largePublicFixtures: 2,
+        publicPayloadStructures: 4,
+        accessOrderEqual: true,
+        customNumberToStringOnce: true,
+        outputUTF8BytesEqual: true,
       });
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
