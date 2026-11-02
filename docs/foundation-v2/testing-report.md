@@ -37,6 +37,12 @@ Debug 安全冷恢复意味着不复用旧 boot/realm、不自动重放旧组件
 - 统一原生入口74逻辑文件／79执行实例；注册／前提／发布检查30通过，iOS入口实际通过，缺protobuf／RN AAR等明确not-run。[登记回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/c32-native-suite-registration-r1/final-registration-report-r1.json)。
 - 隔离ops age原21项实际通过，非生产备份／Linux image资格。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ops-age-fixture-runtime-r1/report.json)。
 
+## 仓库外实际消费
+
+43个冻结tar直接提供给两个独立消费者，未重新pack：各自安装43包、Node入口运行、严格声明检查、首方身份唯一通过；行为回归合计**542通过、0失败／跳过**，Network独立消费版本升级／降级通过。SHA256／SHA512前后不变。[消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r25-frozen-consumer-smoke-r1/execution-receipt-r1.json)，SHA `a142e284…f689b`。此项是SDK验证，不代替原生设备验收。
+
+Native0实际安装后的38个发布文件保持逐字节不变；包外Android AAR、iOS正常Pods Core／Core+PL及公开API链接、Harmony HAR均通过。[三端消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/native-obs0-external-consumer-r1/acceptance.json)，SHA `0e40acaa…67a131e`。宿主须统一Java/Kotlin JVM17；Xcode27.2下对官方PL的默认iOS12 target使用宿主15.1 baseline。SDK、官方PL podspec均未修改；未把此次轻编译计为RN设备运行。
+
 ## 复现入口
 
 使用持久Node24及已锁依赖，先检查当前发布契约：
@@ -58,4 +64,4 @@ tools/with-node24.sh node --test packages/foundation-native-observability/harmon
 
 ## 剩余与外部资格
 
-R25 Android GUI重载修复及最终SDK封存仍在推进。Native0三端包外消费编译独立记录，不能用仓库内编译替代。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。
+R25 Android GUI重载修复及最终SDK封存仍在推进。Native0三端包外消费已通过，具体范围见上表。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。

@@ -12,7 +12,7 @@
 | C32 Android | 真 Java 崩溃、watchdog 卡顿、OS native tombstone；原 build 归属、ACK／clear／重启、实际 HTTP 与 LLVM 一致源码定位通过 | API30 起有退出历史、API31 起有 native trace；更早版本明确不可用；watchdog 不是 OS ANR |
 | C32 iOS | 官方可获取 PL 1.12.0 的 host-owned reporter 真崩溃／重启／ACK通过；真实 dSYM／HTTP／SQLite 重启符号定位与 atos 一致 | 默认关闭；host-owned raw spool 与 SDK 白名单队列分开；MetricKit API 接入完成，实际 OS 投递未观测 |
 | C32 Harmony | API23 真崩溃、冻结、A→B 原始归属、ACK／clear 后再次捕获；实际 ELF／HTTP 定位通过；HAR 与公开 C++ 头实际编译通过 | 原生 HAP，未声称 RN C++ 运行；0770 私有 App 组和持久 watcher ID 规则已文档化 |
-| 独立消费 | CLI 实际打包／离线安装／四类生成 profile 与当前 BOM 匹配；Native0 从封 tar 安装后，Android AAR／Harmony HAR 实际编译通过 | Native0 iOS 包外消费编译正在收尾；宿主必须统一 Java／Kotlin JVM 目标 |
+| 独立消费 | 43 个冻结包在两个仓库外消费者安装／运行／类型及身份检查通过，行为回归542项通过；CLI四类profile与BOM匹配；Native0包外Android AAR／iOS Core、Core+PL及API链接／Harmony HAR通过 | 编译与OS运行分别记录；宿主统一JVM17，当前Xcode下可选PL target使用iOS15.1 |
 
 ## 十项整改
 
@@ -36,7 +36,8 @@
 - [x] 三端 C32 原生故障采集与自部署符号服务实际链路，平台差异明确记录。
 - [x] 新包进入真实 npm workspace、公开 API／BOM／测试入口和发布白名单。
 - [ ] R25 Android GUI 退出重载修复的真实复验。
-- [ ] Native0 iOS 包外消费编译、最终下载归档与当前接入说明收口。
+- [x] 43 包冻结消费、Network 升降级、Native0 三端包外编译。
+- [ ] 最终下载归档与当前接入说明收口。
 
 长期自部署包源／远端 CI runner 按用户要求暂不部署。真实业务认证、生产签名／商店、物理设备与 MetricKit OS 投递资格分别记录，不能由本轮受控模拟器结果代替。
 

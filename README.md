@@ -4,7 +4,7 @@
 
 ## 当前交付（2026-11-02，候选验收中）
 
-基座以版本依赖交付，当前登记 42 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
+基座以版本依赖交付，当前登记 43 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
 当前源码有43个精确版本包；R25的930个发布成员已核验，正在完成最后运行验收和归档。iOS双模块OTA／真实故障回滚、Android A/B运行及安全冷启、三端原生诊断与符号定位已分别通过。R24的GUI重载超时保留为失败，R25修复正在实测。既有[可下载R21](releases/foundation-sdk-20261102-candidate-r21/release.json)保持原42包及旧资格快照；当前范围见[看板](docs/foundation-v2/remediation-status.md)和[测试报告](docs/foundation-v2/testing-report.md)。长期私有包源／远端CI按用户要求暂不部署。
 

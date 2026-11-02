@@ -1,5 +1,7 @@
 # 基座开发进度与验收看板
 
+> 当前状态入口（2026-11-02）：[整改看板](foundation-v2/remediation-status.md)与[本轮测试报告](foundation-v2/testing-report.md)。下列“最新”进度段落属于 2026-10-21 及更早的历史截点，不作为当前待办或当前通过凭据；原需求编号和验收条件继续作为范围依据。
+
 最新整合验收（2026-10-21，CI r46）：
 
 - [x] [既有Journal完整604项主机回归](tasks/c05-ios-legacy-journal-host-root-validation.md)通过（279.28秒）：576恢复矩阵、4真实FD关闭、4自有子进程SIGKILL恢复、最大账本与容量差1边界；48源输入前后精确一致。修正测试目录realpath，未改生产代码；原180秒超时及Root修复前失败保留。
