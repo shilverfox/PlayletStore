@@ -4,15 +4,17 @@
 
 ## 包与运行环境
 
-| 包                                          | 入口                                                                              | 用途                                                    |
-| ------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `@foundation/module-contracts@0.1.0-next.0` | 根、`platform-policy`                                                             | Node 构建端 Manifest／平台产物／build-inputs 指纹与声明 |
-| `@foundation/module-runtime@0.1.0-next.1`   | 根、`native-storage`、`portable-validator`、`repair-transactions`、`repack-local` | RN 模块下载、签名／兼容判定、事务安装、指针与恢复       |
-| 同上                                        | `host-declarations`、`host-acceptance`                                            | 可信宿主模块声明与准入契约                              |
-| 同上                                        | `node`                                                                            | Node 工具文件系统／加密适配，不能放进 RN bundle         |
-| `@foundation/release-runtime@0.1.0-next.1`  | 根、`validator`、`native-installer`、`native-storage`                             | 组合发布票据、原生安装／存储装配                        |
-| 同上                                        | `health-commit`、`health-outbox`                                                  | 启动健康确认、持久化回执与重试                          |
-| `@foundation/federation-build@0.1.0-next.1` | 根与声明子入口                                                                    | Android／iOS Re.Pack Federation 宿主与 remote 构建      |
+| 包                             | 入口                                                                              | 用途                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `@foundation/module-contracts` | 根、`platform-policy`                                                             | Node 构建端 Manifest／平台产物／build-inputs 指纹与声明 |
+| `@foundation/module-runtime`   | 根、`native-storage`、`portable-validator`、`repair-transactions`、`repack-local` | RN 模块下载、签名／兼容判定、事务安装、指针与恢复       |
+| 同上                           | `host-declarations`、`host-acceptance`                                            | 可信宿主模块声明与准入契约                              |
+| 同上                           | `node`                                                                            | Node 工具文件系统／加密适配，不能放进 RN bundle         |
+| `@foundation/release-runtime`  | 根、`validator`、`native-installer`、`native-storage`                             | 组合发布票据、原生安装／存储装配                        |
+| 同上                           | `health-commit`、`health-outbox`                                                  | 启动健康确认、持久化回执与重试                          |
+| `@foundation/federation-build` | 根与声明子入口                                                                    | Android／iOS Re.Pack Federation 宿主与 remote 构建      |
+
+精确版本以本次交付的 BOM 和 `packages.json` 为准；不要混用不同候选的包版本。当前源码、可下载候选和已运行安装包的范围分别见[整改状态](remediation-status.md)。
 
 移动运行时仅从 ModuleContracts 引用类型，实际运行校验使用 portable validator，避免加载 Node crypto/fs。Node adapter 的独立子入口不由移动端根入口导出。包内依赖均固定版本，ESM 和类型声明显式发布；源文件与测试不进入 npm 包。
 
@@ -39,6 +41,8 @@
 
 1. 原生构建固定模块／控制面策略；Android 使用 `FoundationSessionReleaseHostV3.configure`，iOS 使用 `FoundationSessionConfigureReleaseV3`，传入与 Session 四域相同的 authority、Network owner、公开策略及真实同步脚本 evaluator。在首次 Boot 启动前显式启用 scoped failure journal；配置顺序不由 JS 控制。
 2. `createReleaseNativeIOV3` 显式注入实际 Session／Network／Files 绑定、同一 Host 的 V3 资源和 ScriptManager。返回的 `files`、`network`、`createDownloader`、`executionFiles` 接入公共 host-controller 所需的存储、下载及加载端口；生命周期所有者必须等待其 `network.dispose()`。
+   `controlTimeoutMs` 可显式指定控制面元数据请求预算，范围为1–60000毫秒的安全整数；省略保持 V3 provider／request 原5000毫秒默认。该值在打开原生运行时前读取一次，同时传给 provider 和 request。控制器的 `reportTimeoutMs` 是独立上报总预算，应容纳请求及重试；它不延长传输、JS执行或NativeBoot的截止。
+
 3. 使用公共模块声明、实际安装包 descriptor 和真实控制面凭据建立 controller，渲染模块并提交规定健康点。缺少真实 bridge、provider 或能力时保持阻断；类型声明和 JS 端口模型不能证明原生实现已运行。
 
 原生生成器现支持 `--base foundation --bundler federation --release-runtime true`，要求评审过的 V3 策略明确包含 `host-release`、Release 服务、公钥及 release 模块声明。它生成同一 authority／Network owner 的薄初始化、真实 Re.Pack evaluator、Boot failure journal 启动顺序及 `release-native.ts` 绑定，不自动激活 OTA。默认 profile 保持原行为；生成检查已通过，生成工程的实际原生编译、双端下载执行闭环及仓外升级仍须完成后才能封版。本地 Federation 示例与 Debug 扫码不能代替完整 OTA 消费者。
