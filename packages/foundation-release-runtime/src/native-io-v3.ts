@@ -93,7 +93,17 @@ export async function createReleaseNativeIOV3(options: {
   origin: string;
   internalHost: boolean;
   signal: AbortSignal;
+  /** Optional control-plane metadata request budget; transfers are unchanged. */
+  controlTimeoutMs?: number;
 }): Promise<ReleaseNativeIO> {
+  const controlTimeoutMs = options.controlTimeoutMs;
+  if (
+    controlTimeoutMs !== undefined &&
+    (!Number.isSafeInteger(controlTimeoutMs) ||
+      controlTimeoutMs < 1 ||
+      controlTimeoutMs > 60_000)
+  )
+    throw new Error("release-control-timeout");
   const { native, network, locks } = options;
   const scriptLoads = getNativeScriptRegistry(options.scriptManager);
   for (const key of [
@@ -260,6 +270,9 @@ export async function createReleaseNativeIOV3(options: {
               allowInsecureHttp: insecure,
               digest: options.digest,
               maxResponseBytes: 1_048_576,
+              ...(controlTimeoutMs === undefined
+                ? {}
+                : { timeoutMs: controlTimeoutMs }),
             },
           );
           guard();
@@ -294,7 +307,12 @@ export async function createReleaseNativeIOV3(options: {
             responseType: "text",
             retry: { maxRetries: 0, baseDelayMs: 1 },
           },
-          { signal },
+          {
+            signal,
+            ...(controlTimeoutMs === undefined
+              ? {}
+              : { timeoutMs: controlTimeoutMs }),
+          },
         ).promise;
         guard();
         return {

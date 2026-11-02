@@ -21,6 +21,308 @@ import type {
 } from "./src/native-installer.ts";
 import type { SignedArtifact } from "../foundation-module-runtime/src/index.ts";
 import type { NativeDownloadBinding } from "../foundation-native-network/src/download.ts";
+import { createReleaseNativeIOV3 } from "./src/native-io-v3.ts";
+
+// Actual IO/provider/NetworkClient code with explicit native component ports;
+// this fixture does not claim native Current, transfer or OS qualification.
+function releaseIOFixture(controlTimeoutMs?: number) {
+  type Options = Parameters<typeof createReleaseNativeIOV3>[0];
+  const current = {
+    protocolVersion: 3 as const,
+    identity: {
+      installation: "component-installation",
+      appId: "org.component.release",
+      environment: "development" as const,
+      accountId: null,
+      generation: 1,
+    },
+    fence: {
+      installation: "component-installation",
+      bootId: "component-boot",
+      realmId: "component-realm",
+      environment: "development" as const,
+      generation: 1,
+      revision: 1,
+    },
+  };
+  const signal = new AbortController();
+  const calls: { kind: string; value?: unknown }[] = [];
+  const requestOptions: unknown[] = [];
+  const unused = async () => {
+    throw Error("Unused native component port");
+  };
+  let request = async (input: { requestId: string }) => ({
+    requestId: input.requestId,
+    status: 200,
+    headers: {},
+    bodyText: "metadata",
+  });
+  const options: Options = {
+    resources: {
+      identity: current.identity,
+      signal: signal.signal,
+      captureCurrent: () => current,
+      async ownNetwork(provider) {
+        const runtime = await provider.create({
+          identity: current.identity,
+          fence: current.fence,
+          captureCurrent: () => current,
+          signal: signal.signal,
+          auth: {
+            capture: unused,
+            refresh: unused,
+            isCurrent: () => false,
+          },
+        });
+        const original = runtime.client.request.bind(runtime.client);
+        runtime.client.request = ((...args: Parameters<typeof original>) => {
+          requestOptions.push(args[1]);
+          return original(...args);
+        }) as typeof runtime.client.request;
+        return runtime;
+      },
+    },
+    native: {
+      async openReleaseRuntimeV3() {
+        calls.push({ kind: "open" });
+        return {
+          protocolVersion: 3,
+          runtimeToken: "rel3:00000000-0000-4000-8000-000000000001",
+          sessionId: "00000000-0000-4000-8000-000000000002",
+        };
+      },
+      async closeReleaseRuntimeV3(input) {
+        calls.push({ kind: "close" });
+        return { ...input, status: "closed" };
+      },
+      releaseModuleFileV3: unused,
+      async receiveReleaseTransferV3(input) {
+        calls.push({ kind: "receive", value: input });
+        return { protocolVersion: 3, size: 12, sha256: "a".repeat(64) };
+      },
+      evaluateReleaseScriptV3: unused,
+    },
+    network: {
+      getLifecycleCapabilitiesV3: async () => ({
+        protocolVersion: 3,
+        domain: "network",
+        coverageRetirement: 1,
+        recoverableCommit: 1,
+        nativeProducerGate: true,
+      }),
+      admitIdentityV3: unused,
+      beginIdentityCleanupV3: unused,
+      completeIdentityCleanupV3: unused,
+      inspectRetiredIdentityV3: unused,
+      compactIdentityMetadataV3: unused,
+      async requestV3(input) {
+        calls.push({ kind: "request", value: input });
+        return request(input);
+      },
+      downloadV3: unused,
+      pickUploadV3: unused,
+      uploadV3: unused,
+      releaseTransferV3: unused,
+      async cancel(input) {
+        calls.push({ kind: "cancel", value: input });
+        return true;
+      },
+      async cancelScope(input) {
+        calls.push({ kind: "cancelScope", value: input });
+        return 0;
+      },
+      async downloadReleaseV3(input) {
+        calls.push({ kind: "download", value: input });
+        return {
+          requestId: input.requestId,
+          handle: "net3:00000000-0000-4000-8000-000000000003",
+          size: 12,
+          sha256: "a".repeat(64),
+        };
+      },
+      async cancelAndDrainReleaseTaskV3(input) {
+        calls.push({ kind: "drain", value: input });
+        return {
+          protocolVersion: 3,
+          taskId: input.taskId,
+          status: "settled",
+        };
+      },
+    },
+    locks: {
+      acquireModuleLock: async () => "component-lock",
+      releaseModuleLock: async () => {},
+    },
+    scriptManager: { hooks: { load: () => {} } },
+    digest: async (value) => createHash("sha256").update(value).digest("hex"),
+    scopeKey: "component-scope",
+    origin: "https://component.test",
+    internalHost: false,
+    signal: signal.signal,
+    ...(controlTimeoutMs === undefined ? {} : { controlTimeoutMs }),
+  };
+  return {
+    options,
+    calls,
+    requestOptions,
+    setRequest: (next: typeof request) => {
+      request = next;
+    },
+  };
+}
+
+test("Release NativeIO control timeout preserves defaults and captures explicit provider/client budget", async (t) => {
+  const delays: number[] = [];
+  const originalTimeout = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", ((
+    callback: (...args: unknown[]) => void,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
+    if (delay !== undefined) delays.push(delay);
+    return originalTimeout(callback, delay, ...args);
+  }) as typeof setTimeout);
+  for (const value of [undefined, 15_000]) {
+    delays.length = 0;
+    const f = releaseIOFixture(value);
+    const io = await createReleaseNativeIOV3(f.options);
+    // The later lazy provider must use the initial scalar, not a mutable option.
+    f.options.controlTimeoutMs = 1;
+    const abort = new AbortController();
+    const reply = await io.network(
+      {
+        requestId: "control",
+        url: "https://component.test/metadata",
+        method: "GET",
+        headers: {},
+      },
+      abort.signal,
+    );
+    assert.equal(reply.bodyText, "metadata");
+    assert.deepEqual(f.requestOptions, [
+      value === undefined
+        ? { signal: abort.signal }
+        : { signal: abort.signal, timeoutMs: value },
+    ]);
+    // The real V3 capability bounded call and real NetworkClient request timer.
+    assert.deepEqual(delays, [value ?? 5_000, value ?? 5_000]);
+    await io.network.dispose();
+  }
+});
+
+test("Release NativeIO rejects invalid control timeout before opening native runtime", async () => {
+  for (const value of [0, -1, 1.5, 60_001, NaN, Infinity, null, "15000"]) {
+    const f = releaseIOFixture();
+    f.options.controlTimeoutMs = value as number;
+    await assert.rejects(
+      createReleaseNativeIOV3(f.options),
+      /release-control-timeout/,
+    );
+    assert.deepEqual(f.calls, []);
+  }
+  for (const value of [1, 60_000]) {
+    const f = releaseIOFixture(value);
+    const io = await createReleaseNativeIOV3(f.options);
+    await io.network.dispose();
+  }
+});
+
+test("Release NativeIO explicit control budget retains raw cancellation drain and separate transfer shape", async () => {
+  const f = releaseIOFixture(15_000);
+  let entered!: () => void,
+    finish!: (value: {
+      requestId: string;
+      status: number;
+      headers: {};
+      bodyText: string;
+    }) => void;
+  const started = new Promise<void>((resolve) => (entered = resolve));
+  f.setRequest((input) => {
+    entered();
+    return new Promise((resolve) => {
+      finish = (value) => resolve({ ...value, requestId: input.requestId });
+    });
+  });
+  const io = await createReleaseNativeIOV3(f.options);
+  const abort = new AbortController();
+  const pending = io.network(
+    {
+      requestId: "cancel-control",
+      url: "https://component.test/metadata",
+      method: "GET",
+      headers: {},
+    },
+    abort.signal,
+  );
+  const rejected = assert.rejects(
+    pending,
+    (error: unknown) => (error as { code?: string }).code === "cancelled",
+  );
+  await started;
+  abort.abort();
+  await rejected;
+  let disposed = false;
+  const closing = io.network.dispose().then(() => {
+    disposed = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(disposed, false);
+  assert.ok(f.calls.some((call) => call.kind === "cancel"));
+  finish({
+    requestId: "replaced-by-native-port",
+    status: 200,
+    headers: {},
+    bodyText: "late",
+  });
+  await closing;
+  assert.equal(disposed, true);
+
+  const transferFixture = releaseIOFixture(15_000);
+  const transferIO = await createReleaseNativeIOV3(transferFixture.options);
+  const token = await transferIO.files.acquireModuleLock(
+    "foundation-modules",
+    1000,
+  );
+  const transferSignal = new AbortController().signal;
+  const context: Parameters<typeof transferIO.createDownloader>[0] = {
+    moduleId: "demo",
+    artifactId: "artifact",
+    signedArtifact: {} as SignedArtifact,
+    file: { path: "entry.js", size: 12, sha256: "a".repeat(64) },
+    grant: {
+      url: "https://component.test/blob",
+      headers: { Authorization: "Bearer public-component-fixture" },
+    },
+    signal: transferSignal,
+  };
+  const downloader = await transferIO.createDownloader(context);
+  await downloader.download({
+    url: context.grant.url,
+    destinationHandle: "staging/modules-release-v3-component/entry.js",
+    expectedSize: 12,
+    signal: transferSignal,
+  });
+  await downloader.dispose();
+  const transfer = transferFixture.calls.find(
+    (call) => call.kind === "download",
+  )!.value as Record<string, unknown>;
+  assert.equal(Object.hasOwn(transfer, "timeoutMs"), false);
+  assert.equal(Object.hasOwn(transfer, "controlTimeoutMs"), false);
+  assert.deepEqual(Object.keys(transfer).sort(), [
+    "artifact",
+    "current",
+    "filePath",
+    "grant",
+    "protocolVersion",
+    "requestId",
+    "runtimeToken",
+    "taskId",
+  ]);
+  assert.ok(transferFixture.calls.some((call) => call.kind === "receive"));
+  assert.ok(transferFixture.calls.some((call) => call.kind === "drain"));
+  await transferIO.files.releaseModuleLock(token);
+  await transferIO.network.dispose();
+});
 async function fixture(t: any) {
   const root = await fs.mkdtemp(path.join(tmpdir(), "release-installer-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
