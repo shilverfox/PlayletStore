@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "status": "incomplete-local-development-candidate",
+  "sourceCommit": "571d3272ca5d912af3e55e45c68881e4b06a6e2f",
+  "productionSourceCommit": "42970ee92edb0b3734a7fbbfe153b63fff5c4e64",
+  "sealedAtUTC": "2026-11-02T02:10:49.202311+00:00",
+  "archive": "foundation-sdk-20261102-candidate-r21.tgz",
+  "sha256": "a800d346387e3e20f62df81169a8b3bc47849b968a2989c7dc5284fd78dc4830",
+  "bytes": 9856501,
+  "packageCount": 42,
+  "publishedMembers": 886,
+  "outerRegularFiles": 47,
+  "newCoordinates": 6,
+  "reusedR20Archives": 36,
+  "node": "24.19.0",
+  "npm": "11.12.1",
+  "remotePublished": false,
+  "scope": "Immutable candidate SDK integrity and component verification; Android R21 same-install cold Host ready only. Actual Android R20 reload and iOS R19 OTA G3/new QA1.0.10 failed. Not overall runtime, migration or production acceptance.",
+  "qualificationFileInArchive": "20261102-candidate-r21/qualification-at-seal.json",
+  "qualificationSHA256": "0ad8f8acf6230ee369c2c19f63f5b66168a9e8a6868362d0bbc46d980804c715",
+  "laterVerification": "Supplement with separate attestations referencing this unchanged archive digest; never rewrite sealed archive bytes."
+}

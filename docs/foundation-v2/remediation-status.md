@@ -7,7 +7,7 @@
 <!-- prettier-ignore -->
 | 范围 | 已确认事实 | 当前限制 |
 | --- | --- | --- |
-| SDK 交付 | R21 共 42 份 npm tar／886 成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员逐 SHA、66 条精确依赖边核对；R20 外仓 APK 构建及保留数据升级通过 | R21 实际 APK／系统运行待验；外层仍未封存，Git 可下载外层仍为 R1；长期包源／远端 runner 按用户要求暂缓 |
+| SDK 交付 | R21 共 42 份 npm tar／886 成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员逐 SHA、66 条精确依赖边核对；已生成可下载外层候选及资格快照 | R21 实际 APK 保留数据冷启动达到 ready；A/B／重载待验。候选封存不表示整体验收通过；长期包源／远端 runner 按用户要求暂缓 |
 | Android R20 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `234678…a750e`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 首次保留状态恢复约500秒；无时延达标声明。只属于该 A Debug 范围，不是 Production OTA 或 NativeBoot release health ACK、真机资格 |
 | Android B／恢复 | R20 A 公开 GUI 关闭／真实 RN reload 后，Host 再次 timeout；返回的最长单次原生锁调用96.89秒、线程CPU43.19秒，超过原60秒预算；R20 B 尚未签发 | 现有性能修复仍不足；需修复重载再验 B 在途取消、真实收尾、冷恢复与 B2 成功；不把 A 通过扩大为 A/B 闭环 |
 | iOS 正常 OTA | 原 G2 失败事实已获 native ACK，真实服务端接受失败上报且 outbox 清空；新 A/B1.0.7 独立 QA 渲染并获 NativeBoot healthy ACK，真实 gate／publish／channel G3 已完成 | 正常 OTA 的 G3 仍执行失败，原生 failed count1 已自然 ACK，旧 G2 count1 保持；第一错误待有界持久观测。独立 QA 不替代正常 OTA |
@@ -28,7 +28,7 @@ R19 ReleaseRuntime `.13` 只修正 JS permit／健康 clock 的启动相位：�
 <!-- prettier-ignore -->
 | # | 整改项 | 当前已具备 | 退出前仍需完成 |
 | --- | -------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 1 | 版本依赖交付 | 42 包精确坐标、依赖闭包、不可变归档；外仓真实安装／升级及原生构建 | 最新外层 SDK 封存、完整运行闭环、独立团队接入演练 |
+| 1 | 版本依赖交付 | 42 包精确坐标、依赖闭包、不可变归档；外仓真实安装／升级及原生构建，R21 可下载候选封存 | 完整运行闭环、独立团队接入演练；新资格用独立证据关联固定归档 |
 | 2 | 原生能力边界 | 可复用能力包化，宿主初始化／配置／胶水及退出条件已登记 | 业务接入边界和跨平台差异继续核验，不能宣称三端功能等价 |
 | 3 | 统一模块协议 | 身份、签名、兼容、安装、健康及回退合同与公共运行时 | 完整多模块运行和 Production OTA；Harmony 按实际支持范围接入 |
 | 4 | 跨端行为一致 | 公开桥／声明基线、共享向量、实际源码回归 | 系统差异、旧数据及恢复组合分别验收；不支持项不能靠统一接口补齐 |
@@ -39,7 +39,7 @@ R19 ReleaseRuntime `.13` 只修正 JS permit／健康 clock 的启动相位：�
 | 9 | 工程化 | Git 分项提交、严格编译、统一回归清单／JUnit、CI 与自部署定义 | 干净 runner 复现；长期包源／远端 runner 依用户要求暂不部署，无远端执行或异机备份声明 |
 | 10 | 使用者文档 | 快速开始、公开 API、生成器、升级与排障入口 | 无原作者参与的接入、定位故障、维护与安全发版演练 |
 
-已按[审核计划执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)清理约 1.88 GiB 可重建缓存／中间对象，主 iOS DerivedData 约 8.56 GiB；36,158 个保留文件及 4,912 项关键 SHA 保持。最新 SDK 外层仍待封存；[DeepLink 生产压行](native-host-retirement.md)已由 103 降为 0，tools 脚本格式仍需单独核对。
+已按[审核计划执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)清理约 1.88 GiB 可重建缓存／中间对象，主 iOS DerivedData 约 8.56 GiB；36,158 个保留文件及 4,912 项关键 SHA 保持。R21 外层候选已封存；[DeepLink 生产压行](native-host-retirement.md)已由 103 降为 0，tools 剩余43条长行已分类，主要为嵌入代码／生成模板，尚未全部整理。
 
 ## 功能与验收缺口
 
@@ -66,7 +66,7 @@ schema3 是原生 Session 业务状态，module-only candidate／健康回退是
 - [x] Node 24 持久工具链、API/BOM／锁、格式门禁和按能力保留最终轮规则已建立。
 - [x] 源码／端口、原生构建、保留数据运行与正式分发分别记录，不合并为“全部通过”。
 - [ ] 在 Android A 已通过的限定范围上完成 B 取消／冷恢复／B2 成功及完整切换；恢复并复验 iOS 正常 OTA、故障回退与 outbox。Debug 指针健康和独立 QA 不替代这些结果。
-- [ ] 完成最新 SDK 外层校验与不可变封存，并按实际资格说明接入边界。
+- [x] R21 SDK 外层校验与不可变候选封存；[下载及资格快照](../../releases/foundation-sdk-20261102-candidate-r21/release.json)明确记录实际失败、尚未通过的范围及后续证据关联方式。
 - [ ] 完成登录态、生产 OTA、旧数据故障迁移、平台差异与正式发布验收。
 - [ ] 完成独立团队／干净 runner 的接入维护演练；部署暂缓项继续如实单列。
 

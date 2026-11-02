@@ -2,16 +2,14 @@
 
 面向 Android、iOS、HarmonyOS，提供 RN 宿主、基础能力和模块接入。短剧是首个消费场景；基座不包含短剧业务。
 
-## 当前交付（2026-10-31，功能补齐中）
+## 当前交付（2026-11-02，候选验收中）
 
 基座以版本依赖交付，当前登记 42 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
-第二批默认回归连续三轮通过：Node 2083 项，2000 通过、83 项原生/依赖 opt-in 跳过、0 失败；Python 3 文件、13 项全部通过。首批正常默认结果与原生工具链全通过记录见[复现入口](docs/foundation-v2/testing-report.md#复现入口)。
-
-41 包最终候选与本次维护源码的验证分开记录，维护约束见[当前看板](docs/foundation-v2/remediation-status.md)。平台原生端口、独立薄壳系统运行和构建结果分别记录在[测试报告](docs/foundation-v2/testing-report.md)，不与历史批次累计。长期私有包源和远端 CI runner 按用户要求暂不部署。
+当前可下载候选 R21 包含 42 个精确版本包。Android R21 保留数据冷启动已达到 Host ready；实际扫码 A 健康、重载及 iOS OTA 按各自版本分别记录，仍有已知失败，整体功能验收尚未完成。当前状态见[看板](docs/foundation-v2/remediation-status.md)，实际范围、失败和历史回归见[测试报告](docs/foundation-v2/testing-report.md)。长期私有包源和远端 CI runner 按用户要求暂不部署。
 
 - [快速开始](docs/foundation-v2/quick-start.md) · [文档索引](docs/README.md)：按接入使用、架构与契约、测试与验收、维护与发布查阅，历史截点单独标识。
-- [测试后 SDK 归档](releases/foundation-sdk-20261025-tested-r3/foundation-sdk-20261025-tested-r3.tgz)：41 个精确版本包，含清单与范围摘要；文件与校验清单已纳入 Git，未向远端发布。
+- [R21 候选 SDK 归档](releases/foundation-sdk-20261102-candidate-r21/foundation-sdk-20261102-candidate-r21.tgz) · [SHA256 与资格说明](releases/foundation-sdk-20261102-candidate-r21/release.json)：42 包／886 成员，本地不可变候选交付；系统验收未完成，未向远端发布。
 - [完整基座薄壳生成器](tools/native-consumer/README.md)：`--base foundation`，Android／iOS 与 Harmony 独立依赖树。
 - [发布服务](services/release-api/README.md)：服务配置与运行说明。
 
@@ -26,7 +24,7 @@ npm run delivery:build
 
 `delivery:check` 检查公开契约，`delivery:test` 使用统一清单发现回归，`delivery:test:ci` 另生成 JUnit；原生编译端口和系统运行需要相应工具链，见[测试报告](docs/foundation-v2/testing-report.md)。`delivery:pack` 默认先构建并检查公开契约。版本清单为 `foundation.packages.json`，公开 API 位于 `docs/foundation-v2/api/`。
 
-`@foundation/native-consumer@0.1.0-next.11` 的 `foundation-native-consumer` 支持默认 Connectivity、Foundation Boot／Session／HTTP 基座、Android／iOS Federation 可选模式。生成身份、配置、入口与原生适配，能力实现从依赖取得。自部署 registry 或本地 `.tgz` 目录均可接入；业务鉴权、生产地址、签名和应用商店身份由消费方配置。历史复制式生成器已移除，新工程统一使用上述版本依赖入口。
+`@foundation/native-consumer` 的 `foundation-native-consumer` 支持默认 Connectivity、Foundation Boot／Session／HTTP 基座、Android／iOS Federation 可选模式，精确版本见随 SDK 提供的 BOM。生成身份、配置、入口与原生适配，能力实现从依赖取得。自部署 registry 或本地 `.tgz` 目录均可接入；业务鉴权、生产地址、签名和应用商店身份由消费方配置。历史复制式生成器已移除，新工程统一使用上述版本依赖入口。
 
 ## 原有工程与验证
 
