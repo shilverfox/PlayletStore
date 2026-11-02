@@ -10,7 +10,7 @@ R25：43 个精确版本包、930 个发布成员逐字节匹配源码／产物�
 | --- | --- | --- |
 | Android R24／NativeSession14 | A3/B4 真扫码、render、原生 current 健康、候选／launching 空、10文件 SHA 与 P256；active B 正常 cold→新 Boot／realm ready／idle、旧 namespace 清理；安装／keys／旧服务记录保持 | [最终运行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r24/final-runtime-report.json)，SHA `5d3d994a…53fb240` |
 | Android R24 GUI 重载 | **实际失败**：`Native capability unavailable: timeout`，Store 锁最长60.538秒／CPU46.526秒；终态固定后才正常 cold，未清数据或修改时限 | [首错与时序](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r24/device-public-host-r2/first-failure-native-timing.json) |
-| Android R25／NativeSession15 | 新 APK／361 输入／原签名与保留数据安装完成；A/B1.0.4已真实构建签发，正在新系统运行 | [新范围](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r25/)；未提前计通过 |
+| Android R25／NativeSession15 | 新 APK／361 输入／原签名保留数据安装；A4实际扫码、render、10文件SHA／P256／current健康通过。**GUI重载实际失败**：timeout，tap后418.799秒观测，Store锁63.665秒／CPU48.601秒；B未执行 | [实际首错](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r25/device-public-host-r2/first-real-failure.json)；原deadline、data、计数保持 |
 | iOS R23 正常 OTA | 同二进制1.0.12双模块QA、G4正常OTA、原生健康ACK、后台唯一healthy与空outbox；Root独立20文件／5关键文件核验 | [正常OTA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/normal-ota-r1/runtime-r1/final-normal-ota-report.json) |
 | iOS R23 故障／回滚 | 1.0.13真实React故障，native failed ACK/current12保留；真实API回滚G6，冷启动自然补报旧G5 failed并获得G6 healthy，失败计数保持 | [最终回执](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/fault-rollback-preparation-r1/rollback12-r1/runtime-r1/final-rollback-report.json)、[Root端上复核](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/fault-rollback-preparation-r1/rollback12-r1/runtime-r1/root-independent-device-review.json)、[Root只读后台](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/fault-rollback-preparation-r1/rollback12-r1/runtime-r1/root-independent-backend-review.json) |
 
@@ -64,4 +64,4 @@ tools/with-node24.sh node --test packages/foundation-native-observability/harmon
 
 ## 剩余与外部资格
 
-R25 Android GUI重载修复及最终SDK封存仍在推进。Native0三端包外消费已通过，具体范围见上表。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。
+R25 Android GUI重载实际复验仍失败，需要继续诊断与修复；最终SDK完整验收封存因此未完成。Native0三端包外消费已通过，具体范围见上表。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。

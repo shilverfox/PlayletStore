@@ -1,13 +1,13 @@
 # 十项整改状态
 
-更新：2026-11-02。**尚未完成最终验收。当前剩余运行门禁是 Android GUI 重载超时的 R25 修复复验；新的 SDK 归档和接入文档随后收口。** 三端 C32 原生诊断已完成实际故障与符号定位验证。
+更新：2026-11-02。**尚未完成最终验收。当前剩余运行门禁是 Android GUI 重载超时：R25 修复实际复验仍失败，需要继续定位与修复；新的 SDK 归档随后收口。** 三端 C32 原生诊断已完成实际故障与符号定位验证。
 
 ## 当前交付与运行
 
 | 范围 | 当前事实 | 验收边界 |
 | --- | --- | --- |
 | 源码与版本 | 分项 Git 提交；43 个精确版本包、930 个发布成员已组装并逐字节核对；Node 24 工具链持久安装 | R25 尚未封外层下载归档；原 R21 下载及资格快照保持不变 |
-| Android Debug | R24 A3、B4 真实扫码／渲染／原生指针健康、完整 inventory 与 P256 验签通过；从 active B 正常冷启后安全回到新 Boot／realm 的 ready／idle，旧 namespace 清理通过 | R24 GUI 重载实际 `timeout`，最大 Store 锁 60.538 秒；未通过事实保留。R25 新二进制正在复验 |
+| Android Debug | R24 A3、B4 真实扫码／渲染／原生指针健康、完整 inventory 与 P256 验签通过；从 active B 正常冷启后安全回到新 Boot／realm 的 ready／idle，旧 namespace 清理通过 | R24 GUI 重载实际 `timeout`，最大 Store 锁 60.538 秒；未通过事实保留。R25 A4 真扫码／render／10文件 SHA、P256、原生健康通过，但 GUI 重载仍实际 timeout，Store 锁最长63.665秒／CPU48.601秒。B未执行，未以cold替代失败 |
 | iOS OTA | R23 同二进制通过双模块 QA、G4 正常 OTA；1.0.13 真故障后经真实发布 API 回滚 G6 到 1.0.12，原生 ACK、后台失败／健康唯一记录和 outbox 清空均通过 | G5 失败事件在回滚冷启动自然补报，未声称同轮即时后台 ACK、自动 UI 回退或 R25 新运行时通过 |
 | C32 Android | 真 Java 崩溃、watchdog 卡顿、OS native tombstone；原 build 归属、ACK／clear／重启、实际 HTTP 与 LLVM 一致源码定位通过 | API30 起有退出历史、API31 起有 native trace；更早版本明确不可用；watchdog 不是 OS ANR |
 | C32 iOS | 官方可获取 PL 1.12.0 的 host-owned reporter 真崩溃／重启／ACK通过；真实 dSYM／HTTP／SQLite 重启符号定位与 atos 一致 | 默认关闭；host-owned raw spool 与 SDK 白名单队列分开；MetricKit API 接入完成，实际 OS 投递未观测 |
@@ -35,7 +35,7 @@
 - [x] Android A／B 健康运行与 active Debug 状态冷启后的安全恢复；冷启不自动重放旧调试代码。
 - [x] 三端 C32 原生故障采集与自部署符号服务实际链路，平台差异明确记录。
 - [x] 新包进入真实 npm workspace、公开 API／BOM／测试入口和发布白名单。
-- [ ] R25 Android GUI 退出重载修复的真实复验。
+- [ ] Android GUI 退出重载修复：R25真实复验仍超时，正在诊断；不计通过。
 - [x] 43 包冻结消费、Network 升降级、Native0 三端包外编译。
 - [ ] 最终下载归档与当前接入说明收口。
 
