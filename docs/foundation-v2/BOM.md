@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前源码42包的精确清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。接入已封存 SDK 时，使用该归档内的 BOM、`packages.json` 和锁定版本；源码 BOM 可能已前进，不能直接替换旧 SDK 的版本清单。最新源码集合、可下载归档及系统验证范围分别见[当前状态](remediation-status.md)。
+[foundation.bom.json](../../foundation.bom.json) 是当前源码43包的精确清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。接入已封存 SDK 时，使用该归档内的 BOM、`packages.json` 和锁定版本；源码 BOM 可能已前进，不能直接替换旧 SDK 的版本清单。最新源码集合、可下载归档及系统验证范围分别见[当前状态](remediation-status.md)。
 
 ## 内容与使用边界
 
@@ -31,4 +31,4 @@ git diff -- foundation.bom.json
 
 `--check` 重新读取全部输入，拒绝遗漏包、错误内部版本、peer 配对、原生依赖或平台组合漂移。`--write` 也会拒绝错配版本及未审核的 RN／RNOH 组合；它不会修改 catalog 或能力实现。遇到新的 Gradle／Ruby 声明形态时显式失败，维护者需扩充静态解析规则，不能通过执行构建脚本来读取它们。
 
-CI 在公开契约检查阶段执行 `--check`；回归文件由现有 `tools/delivery/*.test.mjs` 清单自动纳入。只提交更新后的 BOM 不能替代相应原生重建、数据迁移或系统运行验收。BOM 没有要求每个 App 安装所有 42 包，业务仍按所用能力和生成器 profile 选择依赖闭包。
+CI 在公开契约检查阶段执行 `--check`；回归文件由现有 `tools/delivery/*.test.mjs` 清单自动纳入。只提交更新后的 BOM 不能替代相应原生重建、数据迁移或系统运行验收。BOM 没有要求每个 App 安装所有 43 包，业务仍按所用能力和生成器 profile 选择依赖闭包。
