@@ -4,7 +4,7 @@
 
 ## 当前候选
 
-R27 候选（源码 `26d7fee`）：43 个精确版本包、931 个发布成员逐字节匹配当前源码／产物；9 包新打包、34 包原样复用，原 R26 归档 SHA 不变。[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r27-package-set-receipt.json)。当前为包完整性资格，仓库外消费与新 Android 运行验收进行中；完整下载归档未封存，原[可下载 R21](../../releases/foundation-sdk-20261102-candidate-r21/release.json)保持旧资格快照。
+R27 候选（源码 `26d7fee`）：43 个精确版本包、931 个发布成员逐字节匹配当前源码／产物；9 包新打包、34 包原样复用，原 R26 归档 SHA 不变。[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r27-package-set-receipt.json)。当前为包完整性资格，仓库外消费已通过，新 Android 运行验收进行中；完整下载归档未封存，原[可下载 R21](../../releases/foundation-sdk-20261102-candidate-r21/release.json)保持旧资格快照。
 
 | 能力／实际版本 | 已执行结果 | 证据 |
 | --- | --- | --- |
@@ -40,7 +40,9 @@ Debug 安全冷恢复意味着不复用旧 boot/realm、不自动重放旧组件
 
 ## 仓库外实际消费
 
-R26的43个冻结tar直接提供给两个独立消费者，未重新pack：各自安装43包、Node入口运行、严格声明检查、首方身份唯一通过；行为回归合计**542通过、0失败／跳过**，Network独立消费版本升级／降级通过。SHA256／SHA512前后不变。[消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r26-frozen-consumer-check-r1/final-receipt.json)，SHA `751d9e2a…985f6e6`。同轮独立安装冻结CLI36及三项实际依赖tar，实际bin生成默认Foundation的14个首方坐标全部精确匹配BOM；macOS临时路径别名导致的首轮harness失败保留，规范化根路径后同一约束通过。此项是SDK验证，不代替原生设备验收。
+R27 的 43 个冻结 tar 原样提供给两个独立消费者，未重新 pack：各自物理安装 43 包、Node 入口、严格声明与首方唯一身份通过；行为回归合计 **542 通过、0 失败／跳过**，Network 独立消费升降级通过，全部归档 SHA256／SHA512 前后不变。
+
+同轮实际安装冻结 NativeConsumer37 tar，执行 bin 生成默认 Foundation，其 14 项首方坐标与 BOM／当前 manifest／冻结清单一致。SDK-only CLI2 也从实际 tar 执行，先验证原始默认依赖恰为 Core0／Network0／SDK0，再用这些冻结 tar 离线安装并运行生成入口，避免后续覆盖坐标掩盖默认生成错误。临时消费者均已删除；上述 SDK 验证不代替设备运行。[本轮消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r27-frozen-consumer-check-r1/final-receipt.json)，SHA `0ce50cff…dfc69f`。
 
 Native0实际安装后的38个发布文件保持逐字节不变；包外Android AAR、iOS正常Pods Core／Core+PL及公开API链接、Harmony HAR均通过。[三端消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/native-obs0-external-consumer-r1/acceptance.json)，SHA `0e40acaa…67a131e`。宿主须统一Java/Kotlin JVM17；Xcode27.2下对官方PL的默认iOS12 target使用宿主15.1 baseline。SDK、官方PL podspec均未修改；未把此次轻编译计为RN设备运行。
 

@@ -6,7 +6,7 @@
 
 基座以版本依赖交付，当前登记 43 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
-当前源码有43个精确版本包，已进入NativeSession16／CLI36诊断候选；R26的43包／930成员已冻结并通过仓库外消费，Android升级诊断进行中。已冻结R25的930个发布成员完成核验，但系统验收未通过。iOS双模块OTA／真实故障回滚、Android A/B运行及安全冷启、三端原生诊断与符号定位已分别通过。R24与R25的GUI重载均实际超时；R25本轮未通过，正在定位命中缓存之后的动态校验／转换耗时。既有[可下载R21](releases/foundation-sdk-20261102-candidate-r21/release.json)保持原42包及旧资格快照；当前范围见[看板](docs/foundation-v2/remediation-status.md)和[测试报告](docs/foundation-v2/testing-report.md)。长期私有包源／远端CI按用户要求暂不部署。
+当前 R27 候选的 43 个精确版本包／931 个发布成员已冻结，两个仓库外消费者、实际 CLI 安装生成及 542 项行为测试通过。Android 清理路径已修复重复发布，专项通过，正在用新 APK 验证扫码、GUI 重载和恢复；全库最终回归与完整下载封存尚未完成。iOS OTA／真实故障回滚和三端原生诊断已有各自范围内的实际证据，不能自动转为新版本全项通过。当前范围见[看板](docs/foundation-v2/remediation-status.md)和[测试报告](docs/foundation-v2/testing-report.md)。既有[可下载 R21](releases/foundation-sdk-20261102-candidate-r21/release.json)保留其原 42 包及资格快照；长期私有包源／远端 CI 按用户要求暂不部署。
 
 - [快速开始](docs/foundation-v2/quick-start.md) · [文档索引](docs/README.md)：按接入使用、架构与契约、测试与验收、维护与发布查阅，历史截点单独标识。
 - [R21 候选 SDK 归档](releases/foundation-sdk-20261102-candidate-r21/foundation-sdk-20261102-candidate-r21.tgz) · [SHA256 与资格说明](releases/foundation-sdk-20261102-candidate-r21/release.json)：42 包／886 成员，本地不可变候选交付；系统验收未完成，未向远端发布。

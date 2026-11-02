@@ -7,7 +7,7 @@ npm ci --ignore-scripts
 npm run delivery:build
 ```
 
-当前源码有 43 个公开包；R25冻结集合的GUI重载实测仍失败；当前源码已进入NativeSession16／CLI36诊断候选；R26内层43包已冻结并通过独立消费，设备诊断尚未完成。既有 [可下载 R21 候选 SDK](../../releases/foundation-sdk-20261102-candidate-r21/release.json)含42包；尚未远端发布或通过完整生产资格验收。使用归档 BOM 指定的 `@foundation/native-consumer` 精确版本及其 `--base foundation` 生成 Boot／Session／HTTP 基座；Android／iOS 与 Harmony 使用独立依赖树。可以从自部署 registry 安装，也可以将归档内全部 `.tgz` 目录通过 `--foundation-packages-dir` 输入，生成应用只引用依赖。精确命令见[生成器 README](../../tools/native-consumer/README.md)。
+当前源码有 43 个公开包；R27 的 43 包／931 成员已冻结并通过两个独立消费者及实际 CLI 生成验证，新 Android APK 运行验收和全库最终回归尚未完成。既有 [可下载 R21 候选 SDK](../../releases/foundation-sdk-20261102-candidate-r21/release.json)含 42 包，只代表该快照的资格；尚未远端发布或通过完整生产资格验收。使用归档 BOM 指定的 `@foundation/native-consumer` 精确版本及其 `--base foundation` 生成 Boot／Session／HTTP 基座；Android／iOS 与 Harmony 使用独立依赖树。可以从自部署 registry 安装，也可以将归档内全部 `.tgz` 目录通过 `--foundation-packages-dir` 输入，生成应用只引用依赖。精确命令见[生成器 README](../../tools/native-consumer/README.md)。
 
 原生会话接线见[NativeSession](native-session-integration.md)，模块／发布接线见[运行时指南](module-release-runtime.md)。业务端点、鉴权、签名与应用标识由接入方提供。
 
