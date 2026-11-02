@@ -1,6 +1,6 @@
 # Foundation 接入入口
 
-更新：2026-11-02。通用 Android／iOS RN 与 HarmonyOS 基座；业务 App 通过版本依赖使用能力库，宿主只负责初始化、配置和业务接线。当前源码43包，NativeSession16／CLI36为尚未打包或上机的诊断候选；已冻结R25的930个成员完成核验，但GUI重载仍实际失败。准确状态见[整改看板](remediation-status.md)，实际资格见[测试报告](testing-report.md)。
+更新：2026-11-02。通用 Android／iOS RN 与 HarmonyOS 基座；业务 App 通过版本依赖使用能力库，宿主只负责初始化、配置和业务接线。当前源码43包，NativeSession16／CLI36为已冻结43包、仓库外消费通过、正在Android诊断的候选；已冻结R25的930个成员完成核验，但GUI重载仍实际失败。准确状态见[整改看板](remediation-status.md)，实际资格见[测试报告](testing-report.md)。
 
 ## 开始接入
 

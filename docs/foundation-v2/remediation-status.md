@@ -6,13 +6,13 @@
 
 | 范围 | 当前事实 | 验收边界 |
 | --- | --- | --- |
-| 源码与版本 | 分项 Git 提交；冻结R25的43包／930成员已逐字节核对；当前源码进入NativeSession16／CLI36诊断候选，Node24工具链持久安装 | 诊断候选尚未pack／设备运行，不代表timeout已修；R25未封完整验收归档，原R21下载保持不变 |
+| 源码与版本 | 分项 Git 提交；R26诊断候选43包／930成员已逐字节核对；6个新坐标／37包精确复用，Node24工具链持久安装 | R26内层包已冻结且仓库外消费通过，Android升级诊断进行中；timeout未修，未封完整验收归档，原R21下载保持不变 |
 | Android Debug | R24 A3、B4 真实扫码／渲染／原生指针健康、完整 inventory 与 P256 验签通过；从 active B 正常冷启后安全回到新 Boot／realm 的 ready／idle，旧 namespace 清理通过 | R24 GUI 重载实际 `timeout`，最大 Store 锁 60.538 秒；未通过事实保留。R25 A4 真扫码／render／10文件 SHA、P256、原生健康通过，但 GUI 重载仍实际 timeout，Store 锁最长63.665秒／CPU48.601秒。B未执行，未以cold替代失败 |
 | iOS OTA | R23 同二进制通过双模块 QA、G4 正常 OTA；1.0.13 真故障后经真实发布 API 回滚 G6 到 1.0.12，原生 ACK、后台失败／健康唯一记录和 outbox 清空均通过 | G5 失败事件在回滚冷启动自然补报，未声称同轮即时后台 ACK、自动 UI 回退或 R25 新运行时通过 |
 | C32 Android | 真 Java 崩溃、watchdog 卡顿、OS native tombstone；原 build 归属、ACK／clear／重启、实际 HTTP 与 LLVM 一致源码定位通过 | API30 起有退出历史、API31 起有 native trace；更早版本明确不可用；watchdog 不是 OS ANR |
 | C32 iOS | 官方可获取 PL 1.12.0 的 host-owned reporter 真崩溃／重启／ACK通过；真实 dSYM／HTTP／SQLite 重启符号定位与 atos 一致 | 默认关闭；host-owned raw spool 与 SDK 白名单队列分开；MetricKit API 接入完成，实际 OS 投递未观测 |
 | C32 Harmony | API23 真崩溃、冻结、A→B 原始归属、ACK／clear 后再次捕获；实际 ELF／HTTP 定位通过；HAR 与公开 C++ 头实际编译通过 | 原生 HAP，未声称 RN C++ 运行；0770 私有 App 组和持久 watcher ID 规则已文档化 |
-| 独立消费 | 43 个冻结包在两个仓库外消费者安装／运行／类型及身份检查通过，行为回归542项通过；CLI四类profile与BOM匹配；Native0包外Android AAR／iOS Core、Core+PL及API链接／Harmony HAR通过 | 编译与OS运行分别记录；宿主统一JVM17，当前Xcode下可选PL target使用iOS15.1 |
+| 独立消费 | 43 个冻结包在两个仓库外消费者安装／运行／类型及身份检查通过，行为回归542项通过；CLI36冻结tar实际安装／bin生成与BOM匹配；Native0包外Android AAR／iOS Core、Core+PL及API链接／Harmony HAR通过 | 编译与OS运行分别记录；宿主统一JVM17，当前Xcode下可选PL target使用iOS15.1 |
 
 ## 十项整改
 
