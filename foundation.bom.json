@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "f8fb3dc6300fc1ba9fb76a9a74b085858193a4252068331a6ced9d9f29973e25"
+        "sha256": "e81f2959bb5b38a6f259abb62fc65264592b409e7787b9138935b6f18d81c5d1"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -312,7 +312,7 @@
       },
       {
         "path": "packages/foundation-observability/package.json",
-        "sha256": "c69937901911587f303244031246889d4f7cc084e2a1856f7897193cd8eedfa2"
+        "sha256": "589f95ea61e73cf79a4f99a2bd571b309fb56421d36922faf2f38d9622eccd5f"
       },
       {
         "path": "packages/foundation-permissions/package.json",
@@ -2199,7 +2199,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.0"
+      "version": "0.1.0-next.1"
     },
     {
       "directory": "packages/foundation-permissions",

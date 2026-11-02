@@ -1131,8 +1131,15 @@
     {
       "directory": "packages/foundation-observability",
       "name": "@foundation/observability",
+      "version": "0.1.0-next.1",
       "entry": "src/index.ts",
-      "sourceFiles": ["src/index.ts", "src/native-storage.ts"],
+      "sourceFiles": [
+        "src/index.ts",
+        "src/native-storage.ts",
+        "src/diagnostics.ts",
+        "src/js-errors.ts",
+        "src/native-diagnostics.ts"
+      ],
       "sourceRoot": "src",
       "legacyImports": {}
     },

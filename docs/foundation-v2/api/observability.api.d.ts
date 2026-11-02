@@ -1,5 +1,64 @@
+// diagnostics.d.ts
+/** Bounded diagnostic metadata. Messages, URLs, registers and memory are excluded. */
+export type DiagnosticPlatform = "android" | "ios" | "harmony";
+export type NativeFrame = Readonly<{
+    assetId: string;
+    arch: "arm64" | "arm64e" | "arm" | "x86_64" | "x86";
+    nativeBuildId: string;
+    relativeAddress: string;
+}>;
+export type ManagedFrame = Readonly<{
+    className: string;
+    methodName: string;
+    fileName?: string;
+    line: number;
+}>;
+export type JsFrame = Readonly<{
+    assetId: string;
+    bundleSha256: string;
+    line: number;
+    column: number;
+}>;
+export type JsCrashDiagnostic = Readonly<{
+    kind: "js-crash";
+    platform: DiagnosticPlatform;
+    moduleId: string;
+    buildId: string;
+    frames: readonly JsFrame[];
+    errorCode?: string;
+}>;
+export type NativeDiagnostic = Readonly<{
+    kind: "native-crash" | "app-hang" | "anr";
+    platform: DiagnosticPlatform;
+    moduleId: string;
+    buildId: string;
+    reportId: string;
+    source: "android-exit-info" | "android-java-exception" | "android-ui-watchdog" | "ios-metrickit" | "ios-plcrashreporter" | "harmony-hiappevent";
+    frames: readonly NativeFrame[];
+    managedFrames?: readonly ManagedFrame[];
+    framesUnavailable?: "os-no-stack" | "unsupported-os" | "managed-only";
+    durationMs?: number;
+    capturedAt?: number;
+    exceptionType?: string;
+}>;
+export type PerformanceDiagnostic = Readonly<{
+    kind: "performance";
+    metric: string;
+    value: number;
+    unit: "ms" | "bytes" | "count" | "ratio";
+}>;
+export type Diagnostic = JsCrashDiagnostic | NativeDiagnostic | PerformanceDiagnostic;
+export declare class DiagnosticPayloadError extends Error {
+    readonly code = "invalid-diagnostic";
+    constructor();
+}
+/** Copy only data properties; never invoke a caller getter or retain mutable frames. */
+export declare function validateDiagnostic(value: unknown): Diagnostic;
+
 // index.d.ts
 import type { ModuleScope } from "@foundation/core";
+import { type Diagnostic } from "./diagnostics.js";
+export * from "./diagnostics.js";
 export type Level = "debug" | "info" | "warn" | "error" | "critical";
 export type Context = {
     appId: string;
@@ -15,6 +74,7 @@ export type EventInput = {
     sessionId?: string;
     requestId?: string;
     data?: unknown;
+    diagnostic?: Diagnostic;
 };
 export type Entry = Context & Omit<EventInput, "data"> & {
     id: string;
@@ -95,6 +155,73 @@ export declare class Observability {
     };
     dispose(): void;
 }
+
+// js-errors.d.ts
+import { type JsCrashDiagnostic, type DiagnosticPlatform } from "./diagnostics.js";
+import type { Observability } from "./index.js";
+export type JsErrorHandler = (this: unknown, ...args: unknown[]) => unknown;
+export interface JsErrorUtilities {
+    getGlobalHandler(): JsErrorHandler;
+    setGlobalHandler(handler: JsErrorHandler): void;
+}
+/** Only host-registered URLs become frame identities. Unknown URLs and messages
+ * are discarded; no URL, query, function name or free-form stack is persisted.
+ * Hermes bytecode-offset-only stacks need a host-specific resolver instead.
+ */
+export declare function createJsStackResolver(options: {
+    platform: DiagnosticPlatform;
+    moduleId: string;
+    buildId: string;
+    assets: readonly {
+        sourceUrl: string;
+        assetId: string;
+        bundleSha256: string;
+    }[];
+}): (error: unknown) => JsCrashDiagnostic | null;
+/** Explicit host opt-in. Installing this adapter never changes the original outcome. */
+export declare function installJsErrorCapture(options: {
+    enabled?: boolean;
+    utilities: JsErrorUtilities;
+    client: Observability;
+    resolveDiagnostic: (error: unknown) => JsCrashDiagnostic | null;
+}): {
+    status: "disabled";
+    dispose: () => boolean;
+} | {
+    status: "installed";
+    dispose(): boolean;
+};
+
+// native-diagnostics.d.ts
+import { type NativeDiagnostic } from "./diagnostics.js";
+import { type Context, type Sink } from "./index.js";
+export interface NativeDiagnosticsBridge {
+    getStatus(): Promise<string>;
+    readPending(limit: number): Promise<string>;
+    acknowledge(reportId: string): Promise<string>;
+    clear(): Promise<string>;
+}
+export type NativeDiagnosticReport = Readonly<{
+    context: Readonly<Context>;
+    diagnostic: NativeDiagnostic;
+}>;
+/** Native storage remains the durable outbox until the receiving service acknowledges.
+ * Stable batch/entry IDs make a lost HTTP response safe to retry. Original build context
+ * is used directly; an old crash is never attributed to the currently running binary.
+ */
+export declare function createNativeDiagnosticsTransport(options: {
+    enabled?: boolean;
+    binding: NativeDiagnosticsBridge;
+    sink: Sink;
+}): {
+    getStatus(): Promise<unknown>;
+    drain(limit?: number): Promise<{
+        sent: number;
+        acknowledged: number;
+    }>;
+    clear(): Promise<number>;
+    dispose(): void;
+};
 
 // native-storage.d.ts
 import type { ModuleScope } from "@foundation/core";

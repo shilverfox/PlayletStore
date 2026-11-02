@@ -1,6 +1,6 @@
 # Foundation telemetry API
 
-Node 24、SQLite WAL/FULL、SHA-256 scoped 凭证、Mozilla source-map 0.7.6。属于 C32 首批接收与 JS 符号定位服务；不包含三端崩溃捕获或原生符号器。
+Node 24、SQLite WAL/FULL、SHA-256 scoped 凭证、Mozilla source-map 0.7.6。提供接收、JS source-map及受界Breakpad文本原生符号定位；三端故障采集由独立宿主provider负责。
 
 ## 自部署
 
@@ -17,16 +17,20 @@ TELEMETRY_CONFIG=/secure/telemetry-config.json TELEMETRY_DATABASE=/data/telemetr
 
 ```json
 {
-  "credentials": [{
-    "id": "device-ingest",
-    "tokenHash": "替换为64位小写SHA256",
-    "grants": [{
-      "appId": "app",
-      "environment": "test",
-      "runtimeId": "runtime",
-      "permissions": ["ingest"]
-    }]
-  }],
+  "credentials": [
+    {
+      "id": "device-ingest",
+      "tokenHash": "替换为64位小写SHA256",
+      "grants": [
+        {
+          "appId": "app",
+          "environment": "test",
+          "runtimeId": "runtime",
+          "permissions": ["ingest"]
+        }
+      ]
+    }
+  ],
   "maxStoredBytes": 67108864,
   "maxRows": 10000
 }
@@ -48,14 +52,28 @@ TELEMETRY_CONFIG=/secure/telemetry-config.json TELEMETRY_DATABASE=/data/telemetr
 可选 diagnostic envelope：
 
 ```json
-{"kind":"js-crash","platform":"android","moduleId":"demo","buildId":"build","errorCode":"E_RENDER","frames":[{"assetId":"main.bundle","bundleSha256":"64位SHA256","line":1,"column":5}]}
+{
+  "kind": "js-crash",
+  "platform": "android",
+  "moduleId": "demo",
+  "buildId": "build",
+  "errorCode": "E_RENDER",
+  "frames": [
+    {
+      "assetId": "main.bundle",
+      "bundleSha256": "64位SHA256",
+      "line": 1,
+      "column": 5
+    }
+  ]
+}
 ```
 
 ```json
-{"kind":"performance","metric":"module.load","value":15,"unit":"ms"}
+{ "kind": "performance", "metric": "module.load", "value": 15, "unit": "ms" }
 ```
 
-性能 unit 为 ms/bytes/count/ratio；JS crash 的 buildId 必须与事件一致，提供 event.moduleId 时也必须一致。当前 C31 SDK 会拒绝或忽略额外 diagnostic，宿主需后续显式适配结构化崩溃上报；此服务协议先落地。
+性能 unit 为 ms/bytes/count/ratio；JS crash 的 buildId 必须与事件一致，提供 event.moduleId 时也必须一致。原生native-crash／app-hang／anr采用共用诊断白名单，执行相同build／module关联检查；SDK接线与系统捕获分别验收。
 
 ## 容量、审计和恢复
 
@@ -63,10 +81,29 @@ TELEMETRY_CONFIG=/secure/telemetry-config.json TELEMETRY_DATABASE=/data/telemetr
 
 单SQLite文件部署，不能跨无锁共享网络文件系统多副本。备份最简单的方式是停止服务后整体复制数据库及同目录 WAL/SHM（若存在），或使用 SQLite online backup/VACUUM INTO 工具取得一致快照；不要运行中只复制主文件。符号blob和批次同库，没有外部blob丢失的窗口。恢复到空数据卷，保留原凭证策略，先用health及受控已知batch重放/符号查询确认，再接流量。测试已覆盖close/reopen恢复，并非断电/磁盘坏块验证。
 
-当前没有业务删除/保留期管理API；到配额前需安排停机维护和保留政策，不能直接删仍需幂等重放的批次而继续保留旧客户端重试窗口。后续C32还需受控数据删除、原生符号化与端到端采集验收。
+当前没有业务删除/保留期管理API；到配额前需安排停机维护和保留政策，不能直接删仍需幂等重放的批次而继续保留旧客户端重试窗口。受控数据删除与端到端采集资格仍需单独验收。
 
 ## 测试与来源
 
 `node --test services/telemetry-api/service.test.mjs`：真实HTTP、SQLite重启、并发幂等/冲突、角色越权、body/schema边界、完整SHA/不可变归档、source-map真定位、native协议归档、配额。
 
 官方 API：[Mozilla source-map README](https://github.com/mozilla/source-map#sourcemapconsumerprototypeoriginalpositionforgeneratedposition)，本地安装产物0.7.6及其 Consumer.with/destroy 路径已核对。服务端测试使用 SourceMapGenerator 创建映射，并验证还原到 src/Screen.tsx 第42行第3列。
+
+## Native symbolication
+
+`POST /v1/native-symbolicate` uses `symbols:read` and the existing exact app/environment/runtime scope. Body: `{schemaVersion:1,moduleId,buildId,platform,frames:[{assetId,arch,nativeBuildId,relativeAddress}]}` (maximum 64 frames). Addresses are hexadecimal strings with at most 16 digits, optionally prefixed by `0x`, processed as BigInt. Native IDs are complete ELF build-ids or MachO UUIDs. An incorrect image ID or architecture returns 409; a missing build or tenant never falls back to another archive.
+
+A new `native-symbols`/`breakpad` upload requires `nativeBuildId`, `arch`, and `binarySha256`. MODULE OS/architecture/basename/debugIdentifier and optional INFO CODE_ID must match. Complete native identity is retained separately from the potentially truncated Breakpad debugIdentifier. The producer must be trusted CI: a `.sym` alone cannot prove an arbitrary claimed binary SHA. Existing dSYM/DWARF formats remain archive-only (`unsupported-symbol-format`); historical unbound Breakpad archives return `unbound-symbols`.
+
+FUNC and line records use half-open ranges. PUBLIC has no length, so only its exact start address is mapped; no range is invented across unknown memory. Results distinguish `mapped`, `unmapped`, and `missing-symbols`; absent source information is null. CFI/INLINE records are bounded but not unwound/expanded. Limits: 8 MiB text, 200,000 physical lines, 8,192 characters/line, 10,000 FILE records, 100,000 FUNC/PUBLIC records each, and 32 MiB of distinct symbol content parsed per request. Uploaded native binaries or external tools are never executed by the server.
+
+`export-native-symbols.mjs` is an offline CI helper with explicit canonical binary/tool paths, pinned tool SHA256 values and a new output directory. For iOS, pass the actual DWARF file inside its dSYM as `--debug-file`; its UUID must equal the binary UUID. For ELF, use llvm-readelf as the identity tool. Output includes `symbols.sym` and `mapping.json` with binary/debug-file/symbol hashes, complete native identity and MODULE debugIdentifier. Obtain the trusted tool hashes independently of untrusted input archives.
+
+```sh
+node services/telemetry-api/export-native-symbols.mjs \
+  --binary /absolute/nativeprobe --debug-file /absolute/nativeprobe.dSYM/Contents/Resources/DWARF/nativeprobe \
+  --platform ios --arch arm64 --dump-syms /absolute/pinned/dump_syms --dump-syms-sha256 TOOL_SHA256 \
+  --identity-tool /absolute/llvm-dwarfdump --identity-tool-sha256 ID_TOOL_SHA256 --output /absolute/new-symbols
+```
+
+Portable tests: `node --test services/telemetry-api/service.test.mjs services/telemetry-api/native-symbols.test.mjs`. The actual compiler/export probe requires `FOUNDATION_NATIVE_SYMBOL_EXPORT_TESTS=1`, `FOUNDATION_DUMP_SYMS_BIN`, and `FOUNDATION_DUMP_SYMS_SHA256`. It compiles a real native probe, exports with mature dump_syms, uploads over HTTP, restarts SQLite and compares source location with independent Apple atos. This verifies the symbol pipeline, not OS crash capture.

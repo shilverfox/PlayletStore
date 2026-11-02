@@ -1,4 +1,6 @@
 import type { ModuleScope } from "@foundation/core";
+import { validateDiagnostic, type Diagnostic } from "./diagnostics.ts";
+export * from "./diagnostics.ts";
 export type Level = "debug" | "info" | "warn" | "error" | "critical";
 export type Context = {
   appId: string;
@@ -14,6 +16,7 @@ export type EventInput = {
   sessionId?: string;
   requestId?: string;
   data?: unknown;
+  diagnostic?: Diagnostic;
 };
 export type Entry = Context &
   Omit<EventInput, "data"> & { id: string; time: number; data: unknown };
@@ -238,6 +241,7 @@ export class Observability {
               "sessionId",
               "requestId",
               "data",
+              "diagnostic",
             ].includes(k),
         )
       )
@@ -260,7 +264,23 @@ export class Observability {
         entry.time < 0
       )
         fail("invalid-storage");
-      const result = { ...entry, data: redact(entry.data) };
+      const diagnostic =
+        entry.diagnostic === undefined
+          ? undefined
+          : validateDiagnostic(entry.diagnostic);
+      if (
+        diagnostic &&
+        diagnostic.kind !== "performance" &&
+        (diagnostic.buildId !== entry.buildId ||
+          (entry.moduleId !== undefined &&
+            diagnostic.moduleId !== entry.moduleId))
+      )
+        fail("diagnostic-build-mismatch");
+      const result = {
+        ...entry,
+        data: redact(entry.data),
+        ...(diagnostic === undefined ? {} : { diagnostic }),
+      };
       if (bytes(JSON.stringify(result)) > this.eventBytes)
         fail("invalid-storage");
       return result as Entry;
@@ -336,6 +356,20 @@ export class Observability {
         }
       const time = (this.options.now ?? Date.now)();
       if (!Number.isSafeInteger(time) || time < 0) fail("invalid-clock");
+      const property = Object.getOwnPropertyDescriptor(input, "diagnostic");
+      if (property && !("value" in property)) fail("accessor-data");
+      const diagnostic =
+        property?.value === undefined
+          ? undefined
+          : validateDiagnostic(property.value);
+      if (
+        diagnostic &&
+        diagnostic.kind !== "performance" &&
+        (diagnostic.buildId !== this.options.context.buildId ||
+          (input.moduleId !== undefined &&
+            diagnostic.moduleId !== input.moduleId))
+      )
+        fail("diagnostic-build-mismatch");
       prepared = {
         ...this.options.context,
         ...optional,
@@ -343,6 +377,7 @@ export class Observability {
         level: input.level,
         time,
         data: redact(input.data),
+        ...(diagnostic === undefined ? {} : { diagnostic }),
       };
     } catch (e) {
       return Promise.reject(e);

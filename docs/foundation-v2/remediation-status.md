@@ -1,6 +1,6 @@
 # 十项整改状态
 
-更新：2026-11-02。**项目尚未完成整体功能验收。Android R21 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；iOS正常OTA已通过；B取消／恢复／成功及iOS故障回退仍待闭合。** 最新本机交付集合为 R23，源码 `4bc49b6`；可下载不可变候选仍为 R21；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
+更新：2026-11-02。**项目尚未完成整体功能验收。Android R21 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；iOS正常OTA已通过；B取消已通过但B2执行失败，iOS故障回退正在最终复核；C32三端原生采集仍在补齐。** 最新本机交付集合为 R23，源码 `4bc49b6`；可下载不可变候选仍为 R21；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
 
 ## 当前交付与运行
 
@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | SDK 交付 | R23共42份npm tar／886成员：6新包314成员，36包原字节复用572成员；全成员SHA／66条精确边／175原生API文件及237 TS源与产物核对。R21可下载外层归档保持原字节 | R23 iOS外仓Release构建、保留数据安装及1.0.12独立双模块QA通过；正常G4 OTA已通过，故障回退待验。R21冷启动、A与公开重载通过，B待验。候选封存不表示整体通过；长期包源／远端runner暂缓 |
 | Android R21 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `d15955…9d1fc`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 首次保留状态恢复约500秒；无时延达标声明。只属于该 A Debug 范围，不是 Production OTA 或 NativeBoot release health ACK、真机资格 |
-| Android B／恢复 | R21原安装新A再次实际通过；公开EXIT后RN重载自然ready／idle，同PID及installation、Boot／realm轮换。Root独立读取31文件逐SHA一致，关闭会话installed／pointer均0；[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r4/post-a-reload-host-result.json) | 重载约191秒，非性能达标。B尚未签发，待在途取消、真实收尾、冷恢复及B2成功；R20重载失败继续保留原身份 |
+| Android B／恢复 | A2及公开EXIT重载通过；B1在途32KB取消后622ms观察到peer-input-eof、服务流关闭与UI closed，原生文件清理完成 | B2完整下载后实际execute/scope-timeout，自动RN重载也超时；失败事实保留。后续保留数据诊断冷启ready，但不授予B2成功；尚无B3 |
 | iOS正常OTA | R23实际A/B1.0.12独立QA通过：两组件显示、20端上文件与两签名结构核对，NativeBoot gen28 healthy／acknowledged，无pending／firstFailure；Root独立读取与截图复核。真实API发布／CAS后，G4正常OTA双组件、native健康、backend accepted且唯一healthy row、outbox空均通过；Root独立端上复核 | 故障回退仍待验；旧G3丢回包真实duplicate重试后队列已空。旧G3、1.0.10／1.0.11失败保持原身份 |
 | Harmony | 公开 HAR／默认薄壳 HAP 实际构建；Session2／HUKS 受控 Image 首次／冷启通过 8 barrier、16 张系统截图 | owned API23、fixture 账号、unsigned 开发 HAP；不扩大为 Source3、真机或生产认证支持 |
 
@@ -50,7 +50,7 @@ R23由实际iOS栈采样中的严格解析热点驱动，仅将`FSC3Parser::stri
 <!-- prettier-ignore -->
 | 范围 | 已实现边界 | 仍需闭合 |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行、三阶段、Launch URI 准备和关闭屏障；R21 A 实际 render 与持久模块指针健康通过 | B1在途取消已观察到32KB后peer-input-eof及UIclosed，原生收尾／清理／冷恢复与B2成功待验；iOS Debug单独待验；A 结果不授予 Production OTA |
+| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行与关闭屏障；R21 A及GUI重载、B1真实在途取消通过 | B2实际执行及自动重载失败，需要修复并重新验收成功与active冷恢复；不把诊断cold ready当作模块成功 |
 | Main 调试适配器 | [适配器](../../apps/mobile/src/foundation/host-session-identity.ts) 已跟踪真实任务和关闭回执；19 项竞态回归及严格类型通过 | 原超时不变；仅真实失败可显式重试，无效已返回回执隔离身份；真实宿主组合及身份切换仍待验 |
 | 执行与健康语义 | 准备／执行／确认分离；URI 解析移入 prepare，native evaluate 授权／签名／实际字节检查保留；原 15 秒 execute／ready 和完整 inventory 不变 | A 已取得真实持久模块指针 receipt；B 取消／恢复和切换仍待验。abort 不代表已发原生写撤回，取消后不能任意复用绑定；不与 NativeBoot release ACK 混同 |
 | NativeSession | A/I schema3、可信来源认证接口、类型化 WAL、四域 enrollment／清理／候选与回执；匿名保留数据恢复有实际证据 | 真实登录态 provider、账号迁入／刷新／退出、历史数据及完整故障迁移；当前失败状态下的稳定恢复 |
@@ -64,6 +64,8 @@ R23由实际iOS栈采样中的严格解析热点驱动，仅将`FSC3Parser::stri
 
 schema3 是原生 Session 业务状态，module-only candidate／健康回退是另一合同；匿名 ready 也不等于远端执行、认证或 OTA 资格。
 
+C32是原需求中的实际缺口：共同JS诊断、原始构建身份和原生outbox传输已实现；34项SDK测试及1项真实HTTP／SQLite重启／丢ACK集成通过。native符号后端21项全通过，含真实Mach-O／ELF经dump_syms与独立atos／llvm-symbolizer定位；Root复核服务源码SHA，默认环境复跑19通过／2原生探针跳过另记。Android／Harmony采集正在独立库实现，iOS采集尚待实现；尚未封入新SDK集合。[当前共同实现回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/c32-common-product-r1/report.json)。
+
 ## 收口 checklist
 
 - [x] 已完成修复分项提交，发布成员按新版本冻结，旧坐标不重发新字节。
@@ -71,7 +73,7 @@ schema3 是原生 Session 业务状态，module-only candidate／健康回退是
 - [x] 源码／端口、原生构建、保留数据运行与正式分发分别记录，不合并为“全部通过”。
 - [ ] 在 Android A 已通过的限定范围上完成 B 取消／冷恢复／B2 成功及完整切换；恢复并复验 iOS 正常 OTA、故障回退与 outbox。Debug 指针健康和独立 QA 不替代这些结果。
 - [x] R21 SDK 外层校验与不可变候选封存；[下载及资格快照](../../releases/foundation-sdk-20261102-candidate-r21/release.json)明确记录实际失败、尚未通过的范围及后续证据关联方式。
-- [ ] 完成登录态、生产 OTA、旧数据故障迁移、平台差异与正式发布验收。
+- [ ] 完成C32三端原生诊断实现／真实采集验证，并将共同实现与新原生库纳入最终SDK交付；业务账号、正式签名／真机／商店资格单列。
 - [ ] 完成独立团队／干净 runner 的接入维护演练；部署暂缓项继续如实单列。
 
 ## 依据与入口

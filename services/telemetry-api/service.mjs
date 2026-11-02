@@ -2,7 +2,15 @@ import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { SourceMapConsumer } from "source-map";
+import {
+  nativeAssetId,
+  nativeBuildIdentity,
+  nativeFrames,
+  parseBreakpad,
+  lookupNativeSymbol,
+} from "./native-symbols.mjs";
 import { redact } from "../../packages/foundation-observability/src/index.ts";
+import { validateDiagnostic } from "../../packages/foundation-observability/src/diagnostics.ts";
 export const hash = (value) => createHash("sha256").update(value).digest("hex");
 const fail = (status, code) => {
   throw Object.assign(new Error(code), { status });
@@ -65,6 +73,13 @@ function frames(value) {
 function diagnostic(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     fail(400, "invalid-diagnostic");
+  if (["native-crash", "app-hang", "anr"].includes(value.kind)) {
+    try {
+      return validateDiagnostic(value);
+    } catch {
+      fail(400, "invalid-diagnostic");
+    }
+  }
   if (value.kind === "js-crash") {
     keys(
       value,
@@ -321,7 +336,9 @@ export function createTelemetryService(config) {
               : {}),
           };
           if (
-            result.diagnostic?.kind === "js-crash" &&
+            ["js-crash", "native-crash", "app-hang", "anr"].includes(
+              result.diagnostic?.kind,
+            ) &&
             (result.diagnostic.buildId !== e.buildId ||
               (e.moduleId !== undefined &&
                 result.diagnostic.moduleId !== e.moduleId))
@@ -371,7 +388,13 @@ export function createTelemetryService(config) {
             "sha256",
             "contentBase64",
           ],
-          ["bundleSha256", "symbolFormat"],
+          [
+            "bundleSha256",
+            "symbolFormat",
+            "nativeBuildId",
+            "arch",
+            "binarySha256",
+          ],
         );
         principal = authorize(
           req,
@@ -387,7 +410,12 @@ export function createTelemetryService(config) {
           fail(400, "invalid-artifact");
         id(input.moduleId);
         id(input.buildId);
-        id(input.assetId);
+        if (
+          input.kind === "native-symbols" &&
+          input.symbolFormat === "breakpad"
+        )
+          nativeAssetId(input.assetId);
+        else id(input.assetId);
         hex(input.sha256);
         if (
           typeof input.contentBase64 !== "string" ||
@@ -401,6 +429,22 @@ export function createTelemetryService(config) {
           fail(413, "artifact-size");
         if (hash(content) !== input.sha256) fail(422, "digest-mismatch");
         const { contentBase64, ...metadata } = input;
+        const nativeBreakpad =
+          input.kind === "native-symbols" && input.symbolFormat === "breakpad";
+        if (
+          !nativeBreakpad &&
+          ["nativeBuildId", "arch", "binarySha256"].some(
+            (k) => input[k] !== undefined,
+          )
+        )
+          fail(400, "invalid-artifact");
+        if (nativeBreakpad) {
+          metadata.nativeBuildId = nativeBuildIdentity(
+            input.platform,
+            input.nativeBuildId,
+          );
+          parseBreakpad(content, metadata);
+        }
         if (input.kind === "source-map") {
           hex(input.bundleSha256);
           if (input.symbolFormat !== undefined) fail(400, "invalid-artifact");
@@ -490,6 +534,88 @@ export function createTelemetryService(config) {
         audit(principal.credential, action, 201);
         return send(201, { sha256: input.sha256, archived: true });
       }
+      if (action === "/v1/native-symbolicate") {
+        principal = authorize(req, "symbols:read");
+        const input = await body(req, 65536);
+        keys(input, [
+          "schemaVersion",
+          "moduleId",
+          "buildId",
+          "platform",
+          "frames",
+        ]);
+        if (
+          input.schemaVersion !== 1 ||
+          !["android", "ios", "harmony"].includes(input.platform)
+        )
+          fail(400, "invalid-native-symbolication");
+        id(input.moduleId);
+        id(input.buildId);
+        const result = [],
+          parsed = new Map(),
+          archives = new Map();
+        let parsedBytes = 0;
+        for (const f of nativeFrames(input.frames, input.platform)) {
+          const identity = canonical({
+            moduleId: input.moduleId,
+            buildId: input.buildId,
+            platform: input.platform,
+            kind: "native-symbols",
+            assetId: f.assetId,
+          });
+          // Request-local immutable bytes only; authorization is never cached.
+          if (!archives.has(identity))
+            archives.set(
+              identity,
+              db
+                .prepare(
+                  "SELECT sha,metadata,content FROM artifacts WHERE scope=? AND identity=?",
+                )
+                .get(principal.scope, identity) ?? null,
+            );
+          const artifact = archives.get(identity);
+          if (!artifact) {
+            result.push({ ...f, status: "missing-symbols" });
+            continue;
+          }
+          const metadata = JSON.parse(artifact.metadata);
+          if (metadata.symbolFormat !== "breakpad") {
+            result.push({ ...f, status: "unsupported-symbol-format" });
+            continue;
+          }
+          if (
+            metadata.nativeBuildId === undefined ||
+            metadata.arch === undefined ||
+            metadata.binarySha256 === undefined
+          ) {
+            result.push({ ...f, status: "unbound-symbols" });
+            continue;
+          }
+          if (
+            metadata.nativeBuildId !== f.nativeBuildId ||
+            metadata.arch !== f.arch
+          )
+            fail(409, "native-image-mismatch");
+          let symbols = parsed.get(identity);
+          if (!symbols) {
+            if (hash(artifact.content) !== artifact.sha)
+              fail(500, "archive-corrupt");
+            parsedBytes += artifact.content.length;
+            if (parsedBytes > 32 * 1024 * 1024)
+              fail(413, "native-symbols-request-capacity");
+            symbols = parseBreakpad(Buffer.from(artifact.content), metadata);
+            parsed.set(identity, symbols);
+          }
+          const original = lookupNativeSymbol(symbols, f.relativeAddress);
+          result.push({
+            ...f,
+            status: original ? "mapped" : "unmapped",
+            original,
+          });
+        }
+        audit(principal.credential, action, 200);
+        return send(200, { frames: result });
+      }
       if (action === "/v1/symbolicate") {
         principal = authorize(req, "symbols:read");
         const input = await body(req, 65536);
@@ -563,7 +689,17 @@ export function createTelemetryService(config) {
           req,
           input.kind === "native-crash" ? "crashes:read" : "symbols:read",
         );
-        for (const key of Object.keys(input)) id(input[key]);
+        for (const key of Object.keys(input)) {
+          if (key === "assetId" && input.kind === "native-symbols") {
+            // Preserve existing raw-archive identifiers (including slash paths),
+            // while allowing the new C++/underscore native image basenames.
+            try {
+              id(input[key]);
+            } catch {
+              nativeAssetId(input[key]);
+            }
+          } else id(input[key]);
+        }
         const row = db
           .prepare(
             "SELECT sha,metadata,content FROM artifacts WHERE scope=? AND identity=?",
@@ -587,6 +723,7 @@ export function createTelemetryService(config) {
             "/v1/batches",
             "/v1/artifacts",
             "/v1/symbolicate",
+            "/v1/native-symbolicate",
             "/v1/events/read",
             "/v1/artifacts/read",
           ].includes(action)

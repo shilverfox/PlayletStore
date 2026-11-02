@@ -109,6 +109,8 @@
     "packages/foundation-ui/native-font.test.mjs",
     "services/debug-api/service.test.mjs",
     "services/telemetry-api/service.test.mjs",
+    "services/telemetry-api/native-symbols.test.mjs",
+    "services/telemetry-api/native-diagnostics-transport.test.mjs",
     "apps/mobile/scripts/release-admission-races.test.ts",
     "packages/foundation-native-session/tests/*.test.mjs",
     "apps/harmony/tooling/native-session-library.test.cjs",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-next.1
+
+- Add bounded typed native, managed, JS and performance diagnostics without persisting free-form crash payloads.
+- Add opt-in JS error chaining and exact registered-bundle frame mapping.
+- Add native outbox transport with original build context, stable retry IDs, explicit ACK, clear and cancellation boundaries.
+- Retain compatibility with existing log storage and events without typed diagnostics.
+
 ## 0.1.0-next.0
 
 - Initial explicit public ESM and declaration delivery of the existing product implementation.
