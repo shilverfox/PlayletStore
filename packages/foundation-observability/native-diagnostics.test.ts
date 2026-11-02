@@ -178,3 +178,52 @@ test("clear blocks new drain until native clear settles and never ACKs in-flight
   assert.equal(f.acknowledgements(), 0);
   assert.deepEqual(await client.drain(), { sent: 0, acknowledged: 0 });
 });
+
+test("timeout retains outbox and forbids overlap with an uncooperative producer", async () => {
+  const f = fixture();
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  f.sink.send = async (batch) => {
+    await wait;
+    return { ack: batch.id };
+  };
+  const client = createNativeDiagnosticsTransport({
+    enabled: true,
+    operationTimeoutMs: 5,
+    ...f,
+  });
+  await assert.rejects(client.drain(), /upload-timeout/);
+  await assert.rejects(client.drain(), /upload-in-flight/);
+  assert.equal(f.acknowledgements(), 0);
+  release();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.acknowledgements(), 0);
+  assert.deepEqual(await client.drain(), { sent: 1, acknowledged: 1 });
+});
+
+test("explicit clear settles while a timed-out producer ignores abort and its late ACK is rejected", async () => {
+  const f = fixture();
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  f.sink.send = async (batch) => {
+    await wait;
+    return { ack: batch.id };
+  };
+  const client = createNativeDiagnosticsTransport({
+    enabled: true,
+    operationTimeoutMs: 5,
+    ...f,
+  });
+  const drain = client.drain();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await client.clear(), 1);
+  await assert.rejects(drain, /disposed/);
+  assert.equal(f.acknowledgements(), 0);
+  release();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.acknowledgements(), 0);
+});

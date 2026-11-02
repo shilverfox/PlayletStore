@@ -168,3 +168,36 @@ test("registered stack locations resolve JSC and Hermes/V8 without retaining URL
   assert.equal(resolve({ stack: "x".repeat(65537) }), null);
   assert.equal(resolve({ stack: "at unknown:1:1" }), null);
 });
+
+test("actual runtime Error stack accessor resolves without calling a custom stack getter", () => {
+  const error = new Error("private-runtime-error");
+  // Register this test asset exactly as the real runtime reports it; no fake stack.
+  const match = /at .*?\((.*):([0-9]+):([0-9]+)\)/.exec(error.stack!);
+  assert.ok(match);
+  const resolve = createJsStackResolver({
+    platform: "android",
+    moduleId: "host",
+    buildId: "build",
+    assets: [
+      {
+        sourceUrl: match[1]!,
+        assetId: "test.bundle",
+        bundleSha256: "b".repeat(64),
+      },
+    ],
+  });
+  const diagnostic = resolve(error);
+  assert.ok(diagnostic?.frames.length);
+  assert.equal(diagnostic.frames[0]!.line, Number(match[2]));
+  assert.equal(diagnostic.frames[0]!.column, Number(match[3]) - 1);
+  assert.ok(!JSON.stringify(diagnostic).includes("private-runtime-error"));
+  let calls = 0;
+  Object.defineProperty(error, "stack", {
+    get() {
+      calls++;
+      return "secret";
+    },
+  });
+  assert.equal(resolve(error), null);
+  assert.equal(calls, 0);
+});

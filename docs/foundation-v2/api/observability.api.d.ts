@@ -205,6 +205,20 @@ export type NativeDiagnosticReport = Readonly<{
     context: Readonly<Context>;
     diagnostic: NativeDiagnostic;
 }>;
+export type NativeDiagnosticsStatus = Readonly<{
+    protocolVersion: 1;
+    platform: "android" | "ios" | "harmony";
+    enabled: boolean;
+    sources: readonly Readonly<{
+        source: string;
+        available: boolean;
+        reason?: string;
+    }>[];
+    association?: Readonly<{
+        rejectedReason: "not-associated";
+        rejectedCount: number;
+    }>;
+}>;
 /** Native storage remains the durable outbox until the receiving service acknowledges.
  * Stable batch/entry IDs make a lost HTTP response safe to retry. Original build context
  * is used directly; an old crash is never attributed to the currently running binary.
@@ -213,8 +227,9 @@ export declare function createNativeDiagnosticsTransport(options: {
     enabled?: boolean;
     binding: NativeDiagnosticsBridge;
     sink: Sink;
+    operationTimeoutMs?: number;
 }): {
-    getStatus(): Promise<unknown>;
+    getStatus(): Promise<NativeDiagnosticsStatus>;
     drain(limit?: number): Promise<{
         sent: number;
         acknowledged: number;

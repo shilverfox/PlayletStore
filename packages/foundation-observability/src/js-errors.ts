@@ -55,18 +55,30 @@ export function createJsStackResolver(options: {
       bundleSha256: probe.frames[0]!.bundleSha256,
     });
   }
+  // Hermes uses Error.prototype.stack; V8 may install the same runtime accessor
+  // on each instance. Capture only the accessor of a fresh runtime Error, never
+  // invoke a caller-supplied stack getter or walk an untrusted prototype chain.
+  const runtimeStackGetter =
+    Object.getOwnPropertyDescriptor(new Error(), "stack")?.get ??
+    Object.getOwnPropertyDescriptor(Error.prototype, "stack")?.get;
   return (error: unknown): JsCrashDiagnostic | null => {
     if (!error || typeof error !== "object") return null;
     const property = Object.getOwnPropertyDescriptor(error, "stack");
-    if (
-      !property ||
-      !("value" in property) ||
-      typeof property.value !== "string" ||
-      property.value.length > 65536
-    )
-      return null;
+    let stack: unknown;
+    if (property && "value" in property) stack = property.value;
+    else if (
+      runtimeStackGetter &&
+      (!property || property.get === runtimeStackGetter)
+    ) {
+      try {
+        stack = Reflect.apply(runtimeStackGetter, error, []);
+      } catch {
+        return null;
+      }
+    } else return null;
+    if (typeof stack !== "string" || stack.length > 65536) return null;
     const frames: JsFrame[] = [];
-    for (const row of property.value.split("\n", 256)) {
+    for (const row of stack.split("\n", 256)) {
       const line = row.trim();
       // JSC: fn@url:line:column. Hermes/V8: at fn (url:line:column).
       const location = line.startsWith("at ")

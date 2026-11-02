@@ -17,6 +17,20 @@ export type NativeDiagnosticReport = Readonly<{
   context: Readonly<Context>;
   diagnostic: NativeDiagnostic;
 }>;
+export type NativeDiagnosticsStatus = Readonly<{
+  protocolVersion: 1;
+  platform: "android" | "ios" | "harmony";
+  enabled: boolean;
+  sources: readonly Readonly<{
+    source: string;
+    available: boolean;
+    reason?: string;
+  }>[];
+  association?: Readonly<{
+    rejectedReason: "not-associated";
+    rejectedCount: number;
+  }>;
+}>;
 const invalid = (): never => {
   throw new DiagnosticError("invalid-native-diagnostics");
 };
@@ -85,8 +99,13 @@ export function createNativeDiagnosticsTransport(options: {
   enabled?: boolean;
   binding: NativeDiagnosticsBridge;
   sink: Sink;
+  operationTimeoutMs?: number;
 }) {
+  const timeout = options.operationTimeoutMs ?? 30000;
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 60000)
+    throw new DiagnosticError("invalid-upload-timeout");
   let flight: Promise<{ sent: number; acknowledged: number }> | undefined;
+  let producer: Promise<unknown> | undefined;
   let controller: AbortController | undefined;
   let disposed = false;
   let clearing: Promise<number> | undefined;
@@ -97,7 +116,7 @@ export function createNativeDiagnosticsTransport(options: {
       throw new DiagnosticError("native-diagnostics-disabled");
   }
   return {
-    async getStatus(): Promise<unknown> {
+    async getStatus(): Promise<NativeDiagnosticsStatus> {
       if (disposed) throw new DiagnosticError("disposed");
       // Platform status is diagnostic information, never authorization to enable capture.
       const status = object(
@@ -139,7 +158,7 @@ export function createNativeDiagnosticsTransport(options: {
         )
           invalid();
       }
-      return status;
+      return status as NativeDiagnosticsStatus;
     },
     drain(limit = 32): Promise<{ sent: number; acknowledged: number }> {
       try {
@@ -149,8 +168,22 @@ export function createNativeDiagnosticsTransport(options: {
         return Promise.reject(error);
       }
       if (flight) return flight;
+      if (producer)
+        return Promise.reject(new DiagnosticError("upload-in-flight"));
       const abort = new AbortController();
       controller = abort;
+      let timedOut = false;
+      const aborted = () =>
+        new DiagnosticError(timedOut ? "upload-timeout" : "disposed");
+      let rejectAbort!: () => void;
+      const interrupted = new Promise<never>((_, reject) => {
+        rejectAbort = () => reject(aborted());
+        abort.signal.addEventListener("abort", rejectAbort, { once: true });
+      });
+      const timer = setTimeout(() => {
+        timedOut = true;
+        abort.abort();
+      }, timeout);
       const pending = (async () => {
         const v = envelope(await options.binding.readPending(limit), [
           "reports",
@@ -165,7 +198,7 @@ export function createNativeDiagnosticsTransport(options: {
         let sent = 0,
           acknowledged = 0;
         for (const { context, diagnostic } of reports) {
-          if (abort.signal.aborted) throw new DiagnosticError("disposed");
+          if (abort.signal.aborted) throw aborted();
           const id = diagnostic.reportId;
           const batch: Batch = {
             schemaVersion: 1,
@@ -184,7 +217,7 @@ export function createNativeDiagnosticsTransport(options: {
             ],
           };
           const result = await options.sink.send(batch, abort.signal);
-          if (abort.signal.aborted) throw new DiagnosticError("disposed");
+          if (abort.signal.aborted) throw aborted();
           if (result?.ack !== id) throw new DiagnosticError("invalid-ack");
           sent++;
           const ack = envelope(
@@ -197,16 +230,29 @@ export function createNativeDiagnosticsTransport(options: {
         }
         return { sent, acknowledged };
       })();
-      flight = pending;
+      producer = pending;
       void pending
         .finally(() => {
-          if (flight === pending) {
+          if (producer === pending) producer = undefined;
+        })
+        .catch(() => {});
+      const result = Promise.race([pending, interrupted]);
+      flight = result;
+      void result
+        .finally(() => {
+          clearTimeout(timer);
+          abort.signal.removeEventListener("abort", rejectAbort);
+        })
+        .catch(() => {});
+      void result
+        .finally(() => {
+          if (flight === result) {
             flight = undefined;
             controller = undefined;
           }
         })
         .catch(() => {});
-      return pending;
+      return result;
     },
     clear(): Promise<number> {
       if (clearing) return clearing;
