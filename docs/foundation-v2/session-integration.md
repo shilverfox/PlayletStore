@@ -1,5 +1,7 @@
 # Session 与 ScopedStorage 公开 SDK
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/session README](../../packages/foundation-session/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
 `@foundation/session` 与 `@foundation/scoped-storage` 提供公开 ESM、声明和依赖闭包。当前源码为 Session `.19`／ScopedStorage `.1`，NativeSession `.16`为optional peer；封存SDK应使用其自身BOM和锁，不照抄开发分支版本。Session当前精确依赖Core `.0`、ScopedStorage `.1`、Image `.4`、Network `.0`和NativeNetwork `.5`；图片身份清理使用 `@foundation/image/identity`。原生库须显式安装和可信初始化，完整配对见[BOM](BOM.md)。
 
 ## 入口与责任
@@ -17,7 +19,7 @@
 安装精确版本并保留应用锁文件。包源配置见[包源指南](package-registry.md)，长期服务按当前约定暂不部署。
 
 ```sh
-npm install --save-exact @foundation/session@0.1.0-next.19 @foundation/scoped-storage@0.1.0-next.1 --registry https://your-registry.example
+npm install --save-exact @foundation/session@0.1.0-next.20 @foundation/scoped-storage@0.1.0-next.1 --registry https://your-registry.example
 ```
 
 ```ts

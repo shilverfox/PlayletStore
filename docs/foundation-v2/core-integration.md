@@ -1,5 +1,7 @@
 # Core 接入与实例边界
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/core README](../../packages/foundation-core/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
 使用精确版本 `@foundation/core@0.1.0-next.0`，通过公开根入口导入。私有库若直接使用 Core，也要在自身 manifest 中声明该依赖。薄壳接入和自部署包源见 [快速开始](quick-start.md)。
 
 ```ts

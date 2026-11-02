@@ -1,6 +1,8 @@
 # Config／Upgrade 公开 SDK 接入
 
-本批将现有配置与宿主升级逻辑改为版本依赖交付。`@foundation/config@0.1.0-next.0` 提供配置、校验与持久存储适配；`@foundation/app-upgrade@0.1.0-next.0` 精确依赖同一 Config，并提供升级控制、网络适配、原生发行渠道适配与引导组件。当前验收状态见[整改看板](remediation-status.md)，不能把 SDK 安装和测试通过当作系统升级完成。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/app-upgrade README](../../packages/foundation-app-upgrade/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+本批将现有配置与宿主升级逻辑改为版本依赖交付。`@foundation/config@0.1.0-next.0` 提供配置、校验与持久存储适配；`@foundation/app-upgrade@0.1.0-next.1` 精确依赖同一 Config，并提供升级控制、网络适配、原生发行渠道适配与引导组件。当前验收状态见[整改看板](remediation-status.md)，不能把 SDK 安装和测试通过当作系统升级完成。
 
 ## 安装与入口
 
@@ -9,7 +11,7 @@
 ```sh
 npm install --save-exact \
   @foundation/config@0.1.0-next.0 \
-  @foundation/app-upgrade@0.1.0-next.0
+  @foundation/app-upgrade@0.1.0-next.1
 ```
 
 这两个版本尚未承诺公共 npm 可用。长期包源和远端 runner 按用户要求暂不部署；临时本机发布与读取是单独的分发验证。
@@ -27,7 +29,7 @@ npm install --save-exact \
 
 纯控制器入口不加载 React／RN。组件单独需要 React `19.2.3`、已验证的 RN／RNOH 组合及对应类型；真实 RN `0.84.0` 消费者已经单独验证组件声明和 React renderer。RN 控件在这项测试中使用显式端口，不能作为设备控件验收。
 
-原生打开发行目标另按 [AppStore 指南](app-store-integration.md)集成 `@foundation/native-app-store@0.1.0-next.0`。JS catalog 不会改变原生默认空目录。没有原生 binding 时保留 unsupported，不用浏览器或 Linking 隐式回退。
+原生打开发行目标另按 [AppStore 指南](app-store-integration.md)集成 `@foundation/native-app-store@0.1.0-next.1`。JS catalog 不会改变原生默认空目录。没有原生 binding 时保留 unsupported，不用浏览器或 Linking 隐式回退。
 
 ## 可信宿主负责什么
 

@@ -1,12 +1,14 @@
 # AppStore 原生能力接入
 
-`@foundation/native-app-store@0.1.0-next.0` 是当前第 23 个版本化交付包，负责打开原生宿主预先批准的分发目标。它包含 Android library、iOS Pod 和 Harmony HAR 源码；没有 JS 根入口。实际范围以[整改看板](remediation-status.md)为准：三端主构建、仓库外同一身份默认／可信配置构建，以及 Android 默认拒绝／冷启通过；真实商店打开、iOS／Harmony 系统调用和原生版本升级仍待。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/native-app-store README](../../packages/foundation-native-app-store/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+`@foundation/native-app-store@0.1.0-next.1` 是 R27 的独立版本化交付包，负责打开原生宿主预先批准的分发目标。它包含 Android library、iOS Pod 和 Harmony HAR 源码；没有 JS 根入口。实际范围以[整改看板](remediation-status.md)为准：三端主构建、仓库外同一身份默认／可信配置构建，以及 Android 默认拒绝／冷启通过；真实商店打开、iOS／Harmony 系统调用和原生版本升级仍待。
 
 第十九批只交付原生 opener；随后第 20 批将原来的 Upgrade／Config 校验器作为独立公开 SDK 交付，仍沿用唯一实现，见[新 SDK 接入](config-upgrade-integration.md)。原生打开能力不取得 Boot、Session、强制升级或模块准入权。`opened:true` 只表示系统接受打开，不表示页面可达、下载安装成功或升级限制已解除。
 
 ## 安装与初始化
 
-将[同一次冻结归档](../../artifacts/foundation-v2/native-app-store/packages-candidate-r1.json)发布到组织包源后精确安装该版本；尚未部署长期服务，也没有宣称坐标已发布到公共 npm。Harmony 还必须安装唯一的 `@foundation/native-lifecycle@0.1.0-next.0` HAR 和已验证的 RNOH `0.84.4`。移动端沿用宿主正常 React Native 依赖，不能把测试端口引入产品。
+将[所选 R27 冻结归档](../../releases/foundation-sdk-20261102-candidate-r27/release.json)中的对应包发布到组织包源后精确安装该版本；尚未部署长期服务，也没有宣称坐标已发布到公共 npm。Harmony 还必须安装唯一的 `@foundation/native-lifecycle@0.1.0-next.1` HAR 和已验证的 RNOH `0.84.4`。移动端沿用宿主正常 React Native 依赖，不能把测试端口引入产品。
 
 默认目标为空。可信原生启动代码应在 RN package／module 创建前完成配置；首次配置、读取或模块初始化冻结进程配置。同值重复配置允许，改变拒绝 `E_CONFIGURATION_FROZEN`。输入和快照防御性复制，无 JS setter、reset 或远程任意 URL 授权。
 

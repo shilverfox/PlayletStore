@@ -1,18 +1,18 @@
 # iOS 场景宿主接入与迁移
 
-更新：2026-10-25。适用主宿主和 `@foundation/native-consumer@0.1.0-next.1` 的 iOS 模板。Android／Harmony 模板和能力包保持各自版本。
+原场景迁移截点：2026-10-25／生成器 `.1`；当前 R27 新接入使用 `@foundation/native-consumer@0.1.0-next.37` 及归档 BOM，历史执行范围保持。Android／Harmony 模板和能力包保持各自版本。
 
 旧宿主／`.0` 模板未接入 UIScene；旧归档在 iOS 27 触发系统 `___UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`。这是宿主生命周期缺口，修复必须重新编译原生 App，OTA 或单独升级 Connectivity 无法补上。原始失败和修复门槛保留在[诊断](../../artifacts/foundation-v2/app-info-sdk/ios27-scene-review.json)。
 
 ## 新应用
 
-在仓库外安装 `@foundation/native-consumer@0.1.0-next.1` 并运行其已安装的 CLI，依照[生成器 README](../../tools/native-consumer/README.md)生成 iOS 薄壳。生成器只负责身份、宿主入口和配置；能力实现仍来自版本依赖。CLI 自身版本与 `--package` 指定的 Connectivity 版本是独立的，不能把所有包统一改为 `.1`。
+在仓库外安装 R27 的 `@foundation/native-consumer@0.1.0-next.37` 并运行其已安装的 CLI，依照[生成器 README](../../tools/native-consumer/README.md)生成 iOS 薄壳。生成器只负责身份、宿主入口和配置；能力实现仍来自版本依赖。CLI 自身版本与 `--package` 指定的 Connectivity 版本是独立的，不能把所有包统一改为 `.1`。
 
 生成结果包含 AppDelegate、SceneDelegate、单场景 manifest 以及对应 PBX Sources。didFinish 只准备 RN factory；首个被接纳的 UIWindowScene 创建窗口并启动 RN。断开保留 RN root/factory，正确重连复用 root；其他活跃场景、错误 callback session、过期断开和已丢弃 session 不得接管。薄壳没有开发 URL scheme，不因本次迁移新增扫码、URL 或网络权限。
 
 ## 既有应用
 
-升级生成器依赖不会改写已经生成的工程。保留当前提交、应用身份、原生构建、依赖锁和持久化数据基线，在空临时目录生成 `.1` 的参考工程，然后显式迁移：
+升级生成器依赖不会改写已经生成的工程。保留当前提交、应用身份、原生构建、依赖锁和持久化数据基线，在空临时目录用所选 SDK 的生成器精确版本生成参考工程（R27 为 `.37`），然后显式迁移：
 
 1. AppDelegate 改为一次准备 factory／delegate／launch options；不再创建 frame-window，也不在 didFinish 启动 RN。
 2. 增加 SceneDelegate，由 `UIWindow(windowScene:)` 创建场景窗口；把新 Swift 文件加入应用 target 的 Sources。

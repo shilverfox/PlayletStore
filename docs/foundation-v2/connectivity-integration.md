@@ -1,8 +1,10 @@
 # Connectivity 独立原生接入
 
-当前 JS 修复版：`0.1.0-next.1`；原生实现／HAR 为 `0.1.0-next.0`，16 个原生文件未变。只提供网络状态观察；不发起 HTTP、不接入会话／凭证／安装器，也不承诺服务器可达。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/connectivity README](../../packages/foundation-connectivity/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
 
-本轮交付已包含可安装的 JS／声明、Android library、iOS Pod 与 Harmony 源码库／HAR。两个仓库外应用身份已在三端模拟器显示实际原生状态并完成进程冷启动。本机私有源与同一消费者的真实 JS 修复升级已验证；Android／iOS 的 `.1` 已在 Hermes 通过三条修复回归。鸿蒙补丁运行、原生二进制升级、独立使用者复现、真机和完整原生生命周期仍待。
+R27 npm 为 `0.1.0-next.2`，Harmony HAR 为独立坐标 `0.1.0-next.1`。只提供网络状态观察；不发起 HTTP、不接入会话／凭证／安装器，也不承诺服务器可达。
+
+最初独立交付已包含可安装的 JS／声明、Android library、iOS Pod 与 Harmony 源码库／HAR。两个仓库外应用身份已在三端模拟器显示实际原生状态并完成进程冷启动。本机私有源与同一消费者的真实 JS 修复升级已验证；Android／iOS 的 `.1` 已在 Hermes 通过三条修复回归。鸿蒙补丁运行、原生二进制升级、独立使用者复现、真机和完整原生生命周期仍待。
 
 ## 从仓库生成薄壳
 
@@ -17,7 +19,7 @@ npm run delivery:test
 npm run delivery:consumer-check
 ```
 
-`delivery:consumer-check` 验证生成器和已安装包的 JS 契约／类型，不执行原生构建。当前交付目录共十六个登记包（各自版本，不能统一推导）；Connectivity 包只发布清单登记的原生源文件，不带构建输出或旧诊断宿主。
+`delivery:consumer-check` 验证生成器和已安装包的 JS 契约／类型，不执行原生构建。当前 R27 共43个登记包（各自版本，不能统一推导）；Connectivity 包只发布清单登记的原生源文件，不带构建输出或旧诊断宿主。
 
 生成 Android／iOS 薄壳（目标父目录需存在，目标目录必须不存在且位于基座仓库之外）：
 
@@ -26,10 +28,10 @@ node tools/native-consumer/generate.mjs \
   --destination /absolute/outside/ConsumerA \
   --name ConsumerA \
   --application-id org.example.consumera \
-  --package /absolute/foundation/artifacts/foundation-v2/packages/foundation-connectivity-0.1.0-next.1.tgz
+  --package /absolute/foundation/artifacts/foundation-v2/packages/foundation-connectivity-0.1.0-next.2.tgz
 ```
 
-对 ConsumerB 使用另一个目标、名称和应用身份。工具只生成配置、入口、初始化与最小状态页面；实现从 tarball 安装。生成器另作为 `@foundation/native-consumer@0.1.0-next.1` 交付；安装后使用 `foundation-native-consumer` 执行相同参数，无需 checkout。它与 SDK-only 的 `foundation` CLI 分开。
+对 ConsumerB 使用另一个目标、名称和应用身份。工具只生成配置、入口、初始化与最小状态页面；实现从 tarball 安装。生成器另作为 `@foundation/native-consumer@0.1.0-next.37` 交付；安装后使用 `foundation-native-consumer` 执行相同参数，无需 checkout。它与 SDK-only 的 `foundation` CLI 分开。
 
 在生成的应用目录执行 `npm install --ignore-scripts`、`npm run typecheck` 和 `npm run test:contract`。最后一个测试注入模拟绑定，只验证包接口；实际原生运行按下文完成。
 
@@ -67,9 +69,9 @@ node tools/native-consumer/generate.mjs \
   --name ConsumerA \
   --application-id org.example.consumera \
   --platforms harmony \
-  --package /absolute/foundation-connectivity-0.1.0-next.1.tgz \
+  --package /absolute/foundation-connectivity-0.1.0-next.2.tgz \
   --rnoh-har /absolute/react_native_openharmony.har \
-  --connectivity-har /absolute/foundation-connectivity-0.1.0-next.0.har
+  --connectivity-har /absolute/foundation-connectivity-0.1.0-next.1.har
 ```
 
 HAR 的库源码位于 npm 包 `harmony/`；仓库主 Harmony 工程已注册该 HAR module，可按包内 `harmony/README.md` 的 hvigor 命令构建，得到可分发 HAR。本轮产物可在 `artifacts/foundation-v2/connectivity-harmony/` 查阅。

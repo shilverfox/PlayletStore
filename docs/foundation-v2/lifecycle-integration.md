@@ -1,6 +1,8 @@
 # Lifecycle 接入
 
-`@foundation/lifecycle@0.1.0-next.0` 提供编译 ESM／TypeScript 声明，精确依赖 `@foundation/core@0.1.0-next.0`。`@foundation/native-lifecycle@0.1.0-next.0` 提供完整 Android、iOS、Harmony 原生实现，没有 JS 根入口，也不依赖宿主、Storage、Session 或 Debug。两者分别版本化，更新原生库需要重建 App。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/lifecycle README](../../packages/foundation-lifecycle/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+`@foundation/lifecycle@0.1.0-next.1` 提供编译 ESM／TypeScript 声明，精确依赖 `@foundation/core@0.1.0-next.0`。`@foundation/native-lifecycle@0.1.0-next.1` 提供完整 Android、iOS、Harmony 原生实现，没有 JS 根入口，也不依赖宿主、Storage、Session 或 Debug。两者分别版本化，更新原生库需要重建 App。
 
 ## RN 接入
 

@@ -1,6 +1,8 @@
 # Federation 构建工具与独立薄壳
 
-`@foundation/federation-build@0.1.0-next.0` 提供 Android／iOS Repack 配置工厂、Core 共享策略和运行插件。`@foundation/native-consumer@0.1.0-next.5` 可生成通过公开依赖消费它的薄壳；默认 Metro 模式保留，Harmony 继续使用原 Metro／RNOH 路径。它们不包含完整 OTA 授权、原生兼容身份、健康确认或回退服务。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/federation-build README](../../packages/foundation-federation-build/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+`@foundation/federation-build@0.1.0-next.3` 提供 Android／iOS Repack 配置工厂、Core 共享策略和运行插件。`@foundation/native-consumer@0.1.0-next.37` 可生成通过公开依赖消费它的薄壳；默认 Metro 模式保留，Harmony 继续使用原 Metro／RNOH 路径。它们不包含完整 OTA 授权、原生兼容身份、健康确认或回退服务。
 
 ## 公开入口与依赖
 
@@ -27,9 +29,9 @@ npx --no-install foundation-native-consumer \
   --destination /absolute/outside-repository/FederationA \
   --name FederationA \
   --application-id org.example.federationa \
-  --package /absolute/archives/foundation-connectivity-0.1.0-next.1.tgz \
+  --package /absolute/archives/foundation-connectivity-0.1.0-next.2.tgz \
   --bundler federation \
-  --federation-package /absolute/archives/foundation-federation-build-0.1.0-next.0.tgz \
+  --federation-package /absolute/archives/foundation-federation-build-0.1.0-next.3.tgz \
   --core-package /absolute/archives/foundation-core-0.1.0-next.0.tgz
 ```
 
@@ -67,6 +69,6 @@ node tests/consumers/native-consumer/verify-federation.mjs \
   --output "$PWD/artifacts/foundation-v2/federation-consumers-rerun-001"
 ```
 
-该工具的 Node 容器测试与真实 RN／Hermes 是不同范围。CLI 返回 0 还不够，必须检查实际 compiler stats 中的错误、产物和 source map。首个候选的缺失转译依赖失败保留，新候选不覆盖旧档案。当前结果和原生／设备待办见[整改看板](remediation-status.md)，完整证据见[本批验收](../../artifacts/foundation-v2/federation-delivery/verification.json)。长期 registry 和远端 CI 按用户要求暂不部署。
+该工具的 Node 容器测试与真实 RN／Hermes 是不同范围。CLI 返回 0 还不够，必须检查实际 compiler stats 中的错误、产物和 source map。首个候选的缺失转译依赖失败保留，新候选不覆盖旧档案。当前资格范围见[整改看板](remediation-status.md)，完整证据见[本批验收](../../artifacts/foundation-v2/federation-delivery/verification.json)。长期 registry 和远端 CI 按用户要求暂不部署。
 
 Production uses the same public factory with a fixed production entry, empty remotes and runtimePlugins, and one eager/strict Core provider. Actual Android/iOS bundles and emitted MF/Core bootstrap passed. Remote registration still requires the verified native-artifact flow; native execution and health qualification remain independent.

@@ -1,13 +1,15 @@
 # AppInfo／Environment 接入
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/app-info README](../../packages/foundation-app-info/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
 更新：2026-10-31。应用信息与安装身份已有三端独立原生库及 Environment／AppInfo JS SDK；当前开发版本增加 Android／iOS 安装包构建身份读取。旧归档和新源码的能力、验证分开记录，整体整改仍在推进。
 
 ## 安装与职责
 
-旧归档三包版本均为 `0.1.0-next.0`。NativeAppInfo 的 Android 实现精确依赖 `@foundation/native-storage@0.1.0-next.1`；当前开发版本的 iOS Pod 也精确依赖 Storage，以复用严格 JSON 解析；Harmony HAR 只依赖 RNOH。新版本号／BOM 尚待封版，不能将旧归档视为包含新增方法。与其他首方包一同按经过验证的精确版本图安装，禁止保留第二份不同版本 Environment。
+旧归档三包版本均为 `0.1.0-next.0`。NativeAppInfo 的 Android 实现精确依赖 `@foundation/native-storage@0.1.0-next.3`；当前开发版本的 iOS Pod 也精确依赖 Storage，以复用严格 JSON 解析；Harmony HAR 只依赖 RNOH。R27 坐标／BOM 已封存，旧归档不能视为包含新增方法。与其他首方包一同按经过验证的精确版本图安装，禁止保留第二份不同版本 Environment。
 
 ```sh
-npm install --save-exact @foundation/environment@0.1.0-next.0 @foundation/app-info@0.1.0-next.0 @foundation/native-app-info@0.1.0-next.0
+npm install --save-exact @foundation/environment@0.1.0-next.0 @foundation/app-info@0.1.0-next.2 @foundation/native-app-info@0.1.0-next.2
 ```
 
 | 包                            | 责任                                                   | 入口                           |

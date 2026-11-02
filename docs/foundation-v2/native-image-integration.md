@@ -1,5 +1,16 @@
 # 图片与原生持久化库接入
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/native-image README](../../packages/foundation-native-image/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+```sh
+npm install --save-exact @foundation/image@0.1.0-next.4 @foundation/native-image@0.1.0-next.5 @foundation/native-storage@0.1.0-next.3
+```
+
+新薄壳优先按[快速开始](quick-start.md)使用 `--base foundation` 与同一冻结 SDK；已有工程按当前包 README 接线，原生变化需重建 App。npm 与 HAR 版本分别读取 BOM，不将其强行统一。
+
+<details>
+<summary>历史迁出与验收记录（旧接口示例，不用于当前接入）</summary>
+
 2026-10-26。当前 `@foundation/native-image@0.1.0-next.2` 精确依赖
 `@foundation/native-storage@0.1.0-next.1`，并为 Harmony 的受保护身份账本依赖 NativeSecurity `.3`；这些原生包没有 JS 根入口。
 `@foundation/image@0.1.0-next.1` 已独立交付编译 ESM、React 组件、原生 adapter 与完整声明。
@@ -134,3 +145,5 @@ React、RN 与 native-image 是可选 peer，纯 adapter 用户可只安装 JS �
 `npm run delivery:image-check` 从真实 tarball 安装 SDK／React 依赖，重跑实际组件和 native-adapter
 端口回归，并通过全部公开子路径的下游类型检查；widget／native bridge 是显式测试端口，不能
 替代设备渲染。早期 HTTP／Image SDK 切片的两个 SDK-only 消费者各通过同一套 55 项原行为测试；这是历史范围，不改作当前新测试数量，也不把重复运行相加。
+
+</details>

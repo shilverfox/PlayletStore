@@ -1,21 +1,24 @@
 # Boot JavaScript SDK 接入
 
-`@foundation/boot@0.1.0-next.0` 提供完整 Boot 协调器；唯一运行依赖是 `@foundation/release-contracts@0.1.0-next.0`。两者可以在普通 Node 环境安装，不要求 React、RN 或原生库。RN 应用还需安装匹配的 `@foundation/native-boot@0.1.0-next.0` 并先完成[可信原生初始化](native-boot-integration.md)。安装 JS 包不会创建原生能力或补出 Harmony Session。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/boot README](../../packages/foundation-boot/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+`@foundation/boot@0.1.0-next.4` 提供完整 Boot 协调器；唯一运行依赖是 `@foundation/release-contracts@0.1.0-next.1`。两者可以在普通 Node 环境安装，不要求 React、RN 或原生库。RN 应用还需安装匹配的 `@foundation/native-boot@0.1.0-next.4` 并先完成[可信原生初始化](native-boot-integration.md)。安装 JS 包不会创建原生能力或补出 Harmony Session。
 
 配置团队包源后使用精确版本安装；本轮长期包源尚未部署，也可从同一冻结清单安装两个真实 tarball。不要复制 `src`、把私有路径加入 alias，或关闭 peer／锁检查来完成接入。
 
 ```sh
-npm install --save-exact @foundation/boot@0.1.0-next.0
+npm install --save-exact @foundation/boot@0.1.0-next.4
 ```
 
-本地离线接入使用 Node 24。将 `FOUNDATION_REPOSITORY` 设为本仓库的绝对路径，在仓库之外的新空目录执行以下命令；同时指定两个 tarball，才能在没有团队包源时解析精确依赖：
+本地离线接入使用 Node 24。将 `FOUNDATION_REPOSITORY` 设为本仓库的绝对路径（可选类型检查工具位置），`FOUNDATION_ARCHIVES` 设为已解压 R27 SDK 的 `packages/` 绝对目录，在仓库之外的新空目录执行以下命令；同时指定两个 tarball，才能在没有团队包源时解析精确依赖：
 
 ```sh
 FOUNDATION_REPOSITORY=/absolute/path/to/PlayletStore
+FOUNDATION_ARCHIVES=/absolute/sdk/20261102-candidate-r27/packages
 npm init -y
 npm install --offline --save-exact --no-audit --no-fund \
-  "$FOUNDATION_REPOSITORY/artifacts/foundation-v2/boot-sdk-productization/packages-r1/foundation-release-contracts-0.1.0-next.0.tgz" \
-  "$FOUNDATION_REPOSITORY/artifacts/foundation-v2/boot-sdk-productization/packages-r1/foundation-boot-0.1.0-next.0.tgz"
+  "$FOUNDATION_ARCHIVES/foundation-release-contracts-0.1.0-next.1.tgz" \
+  "$FOUNDATION_ARCHIVES/foundation-boot-0.1.0-next.4.tgz"
 npm ci --offline --no-audit --no-fund
 npm ls --all
 ```

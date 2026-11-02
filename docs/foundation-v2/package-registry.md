@@ -27,7 +27,7 @@ npm start --prefix services/package-registry
 ```sh
 npm login --auth-type=legacy --registry http://127.0.0.1:4873/
 npm publish /absolute/package.tgz --ignore-scripts --tag next --registry http://127.0.0.1:4873/
-npm install --save-exact @foundation/native-consumer@0.1.0-next.1 --registry http://127.0.0.1:4873/
+npm install --save-exact @foundation/native-consumer@0.1.0-next.37 --registry http://127.0.0.1:4873/
 ```
 
 token 放在个人/CI 临时 npm userconfig，chmod 600，不提交源码或归档；CI 使用凭证管理。消费者推荐在项目 `.npmrc` 只配置 `@foundation:registry=https://your-registry/`，凭证单独注入，公共依赖仍使用官方 registry。发布不允许覆盖版本；修复发新版本，消费者更新精确版本并保留 lock。发布前执行打包边界与契约检查，发布后验证真实下载字节；版本号变化本身不能证明原生修复。
@@ -39,7 +39,7 @@ npm run delivery:pack
 node tests/consumers/registry/verify.mjs artifacts/foundation-v2/packages artifacts/foundation-v2/package-registry
 ```
 
-脚本只启动随机 loopback 端口；密码随机生成，预置哈希，使用真实 HTTP 登录，所有请求和 npm 输出不记录凭证。它执行匿名 PUT 拒绝、自注册拒绝、当前目录登记包实际 npm publish（现16包；首轮6包），认证读取 Manifest 与 tarball SHA 校验、从 registry 安装真实生成器 bin、生成两个不同身份的 Android/iOS 薄壳、完整 npm 依赖安装和 mock 契约测试。lock 中的内部依赖必须指向当前 registry，拒绝 workspace links。完成后停止 registry、删除临时消费者及 token、删除本批测试状态。旧六包与升级历史批次曾保留受限 `~/.cache/foundation-registry-*` 包缓存，其具体路径记录在历史报告中；本轮不会操作这些历史目录。
+脚本只启动随机 loopback 端口；密码随机生成，预置哈希，使用真实 HTTP 登录，所有请求和 npm 输出不记录凭证。它执行匿名 PUT 拒绝、自注册拒绝、当轮目录登记包实际 npm publish（该历史截点16包；首轮6包；当前 R27 为43包，不能据此声称全部43包已重新registry发布），认证读取 Manifest 与 tarball SHA 校验、从 registry 安装真实生成器 bin、生成两个不同身份的 Android/iOS 薄壳、完整 npm 依赖安装和 mock 契约测试。lock 中的内部依赖必须指向当前 registry，拒绝 workspace links。完成后停止 registry、删除临时消费者及 token、删除本批测试状态。旧六包与升级历史批次曾保留受限 `~/.cache/foundation-registry-*` 包缓存，其具体路径记录在历史报告中；本轮不会操作这些历史目录。
 
 报告位于 `artifacts/foundation-v2/package-registry/verification.json`，日志包含原始 HTTP 状态及 npm publish/install/test 输出。首次认证失败 red 证据单独保存，修复的是登录客户端使用方式，并没有放开注册或发布策略。消费者 lock 证据中的临时端口用于溯源，不能直接作为生产项目 lock 使用。
 

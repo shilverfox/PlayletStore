@@ -1,6 +1,8 @@
 # Permissions 公开包接入指南
 
-Permissions 已纳入第十六批 22 包交付清单；当前整体清单另见[整改入口](README.md)。本文以 [candidate-r1 不可变包清单](../../artifacts/foundation-v2/permissions-delivery/packages-candidate-r1.json)及其实际构建、仓库外消费和独立审查为准：公开 SDK、三端原生库与主宿主接线已完成，Android／iOS 已通过下文限定的系统交互；Harmony 完整状态提取、物理弹窗竞争和原生版本升级验收仍待。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/permissions README](../../packages/foundation-permissions/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+Permissions 当前纳入 R27 的43包交付；整体清单见[整改入口](README.md)。以下系统交互记录来自历史第十六批22包截点，以 [candidate-r1 不可变包清单](../../artifacts/foundation-v2/permissions-delivery/packages-candidate-r1.json)及其实际构建、仓库外消费和独立审查为准：公开 SDK、三端原生库与主宿主接线已完成，Android／iOS 已通过下文限定的系统交互；Harmony 完整状态提取、物理弹窗竞争和原生版本升级验收仍待。
 
 这里的“公开包”表示具有稳定入口、版本和交付白名单的消费契约。隔离包源的发布／读回验证已完成；长期包源和远端 runner 尚未部署，不表示这些坐标已经发布到公共 npm。
 
@@ -10,20 +12,20 @@ Permissions 已纳入第十六批 22 包交付清单；当前整体清单另见[
 
 | 包                               | 当前版本       | 用途                                                                                |
 | -------------------------------- | -------------- | ----------------------------------------------------------------------------------- |
-| `@foundation/permissions`        | `0.1.0-next.0` | ESM SDK、声明及 `PermissionProvider`，不依赖 RN 自动实现原生能力                    |
-| `@foundation/native-permissions` | `0.1.0-next.0` | Android library、iOS Pod、Harmony HAR 源码；没有 JS 根入口                          |
-| `@foundation/native-lifecycle`   | `0.1.0-next.0` | Harmony 必需的 canonical 生命周期与原生准入依赖；不是本权限库在 Android／iOS 的依赖 |
+| `@foundation/permissions`        | `0.1.0-next.1` | ESM SDK、声明及 `PermissionProvider`，不依赖 RN 自动实现原生能力                    |
+| `@foundation/native-permissions` | `0.1.0-next.1` | Android library、iOS Pod、Harmony HAR 源码；没有 JS 根入口                          |
+| `@foundation/native-lifecycle`   | `0.1.0-next.1` | Harmony 必需的 canonical 生命周期与原生准入依赖；不是本权限库在 Android／iOS 的依赖 |
 
 发布同一档案到自有包源后，可精确安装：
 
 ```sh
 npm install --save-exact \
-  @foundation/permissions@0.1.0-next.0 \
-  @foundation/native-permissions@0.1.0-next.0 \
+  @foundation/permissions@0.1.0-next.1 \
+  @foundation/native-permissions@0.1.0-next.1 \
   --registry https://packages.your-company.example/
 ```
 
-Harmony 还需安装 `@foundation/native-lifecycle@0.1.0-next.0`。本地验收可直接安装清单中对应的绝对 `.tgz` 路径，不使用 workspace／源码链接。SDK 的 native peer 为 optional，是为了纯 JS 测试与适配器消费；真实应用仍必须安装、编译并注册原生桥。
+Harmony 还需安装 `@foundation/native-lifecycle@0.1.0-next.1`。本地验收可直接安装清单中对应的绝对 `.tgz` 路径，不使用 workspace／源码链接。SDK 的 native peer 为 optional，是为了纯 JS 测试与适配器消费；真实应用仍必须安装、编译并注册原生桥。
 
 <!-- foundation-current-packages:end -->
 
@@ -110,7 +112,7 @@ Production 权限实现自身不直接依赖 UIKit／AVFoundation，但 React-Co
 
 ## Harmony 接线与平台范围
 
-HAR 的 OH 包名为 `@foundation/native-permissions`，必需依赖 `@foundation/native-lifecycle@0.1.0-next.0` 与外部 RNOH `0.84.4`。构建使用现有 SDK API24。启用 `SYSTEM_CAMERA` 的既有 `PermissionStatus` API 声明要求 API20；宿主 `compatibleSdkVersion=12` 是构建配置，不能据此宣称权限模块已支持或验证 OS12。后续 API23 模拟器以原始独立 HAP 验证了默认 getStatus 的 unavailable 显示与进程冷启；没有系统授权弹窗或 API12 运行证据。
+HAR 的 OH 包名为 `@foundation/native-permissions`，必需依赖 `@foundation/native-lifecycle@0.1.0-next.1` 与外部 RNOH `0.84.4`。构建使用现有 SDK API24。启用 `SYSTEM_CAMERA` 的既有 `PermissionStatus` API 声明要求 API20；宿主 `compatibleSdkVersion=12` 是构建配置，不能据此宣称权限模块已支持或验证 OS12。后续 API23 模拟器以原始独立 HAP 验证了默认 getStatus 的 unavailable 显示与进程冷启；没有系统授权弹窗或 API12 运行证据。
 
 通过正常 OHPM 安装对应 HAR。二进制消费者应为 RNOH 和 NativeLifecycle 提供明确的顶层版本／HAR override，不能照搬 HAR 内含开发路径的锁文件作为消费者依赖权威。ETS 注册一个 `FoundationPermissionsPackage`，C++ 注册一个 `foundation::permissions::PermissionsPackage` 并引用公开 `FoundationPermissionsPackage.h`。从原聚合工厂移除重复 metadata／factory；生命周期状态与 owner 逻辑只来自 canonical Lifecycle HAR。
 

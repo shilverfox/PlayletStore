@@ -1,6 +1,8 @@
 # NativeBoot 独立原生库接入
 
-`@foundation/native-boot@0.1.0-next.0` 将 Android／iOS／Harmony 的 Boot 账本、恢复策略、模块健康确认和取消日志从宿主实现中抽出。它在第 29 档交付批次加入；当前整个版本目录为 31 档，分平台验收记录见下文。它只提供原生库，不提供可从包根导入的 JavaScript SDK。
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/native-boot README](../../packages/foundation-native-boot/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+`@foundation/native-boot@0.1.0-next.4` 将 Android／iOS／Harmony 的 Boot 账本、恢复策略、模块健康确认和取消日志从宿主实现中抽出。它在第 29 档交付批次加入；当前整个版本目录为 31 档，分平台验收记录见下文。它只提供原生库，不提供可从包根导入的 JavaScript SDK。
 
 完整 JS Boot 和共享发布契约已形成独立版本归档，覆盖健康确认、发布票据与取消权威的公开类型闭包，见 [Boot JavaScript SDK](boot-sdk-integration.md)；不能只公开最初四个方法就称为完整交付。现有 Session JS SDK 见 [Session／ScopedStorage 接入](session-integration.md)，Harmony 原生 Session 仍未实现。
 

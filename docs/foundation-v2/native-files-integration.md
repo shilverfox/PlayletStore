@@ -1,5 +1,7 @@
 # Files 库与文件／网络 SDK 接入
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/native-files README](../../packages/foundation-native-files/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
 2026-10-25。本轮将完整原生 Files 实现迁出宿主，并公开 `@foundation/files` 和
 `@foundation/native-network` 的编译 JS／声明交付。当前共十三个登记包；本页描述接入，
 运行与发布范围另见[验收记录](../../artifacts/foundation-v2/files-network-sdk/verification.json)。
@@ -7,8 +9,8 @@
 ## 安装与能力边界
 
 ```sh
-npm install --save-exact @foundation/files@0.1.0-next.0 @foundation/native-files@0.1.0-next.0 @foundation/native-storage@0.1.0-next.1
-npm install --save-exact @foundation/network@0.1.0-next.0 @foundation/native-network@0.1.0-next.0 @foundation/native-http@0.1.0-next.0
+npm install --save-exact @foundation/files@0.1.0-next.3 @foundation/native-files@0.1.0-next.3 @foundation/native-storage@0.1.0-next.3
+npm install --save-exact @foundation/network@0.1.0-next.0 @foundation/native-network@0.1.0-next.6 @foundation/native-http@0.1.0-next.5
 ```
 
 命令假定组织包源已配置；本地可用同批 tarball 替代。可选 native peer 允许自定义绑定和

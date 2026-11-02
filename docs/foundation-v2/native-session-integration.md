@@ -1,10 +1,14 @@
 # NativeSession 接入
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/native-session README](../../packages/foundation-native-session/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
 `@foundation/native-session` 提供 Android、iOS、HarmonyOS 的原生 Session owner；`@foundation/session` 提供公开协调器、恢复和清理适配器。精确配套版本按当前 [BOM](BOM.md) 安装，开发分支的后续修复不能视为已进入封存 SDK。宿主通过版本依赖引用库，只保留可信初始化、应用配置和模块目录 IO 适配。当前测试结果和系统运行范围见[测试报告](testing-report.md)。
 
 ## 依赖与公开接口
 
 原生包没有 JavaScript 根入口。Android 使用 Gradle library，iOS 使用 `FoundationNativeSession` Pod，Harmony 使用独立 HAR。npm 依赖固定配套 NativeBoot、NativeStorage、NativeHTTP、NativeSecurity 和 NativeFiles；具体坐标由发布包依赖及 BOM 共同约束，不能自行混配。Harmony HAR 单独依赖 RNOH 与 NativeBoot，不存在 NativeStorage HAR。各端消费者应按平台实际依赖安装，不能从 npm 版本推断 HAR 已发布到远端。
+
+本文 V2 和历史锁序按对应接口保留；当前 Source3 业务路径以已发布包 README／公开声明为准，不以 V2 示例替代。
 
 RN模块为`FoundationSession`。V2基本接口的四个方法是 `getCapabilities`、`attach`、`execute`、`inspect`。这些V2方法的wire为`protocolVersion: 2`；Source3原生常量与新增生命周期／域方法由安装版本提供，使用`@foundation/session/host-v3`并严格检查能力，不在V3失败后退回V2。完整类型见 [Session 声明](api/session.api.d.ts)。`execute` 接受 begin、acknowledgeCleanup、commit、beginRefresh、commitRefresh、fail。每个操作绑定 installation、bootId、realmId、environment、generation、revision。结果未知时查询原 operationId 的持久回执，不能换 ID 重做提交。
 

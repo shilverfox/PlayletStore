@@ -11,7 +11,7 @@
 
 React／React Native 的已有共享策略保持原值。构建工具实际解析公开 `@foundation/core` 入口，并核对其所属包的名称和版本；不接受仅声明版本而实际解析另一个包。
 
-当前实现已版本化为 `@foundation/federation-build@0.1.0-next.0`，主 [Rspack 配置](../../apps/mobile/rspack.config.mjs) 委托公开工厂；[旧共享入口](../../packages/tooling/federation-shared.mjs) 仅兼容转发。薄壳生成器 `.5` 增加显式可选 Federation 模式，使用真实安装依赖，见[独立接入指南](federation-build-integration.md)。工具交付、JS 编译与设备验收分别记录；本页原生探针仍是第 22 批的执行截点。
+当前 R27 实现为 `@foundation/federation-build@0.1.0-next.3`，主 [Rspack 配置](../../apps/mobile/rspack.config.mjs) 委托公开工厂；[旧共享入口](../../packages/tooling/federation-shared.mjs) 仅兼容转发。薄壳生成器当前为 `.37`；原 `.5` 首次增加显式可选 Federation 模式，使用真实安装依赖，见[独立接入指南](federation-build-integration.md)。工具交付、JS 编译与设备验收分别记录；本页原生探针仍是第 22 批的执行截点。
 
 ## 拒绝与恢复
 
@@ -32,7 +32,7 @@ node --test packages/tooling/federation-shared.test.mjs
 node --test packages/tooling/runtime-baseline.test.mjs packages/tooling/module-build-receipt.test.mjs
 ```
 
-第二条还需要本仓库实际移动工具链生成输入。实际容器编译另需 `apps/mobile` 已锁定的 Repack 工具链，输出目录必须使用新的绝对路径：
+第二条默认仅授予 portable／fixture 资格；实际移动工具链输入断言通过 `npm run delivery:native -- --suite packages/tooling/runtime-baseline.test.mjs` 显式执行，并需正常生成 Android／iOS 输入。实际容器编译另需 `apps/mobile` 已锁定的 Repack 工具链，输出目录必须使用新的绝对路径：
 
 ```sh
 node packages/tooling/federation-shared-compile.mjs --output /absolute/new-directory

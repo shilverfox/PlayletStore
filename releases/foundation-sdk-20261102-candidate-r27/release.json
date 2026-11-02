@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "status": "qualified-local-functional-candidate",
+  "sourceCommit": "d4428602c4322e08cc517a89c4c18a7ae08077ce",
+  "productionSourceCommit": "26d7fee25225c9a9be35016bbb52ea364da3f3b6",
+  "sealedAtUTC": "2026-11-02T15:42:37.000414+00:00",
+  "archive": "foundation-sdk-20261102-candidate-r27.tgz",
+  "sha256": "9b4b790f6dd7a023ae98466e9283d055ff7e68139f259b00350aa30e51ace932",
+  "bytes": 9924237,
+  "packageCount": 43,
+  "publishedMembers": 931,
+  "outerRegularFiles": 48,
+  "newCoordinates": 9,
+  "exactReusedArchives": 34,
+  "node": "24.19.0",
+  "npm": "11.12.1",
+  "remotePublished": false,
+  "scope": "Local SDK integrity/independent consumption/default regression plus scoped native input/language, real Harmony build and six-phase Android R27 emulator acceptance. Existing iOS/diagnostics results retain their original build-specific scope. Minute-scale latency remains; not production/performance or three-platform new-binary qualification.",
+  "qualificationFileInArchive": "20261102-candidate-r27/qualification-at-seal.json",
+  "qualificationSHA256": "23378cf424cbbcdc026f92774973029eb2d5fdd7ba6a25d1bc164cfc01855a12",
+  "laterVerification": "Separate attestations may reference this unchanged archive digest; never rewrite sealed bytes."
+}

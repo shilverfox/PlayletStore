@@ -2,14 +2,14 @@
 
 面向 Android、iOS、HarmonyOS，提供 RN 宿主、基础能力和模块接入。短剧是首个消费场景；基座不包含短剧业务。
 
-## 当前交付（2026-11-02，候选验收中）
+## 当前交付（2026-11-03，本地功能候选验收完成）
 
 基座以版本依赖交付，当前登记 43 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
-当前 R27 候选的 43 个精确版本包／931 个发布成员已冻结，两个仓库外消费者、实际 CLI 安装生成及 542 项行为测试通过。Android 清理路径已修复重复发布，专项通过，正在用新 APK 验证扫码、GUI 重载和恢复；全库最终回归与完整下载封存尚未完成。iOS OTA／真实故障回滚和三端原生诊断已有各自范围内的实际证据，不能自动转为新版本全项通过。当前范围见[看板](docs/foundation-v2/remediation-status.md)和[测试报告](docs/foundation-v2/testing-report.md)。既有[可下载 R21](releases/foundation-sdk-20261102-candidate-r21/release.json)保留其原 42 包及资格快照；长期私有包源／远端 CI 按用户要求暂不部署。
+当前 R27 的 43 个精确版本包／931 个发布成员已冻结封存。两个仓库外消费者及 542 项行为测试通过；默认全库回归 2546 条记录零失败、152 条显式跳过，原生输入／语言专项分别验证。Android 新 APK 的保留数据升级、A 扫码健康、GUI 重载、B 部分下载取消／重新健康和安全冷恢复六阶段通过；鸿蒙真实构建通过。既有 iOS OTA／故障回滚和三端原生诊断保留各自构建的资格范围。当前[SDK 下载](releases/foundation-sdk-20261102-candidate-r27/foundation-sdk-20261102-candidate-r27.tgz)、[看板](docs/foundation-v2/remediation-status.md)和[测试报告](docs/foundation-v2/testing-report.md)已收口。受控模拟器仍有分钟级冷启／重载延迟，未授予性能或全部生产资格；私有包源／远端 CI 按用户要求暂不部署。
 
 - [快速开始](docs/foundation-v2/quick-start.md) · [文档索引](docs/README.md)：按接入使用、架构与契约、测试与验收、维护与发布查阅，历史截点单独标识。
-- [R21 候选 SDK 归档](releases/foundation-sdk-20261102-candidate-r21/foundation-sdk-20261102-candidate-r21.tgz) · [SHA256 与资格说明](releases/foundation-sdk-20261102-candidate-r21/release.json)：42 包／886 成员，本地不可变候选交付；系统验收未完成，未向远端发布。
+- [R27 功能候选 SDK](releases/foundation-sdk-20261102-candidate-r27/foundation-sdk-20261102-candidate-r27.tgz) · [SHA256 与资格说明](releases/foundation-sdk-20261102-candidate-r27/release.json)：43 包／931 成员，约 9.9MB；历史归档见[发行索引](releases/README.md)。
 - [完整基座薄壳生成器](tools/native-consumer/README.md)：`--base foundation`，Android／iOS 与 Harmony 独立依赖树。
 - [发布服务](services/release-api/README.md)：服务配置与运行说明。
 

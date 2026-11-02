@@ -1,15 +1,17 @@
 # Security 接入与既有数据兼容
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/security README](../../packages/foundation-security/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
 本轮将完整原生 Security 能力与公开 RN SDK 版本化。最终 `.2` 的双端四阶段、鸿蒙五阶段升级／降级／恢复已通过真实系统验证，鸿蒙符号链接负例有明确 OS 夹具限制；不能以库编译通过推导全部旧数据兼容。
 
-`@foundation/security@0.1.0-next.3` 提供编译 ESM／完整声明，应用显式注入原生绑定；`@foundation/native-security@0.1.0-next.3` 提供完整 Android library、iOS Pod 和 Harmony HAR，没有 JS 根入口。
+`@foundation/security@0.1.0-next.6` 提供编译 ESM／完整声明，应用显式注入原生绑定；`@foundation/native-security@0.1.0-next.6` 提供完整 Android library、iOS Pod 和 Harmony HAR，没有 JS 根入口。
 
 ## 当前安装版本
 
 `.3` 是已完成分发验收的文档／元数据修复版：SDK／native 必须配套 `.3`，Storage 保持 `.1`、Files 保持 `.0`。冻结 `.2` 的 Android／Harmony 当前安装段落曾错误标 `.1`，会与 SDK 的精确 peer 冲突；原包保留，`.3` 通过五份文档的当前版本标记及 manifest/catalog 门禁修正，已重新完成二十包打包、实体 SDK 安装和本机发布源验证。
 
 ```sh
-npm install --save-exact @foundation/security@0.1.0-next.3 @foundation/native-security@0.1.0-next.3
+npm install --save-exact @foundation/security@0.1.0-next.6 @foundation/native-security@0.1.0-next.6
 ```
 
 使用自部署 scope 包源和项目实际依赖锁。原生安装配置继续按平台指南；不能用 `--legacy-peer-deps` 掩盖混装。`.3` 的 SDK 实现、声明和三端原生代码与 `.2` 完全相同，系统行为依据继承已封存 `.2` 的实际运行；不声称另做 `.3` OS 升级试验。

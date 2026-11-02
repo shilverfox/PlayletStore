@@ -1,6 +1,6 @@
 # 升级、回退与故障定位
 
-本指南面向接入团队和接手维护者。当前 RC3 交付为 41 个精确版本包；完整清单和范围见[当前测试报告](testing-report.md)。下表列出主要升级边界，未逐项列出的包以 catalog 为准。先看[公开契约](public-contracts.md)、[Connectivity 接入](connectivity-integration.md)、[Image／Storage 原生接入](native-image-integration.md)和[支持矩阵及补丁](support-and-patches.md)，再选择与应用一致的工具链。
+本指南面向接入团队和接手维护者。本页版本表对应已封存的 R27：43 个精确版本包；其他 SDK cohort 使用其自身 BOM；完整清单和范围见[当前测试报告](testing-report.md)。下表列出主要升级边界，未逐项列出的包以 catalog 为准。先看[公开契约](public-contracts.md)、[Connectivity 接入](connectivity-integration.md)、[Image／Storage 原生接入](native-image-integration.md)和[支持矩阵及补丁](support-and-patches.md)，再选择与应用一致的工具链。
 
 长期包源和独立 runner 按用户要求暂缓部署。一次性本机 registry 已完成真实发布、认证下载与 JS 修复升级验证；这些记录不等于生产包源上线、干净机器复现、第三方团队接入或原生二进制升级验收。
 
@@ -8,27 +8,27 @@
 
 | 包／制品                                                                                      | 当前版本与职责                                     | 变化后的交付动作                                                                                 |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `@foundation/core`                                                                            | `0.1.0-next.0`；作用域、事件、初始化               | 更新精确 npm 依赖和 lock；回归作用域与取消行为                                                   |
-| `@foundation/network`                                                                         | `0.1.0-next.0`；请求策略，传输与认证由应用注入     | 更新依赖，核对错误、重试和认证契约；不自动获得新的原生 HTTP 实现                                 |
-| `@foundation/sdk`                                                                             | `0.1.0-next.0`；能力与请求信封，精确依赖 Core      | 将 SDK 与其声明的 Core 版本一起审查，避免重复类身份                                              |
-| `@foundation/connectivity`                                                                    | `0.1.0-next.1`；JS 观察器和已登记的三端原生源码    | `.1` 的 JS 重入修复见历史回归；原生是否变化以归档与 lock 差异为准，HAR 身份独立核对              |
-| `@foundation/cli`                                                                             | `0.1.0-next.0`；`foundation create-consumer`       | 只生成 SDK 消费者；升级工具不会修改已生成的应用                                                  |
-| `@foundation/native-consumer`                                                                 | `0.1.0-next.10`；`foundation-native-consumer`       | 生成独立原生薄壳；模板修复须对既有宿主做明确迁移，不会随能力包安装自动回填                       |
-| `@foundation/native-image`                                                                    | `0.1.0-next.2`；三端图片原生实现，协议差异保留     | 更新精确依赖和 Storage，重建原生包；Android 显式接入 Storage project；私有材料配置不可由 JS 替代 |
-| `@foundation/native-storage`                                                                  | `0.1.0-next.1`；移动双端共享提交／crypto primitive | 与调用方一起验证锁、持久数据和恢复；无 JS 或独立账号 API                                         |
-| `@foundation/native-http`                                                                     | `0.1.0-next.1`；HTTP／transfer 原生实现            | 修改原生后重建；Session provider 仍由可信宿主提供                                                |
-| `@foundation/native-files`                                                                    | `0.1.0-next.0`；文件／installer／OS 锁原生实现     | 修改原生后重建；默认内部清理关闭                                                                 |
-| `@foundation/image`                                                                           | `0.1.0-next.1`；图片 JS／React SDK                 | 对照原生 peer、能力与 API，不能假设鸿蒙 token 等价                                               |
-| `@foundation/files`                                                                           | `0.1.0-next.0`；文件 JS SDK                        | `/native` 小文件绑定；installer 与 inspection 合同分开                                           |
-| `@foundation/native-network`                                                                  | `0.1.0-next.1`；v1／fenced JS SDK                  | 与精确 Network 依赖一起升级，避免两份错误／client 身份                                           |
-| `@foundation/environment`                                                                     | `0.1.0-next.0`；环境／公开metadata校验             | 与AppInfo精确依赖图一起升级，重编译JS并核对端点白名单                                            |
-| `@foundation/app-info`                                                                        | `0.1.0-next.0`；原生应用信息严格映射               | 注入真实原生桥和可信构建配置，保留安装身份单独字段                                               |
-| `@foundation/native-app-info`                                                                 | `0.1.0-next.0`；三端信息／持久安装身份             | 重建App；原路径和格式保留，iOS FIFO修复单独验收                                                  |
-| `@foundation/native-session`                                                                  | `0.1.0-next.1`；三端原生会话 owner                 | 保留数据、密钥、锁与宿主可信配置；必须重建原生应用并验证冷启动恢复                               |
-| `@foundation/session`                                                                         | `0.1.0-next.2`；协调与恢复／清理                   | 与精确原生 peer 配对；不能仅用 JS 包替代原生能力                                                 |
-| `@foundation/native-boot` / `@foundation/boot`                                                | 均 `0.1.0-next.1`；原生 Boot 与 JS 协调            | 区分原生恢复账本和 JS 规则；原生变化重建并验证启动恢复                                           |
-| `@foundation/module-contracts` / `@foundation/module-runtime` / `@foundation/release-runtime` | 均 `0.1.0-next.0`；合同、模块与组合发布            | 按实际产物格式、构建身份、签名和健康回执验收，不以包安装代替 OTA 准入                            |
-| Harmony Connectivity HAR                                                                      | `0.1.0-next.0`；ArkTS 与 C++ 接线                  | 独立追踪 HAR 的版本、SHA 和 ohpm lock，不能用 npm 版本替代其身份                                 |
+| `@foundation/core`                                                                            | `0.1.0-next.0`；作用域、事件、初始化 | 更新精确 npm 依赖和 lock；回归作用域与取消行为                                                   |
+| `@foundation/network`                                                                         | `0.1.0-next.0`；请求策略，传输与认证由应用注入 | 更新依赖，核对错误、重试和认证契约；不自动获得新的原生 HTTP 实现                                 |
+| `@foundation/sdk`                                                                             | `0.1.0-next.0`；能力与请求信封，精确依赖 Core | 将 SDK 与其声明的 Core 版本一起审查，避免重复类身份                                              |
+| `@foundation/connectivity`                                                                    | `0.1.0-next.2`；JS 观察器和已登记的三端原生源码 | `.1` 的 JS 重入修复见历史回归；原生是否变化以归档与 lock 差异为准，HAR 身份独立核对              |
+| `@foundation/cli`                                                                             | `0.1.0-next.2`；`foundation create-consumer` | 只生成 SDK 消费者；升级工具不会修改已生成的应用                                                  |
+| `@foundation/native-consumer`                                                                 | `0.1.0-next.37`；`foundation-native-consumer` | 生成独立原生薄壳；模板修复须对既有宿主做明确迁移，不会随能力包安装自动回填                       |
+| `@foundation/native-image`                                                                    | `0.1.0-next.5`；三端图片原生实现，协议差异保留 | 更新精确依赖和 Storage，重建原生包；Android 显式接入 Storage project；私有材料配置不可由 JS 替代 |
+| `@foundation/native-storage`                                                                  | `0.1.0-next.3`；移动双端共享提交／crypto primitive | 与调用方一起验证锁、持久数据和恢复；无 JS 或独立账号 API                                         |
+| `@foundation/native-http`                                                                     | `0.1.0-next.5`；HTTP／transfer 原生实现 | 修改原生后重建；Session provider 仍由可信宿主提供                                                |
+| `@foundation/native-files`                                                                    | `0.1.0-next.3`；文件／installer／OS 锁原生实现 | 修改原生后重建；默认内部清理关闭                                                                 |
+| `@foundation/image`                                                                           | `0.1.0-next.4`；图片 JS／React SDK | 对照原生 peer、能力与 API，不能假设鸿蒙 token 等价                                               |
+| `@foundation/files`                                                                           | `0.1.0-next.3`；文件 JS SDK | `/native` 小文件绑定；installer 与 inspection 合同分开                                           |
+| `@foundation/native-network`                                                                  | `0.1.0-next.6`；v1／fenced JS SDK | 与精确 Network 依赖一起升级，避免两份错误／client 身份                                           |
+| `@foundation/environment`                                                                     | `0.1.0-next.0`；环境／公开metadata校验 | 与AppInfo精确依赖图一起升级，重编译JS并核对端点白名单                                            |
+| `@foundation/app-info`                                                                        | `0.1.0-next.2`；原生应用信息严格映射 | 注入真实原生桥和可信构建配置，保留安装身份单独字段                                               |
+| `@foundation/native-app-info`                                                                 | `0.1.0-next.2`；三端信息／持久安装身份 | 重建App；原路径和格式保留，iOS FIFO修复单独验收                                                  |
+| `@foundation/native-session`                                                                  | `0.1.0-next.17`；三端原生会话 owner | 保留数据、密钥、锁与宿主可信配置；必须重建原生应用并验证冷启动恢复                               |
+| `@foundation/session`                                                                         | `0.1.0-next.20`；协调与恢复／清理 | 与精确原生 peer 配对；不能仅用 JS 包替代原生能力                                                 |
+| `@foundation/native-boot` / `@foundation/boot`                                                | 均 `0.1.0-next.4`；原生 Boot 与 JS 协调 | 区分原生恢复账本和 JS 规则；原生变化重建并验证启动恢复                                           |
+| `@foundation/module-contracts` / `@foundation/module-runtime` / `@foundation/release-runtime` | `0.1.0-next.0` / `0.1.0-next.3` / `0.1.0-next.21`；合同、模块与组合发布 | 按实际产物格式、构建身份、签名和健康回执验收，不以包安装代替 OTA 准入                            |
+| Harmony Connectivity HAR                                                                      | `0.1.0-next.1`；ArkTS 与 C++ 接线 | 独立追踪 HAR 的版本、SHA 和 ohpm lock，不能用 npm 版本替代其身份                                 |
 
 版本清单以 [catalog](../../foundation.packages.json)、各包 CHANGELOG、应用 lock 和实际制品 SHA 为准。不要用 `latest`、浮动 range 或工作区链接代替可复现依赖。生成器版本和它的 `--package` 能力版本相互独立。
 
@@ -51,8 +51,11 @@ export FOUNDATION_ARCHIVES="$(pwd -P)/artifacts/foundation-v2/packages"
 export FOUNDATION_LAUNCHER="$(mktemp -d)"
 cd "$FOUNDATION_LAUNCHER"
 printf '{"name":"foundation-launcher","private":true}\n' > package.json
-npm install --ignore-scripts --save-dev --save-exact \
-  "$FOUNDATION_ARCHIVES/foundation-native-consumer-0.1.0-next.10.tgz"
+npm install --offline --ignore-scripts --save-dev --save-exact \
+  "$FOUNDATION_ARCHIVES/foundation-native-consumer-0.1.0-next.37.tgz" \
+  "$FOUNDATION_ARCHIVES/foundation-federation-build-0.1.0-next.3.tgz" \
+  "$FOUNDATION_ARCHIVES/foundation-core-0.1.0-next.0.tgz" \
+  "$FOUNDATION_ARCHIVES/foundation-module-contracts-0.1.0-next.0.tgz"
 ./node_modules/.bin/foundation-native-consumer \
   --destination "$FOUNDATION_LAUNCHER/ConsumerA" \
   --name ConsumerA --application-id org.example.consumera \
@@ -77,7 +80,7 @@ node --input-type=module -e 'import fs from "node:fs"; const lock=JSON.parse(fs.
 ```sh
 # 替换为管理员提供的实际地址；本指南不会启动或部署服务。
 export FOUNDATION_NPM_REGISTRY='https://packages.your-company.example/'
-npm install --save-exact @foundation/connectivity@0.1.0-next.1 \
+npm install --save-exact @foundation/connectivity@0.1.0-next.2 \
   --registry "$FOUNDATION_NPM_REGISTRY"
 ```
 
@@ -90,7 +93,7 @@ npm install --save-exact @foundation/connectivity@0.1.0-next.1 \
 在应用的评审分支操作，先保存升级前提交、lock、制品和故障基线。以下路径通过环境变量传入，须指向归档中已核对 SHA 的真实包；不要为了回退临时重建旧版本。
 
 ```sh
-# 先由操作者设置 FOUNDATION_PATCH_TARBALL 为实际 .1 绝对路径。
+# 先由操作者设置 FOUNDATION_PATCH_TARBALL 为所选 SDK 中已验 SHA 的修复包绝对路径。
 : "${FOUNDATION_PATCH_TARBALL:?请先设置已核对 SHA 的修复包绝对路径}"
 npm install --ignore-scripts --save-exact "$FOUNDATION_PATCH_TARBALL"
 npm run typecheck
@@ -99,6 +102,8 @@ npm ls @foundation/connectivity
 ```
 
 审查 `package.json` 和 lock 的差异；若只升级 Connectivity，其他包意外变化需要解释。重跑业务取消、订阅释放和网络状态相关回归；`test:contract` 本身没有覆盖本次全部重入缺陷。维护者可在 checkout 用 `node --test packages/foundation-connectivity/upgrade-regression.test.ts` 运行三条专项用例；验证已安装版本时应将测试 import 改为公开包名，不能仍读取仓库源码。已有[升级验证工具](../../tests/consumers/registry/upgrade.mjs)正是以已安装包运行这些用例。
+
+精确依赖图一起升级时，先检查全部 direct／peer 坐标。若 npm 在旧 virtualTree 上仍解析旧版本，可在相同深度的空 sibling 目录用完全相同的新 manifest 正常生成 lock，逐项核对第三方版本／resolved／integrity，再将该 npm 生成的 lock 用于原应用 `npm ci`。保存原 lock 基线，不手编 lock 坐标，不用 force 或 legacy-peer-deps。本轮 R27 已按此路径保留全部 814 条第三方 lock 记录。
 
 决定回退前，核对旧版本是否仍兼容当前宿主、原生依赖和数据，以及是否重新引入已知缺陷。核对通过后的依赖恢复命令形式为：
 

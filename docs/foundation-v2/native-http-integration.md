@@ -1,5 +1,16 @@
 # 原生 HTTP 库接入
 
+R27 接入坐标以归档 [BOM](BOM.md) 为准；当前公开 API／可信初始化见[@foundation/native-http README](../../packages/foundation-native-http/README.md)。历史构建与运行段落只保留其原版本和资格，不自动作为 R27 全平台通过。
+
+```sh
+npm install --save-exact @foundation/native-http@0.1.0-next.5 @foundation/native-storage@0.1.0-next.3 @foundation/native-network@0.1.0-next.6
+```
+
+新薄壳优先按[快速开始](quick-start.md)使用 `--base foundation` 与同一冻结 SDK；已有工程按当前包 README 接线，原生变化需重建 App。npm 与 HAR 版本分别读取 BOM，不将其强行统一。
+
+<details>
+<summary>历史迁出与验收记录（旧接口示例，不用于当前接入）</summary>
+
 2026-10-25。`@foundation/native-http@0.1.0-next.0` 将现有网络实现迁出宿主；
 它只有原生入口，桥名仍是 `FoundationNetwork`。它与公开的 `@foundation/network`
 请求编排 SDK、尚未公开包化的 `@foundation/native-network` JS facade 是不同交付层。
@@ -92,3 +103,5 @@ iOS 使用完整实际 HTTP engine／Foundation SDK；RN、OS 或 NSURLSession t
 二进制 HAR 构建外部 HAP 的证据。没有设备运行、正式签名、生产发布或原生修复升级完成声明。
 最终输入与分平台结果见[本轮验收](../../artifacts/foundation-v2/http-image-sdk/verification.json)。
 长期包源与远端 runner 按用户要求暂不部署。
+
+</details>
