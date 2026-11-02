@@ -48,11 +48,11 @@ function json(base, relative, change) {
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 }
 
-test("BOM regenerates deterministically from all42 actual manifests without altering products", () => {
+test("BOM regenerates deterministically from all43 actual manifests without altering products", () => {
   const actual = buildBom();
-  assert.equal(actual.packageCount, 42);
-  assert.equal(actual.packages.length, 42);
-  assert.equal(new Set(actual.packages.map((p) => p.name)).size, 42);
+  assert.equal(actual.packageCount, 43);
+  assert.equal(actual.packages.length, 43);
+  assert.equal(new Set(actual.packages.map((p) => p.name)).size, 43);
   assert.equal(serializeBom(actual), serializeBom(baseline));
   assert.equal(serializeBom(buildBom()), serializeBom(actual));
   assert.equal(
@@ -70,7 +70,12 @@ test("BOM regenerates deterministically from all42 actual manifests without alte
   );
   assert.equal(
     byName(actual, "@foundation/native-consumer").version,
-    "0.1.0-next.24",
+    JSON.parse(
+      fs.readFileSync(
+        path.join(root, "tools/native-consumer/package.json"),
+        "utf8",
+      ),
+    ).version,
   );
   assert.equal(
     byName(actual, "@foundation/federation-build").version,
@@ -88,7 +93,12 @@ test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates
     {
       name: "@foundation/native-session",
       optional: true,
-      version: "0.1.0-next.7",
+      version: JSON.parse(
+        fs.readFileSync(
+          path.join(root, "packages/foundation-native-session/package.json"),
+          "utf8",
+        ),
+      ).version,
     },
   ]);
   const session = byName(baseline, "@foundation/native-session");
@@ -120,6 +130,26 @@ test("Session peer pairs, native Gradle/Pod pins and independent HAR coordinates
     byName(baseline, "@foundation/native-network").npm.dependencies.zod,
     "4.3.6",
   );
+});
+test("native observability retains its actual optional SDK peer and native-only CocoaPods artifact", () => {
+  const native = byName(baseline, "@foundation/native-observability");
+  assert.equal(native.kind, "native-source");
+  assert.deepEqual(native.peerPairs, [
+    {
+      name: "@foundation/observability",
+      optional: true,
+      version: "0.1.0-next.1",
+    },
+  ]);
+  const pl = native.native.ios.dependencies.find(
+    (d) => d.name === "PLCrashReporter",
+  );
+  assert.equal(pl.subspec, "PLCrashReporter");
+  assert.equal(pl.requested, "1.12.0");
+  assert.equal(pl.selected.distribution, "cocoapods");
+  assert.equal(pl.selected.name, "PLCrashReporter");
+  assert.equal(pl.selected.version, "1.12.0");
+  assert.equal(pl.selected.license, "MIT");
 });
 test("BOM baseline cannot drop a package or make an optional native peer required unnoticed", () => {
   const missing = structuredClone(baseline);

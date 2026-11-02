@@ -15,6 +15,7 @@
     "packages/foundation-native-files",
     "packages/foundation-files",
     "packages/foundation-native-network",
+    "packages/foundation-native-observability",
     "packages/foundation-environment",
     "packages/foundation-app-info",
     "packages/foundation-native-app-info",

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-next.15
 
 - Extend the existing synchronous Android action memo with exact-byte envelope parsing, canonicalization and Base64 facts. Keep fresh material/key/AAD/AEAD, plaintext matching and every dynamic authority check; clear owned bytes on every exit. No persistence, bridge or execution-budget change.
 

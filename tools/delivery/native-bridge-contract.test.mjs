@@ -165,7 +165,25 @@ export function mutatedContract(item) {
 test("actual public catalog declarations match independent baseline", () => {
   const actual = collectNativeBridgeContract();
   assertNativeBridgeContract(actual, baseline());
-  assert.equal(actual.sources.length, 13);
+  assert.equal(actual.sources.length, 14);
+  const diagnostics = actual.sources.find(
+    (s) => s.package === "@foundation/native-observability",
+  );
+  assert.equal(
+    diagnostics.implementations[0].module,
+    "FoundationNativeDiagnostics",
+  );
+  assert.deepEqual(
+    diagnostics.implementations[0].declarations
+      .filter((d) => d.kind === "method")
+      .map((d) => [d.jsName, d.synchronous]),
+    [
+      ["acknowledge", false],
+      ["clear", false],
+      ["getStatus", false],
+      ["readPending", false],
+    ],
+  );
   const session = actual.sources.find(
     (source) => source.package === "@foundation/native-session",
   );

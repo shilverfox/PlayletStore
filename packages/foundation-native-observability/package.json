@@ -1,0 +1,67 @@
+{
+  "name": "@foundation/native-observability",
+  "version": "0.1.0-next.0",
+  "description": "Opt-in Android iOS and Harmony native crash and responsiveness collectors with bounded original-build outboxes",
+  "license": "UNLICENSED",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "android/README.md",
+    "ios/README.md",
+    "harmony/README.md",
+    "FoundationNativeObservability.podspec",
+    "android/NOTICE",
+    "android/build.gradle",
+    "android/consumer-rules.pro",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/org/foundation/observability/AndroidTombstone.kt",
+    "android/src/main/java/org/foundation/observability/DiagnosticCollectors.kt",
+    "android/src/main/java/org/foundation/observability/DiagnosticsFileStore.kt",
+    "android/src/main/java/org/foundation/observability/DiagnosticsModel.kt",
+    "android/src/main/java/org/foundation/observability/FoundationDiagnosticsHost.kt",
+    "android/src/main/java/org/foundation/observability/FoundationNativeDiagnosticsPackage.kt",
+    "harmony/Host.ets",
+    "harmony/Index.ets",
+    "harmony/build-profile.json5",
+    "harmony/hvigorfile.ts",
+    "harmony/oh-package.json5",
+    "harmony/src/main/cpp/FoundationNativeDiagnosticsPackage.h",
+    "harmony/src/main/ets/DiagnosticsFileStore.ets",
+    "harmony/src/main/ets/DiagnosticsModel.ets",
+    "harmony/src/main/ets/FoundationDiagnosticsHost.ets",
+    "harmony/src/main/ets/FoundationNativeDiagnostics.ets",
+    "harmony/src/main/ets/FoundationNativeDiagnosticsPackage.ets",
+    "harmony/src/main/module.json5",
+    "ios/FDDiagnosticsHostInternal.h",
+    "ios/FDDiagnosticsModel.h",
+    "ios/FDDiagnosticsModel.mm",
+    "ios/FoundationDiagnosticsHost.h",
+    "ios/FoundationDiagnosticsHost.mm",
+    "ios/FoundationDiagnosticsPLCrashAdapter.h",
+    "ios/FoundationDiagnosticsPLCrashAdapter.mm",
+    "ios/FoundationNativeDiagnostics.mm",
+    "react-native.config.cjs"
+  ],
+  "peerDependencies": {
+    "react-native": "0.84.0 || 0.84.1",
+    "@foundation/observability": "0.1.0-next.1"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "@foundation/observability": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

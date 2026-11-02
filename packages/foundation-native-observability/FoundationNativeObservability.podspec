@@ -1,8 +1,8 @@
 require 'json'
-package = JSON.parse(File.read(File.join(__dir__, 'package.json')))
+metadata = JSON.parse(File.read(File.join(__dir__, 'package.json')))
 Pod::Spec.new do |s|
   s.name = 'FoundationNativeObservability'
-  s.version = package['version']
+  s.version = metadata['version']
   s.summary = 'Opt-in bounded native crash and hang diagnostics with original-build association'
   s.homepage = 'https://foundation.invalid/native-observability'
   s.license = { :type => 'UNLICENSED' }

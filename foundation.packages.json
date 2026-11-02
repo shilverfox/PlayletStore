@@ -803,7 +803,7 @@
           "packages": ["@foundation/session"]
         }
       ],
-      "version": "0.1.0-next.17"
+      "version": "0.1.0-next.18"
     },
     {
       "directory": "packages/foundation-native-boot",
@@ -1075,7 +1075,7 @@
         "ios/FoundationSessionReleaseV3.h",
         "ios/FoundationSessionSource2Authentication.h"
       ],
-      "version": "0.1.0-next.14",
+      "version": "0.1.0-next.15",
       "nativeTypeExports": {
         "./release-v3": "release-v3.d.ts"
       }
@@ -1096,7 +1096,7 @@
     {
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
-      "version": "0.1.0-next.19",
+      "version": "0.1.0-next.20",
       "nativeAndroidSubprojects": {
         "foundation-native-debug-scanner": "android/scanner"
       },
@@ -1153,7 +1153,7 @@
     {
       "directory": "packages/foundation-release-runtime",
       "name": "@foundation/release-runtime",
-      "version": "0.1.0-next.18",
+      "version": "0.1.0-next.19",
       "entry": "src/index.ts",
       "sourceFiles": [
         "src/index.ts",
@@ -1215,7 +1215,7 @@
     {
       "directory": "packages/foundation-native-deeplink",
       "name": "@foundation/native-deeplink",
-      "version": "0.1.0-next.12",
+      "version": "0.1.0-next.13",
       "nativeOnly": true,
       "platforms": ["android", "ios"],
       "nativeFiles": [
@@ -1304,6 +1304,70 @@
         "android/src/main/java/org/foundation/deeplink/NativeInbox.kt",
         "ios/FoundationNativeDeepLink.h"
       ]
+    },
+    {
+      "directory": "packages/foundation-native-observability",
+      "name": "@foundation/native-observability",
+      "version": "0.1.0-next.0",
+      "nativeOnly": true,
+      "nativeFiles": [
+        "FoundationNativeObservability.podspec",
+        "android/NOTICE",
+        "android/build.gradle",
+        "android/consumer-rules.pro",
+        "android/src/main/AndroidManifest.xml",
+        "android/src/main/java/org/foundation/observability/AndroidTombstone.kt",
+        "android/src/main/java/org/foundation/observability/DiagnosticCollectors.kt",
+        "android/src/main/java/org/foundation/observability/DiagnosticsFileStore.kt",
+        "android/src/main/java/org/foundation/observability/DiagnosticsModel.kt",
+        "android/src/main/java/org/foundation/observability/FoundationDiagnosticsHost.kt",
+        "android/src/main/java/org/foundation/observability/FoundationNativeDiagnosticsPackage.kt",
+        "harmony/Host.ets",
+        "harmony/Index.ets",
+        "harmony/build-profile.json5",
+        "harmony/hvigorfile.ts",
+        "harmony/oh-package.json5",
+        "harmony/src/main/cpp/FoundationNativeDiagnosticsPackage.h",
+        "harmony/src/main/ets/DiagnosticsFileStore.ets",
+        "harmony/src/main/ets/DiagnosticsModel.ets",
+        "harmony/src/main/ets/FoundationDiagnosticsHost.ets",
+        "harmony/src/main/ets/FoundationNativeDiagnostics.ets",
+        "harmony/src/main/ets/FoundationNativeDiagnosticsPackage.ets",
+        "harmony/src/main/module.json5",
+        "ios/FDDiagnosticsHostInternal.h",
+        "ios/FDDiagnosticsModel.h",
+        "ios/FDDiagnosticsModel.mm",
+        "ios/FoundationDiagnosticsHost.h",
+        "ios/FoundationDiagnosticsHost.mm",
+        "ios/FoundationDiagnosticsPLCrashAdapter.h",
+        "ios/FoundationDiagnosticsPLCrashAdapter.mm",
+        "ios/FoundationNativeDiagnostics.mm",
+        "react-native.config.cjs"
+      ],
+      "nativeApiFiles": [
+        "android/src/main/java/org/foundation/observability/DiagnosticsModel.kt",
+        "android/src/main/java/org/foundation/observability/FoundationDiagnosticsHost.kt",
+        "android/src/main/java/org/foundation/observability/FoundationNativeDiagnosticsPackage.kt",
+        "ios/FoundationDiagnosticsHost.h",
+        "ios/FoundationDiagnosticsPLCrashAdapter.h",
+        "harmony/Host.ets",
+        "harmony/Index.ets",
+        "harmony/src/main/ets/DiagnosticsFileStore.ets",
+        "harmony/src/main/ets/DiagnosticsModel.ets",
+        "harmony/src/main/ets/FoundationDiagnosticsHost.ets",
+        "harmony/src/main/ets/FoundationNativeDiagnostics.ets",
+        "harmony/src/main/ets/FoundationNativeDiagnosticsPackage.ets",
+        "harmony/src/main/cpp/FoundationNativeDiagnosticsPackage.h"
+      ],
+      "externalNativeDependencies": {
+        "iosPods": {
+          "PLCrashReporter": {
+            "version": "1.12.0",
+            "source": "https://github.com/microsoft/plcrashreporter/releases/download/1.12.0/PLCrashReporter-Static-1.12.0.xcframework.zip",
+            "license": "MIT"
+          }
+        }
+      }
     }
   ],
   "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."

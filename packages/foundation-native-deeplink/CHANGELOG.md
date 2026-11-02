@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.1.0-next.13
+
+- Pair the exact NativeSession .next.15 pure-envelope transformation optimization; preserve public protocol and native deadlines.
+
+
 ## 0.1.0-next.12
 
 Pair exact NativeSession .next.14 for the Android origin decode and ASCII validation optimization. DeepLink implementation and public protocol remain unchanged; native consumer rebuild and runtime qualification remain separate.

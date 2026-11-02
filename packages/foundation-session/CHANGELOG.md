@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-next.18
+
+- Pair the exact NativeSession .next.15 pure-envelope transformation optimization; preserve public protocol and native deadlines.
+
+
 ## 0.1.0-next.17
 
 - Update exact native Session compatibility pins for the Android origin decode and ASCII validation optimization; runtime qualification remains separate.

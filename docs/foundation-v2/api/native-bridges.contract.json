@@ -2121,6 +2121,89 @@
       ]
     },
     {
+      "package": "@foundation/native-observability",
+      "source": "packages/foundation-native-observability/ios/FoundationNativeDiagnostics.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationNativeDiagnostics",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "acknowledge",
+              "selector": "acknowledgeWithId:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "NSString *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "clear",
+              "selector": "clearWithResolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "getStatus",
+              "selector": "getStatusWithResolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_REMAP_METHOD",
+              "jsName": "readPending",
+              "selector": "readPendingWithLimit:resolver:rejecter:",
+              "parameters": [
+                {
+                  "type": "double"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationNativeDiagnostics"
+            }
+          ],
+          "module": "FoundationNativeDiagnostics"
+        }
+      ]
+    },
+    {
       "package": "@foundation/native-permissions",
       "source": "packages/foundation-native-permissions/ios/camera/FoundationPermissions.mm",
       "implementations": [
