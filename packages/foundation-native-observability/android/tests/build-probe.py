@@ -35,7 +35,7 @@ rootProject.name = 'FoundationDiagnosticsIsolatedProbe'
     }
 }
 apply plugin: 'com.android.application'
-apply plugin: 'org.jetbrains.kotlin.android' 
+apply plugin: 'org.jetbrains.kotlin.android'\x20
 android {
     namespace 'org.foundation.diagnostics.probe.r1'
     compileSdk 35
