@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "candidateArchiveSHA256": "a800d346387e3e20f62df81169a8b3bc47849b968a2989c7dc5284fd78dc4830",
+  "candidateArchiveUnchanged": true,
+  "actualAPK_SHA256": "ca9d6715b4c7d4765e8fb55e77708b3121507ca5eb9694b6849d90ee61a2251e",
+  "result": "passed-android-public-exit-and-rn-reload-ready-idle",
+  "actualReadyAtUTC": "2026-11-02T03:52:10.134215+00:00",
+  "evidenceReceiptSHA256": "3f5998dadc5ee88c009280937a6cf69b0be4a0ad1d1308ceba58b234fe35ad49",
+  "independentReadOnlyReviewSHA256": "4469dbe4e88ecaaf43b32eeb72fa2371cd9641b180b8687457a00eaf2c790757",
+  "checks": {
+    "actualPublicGUI": true,
+    "sameAppProcess": true,
+    "sameInstallation": true,
+    "bootChanged": true,
+    "realmChanged": true,
+    "hostPendingFalse": true,
+    "recoveryRequiredFalse": true,
+    "protectedFilesIndependentlyRehashed": 31,
+    "closedSessionInstalledFilesRemaining": 0,
+    "closedSessionPointerFilesRemaining": 0,
+    "forceStoppedOrDataReset": false
+  },
+  "qualificationExclusions": [
+    "B in-flight cancellation and recovery",
+    "B2 successful module load",
+    "Production OTA",
+    "performance SLO",
+    "physical-device and production release"
+  ],
+  "overallCandidateAcceptance": "incomplete"
+}

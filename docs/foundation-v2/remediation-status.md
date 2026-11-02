@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | SDK 交付 | R23共42份npm tar／886成员：6新包314成员，36包原字节复用572成员；全成员SHA／66条精确边／175原生API文件及237 TS源与产物核对。R21可下载外层归档保持原字节 | R22 iOS外仓Release构建、保留数据安装通过，1.0.11独立QA实际失败；R21已有冷启动及A通过，重载／B待验。候选封存不表示整体通过；长期包源／远端runner暂缓 |
 | Android R21 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `d15955…9d1fc`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 首次保留状态恢复约500秒；无时延达标声明。只属于该 A Debug 范围，不是 Production OTA 或 NativeBoot release health ACK、真机资格 |
-| Android B／恢复 | R20 A 公开 GUI 关闭／真实 RN reload 后，Host 再次 timeout；返回的最长单次原生锁调用96.89秒、线程CPU43.19秒，超过原60秒预算；R20 B 尚未签发 | 现有性能修复仍不足；需修复重载再验 B 在途取消、真实收尾、冷恢复与 B2 成功；不把 A 通过扩大为 A/B 闭环 |
+| Android B／恢复 | R21原安装新A再次实际通过；公开EXIT后RN重载自然ready／idle，同PID及installation、Boot／realm轮换。Root独立读取31文件逐SHA一致，关闭会话installed／pointer均0；[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r4/post-a-reload-host-result.json) | 重载约191秒，非性能达标。B尚未签发，待在途取消、真实收尾、冷恢复及B2成功；R20重载失败继续保留原身份 |
 | iOS 正常 OTA | 原 G2 失败事实已获 native ACK，真实服务端接受失败上报且 outbox 清空；新 A/B1.0.7 独立 QA 渲染并获 NativeBoot healthy ACK，真实 gate／publish／channel G3 已完成 | 正常 OTA 的 G3 仍执行失败，原生 failed count1 已自然 ACK，旧 G2 count1 保持；第一错误待有界持久观测。独立 QA 不替代正常 OTA |
 | Harmony | 公开 HAR／默认薄壳 HAP 实际构建；Session2／HUKS 受控 Image 首次／冷启通过 8 barrier、16 张系统截图 | owned API23、fixture 账号、unsigned 开发 HAP；不扩大为 Source3、真机或生产认证支持 |
 
