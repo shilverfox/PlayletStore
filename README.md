@@ -6,7 +6,7 @@
 
 基座以版本依赖交付，当前登记 42 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
 
-当前可下载候选 R21 包含 42 个精确版本包。Android R21 保留数据冷启动及实际扫码 A 渲染／持久模块指针健康已通过；本机 R23 已打包并核验完整依赖集合，尚待新消费者系统验证。重载及 iOS OTA 仍有已知失败，整体功能验收尚未完成。当前状态见[看板](docs/foundation-v2/remediation-status.md)，实际范围、失败和历史回归见[测试报告](docs/foundation-v2/testing-report.md)。长期私有包源和远端 CI runner 按用户要求暂不部署。
+当前可下载候选 R21 包含 42 个精确版本包；本机 R23 已完成 iOS 双模块 QA、正常 OTA、真实故障与控制面回滚。Android A 扫码渲染、公开退出重载及 B 在途取消已通过，B2 执行超时的修复已提交，设备复验待完成。原生崩溃／卡顿采集正在独立库补齐，共同诊断和自部署符号服务已实现。整体尚未完成，下一步为三端采集验证、Android B 复验及最终 SDK 交付。当前状态见[看板](docs/foundation-v2/remediation-status.md)，验证范围见[测试报告](docs/foundation-v2/testing-report.md)。长期私有包源和远端 CI runner 按用户要求暂不部署。
 
 - [快速开始](docs/foundation-v2/quick-start.md) · [文档索引](docs/README.md)：按接入使用、架构与契约、测试与验收、维护与发布查阅，历史截点单独标识。
 - [R21 候选 SDK 归档](releases/foundation-sdk-20261102-candidate-r21/foundation-sdk-20261102-candidate-r21.tgz) · [SHA256 与资格说明](releases/foundation-sdk-20261102-candidate-r21/release.json)：42 包／886 成员，本地不可变候选交付；系统验收未完成，未向远端发布。

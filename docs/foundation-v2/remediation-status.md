@@ -66,7 +66,7 @@ iOS同一R23二进制已完成1.0.13条件模块真实渲染故障→发布API�
 
 schema3 是原生 Session 业务状态，module-only candidate／健康回退是另一合同；匿名 ready 也不等于远端执行、认证或 OTA 资格。
 
-C32是原需求中的实际缺口：共同JS诊断、原始构建身份和原生outbox传输已实现；34项SDK测试及1项真实HTTP／SQLite重启／丢ACK集成通过。native符号后端21项全通过，含真实Mach-O／ELF经dump_syms与独立atos／llvm-symbolizer定位；Root复核服务源码SHA，默认环境复跑19通过／2原生探针跳过另记。Android／Harmony采集正在独立库实现，iOS采集尚待实现；尚未封入新SDK集合。[当前共同实现回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/c32-common-product-r1/report.json)。
+C32是原需求中的实际缺口：共同JS诊断、原始构建身份和原生outbox传输已实现；SDK及真实HTTP／SQLite重启／丢ACK集成最终共38项通过。native符号后端21项全通过，含真实Mach-O／ELF经dump_syms与独立atos／llvm-symbolizer定位；Root复核服务源码SHA，默认环境复跑19通过／2原生探针跳过另记。Android／Harmony采集正在独立库实现，iOS采集已实现并在独立编译／持久化验证中；尚未封入新SDK集合。[当前共同实现回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/c32-common-product-r1/final-common-source-freeze.json)。
 
 ## 收口 checklist
 

@@ -638,6 +638,21 @@
       "clearEnvironment": ["FOUNDATION_S4_COMMIT_WORK"]
     },
     {
+      "file": "packages/foundation-native-session/tests/ascii-validation-differential.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_PAYLOAD_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual Kotlin fixed-ASCII acceptance differential; no Android device or latency qualification."
+    },
+    {
       "file": "tests/native/mobile-host/session-payload-native.test.mjs",
       "kind": "native-host",
       "runs": [
