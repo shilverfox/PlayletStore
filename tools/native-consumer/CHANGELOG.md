@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.35
+
+- Update the bundled exact Foundation package graph for the Android origin decoding optimization and current diagnostics SDK. Generated application behavior and native execution deadlines remain unchanged.
+
 ## 0.1.0-next.34
 
 Pair exact R23 dependency coordinates including NativeSession .next.13. Reformat static template source with constant string fragments while preserving generated UTF-8 bytes: seven old/new CLI profiles and 296 generated files compare exactly. No template output, native policy or execution budget change.

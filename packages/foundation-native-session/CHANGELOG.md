@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-next.14
 
 - Android: reuse only an exact plaintext's pure decoded snapshot inside one synchronous origin scope, after every fresh key, AEAD, application, installation and root check. Dynamic floors, witness and Current authority remain fresh; owned plaintext is cleared on scope exit.
 - Replace three fixed ASCII identifier/digest regex languages at their original validation sites with equivalent character checks. Storage formats, first-failure order and 15/60-second deadlines remain unchanged. Device execution qualification is pending.

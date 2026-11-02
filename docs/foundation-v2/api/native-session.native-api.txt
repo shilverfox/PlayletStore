@@ -529,6 +529,40 @@ internal class FoundationSessionStore(private val context: Context) {
       }
     }
 
+    // One exact plaintext snapshot for the two fresh reads in origin(). This
+    // is pure validation reuse, never an OS-lock/Current/authorization cache.
+    private class OriginPayloadCapsule(val appId: String, val rootPath: String) {
+      private val owner = Thread.currentThread()
+      private var live = true
+      private var entry: PayloadMemo.Entry? = null
+
+      fun matches(app: String, root: String): Boolean =
+          live && Thread.currentThread() === owner && appId == app && rootPath == root
+
+      fun find(app: String, installation: String, plain: ByteArray): PayloadMemo.Entry? =
+          entry?.takeIf {
+            it.appId == app && it.installation == installation && it.plain.contentEquals(plain)
+          }
+
+      fun remember(
+          app: String,
+          installation: String,
+          plain: ByteArray,
+          value: JSONObject
+      ): PayloadMemo.Entry {
+        entry?.clear()
+        return PayloadMemo.Entry(app, installation, plain.copyOf(), value).also { entry = it }
+      }
+
+      fun close() {
+        live = false
+        entry?.clear()
+        entry = null
+      }
+    }
+
+    private val originPayloadCapsules = ThreadLocal<OriginPayloadCapsule>()
+
     private val payloadMemos = ThreadLocal<PayloadMemo>()
 
     // Created only by the fresh AEAD reader below. It never crosses the private
@@ -698,6 +732,23 @@ internal class FoundationSessionStore(private val context: Context) {
         }
       }
 
+  /** Called only by native origin(); no async work or caller-held snapshot survives it. */
+  internal fun <T> withOriginPayloadCapsule(work: () -> T): T {
+    val previous = originPayloadCapsules.get()
+    previous?.close()
+    val capsule =
+        OriginPayloadCapsule(
+            context.packageName,
+            File(context.noBackupFilesDir, "foundation-session-v2").absolutePath)
+    originPayloadCapsules.set(capsule)
+    try {
+      return work()
+    } finally {
+      capsule.close()
+      if (previous == null) originPayloadCapsules.remove() else originPayloadCapsules.set(previous)
+    }
+  }
+
   private fun installation(): String {
     val marker = file("installation.id")
     if (marker.exists()) {
@@ -757,7 +808,15 @@ internal class FoundationSessionStore(private val context: Context) {
               payloadMemos.get()?.takeIf {
                 it.matches(context.packageName, root.absolutePath)
               }
-          val cached = memo?.find(context.packageName, nativeInstallation, plain)
+          val origin =
+              originPayloadCapsules.get()?.takeIf {
+                it.matches(context.packageName, root.absolutePath)
+              }
+          val memoEntry = memo?.find(context.packageName, nativeInstallation, plain)
+          val originEntry =
+              if (memoEntry == null) origin?.find(context.packageName, nativeInstallation, plain)
+              else null
+          val cached = memoEntry ?: originEntry
           val value =
               cached?.snapshotCopy()
                   ?: run {
@@ -784,7 +843,14 @@ internal class FoundationSessionStore(private val context: Context) {
             val entry = memo.remember(context.packageName, currentInstallation, plain, value)
             return@timed AuthenticatedRead(entry.snapshotCopy(), memo, entry)
           }
-          AuthenticatedRead(value, if (cached == null) null else memo, cached)
+          if (cached == null && origin != null && value.getInt("schema") == 3) {
+            val entry = origin.remember(context.packageName, currentInstallation, plain, value)
+            return@timed AuthenticatedRead(entry.snapshotCopy(), null, null)
+          }
+          AuthenticatedRead(
+              value,
+              if (memoEntry == null) null else memo,
+              if (memoEntry == null) null else memoEntry)
         } finally {
           plain.fill(0)
         }

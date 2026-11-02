@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.19
+
+- Update exact native Session compatibility pins for the Android origin decode and ASCII validation optimization; runtime qualification remains separate.
+
 ## 0.1.0-next.18
 
 Pair the exact NativeSession .next.13 peer and Bridge Pod. JavaScript implementation, declarations and lifecycle budgets remain unchanged; rebuild the consumed native dependency graph.
