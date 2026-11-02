@@ -1096,6 +1096,21 @@
       ],
       "clearEnvironment": [],
       "notes": "Compile actual Objective-C observer/progress methods with explicit Session/clock/emitter/task ports. Validates event authorization/throttling/terminal behavior, not iOS HTTP or device qualification."
+    },
+    {
+      "file": "packages/foundation-native-session/tests/parser-string-differential-ios.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_PARSER_STRING_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual production Foundation parser vs frozen pre-buffer parser: exact values/exception name+reason across all UTF-16 units, escaped pairs and buffer boundaries, malformed/deep/large inputs and public session-payload vectors. macOS Foundation host only; no persistence, native authority, device or system performance qualification."
     }
   ]
 }

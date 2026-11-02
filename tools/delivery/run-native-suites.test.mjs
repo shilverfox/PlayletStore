@@ -52,11 +52,11 @@ test("native manifest retains original suites and every declared gate exists in 
       fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
     ),
   );
-  // Original suites plus explicitly gated extraction/policy/copy/progress regressions.
-  assert.equal(manifest.suites.length, 70);
+  // Original suites plus explicitly gated extraction/policy/copy/progress/parser regressions.
+  assert.equal(manifest.suites.length, 71);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    75,
+    76,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
 });
