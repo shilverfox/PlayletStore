@@ -1,9 +1,15 @@
 # 可恢复交付归档
 
-最新本地开发候选为 [2026-11-01 SDK](foundation-sdk-20261101-candidate-r1/release.json)，包含 42 个版本依赖包，源码检查点为 `67f0df1`。已通过公开交付门禁、两个仓库外消费者及 RC3 到新依赖闭包的实际升级；尚未完成原生数据升级、完整 OTA 或生产资格验收。归档内包含精确验证范围和证据副本。
+当前可下载的最新归档为 [R21 开发候选](foundation-sdk-20261102-candidate-r21/release.json)，含42个包；**封存时系统验收未完成**。必须以该归档内的资格快照和BOM判断范围，后续源码或局部测试不能自动提升其资格。
 
-[2026-10-25 RC3](foundation-sdk-20261025-tested-r3/release.json) 的 41 包历史发行物继续保留，源码基线为 `4867a58`。两份归档、SHA256 和元数据一起纳入 Git，后续提交不改写原归档或以原坐标发行不同字节。
+| 不可变归档 | 包数 | 范围 |
+| --- | --- | --- |
+| [2026-11-02 R21](foundation-sdk-20261102-candidate-r21/release.json) | 42 | 本地不完整开发候选，原摘要与封存资格保持不变 |
+| [2026-11-01 R1](foundation-sdk-20261101-candidate-r1/release.json) | 42 | 历史开发候选；原独立消费与升级范围见其快照 |
+| [2026-10-25 RC3](foundation-sdk-20261025-tested-r3/release.json) | 41 | 历史本地测试发行物；不代表当前源码资格 |
 
-在归档目录执行 `shasum -a 256 -c SHA256SUMS` 校验后解压，按 [快速开始](../docs/foundation-v2/quick-start.md) 接入。包内 `packages.json` 记录精确坐标和逐包校验值。
+当前源码43包的诊断候选与上述下载分开记录：[当前状态](../docs/foundation-v2/remediation-status.md)、[测试报告](../docs/foundation-v2/testing-report.md)。Android GUI重载仍存在已记录的timeout，尚未封存新的完整验收归档。
 
-目前没有配置 Git 远端，长期 registry 和独立 CI 按约定暂不部署。这是本地可恢复的版本交付，不代表已发布到远端或已经完成生产签名、真机及鸿蒙发布门禁。
+在所选归档目录执行 `shasum -a 256 -c SHA256SUMS` 校验后解压，按归档自己的README、BOM和 `packages.json` 接入。使用[源码快速开始](../docs/foundation-v2/quick-start.md)时不要混用不同候选的精确版本。所有旧归档和资格快照保持原字节；后续证明只能通过关联原摘要的独立声明补充。
+
+当前没有Git远端；长期registry与独立CI按约定暂不部署。本地交付不授予生产签名、商店、物理设备或完整平台兼容资格。
