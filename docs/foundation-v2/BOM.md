@@ -1,6 +1,6 @@
 # 版本 BOM
 
-[foundation.bom.json](../../foundation.bom.json) 是当前 42 包候选的精确交付清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。R13 仅更新 NativeDebug `.next.11` 与 NativeConsumer `.next.24`，40 份 R12 归档保持原字节。每次 launch 的受控 URI 在实际 execute／ready 前准备；不缓存授权，保留 fresh native eval 与原预算。Android 内部桥仅补有限脱敏诊断，wire／公开签名保持不变。旧失败与自动 RN reload 证据保留，实际新候选扫码／挂载／健康确认仍待验证；未以 UIAutomation instrumentation 的崩溃替代 owned App 状态。
+[foundation.bom.json](../../foundation.bom.json) 是当前源码42包的精确清单，由 [catalog](../../foundation.packages.json) 与实际 manifest 生成。接入已封存 SDK 时，使用该归档内的 BOM、`packages.json` 和锁定版本；源码 BOM 可能已前进，不能直接替换旧 SDK 的版本清单。最新源码集合、可下载归档及系统验证范围分别见[当前状态](remediation-status.md)。
 
 ## 内容与使用边界
 
