@@ -1,21 +1,23 @@
 # 十项整改状态
 
-更新：2026-11-02。**项目尚未完成整体功能验收。Android R20 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；B 取消／恢复／成功和 iOS 正常 OTA 仍待闭合。** 最新本机交付集合为 R20，源码 `a4526fa`；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
+更新：2026-11-02。**项目尚未完成整体功能验收。Android R20 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；B 取消／恢复／成功和 iOS 正常 OTA 仍待闭合。** 最新本机交付集合为 R21，源码 `571d327`；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
 
 ## 当前交付与运行
 
 <!-- prettier-ignore -->
 | 范围 | 已确认事实 | 当前限制 |
 | --- | --- | --- |
-| SDK 交付 | R20 共 42 份 npm tar／886 成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员逐 SHA、66 条精确依赖边核对；外仓实际 APK 构建及保留数据升级通过 | 外层仍未封存，Git 可下载外层仍为 R1；长期包源／远端 runner 按用户要求暂缓 |
+| SDK 交付 | R21 共 42 份 npm tar／886 成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员逐 SHA、66 条精确依赖边核对；R20 外仓 APK 构建及保留数据升级通过 | R21 实际 APK／系统运行待验；外层仍未封存，Git 可下载外层仍为 R1；长期包源／远端 runner 按用户要求暂缓 |
 | Android R20 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `234678…a750e`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 首次保留状态恢复约500秒；无时延达标声明。只属于该 A Debug 范围，不是 Production OTA 或 NativeBoot release health ACK、真机资格 |
 | Android B／恢复 | R20 A 公开 GUI 关闭／真实 RN reload 后，Host 再次 timeout；返回的最长单次原生锁调用96.89秒、线程CPU43.19秒，超过原60秒预算；R20 B 尚未签发 | 现有性能修复仍不足；需修复重载再验 B 在途取消、真实收尾、冷恢复与 B2 成功；不把 A 通过扩大为 A/B 闭环 |
 | iOS 正常 OTA | 原 G2 失败事实已获 native ACK，真实服务端接受失败上报且 outbox 清空；新 A/B1.0.7 独立 QA 渲染并获 NativeBoot healthy ACK，真实 gate／publish／channel G3 已完成 | 正常 OTA 的 G3 仍执行失败，原生 failed count1 已自然 ACK，旧 G2 count1 保持；第一错误待有界持久观测。独立 QA 不替代正常 OTA |
 | Harmony | 公开 HAR／默认薄壳 HAP 实际构建；Session2／HUKS 受控 Image 首次／冷启通过 8 barrier、16 张系统截图 | owned API23、fixture 账号、unsigned 开发 HAP；不扩大为 Source3、真机或生产认证支持 |
 
-证据：[R20 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r20-package-set-receipt.json)、[Android A 实际通过](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/scan-active-a-result.json)及[渲染截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/active-a.png)、[iOS 旧失败上报恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-recovery-r2/failed-outbox-recovery-receipt.json)、[1.0.7 独立 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-qa-r1/final-good-qa-report.json)及[正常 OTA 失败现场](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/normal-ota-good-r1/runtime-r1/late-terminal-r2.json)。Debug 模块指针健康、独立 QA 的 NativeBoot 健康和正常 OTA 健康是不同结果。
+证据：[R21 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r21-package-set-receipt.json)、[Android A 实际通过](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/scan-active-a-result.json)及[渲染截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/active-a.png)、[iOS 旧失败上报恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-recovery-r2/failed-outbox-recovery-receipt.json)、[1.0.7 独立 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-qa-r1/final-good-qa-report.json)及[正常 OTA 失败现场](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/normal-ota-good-r1/runtime-r1/late-terminal-r2.json)。Debug 模块指针健康、独立 QA 的 NativeBoot 健康和正常 OTA 健康是不同结果。
 
 R20 Android 修复将字符串 UTF-16 校验与转义合并为一遍，并由原 reducer 计算清理完成状态、使用既有 confirmation WAL 原子提交 head 与 proof；保留 clear 独立 WAL、原有预算及授权检查。[原生回归与组合库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-cleanup-finish-confirm-r20/source-freeze.json)已通过；[纯数据 ART 比较](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-utf16-quote-proposal-r1/art-r1/report.json)只说明编码 CPU 改善，[实际重载仍失败](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/post-a-reload-host-result.json)，不扩大为时延达标。
+
+R21 在此基础上改为单个局部缓冲区递归写出 canonical；`uint`、授权及持久化协议保持，未引入缓存。[实际编码差分及原 typed／加密回归](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-product-r21/source-freeze.json)、[7项 WAL 回放及唯一库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/canonical-builder-product-r21/h-validation.json)通过；[公开 fixture 比较](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-proposal-r1/review-summary.json)混合输入约减少17% CPU，独立 quote wrapper 的 JVM 回归同时保留，不能据此授予 App 时限资格。后续两端重型运行错开，不抹去既有并行环境失败。
 
 R19 ReleaseRuntime `.13` 只修正 JS permit／健康 clock 的启动相位：完整准备、真实 native begin 返回与 fresh policy 后才开始；迟到 begin 和实际 outcome／started／pending／installer／local 收尾后，最后关闭共享 NativeIO。严格编译 8 源仅 `host-controller.js` 变化，全部 `.d.ts` 与 142 个其他 dist 保持；实际 compiled Controller **28／28 通过、0 跳过**。NativeBoot 独立原生 15 秒截止没有延长或重置，仍可能更严格；组件通过不授予当前 OTA 成功。
 

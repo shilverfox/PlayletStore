@@ -4,7 +4,9 @@
 
 ## 当前新批次验证
 
-最新本机交付为 R20，源码 `a4526fa`：42 份 npm tar／886 发布成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员对本提交发布白名单逐 SHA、66 条精确依赖边核对。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r20-package-set-receipt.json)。外层仍未封存，Git 可下载外层仍为 [R1](../../releases/foundation-sdk-20261101-candidate-r1/release.json)。当前系统结果分别属于下表的实际 SDK／应用范围，不能按最新包集合重贴标签。
+最新本机交付为 R21，源码 `571d327`：42 份 npm tar／886 发布成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员对本提交发布白名单逐 SHA、66 条精确依赖边核对。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r21-package-set-receipt.json)。外层仍未封存，Git 可下载外层仍为 [R1](../../releases/foundation-sdk-20261101-candidate-r1/release.json)。当前系统结果分别属于下表的实际 SDK／应用范围，不能按最新包集合重贴标签。
+
+R21 `42970ee` 仅将 canonical 改为共享局部 StringBuilder，数值／授权／协议不变；实际编码差分及原3项 typed／加密回归通过，见[冻结](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-product-r21/source-freeze.json)。测试 Kotlin 夹具再做纯空白整理，[PSI／非空白字符与幂等证明](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-product-r21/source-freeze-formatted-tests.json)关联原执行结果，不伪称重新执行。另有[7项 WAL 故障／旧记录回放及唯一原生库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/canonical-builder-product-r21/h-validation.json)通过、0跳过；237 TS 源／dist 及原 compiled28 仅原字节沿用。公开 fixture 混合 CPU 约改善17%不证明系统超时已消除，整数快路径未采用；后续两端重型运行串行验证。
 
 R20 Android 字符串校验／转义使用同一遍历，保留原异常类型和输入长度；[实际 ART 纯数据比较](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-utf16-quote-proposal-r1/art-r1/report.json)中 4,837 个字符串、256 个嵌套值及两个大输入输出完全一致，2,565 个非法输入异常一致。Debug 清理继续使用原 reducer 和既有 WAL，由 confirmation 同时提交完成 head＋proof；[组件、六个 WAL 故障切点、旧 split WAL 回放及唯一组合库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-cleanup-finish-confirm-r20/source-freeze.json)通过。237 个 TS 源／产物字节未变，未重新编译或重算既有 compiled28。上述结果不替代新 APK 的实际重载、取消与恢复验证。
 
