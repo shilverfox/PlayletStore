@@ -12,11 +12,13 @@ const fixtures = path.join(root, "tools/release-boundary/fixtures/ios-scene");
 function sourcePort(source) {
   // Compile actual authored control flow. Only SDK imports and executable entry
   // annotation change; UIKit/RN/Boot behavior is provided by explicit test ports.
+  // FoundationNativeDeepLink is an import-only dependency of this scene host;
+  // scene tests exercise no inbox API and make no DeepLink runtime claim.
   return (
     "import Foundation\nimport CoreGraphics\nimport Darwin\n" +
     source
       .replace(
-        /^import (UIKit|React|React_RCTAppDelegate|ReactAppDependencyProvider|Darwin)\s*$/gm,
+        /^import (UIKit|React|React_RCTAppDelegate|ReactAppDependencyProvider|Darwin|FoundationNativeDeepLink)\s*$/gm,
         "",
       )
       .replace(/^@main\s*$/gm, "")
