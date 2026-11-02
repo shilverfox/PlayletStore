@@ -56,6 +56,46 @@ export function podRequestedVersion(expression, dependencies) {
 export function registeredExternalNative(item, manifest, platform, nativeName) {
   const npmName = item.externalNativeDependencies?.[platform]?.[nativeName];
   if (!npmName) return null;
+  // Some native libraries have no npm wrapper. Register their actual native
+  // distribution instead of inventing an npm identity or omitting the pin.
+  if (typeof npmName === "object") {
+    const pin = npmName;
+    if (
+      platform !== "iosPods" ||
+      Array.isArray(pin) ||
+      Object.keys(pin).sort().join(",") !== "license,source,version" ||
+      !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(pin.version ?? "") ||
+      typeof pin.source !== "string" ||
+      pin.source.length > 500 ||
+      typeof pin.license !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$/u.test(pin.license)
+    )
+      throw Error("Unpinned external native artifact: " + nativeName);
+    let url;
+    try {
+      url = new URL(pin.source);
+    } catch {
+      throw Error("Invalid external native source: " + nativeName);
+    }
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      throw Error("Invalid external native source: " + nativeName);
+    return {
+      name: nativeName,
+      version: pin.version,
+      distribution: "cocoapods",
+      source: pin.source,
+      license: pin.license,
+    };
+  }
+  if (typeof npmName !== "string")
+    throw Error("Invalid external native mapping: " + nativeName);
   const versions = [
     "dependencies",
     "optionalDependencies",
@@ -88,7 +128,10 @@ export function validateExternalNativeRegistry(item, manifest) {
     for (const [name, npmName] of Object.entries(entries)) {
       if (
         !/^[A-Za-z][A-Za-z0-9_-]*$/u.test(name) ||
-        typeof npmName !== "string"
+        !(
+          typeof npmName === "string" ||
+          (npmName && typeof npmName === "object" && !Array.isArray(npmName))
+        )
       )
         throw Error("Invalid external native mapping: " + name);
       registeredExternalNative(item, manifest, platform, name);

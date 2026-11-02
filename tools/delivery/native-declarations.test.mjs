@@ -7,6 +7,7 @@ import {
   readPodDeclarations,
   podRequestedVersion,
   validateExternalNativeRegistry,
+  registeredExternalNative,
 } from "./native-declarations.mjs";
 import { buildBom, serializeBom } from "./bom.mjs";
 import { root } from "./catalog.mjs";
@@ -27,6 +28,47 @@ test("Pod metadata pins are read without evaluating Ruby", () => {
     "metadata.fetch('dependencies').fetch('@foundation/native-storage'); run()",
   ])
     assert.equal(podRequestedVersion(expression, deps), null);
+});
+
+test("native-only CocoaPods pin has explicit distribution, provenance and license without a fake npm wrapper", () => {
+  const pin = {
+    version: "1.12.2",
+    source: "https://github.com/microsoft/plcrashreporter",
+    license: "MIT",
+  };
+  const item = {
+    externalNativeDependencies: { iosPods: { PLCrashReporter: pin } },
+  };
+  validateExternalNativeRegistry(item, {});
+  assert.deepEqual(
+    registeredExternalNative(item, {}, "iosPods", "PLCrashReporter"),
+    { name: "PLCrashReporter", distribution: "cocoapods", ...pin },
+  );
+  for (const bad of [
+    { ...pin, version: "^1.12.2" },
+    { ...pin, version: 1 },
+    { ...pin, source: "http://example.invalid" },
+    { ...pin, source: "https://user:secret@example.invalid" },
+    { ...pin, source: "https://example.invalid/?token=secret" },
+    { ...pin, license: "" },
+    { ...pin, unreviewed: true },
+  ])
+    assert.throws(() =>
+      validateExternalNativeRegistry(
+        { externalNativeDependencies: { iosPods: { PLCrashReporter: bad } } },
+        {},
+      ),
+    );
+  assert.throws(() =>
+    validateExternalNativeRegistry(
+      {
+        externalNativeDependencies: {
+          androidProjects: { PLCrashReporter: pin },
+        },
+      },
+      {},
+    ),
+  );
 });
 test("subspec dependencies retain their owner and reject unknown variables or duplicate scopes", () => {
   const parsed = readPodDeclarations(
