@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.11
+
+On Android, validate UTF-16 surrogate pairs in the existing quote escape loop instead of allocating a UTF-8 encoder and its temporary buffer. Preserve canonical bytes and MalformedInputException inputLength=1 rejection; no authority cache is added. Combine the existing Debug finish transition and confirmation fact in one typed WAL commit, retaining separate clear, complete validation, cancellation and physical readback. RN wire, declarations, storage formats and budgets remain unchanged. Pure-fixture CPU results do not establish application latency or a passed bootstrap deadline.
+
 ## 0.1.0-next.10
 
 For Android typed V3 script execution, use the already frozen native domain owner rather than re-entering legacy schema discovery or the owner factory. Keep all three fresh Current checks, signature/file validation and rejection paths. The new helper is native internal; RN wire, TypeScript declarations and the public error allowlist are unchanged. For candidate-enabled legacy or not-FINAL state, typed execute now reports the first real Current rejection rather than the old standalone discriminator, so the refusal code can differ. Candidate-disabled still rejects with E_DEBUG_V3_REQUIRED. No system latency benefit is claimed.

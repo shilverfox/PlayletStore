@@ -22,7 +22,7 @@ Pod::Spec.new do |s|
     v.public_header_files = 'ios/Bridge/FoundationDebugHost.h', 'ios/Bridge/FoundationDebugModule.h'
     v.private_header_files = 'ios/Bridge/FoundationDebugHostInternal.h'
     v.dependency 'FoundationNativeDebug/Scanner'
-    v.dependency 'FoundationNativeSession', '= 0.1.0-next.10'
+    v.dependency 'FoundationNativeSession', '= 0.1.0-next.11'
     v.dependency 'FoundationNativeFiles', '= 0.1.0-next.3'
     v.dependency 'FoundationNativeStorage', '= 0.1.0-next.3'
     v.dependency 'FoundationNativeBoot', '= 0.1.0-next.4'

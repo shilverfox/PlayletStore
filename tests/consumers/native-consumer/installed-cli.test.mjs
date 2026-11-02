@@ -307,11 +307,11 @@ test("packed generator installs without workspace links and its actual npm bin c
         );
         assert.equal(
           generated.dependencies["@foundation/session"],
-          "0.1.0-next.13",
+          "0.1.0-next.14",
         );
         assert.equal(
           generated.dependencies["@foundation/native-session"],
-          "0.1.0-next.10",
+          "0.1.0-next.11",
         );
         if (platform === "harmony") {
           const adapter = fs.readFileSync(

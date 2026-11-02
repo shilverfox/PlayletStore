@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.14
+
+Pair the exact NativeSession .next.11 dependency. Retain the existing JS clock placement and real-settlement disposal behavior; JavaScript implementation and declarations are unchanged. The independent NativeBoot 15-second deadline is not extended or reset, and OTA health is not qualified by this dependency update.
+
 ## 0.1.0-next.13
 
 Start the JS execution permit and health clock only after complete launch preparation, the actual native begin reply and fresh policy validation. Keep the independent native Boot 15-second deadline unchanged: it is not extended or reset. Disposal owns delayed native begin and real outcome/started/pending/installer/local settlement before finally closing shared NativeIO. Bounded phase diagnostics preserve the existing public DTO/declarations. System OTA health remains unqualified.

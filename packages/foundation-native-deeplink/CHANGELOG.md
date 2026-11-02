@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.9
+
+Pair the exact NativeSession .next.11 dependency. Keep the existing verified native formatting, implementation and public API unchanged.
+
 ## 0.1.0-next.8
 
 Pair the exact NativeSession .next.10 dependency. Preserve the existing verified native source formatting, behavior and public API.

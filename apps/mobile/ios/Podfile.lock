@@ -33,9 +33,9 @@ PODS:
     - React-Core
   - FoundationNativeBoot (0.1.0-next.4):
     - React-Core
-  - FoundationNativeDebug/Scanner (0.1.0-next.15):
+  - FoundationNativeDebug/Scanner (0.1.0-next.16):
     - FoundationNativePermissions/HostVariants (= 0.1.0-next.1)
-  - FoundationNativeDeepLink (0.1.0-next.8):
+  - FoundationNativeDeepLink (0.1.0-next.9):
     - FoundationNativeStorage (= 0.1.0-next.3)
   - FoundationNativeFiles (0.1.0-next.3):
     - FoundationNativeStorage (= 0.1.0-next.3)
@@ -52,7 +52,7 @@ PODS:
     - React-Core
   - FoundationNativeSecurity (0.1.0-next.6):
     - React-Core
-  - FoundationNativeSession (0.1.0-next.10):
+  - FoundationNativeSession (0.1.0-next.11):
     - FoundationNativeBoot (= 0.1.0-next.4)
     - FoundationNativeFiles (= 0.1.0-next.3)
     - FoundationNativeHttp (= 0.1.0-next.4)
@@ -2559,15 +2559,15 @@ SPEC CHECKSUMS:
   FoundationNativeAppInfo: c554f030385207dcdf697625eb55bb1325e6fd29
   FoundationNativeAppStore: 8455899ac5aa8041acd29b7fd1e6836a55a8f148
   FoundationNativeBoot: 00aeedbcd1c20b67a885a34c79a60e5769de653e
-  FoundationNativeDebug: e26eb184a067d08b61febb7371c0feba214cccce
-  FoundationNativeDeepLink: 6697774c1a6c2a259b1114693d9618843f92560d
+  FoundationNativeDebug: 952ab909d071f9e51f6fad6f78bc24187fb3c53f
+  FoundationNativeDeepLink: a7d7af12389565bac6badee494a502948c25d336
   FoundationNativeFiles: cb4c6d597f62f2254049438df82c286499754beb
   FoundationNativeHttp: 9ff71e1c27258cef214ea31031c4e887fdc33194
   FoundationNativeImage: 350050a898cb846b82eb88afc9f5c94191f82f73
   FoundationNativeLifecycle: cda6bc09404fd52f450f0f96b51206a558d2abaf
   FoundationNativePermissions: 562c6236914dc61b545e512b0ca9c5425f01fee0
   FoundationNativeSecurity: 4f41ae6a16f82b8e0061b18c4d6d328828292aeb
-  FoundationNativeSession: 24626a5a4a4f6660fc304d461c5b373e2ed43f78
+  FoundationNativeSession: d2c600e58fbcc65a1151b83f6b09aeb266590161
   FoundationNativeStorage: ed903a2c42f1f0bd6218df81c9055085f29e0feb
   hermes-engine: c514925d2c17a59561073d2f662fd75daecd0275
   JWTDecode: 2eed97c2fa46ccaf3049a787004eedf0be474a87

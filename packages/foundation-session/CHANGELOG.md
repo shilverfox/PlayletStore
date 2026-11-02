@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.14
+
+Pair the exact optional NativeSession .next.11 peer. JavaScript implementation, declarations, real-settlement sequencing and existing lifecycle budgets are unchanged.
+
 ## 0.1.0-next.13
 
 Pair the exact optional NativeSession .next.10 peer. JavaScript implementation, declarations and lifecycle budgets are unchanged.

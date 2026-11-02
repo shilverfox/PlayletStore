@@ -16,10 +16,10 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const core = require("@foundation/core");
 const fixed = {
   "@foundation/boot": "0.1.0-next.4",
-  "@foundation/session": "0.1.0-next.13",
+  "@foundation/session": "0.1.0-next.14",
   "@foundation/native-network": "0.1.0-next.5",
   "@foundation/native-boot": "0.1.0-next.4",
-  "@foundation/native-session": "0.1.0-next.10",
+  "@foundation/native-session": "0.1.0-next.11",
   "@foundation/native-http": "0.1.0-next.4",
   "@foundation/native-storage": "0.1.0-next.3",
   "@foundation/native-security": "0.1.0-next.6",
@@ -276,7 +276,7 @@ test("Foundation registry mode composes exact public build dependencies and one 
     const manifest = JSON.parse(read(options, "package.json"));
     assert.equal(
       manifest.dependencies["@foundation/native-deeplink"],
-      "0.1.0-next.8",
+      "0.1.0-next.9",
     );
     assert.match(
       read(options, "android/settings.gradle"),
@@ -442,7 +442,7 @@ test("archive mode reads real tgz metadata, closes Federation/Core dependencies 
     fs.mkdirSync(directory);
     const packages = {
       ...fixed,
-      "@foundation/native-deeplink": "0.1.0-next.8",
+      "@foundation/native-deeplink": "0.1.0-next.9",
       "@foundation/core": "0.1.0-next.0",
       "@foundation/federation-build": "0.1.0-next.3",
       "@foundation/release-contracts": "0.1.0-next.1",

@@ -57,7 +57,7 @@
       "name": "@foundation/native-consumer",
       "entry": "generate.mjs",
       "legacyImports": {},
-      "version": "0.1.0-next.30",
+      "version": "0.1.0-next.31",
       "versionedDocuments": [
         {
           "file": "README.md",
@@ -544,7 +544,8 @@
         },
         { "file": "IOS.md", "packages": ["@foundation/native-security"] },
         {
-          "file": "harmony/README.md", "coordinate": "harmony",
+          "file": "harmony/README.md",
+          "coordinate": "harmony",
           "packages": [
             "@foundation/native-security",
             "@foundation/native-files"
@@ -617,7 +618,8 @@
         },
         { "file": "IOS.md", "packages": ["@foundation/native-permissions"] },
         {
-          "file": "harmony/README.md", "coordinate": "harmony",
+          "file": "harmony/README.md",
+          "coordinate": "harmony",
           "packages": [
             "@foundation/native-permissions",
             "@foundation/native-lifecycle"
@@ -675,7 +677,8 @@
         { "file": "ANDROID.md", "packages": ["@foundation/native-app-store"] },
         { "file": "IOS.md", "packages": ["@foundation/native-app-store"] },
         {
-          "file": "harmony/README.md", "coordinate": "harmony",
+          "file": "harmony/README.md",
+          "coordinate": "harmony",
           "packages": [
             "@foundation/native-app-store",
             "@foundation/native-lifecycle"
@@ -768,7 +771,7 @@
       "versionedDocuments": [
         { "file": "README.md", "packages": ["@foundation/session"] }
       ],
-      "version": "0.1.0-next.13"
+      "version": "0.1.0-next.14"
     },
     {
       "directory": "packages/foundation-native-boot",
@@ -820,7 +823,8 @@
           ]
         },
         {
-          "file": "harmony/README.md", "coordinate": "harmony",
+          "file": "harmony/README.md",
+          "coordinate": "harmony",
           "packages": ["@foundation/native-boot", "@foundation/native-security"]
         }
       ],
@@ -1036,7 +1040,7 @@
         "ios/FoundationSessionReleaseV3.h",
         "ios/FoundationSessionSource2Authentication.h"
       ],
-      "version": "0.1.0-next.10",
+      "version": "0.1.0-next.11",
       "nativeTypeExports": {
         "./release-v3": "release-v3.d.ts"
       }
@@ -1057,7 +1061,7 @@
     {
       "directory": "packages/foundation-native-debug",
       "name": "@foundation/native-debug",
-      "version": "0.1.0-next.15",
+      "version": "0.1.0-next.16",
       "nativeAndroidSubprojects": {
         "foundation-native-debug-scanner": "android/scanner"
       },
@@ -1110,7 +1114,7 @@
     {
       "directory": "packages/foundation-release-runtime",
       "name": "@foundation/release-runtime",
-      "version": "0.1.0-next.13",
+      "version": "0.1.0-next.14",
       "entry": "src/index.ts",
       "sourceFiles": [
         "src/index.ts",
@@ -1165,7 +1169,7 @@
     {
       "directory": "packages/foundation-native-deeplink",
       "name": "@foundation/native-deeplink",
-      "version": "0.1.0-next.8",
+      "version": "0.1.0-next.9",
       "nativeOnly": true,
       "platforms": ["android", "ios"],
       "nativeFiles": [
