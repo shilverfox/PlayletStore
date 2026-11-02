@@ -1,19 +1,19 @@
 # 十项整改状态
 
-更新：2026-11-02。**项目尚未完成整体功能验收。Android R18 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；B 取消／恢复／成功和 iOS 正常 OTA 仍待闭合。** 最新本机交付集合为 R20，源码 `a4526fa`；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
+更新：2026-11-02。**项目尚未完成整体功能验收。Android R20 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；B 取消／恢复／成功和 iOS 正常 OTA 仍待闭合。** 最新本机交付集合为 R20，源码 `a4526fa`；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
 
 ## 当前交付与运行
 
 <!-- prettier-ignore -->
 | 范围 | 已确认事实 | 当前限制 |
 | --- | --- | --- |
-| SDK 交付 | R20 共 42 份 npm tar／886 成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员逐 SHA、66 条精确依赖边核对 | R20 实际消费者构建／运行待验；外层仍未封存，Git 可下载外层仍为 R1；长期包源／远端 runner 按用户要求暂缓 |
-| Android R18 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `7b4fed…3887e`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 只属于该 A Debug 范围；不是 Production OTA 或 NativeBoot release health ACK，也没有完整时延／真机资格 |
-| Android B／恢复 | A 已经公开 GUI 关闭并真实 RN reload，随后 Host 初始化 timeout；B1 已签发但未扫描 | B 在途取消、真实收尾、冷恢复，以及另一次 B2 成功均待验；不把 A 通过扩大为 A/B 闭环 |
-| iOS 正常 OTA | R17 重复安装 no-op 已有实际 20 文件＋2 元数据 SHA／mtime／inode 保持证明；R19 正常 cold 自动记录 failed count1，后续公共恢复已 ACK 原生失败事实且计数保持 | 旧服务端健康 outbox 仍 ready，尚无 HTTP ACK。配置 provider 显式 15 秒的一次实际初始化／刷新通过；最新诊断轮另遇服务静态凭据过期，正按原 DB／CA／issuer 正常换发。新 QA／正常 OTA 未通过 |
+| SDK 交付 | R20 共 42 份 npm tar／886 成员，6 新包 314 成员、36 包原字节复用 572 成员；全成员逐 SHA、66 条精确依赖边核对；外仓实际 APK 构建及保留数据升级通过 | 外层仍未封存，Git 可下载外层仍为 R1；长期包源／远端 runner 按用户要求暂缓 |
+| Android R20 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `234678…a750e`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 首次保留状态恢复约500秒；无时延达标声明。只属于该 A Debug 范围，不是 Production OTA 或 NativeBoot release health ACK、真机资格 |
+| Android B／恢复 | R20 A 已公开 GUI 关闭并真实 RN reload，新 realm 初始化仍在途；R18 的重载 timeout 保留原失败身份；R20 B 尚未签发 | B 在途取消、真实收尾、冷恢复，以及另一次 B2 成功均待验；不把 A 通过扩大为 A/B 闭环 |
+| iOS 正常 OTA | 原 G2 失败事实已获 native ACK，真实服务端接受失败上报且 outbox 清空；新 A/B1.0.7 独立 QA 渲染并获 NativeBoot healthy ACK，真实 gate／publish／channel G3 已完成 | 正常 OTA 的 G3 仍执行失败，原生 failed count1 已自然 ACK，旧 G2 count1 保持；第一错误待有界持久观测。独立 QA 不替代正常 OTA |
 | Harmony | 公开 HAR／默认薄壳 HAP 实际构建；Session2／HUKS 受控 Image 首次／冷启通过 8 barrier、16 张系统截图 | owned API23、fixture 账号、unsigned 开发 HAP；不扩大为 Source3、真机或生产认证支持 |
 
-证据：[R20 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r20-package-set-receipt.json)、[Android A 实际通过](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r18/device-public-host-r1/scan-active-a-result.json)及[渲染截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r18/device-public-host-r1/active-a.png)、[iOS R17 no-op／执行失败](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r2-build/normal-ota-good-r1/failed-execution-terminal.json)、[R19 配置恢复与原生 ACK](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/config-control-budget-r1/final-report.json)。Debug 模块指针健康、独立 QA 的 NativeBoot 健康和正常 OTA 健康是不同结果。
+证据：[R20 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r20-package-set-receipt.json)、[Android A 实际通过](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/scan-active-a-result.json)及[渲染截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/active-a.png)、[iOS 旧失败上报恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-recovery-r2/failed-outbox-recovery-receipt.json)、[1.0.7 独立 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-qa-r1/final-good-qa-report.json)及[正常 OTA 失败现场](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/normal-ota-good-r1/runtime-r1/late-terminal-r2.json)。Debug 模块指针健康、独立 QA 的 NativeBoot 健康和正常 OTA 健康是不同结果。
 
 R20 Android 修复将字符串 UTF-16 校验与转义合并为一遍，并由原 reducer 计算清理完成状态、使用既有 confirmation WAL 原子提交 head 与 proof；保留 clear 独立 WAL、原有预算及授权检查。[原生回归与组合库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-cleanup-finish-confirm-r20/source-freeze.json)已通过；[纯数据 ART 比较](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-utf16-quote-proposal-r1/art-r1/report.json)只说明编码 CPU 改善，尚不证明 App 重载时延。
 
@@ -44,17 +44,17 @@ R19 ReleaseRuntime `.13` 只修正 JS permit／健康 clock 的启动相位：�
 <!-- prettier-ignore -->
 | 范围 | 已实现边界 | 仍需闭合 |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行、三阶段、Launch URI 准备和关闭屏障；R18 A 实际 render 与持久模块指针健康通过 | B1 在途取消／冷恢复及 B2 成功、多模块切换和 iOS Debug 待验；A 结果不授予 Production OTA |
+| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行、三阶段、Launch URI 准备和关闭屏障；R20 A 实际 render 与持久模块指针健康通过 | B1 在途取消／冷恢复及 B2 成功、多模块切换和 iOS Debug 待验；A 结果不授予 Production OTA |
 | Main 调试适配器 | [适配器](../../apps/mobile/src/foundation/host-session-identity.ts) 已跟踪真实任务和关闭回执；19 项竞态回归及严格类型通过 | 原超时不变；仅真实失败可显式重试，无效已返回回执隔离身份；真实宿主组合及身份切换仍待验 |
 | 执行与健康语义 | 准备／执行／确认分离；URI 解析移入 prepare，native evaluate 授权／签名／实际字节检查保留；原 15 秒 execute／ready 和完整 inventory 不变 | A 已取得真实持久模块指针 receipt；B 取消／恢复和切换仍待验。abort 不代表已发原生写撤回，取消后不能任意复用绑定；不与 NativeBoot release ACK 混同 |
 | NativeSession | A/I schema3、可信来源认证接口、类型化 WAL、四域 enrollment／清理／候选与回执；匿名保留数据恢复有实际证据 | 真实登录态 provider、账号迁入／刷新／退出、历史数据及完整故障迁移；当前失败状态下的稳定恢复 |
 | Storage／Image V3 | 租约、CAS、WAL、清理／压缩、V2 protected manifest 接管及原生专项 | 旧数据可信映射、实际业务 owner／SDK 消费与系统级恢复；编译测试 authority 不代替真实 Session 授权 |
 | Network V3 | 实际请求、上传下载、原生选择器、取消排空、host-control；无订阅进度优化有真实专项 | 与 Session／Debug／控制面统一宿主组合、身份退休及完整业务恢复；单独 HTTP 探针不证明整链 |
-| Production OTA | 公共 controller／原生 IO／Boot journal／健康门禁；独立公开 reference 已完成实际 Release 构建、签名归档及模块签发，真实本地 HTTPS／draft 服务就绪 | 独立 QA 与开发 gate／publish 不授予正常 OTA。R17 no-op 已证但执行失败；R19 cold 已记录失败并获原生 ACK，服务端 outbox 仍 ready；新 QA／正常健康、回退和 outbox 重试待验 |
+| Production OTA | 公共 controller／原生 IO／Boot journal／健康门禁；独立公开 reference 的真实构建／签发、1.0.7 双模块 QA 与旧失败 outbox 重试通过 | 独立 QA 与开发 gate／publish 不授予正常 OTA。G3 正常 OTA 仍失败；正常健康、故障回退及丢健康 ACK 后的去重重试待验 |
 | DeepLink／Inbox | 独立库及显式初始化、存储、恢复和迁移接口 | 业务 URL 入口接入、指定旧安装保留数据升级与真实业务动作验收 |
 | Harmony release | 原生 render、健康 ACK／outbox 与 Production 消费路径；默认业务配置关闭，可信配置可启用 | 真实业务签名／服务／受控账号和物理设备；不把独立测试签名资格扩成正式分发 |
 | Harmony tokenView | 真实公开 RN tokenView／PixelMap、PNG load/query/release、错误 owner、A/B 身份隔离、迟到取消／退休与冷恢复已在 API23 系统通过；原 binding 保持挂载，release／退休清空由两帧实际截图核验 | 真机、真实账号／服务、备份／断电等业务资格仍待验；本轮 fixture 账号与 unsigned 模拟器不授予 Source3 或生产认证支持 |
-| 性能与发布资格 | 校验／授权保证保留；Android R18 A 已有扫码／渲染／持久模块健康；原时限、真实任务收尾与隔离边界保留 | B 取消／恢复／成功、完整系统闭环、稳定时延／正式构建性能基线、真机、签名／商店、真实业务 HTTPS／认证仍待验 |
+| 性能与发布资格 | 校验／授权保证保留；Android R20 A 已有扫码／渲染／持久模块健康；原时限、真实任务收尾与隔离边界保留 | 当前准备／恢复有数分钟高开销；B 取消／恢复／成功、完整系统闭环、稳定时延／正式构建性能基线、真机、签名／商店、真实业务 HTTPS／认证仍待验 |
 
 schema3 是原生 Session 业务状态，module-only candidate／健康回退是另一合同；匿名 ready 也不等于远端执行、认证或 OTA 资格。
 
