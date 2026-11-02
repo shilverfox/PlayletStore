@@ -602,7 +602,7 @@ export function generateFoundation({
   const requiredPackages = {
     ...fixedPackages,
     ...(releaseRuntime
-      ? { "@foundation/release-runtime": "0.1.0-next.15" }
+      ? { "@foundation/release-runtime": "0.1.0-next.16" }
       : {}),
     ...(devtools
       ? {

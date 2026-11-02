@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "685de5185e1bd9a05ac2047de9015f977775252f5a020cb366b226fd572f9f05"
+        "sha256": "95fbacaaeebaa9df5ad0b133ead384ad6da14655405f5ebb809693b99427de7f"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -324,7 +324,7 @@
       },
       {
         "path": "packages/foundation-release-runtime/package.json",
-        "sha256": "fbd9b705f1b8b61616bde274f57649a4abec440ae9029cede0946c4b1afddb09"
+        "sha256": "056df34187b5143c3a3174198eee86cde2b48532c9c293d15d185966a25dbbca"
       },
       {
         "path": "packages/foundation-routing/package.json",
@@ -360,7 +360,7 @@
       },
       {
         "path": "tools/native-consumer/package.json",
-        "sha256": "72f24af0035e102e8fefa48acabf19d99a203f693bcd811f1825e77a8d5a9eb6"
+        "sha256": "ac6d8ed257ae41199db02541918cf935fa4ab8a200520cd389fc521e2b67526f"
       }
     ]
   },
@@ -1057,7 +1057,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.32"
+      "version": "0.1.0-next.33"
     },
     {
       "directory": "packages/foundation-native-debug",
@@ -2273,7 +2273,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.15"
+      "version": "0.1.0-next.16"
     },
     {
       "directory": "packages/foundation-routing",

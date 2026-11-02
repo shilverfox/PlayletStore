@@ -403,6 +403,8 @@ export declare function createReleaseNativeIOV3(options: {
     origin: string;
     internalHost: boolean;
     signal: AbortSignal;
+    /** Optional control-plane metadata request budget; transfers are unchanged. */
+    controlTimeoutMs?: number;
 }): Promise<ReleaseNativeIO>;
 
 // native-storage.d.ts

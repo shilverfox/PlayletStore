@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.33
+
+Select exact optional ReleaseRuntime .next.16, which exposes the reviewed control-plane timeout option. All other SDK coordinates, generated host behavior and policy formats remain unchanged.
+
 ## 0.1.0-next.32
 
 Select exact NativeSession .next.12, Session .next.15, NativeDebug .next.17, ReleaseRuntime .next.15 and NativeDeepLink .next.10 coordinates. ModuleRuntime .next.3, Debug .next.4 and other SDK pins remain unchanged. Generated host behavior and policy formats are unchanged; this dependency pairing does not establish system latency or release health.

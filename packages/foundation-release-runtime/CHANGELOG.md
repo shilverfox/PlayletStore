@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.16
+
+Add optional createReleaseNativeIOV3 controlTimeoutMs, captured once and restricted to safe integers 1..60000. Undefined omits timeout overrides and preserves the existing provider/client defaults; explicit values apply equally to the control-plane provider and request. Native transfer/download/upload60s, execution/NativeBoot15s, authorization and raw cancellation settlement are unchanged. This option does not qualify OTA success.
+
 ## 0.1.0-next.15
 
 Pair the exact NativeSession .next.12 dependency. JavaScript implementation, declarations, execution clock placement and real-settlement disposal are unchanged. The independent NativeBoot 15-second deadline is unchanged; this dependency pairing is not OTA health qualification.
