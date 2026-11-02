@@ -1,16 +1,16 @@
 # 十项整改状态
 
-更新：2026-11-02。**项目尚未完成整体功能验收。Android R21 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；B 取消／恢复／成功和 iOS 正常 OTA 仍待闭合。** 最新本机交付集合为 R23，源码 `4bc49b6`；可下载不可变候选仍为 R21；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
+更新：2026-11-02。**项目尚未完成整体功能验收。Android R21 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；iOS正常OTA已通过；B取消／恢复／成功及iOS故障回退仍待闭合。** 最新本机交付集合为 R23，源码 `4bc49b6`；可下载不可变候选仍为 R21；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
 
 ## 当前交付与运行
 
 <!-- prettier-ignore -->
 | 范围 | 已确认事实 | 当前限制 |
 | --- | --- | --- |
-| SDK 交付 | R23共42份npm tar／886成员：6新包314成员，36包原字节复用572成员；全成员SHA／66条精确边／175原生API文件及237 TS源与产物核对。R21可下载外层归档保持原字节 | R23 iOS外仓Release构建、保留数据安装及1.0.12独立双模块QA通过；正常G4 OTA正在观察。R21冷启动、A与公开重载通过，B待验。候选封存不表示整体通过；长期包源／远端runner暂缓 |
+| SDK 交付 | R23共42份npm tar／886成员：6新包314成员，36包原字节复用572成员；全成员SHA／66条精确边／175原生API文件及237 TS源与产物核对。R21可下载外层归档保持原字节 | R23 iOS外仓Release构建、保留数据安装及1.0.12独立双模块QA通过；正常G4 OTA已通过，故障回退待验。R21冷启动、A与公开重载通过，B待验。候选封存不表示整体通过；长期包源／远端runner暂缓 |
 | Android R21 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `d15955…9d1fc`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 首次保留状态恢复约500秒；无时延达标声明。只属于该 A Debug 范围，不是 Production OTA 或 NativeBoot release health ACK、真机资格 |
 | Android B／恢复 | R21原安装新A再次实际通过；公开EXIT后RN重载自然ready／idle，同PID及installation、Boot／realm轮换。Root独立读取31文件逐SHA一致，关闭会话installed／pointer均0；[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r4/post-a-reload-host-result.json) | 重载约191秒，非性能达标。B尚未签发，待在途取消、真实收尾、冷恢复及B2成功；R20重载失败继续保留原身份 |
-| iOS正常OTA | R23实际A/B1.0.12独立QA通过：两组件显示、20端上文件与两签名结构核对，NativeBoot gen28 healthy／acknowledged，无pending／firstFailure；Root独立读取与截图复核。真实API gate／validate／publish／channel CAS G3→G4已完成 | G4正常OTA冷启动正在观察，尚未授予正常OTA／回退／outbox资格；旧G3、1.0.10／1.0.11失败保持原身份 |
+| iOS正常OTA | R23实际A/B1.0.12独立QA通过：两组件显示、20端上文件与两签名结构核对，NativeBoot gen28 healthy／acknowledged，无pending／firstFailure；Root独立读取与截图复核。真实API发布／CAS后，G4正常OTA双组件、native健康、backend accepted且唯一healthy row、outbox空均通过；Root独立端上复核 | 故障回退仍待验；旧G3丢回包真实duplicate重试后队列已空。旧G3、1.0.10／1.0.11失败保持原身份 |
 | Harmony | 公开 HAR／默认薄壳 HAP 实际构建；Session2／HUKS 受控 Image 首次／冷启通过 8 barrier、16 张系统截图 | owned API23、fixture 账号、unsigned 开发 HAP；不扩大为 Source3、真机或生产认证支持 |
 
 证据：[R23包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r23-package-set-receipt.json)、[Android A 实际通过](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r2/scan-active-a-result.json)及[渲染截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r2/active-a.png)、[iOS 旧失败上报恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-recovery-r2/failed-outbox-recovery-receipt.json)、[1.0.7 独立 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-qa-r1/final-good-qa-report.json)及[正常 OTA 失败现场](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/normal-ota-good-r1/runtime-r1/late-terminal-r2.json)。Debug 模块指针健康、独立 QA 的 NativeBoot 健康和正常 OTA 健康是不同结果。
@@ -25,7 +25,7 @@ R19 ReleaseRuntime `.13` 只修正 JS permit／健康 clock 的启动相位：�
 
 R22 增加可选 `controlTimeoutMs`，仅显式配置时传入控制面 provider／request，省略仍保持原默认；实际 compiled 3项通过、0跳过，[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/release-control-timeout-r22/compiled-regression.json)。传输预算、JS及NativeBoot截止保持。iOS1.0.10独立QA实际失败且未发gate／publish，[失败回执](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-operation-budget-r1/runtime-qa-r1/final-qa-failure-report.json)保留；R22外仓npm及Pod正常重试成功，Release构建经Root独立复核372输入和3脚本。保留161文件安装后，1.0.11独立QA实际失败：phase8加载阶段`ModulePolicyError`，20文件下载完成、NativeBoot gen27 failed／acknowledged；[失败回执](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r22-upgrade-build-r1/runtime-qa-r1/final-qa-failure-report.json)。原生begin返回至两次load结束约16.3秒，但具体策略错误码仍unknown，不直接推断根因；没有gate／publish。
 
-R23由实际iOS栈采样中的严格解析热点驱动，仅将`FSC3Parser::string()`改为256个UTF-16单元局部缓冲；其余解析、校验、授权、数据格式与原截止保持。固定老解析器对照**142,523输入**、完整codec与iOS SDK编译、迁移／WAL原2项及runner26项均通过且0跳过，[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-parser-string-product-r23/report.json)。短macOS host比较CPU中位数20.21→7.80毫秒，不能当作系统性能资格。R23新消费者1.0.12实际双模块QA healthy／acknowledged已通过，[报告](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/runtime-qa-r1/final-good-qa-report.json)及[Root独立端上复核](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/runtime-qa-r1/root-native-health-and-files-review.json)；正常OTA仍单独待验。
+R23由实际iOS栈采样中的严格解析热点驱动，仅将`FSC3Parser::string()`改为256个UTF-16单元局部缓冲；其余解析、校验、授权、数据格式与原截止保持。固定老解析器对照**142,523输入**、完整codec与iOS SDK编译、迁移／WAL原2项及runner26项均通过且0跳过，[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-parser-string-product-r23/report.json)。短macOS host比较CPU中位数20.21→7.80毫秒，不能当作系统性能资格。R23新消费者1.0.12实际双模块QA healthy／acknowledged已通过，[报告](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/runtime-qa-r1/final-good-qa-report.json)及[Root独立端上复核](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/runtime-qa-r1/root-native-health-and-files-review.json)；[正常OTA G4全闭环](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/normal-ota-r1/runtime-r1/final-normal-ota-report.json)及[Root实际20文件／5关键文件／指针／空队列复核](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/normal-ota-r1/root-final-device-review.json)也已通过，故障回退待验。
 
 ## 十项整改
 
@@ -50,13 +50,13 @@ R23由实际iOS栈采样中的严格解析热点驱动，仅将`FSC3Parser::stri
 <!-- prettier-ignore -->
 | 范围 | 已实现边界 | 仍需闭合 |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行、三阶段、Launch URI 准备和关闭屏障；R21 A 实际 render 与持久模块指针健康通过 | B1 在途取消／冷恢复及 B2 成功、多模块切换和 iOS Debug 待验；A 结果不授予 Production OTA |
+| Debug／多 bundle | 公开控制器、扫码、受控传输／验签／执行、三阶段、Launch URI 准备和关闭屏障；R21 A 实际 render 与持久模块指针健康通过 | B1在途取消已观察到32KB后peer-input-eof及UIclosed，原生收尾／清理／冷恢复与B2成功待验；iOS Debug单独待验；A 结果不授予 Production OTA |
 | Main 调试适配器 | [适配器](../../apps/mobile/src/foundation/host-session-identity.ts) 已跟踪真实任务和关闭回执；19 项竞态回归及严格类型通过 | 原超时不变；仅真实失败可显式重试，无效已返回回执隔离身份；真实宿主组合及身份切换仍待验 |
 | 执行与健康语义 | 准备／执行／确认分离；URI 解析移入 prepare，native evaluate 授权／签名／实际字节检查保留；原 15 秒 execute／ready 和完整 inventory 不变 | A 已取得真实持久模块指针 receipt；B 取消／恢复和切换仍待验。abort 不代表已发原生写撤回，取消后不能任意复用绑定；不与 NativeBoot release ACK 混同 |
 | NativeSession | A/I schema3、可信来源认证接口、类型化 WAL、四域 enrollment／清理／候选与回执；匿名保留数据恢复有实际证据 | 真实登录态 provider、账号迁入／刷新／退出、历史数据及完整故障迁移；当前失败状态下的稳定恢复 |
 | Storage／Image V3 | 租约、CAS、WAL、清理／压缩、V2 protected manifest 接管及原生专项 | 旧数据可信映射、实际业务 owner／SDK 消费与系统级恢复；编译测试 authority 不代替真实 Session 授权 |
 | Network V3 | 实际请求、上传下载、原生选择器、取消排空、host-control；无订阅进度优化有真实专项 | 与 Session／Debug／控制面统一宿主组合、身份退休及完整业务恢复；单独 HTTP 探针不证明整链 |
-| Production OTA | 公共 controller／原生 IO／Boot journal／健康门禁；独立公开 reference 的真实构建／签发、1.0.7 双模块 QA 与旧失败 outbox 重试通过 | 独立 QA 与开发 gate／publish 不授予正常 OTA。G3 正常 OTA 仍失败；正常健康、故障回退及丢健康 ACK 后的去重重试待验 |
+| Production OTA | 公共 controller／原生 IO／Boot journal／健康门禁；独立公开 reference 的真实构建／签发、1.0.7 双模块 QA 与旧失败 outbox 重试通过 | 独立 QA 与开发 gate／publish 不授予正常 OTA。旧G3正常OTA失败不改标；R23 G4正常健康及旧G3丢回包去重重试已通过，真实故障回退待验 |
 | DeepLink／Inbox | 独立库及显式初始化、存储、恢复和迁移接口 | 业务 URL 入口接入、指定旧安装保留数据升级与真实业务动作验收 |
 | Harmony release | 原生 render、健康 ACK／outbox 与 Production 消费路径；默认业务配置关闭，可信配置可启用 | 真实业务签名／服务／受控账号和物理设备；不把独立测试签名资格扩成正式分发 |
 | Harmony tokenView | 真实公开 RN tokenView／PixelMap、PNG load/query/release、错误 owner、A/B 身份隔离、迟到取消／退休与冷恢复已在 API23 系统通过；原 binding 保持挂载，release／退休清空由两帧实际截图核验 | 真机、真实账号／服务、备份／断电等业务资格仍待验；本轮 fixture 账号与 unsigned 模拟器不授予 Source3 或生产认证支持 |
