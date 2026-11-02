@@ -12,6 +12,7 @@ const requirementNames = new Set([
   "kotlin",
   "fixed-kotlin",
   "json-jar",
+  "android-diagnostics-inputs",
   "commit-deps",
   "groovy",
   "android-sdk",
@@ -116,11 +117,16 @@ export function validateManifest(manifest, base = root, fileSystem = fs) {
 function globExists(pattern, cwd) {
   return [...fs.globSync(pattern, { cwd })].length > 0;
 }
-/** Only reads paths and invokes tool version/SDK discovery commands. No installation,
+/** Only reads files and invokes version/SDK or existing-archive inspection commands. No installation,
  * device connection, Gradle, hvigor, xcodebuild or native compilation. */
 export function probeRequirement(
   name,
-  { base = root, env = process.env, spawn = spawnSync } = {},
+  {
+    base = root,
+    env = process.env,
+    spawn = spawnSync,
+    homeDirectory = os.homedir(),
+  } = {},
 ) {
   const command = (program, args) => {
     const r = spawn(program, args, { encoding: "utf8", env, timeout: 10000 });
@@ -128,7 +134,7 @@ export function probeRequirement(
       ? (r.stdout || r.stderr || "ok").trim()
       : null;
   };
-  const home = os.homedir(),
+  const home = homeDirectory,
     fixed = "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home";
   const sdk = env.ANDROID_HOME || path.join(home, "Library/Android/sdk");
   let ok = false,
@@ -164,6 +170,49 @@ export function probeRequirement(
         path.join(home, ".gradle/caches/modules-2/files-2.1");
       detail = path.join(cache, "org.json/json/20180813");
       ok = globExists("**/*.jar", detail);
+    } else if (name === "android-diagnostics-inputs") {
+      // Match the diagnostics harness's actual fixed cache, not an unrelated
+      // caller-provided Maven cache. Never download or compile during probing.
+      const cache = path.join(home, ".gradle/caches/modules-2/files-2.1");
+      const protobuf =
+        env.FOUNDATION_PROTOBUF_JAR ??
+        path.join(
+          home,
+          ".local/share/foundation/toolchains/protobuf-javalite-4.36.2/protobuf-javalite-4.36.2.jar",
+        );
+      const regular = (file) =>
+        fs.existsSync(file) && fs.statSync(file).isFile();
+      const jsonPresent = [
+        ...fs.globSync("org.json/json/20180813/**/*.jar", { cwd: cache }),
+      ].some((p) => regular(path.join(cache, p)));
+      const aar = [
+        ...fs.globSync("com.facebook.react/react-android/0.84.0/**/*.aar", {
+          cwd: cache,
+        }),
+      ]
+        .map((p) => path.join(cache, p))
+        .find(regular);
+      const protobufPinned =
+        regular(protobuf) &&
+        fs.statSync(protobuf).size <= 8 * 1024 * 1024 &&
+        createHash("sha256").update(fs.readFileSync(protobuf)).digest("hex") ===
+          "8f4f93d08cb37130ecb0bc69d376d7d27c36ff04ddb1bb27430b06caa9fa062e";
+      const classes = aar
+        ? command("/usr/bin/unzip", ["-l", aar, "classes.jar"])
+        : null;
+      const aarPresent = Boolean(
+        classes && /(?:^|\s)classes\.jar(?:\s|$)/m.test(classes),
+      );
+      ok = jsonPresent && protobufPinned && aarPresent;
+      detail = [
+        jsonPresent ? "fixed JSON jar present" : "missing fixed JSON jar",
+        protobufPinned
+          ? "protobuf-javalite4.36.2 SHA verified"
+          : "protobuf-javalite4.36.2 missing or digest mismatch",
+        aarPresent
+          ? "RN0.84 AAR classes.jar present"
+          : "RN0.84 AAR/classes.jar unavailable",
+      ].join("; ");
     } else if (name === "jdk" || name === "fixed-jdk") {
       const jdk =
         name === "fixed-jdk"

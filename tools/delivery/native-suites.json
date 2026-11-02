@@ -1126,6 +1126,43 @@
       ],
       "clearEnvironment": [],
       "notes": "Actual production Foundation parser vs frozen pre-buffer parser: exact values/exception name+reason across all UTF-16 units, escaped pairs and buffer boundaries, malformed/deep/large inputs and public session-payload vectors. macOS Foundation host only; no persistence, native authority, device or system performance qualification."
+    },
+    {
+      "file": "packages/foundation-native-observability/ios/tests/diagnostics-contracts.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["ios"],
+          "environment": {
+            "FOUNDATION_IOS_DIAGNOSTICS_TESTS": "1"
+          },
+          "requirements": ["xcode"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual macOS Foundation model: durable ACK, privacy bounds, original-build association and shared TS validator/transport. Not actual OS crash or MetricKit delivery."
+    },
+    {
+      "file": "packages/foundation-native-observability/android/tests/diagnostics.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_ANDROID_DIAGNOSTICS_TESTS": "1"
+          },
+          "requirements": [
+            "jdk",
+            "fixed-kotlin",
+            "android-sdk",
+            "android-36",
+            "json-jar",
+            "android-diagnostics-inputs"
+          ]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual cached Kotlin/Android36/RN0.84 compilation and protobuf/model/shared-adapter contracts. Exact protobuf digest and cached RN AAR/classes.jar prerequisites are probed; missing inputs are not-run. No OS crash capture."
     }
   ]
 }

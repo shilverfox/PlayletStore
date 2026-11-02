@@ -1,0 +1,12 @@
+// Pure prefix captured from pre-optimization openShaped (R24 NativeSession14).
+// Only the engine getter is supplied as an argument, and the existing canonical
+// bytes/check expression is named so the comparison can inspect those same bytes.
+private fun capturedEnvelopeBefore(raw: ByteArray, parser: FoundationNetworkLegacyComposite): Array<Any> {
+  val envelope = parser.strictPrivateJSON(raw, actualLimit)
+  exact(envelope, "formatVersion", "transactionId", "cipher")
+  check(uint(envelope.get("formatVersion")) == 1L)
+  val tx = uuid(envelope.get("transactionId"))
+  val identity = bytes(envelope)
+  check(identity.contentEquals(raw))
+  return arrayOf(identity, tx, decode(envelope.get("cipher"), actualLimit))
+}

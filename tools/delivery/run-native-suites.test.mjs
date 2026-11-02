@@ -53,10 +53,10 @@ test("native manifest retains original suites and every declared gate exists in 
     ),
   );
   // Original suites plus explicitly gated extraction/policy/copy/progress/parser regressions.
-  assert.equal(manifest.suites.length, 71);
+  assert.equal(manifest.suites.length, 74);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    76,
+    79,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
 });
@@ -546,4 +546,119 @@ test("native derived list probes inputs without creating JSON or work directorie
     "result.json",
     "suite.test.mjs",
   ]);
+});
+
+test("native diagnostics entry points are registered with platform gates and real inputs", () => {
+  const manifest = validateManifest(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(root, "tools/delivery/native-suites.json"),
+        "utf8",
+      ),
+    ),
+  );
+  const ios = manifest.suites.find((s) =>
+    s.file.endsWith("ios/tests/diagnostics-contracts.test.mjs"),
+  );
+  const android = manifest.suites.find((s) =>
+    s.file.endsWith("android/tests/diagnostics.test.mjs"),
+  );
+  assert.deepEqual(ios.runs[0].environment, {
+    FOUNDATION_IOS_DIAGNOSTICS_TESTS: "1",
+  });
+  assert.deepEqual(ios.runs[0].requirements, ["xcode"]);
+  assert.deepEqual(android.runs[0].environment, {
+    FOUNDATION_ANDROID_DIAGNOSTICS_TESTS: "1",
+  });
+  for (const input of [
+    "jdk",
+    "fixed-kotlin",
+    "android-sdk",
+    "android-36",
+    "json-jar",
+    "android-diagnostics-inputs",
+  ])
+    assert.ok(android.runs[0].requirements.includes(input));
+  const registered = testFiles(root);
+  for (const file of [
+    ios.file,
+    android.file,
+    "packages/foundation-native-observability/harmony/src/test/diagnostics.test.mjs",
+  ])
+    assert.ok(registered.includes(file));
+});
+
+test("diagnostics prerequisites reject missing or wrong protobuf and absent RN classes without compiling", (t) => {
+  const f = fixture(t),
+    cache = path.join(f.base, ".gradle/caches/modules-2/files-2.1");
+  fs.mkdirSync(cache, { recursive: true });
+  const calls = [];
+  const options = {
+    homeDirectory: f.base,
+    env: {},
+    spawn: (program, args) => {
+      calls.push([program, args]);
+      return { status: 0, stdout: "  123 classes.jar\n" };
+    },
+  };
+  const missing = probeRequirement("android-diagnostics-inputs", options);
+  assert.equal(missing.available, false);
+  assert.match(missing.detail, /protobuf.*missing or digest mismatch/);
+  assert.match(missing.detail, /AAR\/classes.jar unavailable/);
+  assert.equal(calls.length, 0);
+  const json = path.join(cache, "org.json/json/20180813/hash/json.jar");
+  const aar = path.join(
+    cache,
+    "com.facebook.react/react-android/0.84.0/hash/react.aar",
+  );
+  for (const p of [json, aar]) {
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, "fixture");
+  }
+  const protobuf = path.join(f.base, "wrong-protobuf.jar");
+  fs.writeFileSync(protobuf, "wrong version");
+  const wrong = probeRequirement("android-diagnostics-inputs", {
+    ...options,
+    env: { FOUNDATION_PROTOBUF_JAR: protobuf },
+  });
+  assert.equal(wrong.available, false);
+  assert.match(wrong.detail, /digest mismatch/);
+  assert.deepEqual(calls, [["/usr/bin/unzip", ["-l", aar, "classes.jar"]]]);
+});
+
+test("native diagnostics missing real artifacts is not-run, not a product compile failure", async (t) => {
+  const f = fixture(t);
+  f.manifest.suites[0].runs[0].requirements = ["android-diagnostics-inputs"];
+  const result = await runNativeSuites({
+    ...f,
+    probe: () => ({
+      available: false,
+      detail: "missing pinned protobuf or RN AAR",
+    }),
+    spawn: () => assert.fail("missing artifact must not execute native suite"),
+  });
+  assert.equal(result.summary["not-run"], 1);
+  assert.equal(result.summary.fail, 0);
+});
+
+test("native diagnostics published whitelist excludes all regression and OS probe files", () => {
+  const directory = path.join(root, "packages/foundation-native-observability");
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(directory, "package.json"), "utf8"),
+  );
+  assert.ok(manifest.files.length > 0);
+  for (const file of manifest.files) {
+    assert.doesNotMatch(file, /(^|\/)(tests?|__tests__)(\/|$)|\.test\./);
+    // Explicit files prevent a future test added under ios/android/harmony from
+    // silently entering a published package via a directory whitelist.
+    assert.equal(fs.statSync(path.join(directory, file)).isFile(), true, file);
+  }
+  const item = JSON.parse(
+    fs.readFileSync(path.join(root, "foundation.packages.json"), "utf8"),
+  ).packages.find((p) => p.name === manifest.name);
+  assert.ok(item);
+  for (const file of item.nativeFiles) {
+    assert.ok(manifest.files.includes(file));
+    assert.doesNotMatch(file, /(^|\/)(tests?|__tests__)(\/|$)|\.test\./);
+  }
 });

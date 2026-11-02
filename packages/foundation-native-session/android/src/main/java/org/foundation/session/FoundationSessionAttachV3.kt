@@ -546,20 +546,43 @@ private constructor(
         else -> error("Attach parsed value")
       }
 
+  /** Deterministic envelope transformation only, never a key or authorization result. */
+  private class EnvelopeFacts(
+      val identity: ByteArray,
+      val transactionId: String,
+      val cipher: ByteArray
+  ) {
+    fun cipherCopyIfMatches(raw: ByteArray): ByteArray? =
+        if (raw.contentEquals(identity)) cipher.copyOf() else null
+
+    fun clear() {
+      identity.fill(0)
+      cipher.fill(0)
+    }
+  }
+
   /** Only self-owned bytes and an immutable parsed tree live for one synchronous action. */
   private class ShapeMemoEntry(
       val raw: ByteArray,
       val canonicalPlain: ByteArray,
-      var bodyTree: OwnedBodyTree?
+      var bodyTree: OwnedBodyTree?,
+      val envelope: EnvelopeFacts?
   ) {
     fun clear() {
       raw.fill(0)
       canonicalPlain.fill(0)
       bodyTree = null
+      envelope?.clear()
     }
   }
 
-  private class ActionShapeMemo(val owner: Thread) {
+  private class ActionShapeMemo(
+      val owner: Thread,
+      val instance: Any,
+      val appId: String,
+      val rootPath: String,
+      val purpose: String
+  ) {
     var entry: ShapeMemoEntry? = null
 
     fun clear() {
@@ -569,15 +592,24 @@ private constructor(
   }
 
   private val actionShapeMemos = ThreadLocal<ActionShapeMemo>()
+  // This is a path scope only. Actual directory/material guards still run on every read.
+  private val memoRootPath = File(context.noBackupFilesDir, "foundation-session-v2").absolutePath
 
   private fun currentShapeMemo(): ActionShapeMemo? =
-      actionShapeMemos.get()?.also { check(it.owner === Thread.currentThread()) }
+      actionShapeMemos.get()?.also {
+        check(
+            it.owner === Thread.currentThread() &&
+                it.instance === this &&
+                it.appId == app &&
+                it.rootPath == memoRootPath &&
+                it.purpose == actualPurpose)
+      }
 
   private fun <T> withActionShapeMemo(work: () -> T): T {
     val previous = currentShapeMemo()
     // A nested authorized action must not retain the outer action's validation bytes.
     previous?.clear()
-    val memo = ActionShapeMemo(Thread.currentThread())
+    val memo = ActionShapeMemo(Thread.currentThread(), this, app, memoRootPath, actualPurpose)
     actionShapeMemos.set(memo)
     try {
       return work()
@@ -587,23 +619,65 @@ private constructor(
     }
   }
 
+  /** Same pure validation order as the uncached reader; no key/material or authority here. */
+  private fun decodeEnvelope(
+      raw: ByteArray,
+      parser: FoundationNetworkLegacyComposite
+  ): EnvelopeFacts {
+    var identity: ByteArray? = null
+    var cipher: ByteArray? = null
+    var success = false
+    try {
+      val envelope = parser.strictPrivateJSON(raw, actualLimit)
+      exact(envelope, "formatVersion", "transactionId", "cipher")
+      check(uint(envelope.get("formatVersion")) == 1L)
+      val tx = uuid(envelope.get("transactionId"))
+      val canonical = bytes(envelope)
+      identity = canonical
+      check(canonical.contentEquals(raw))
+      val decoded = decode(envelope.get("cipher"), actualLimit)
+      cipher = decoded
+      val result = EnvelopeFacts(canonical, tx, decoded)
+      success = true
+      return result
+    } finally {
+      if (!success) {
+        identity?.fill(0)
+        cipher?.fill(0)
+      }
+    }
+  }
+
   private fun open(raw: ByteArray): JSONObject = openShaped(raw, null)
 
   private fun openShaped(raw: ByteArray, shapedPlain: ByteArray?): JSONObject =
       timed(DiagnosticPhase.ATTACH_OPEN) {
         val memo = currentShapeMemo()
         var plain: ByteArray? = null
+        var envelopeIdentity: ByteArray? = null
+        var decodedCipher: ByteArray? = null
         try {
           check(raw.size in 1..actualLimit)
-          val envelope = engine.strictPrivateJSON(raw, actualLimit)
-          exact(envelope, "formatVersion", "transactionId", "cipher")
-          check(uint(envelope.get("formatVersion")) == 1L)
-          val tx = uuid(envelope.get("transactionId"))
-          check(bytes(envelope).contentEquals(raw))
-          // Never reuse decryption, the current key, AAD or an unverified plaintext.
-          val opened =
-              store.candidateEnrollmentCryptExisting(
-                  aad(tx), decode(envelope.get("cipher"), actualLimit), false)
+          // The getter checks existing material and must run even on a pure memo hit.
+          val parser = engine
+          val cachedEnvelope = memo?.entry?.envelope
+          val hitCipher = cachedEnvelope?.cipherCopyIfMatches(raw)
+          val tx: String
+          val cipher: ByteArray
+          if (hitCipher != null) {
+            tx = checkNotNull(cachedEnvelope).transactionId
+            cipher = hitCipher
+          } else {
+            val transformed = decodeEnvelope(raw, parser)
+            // These are the self-owned canonical bytes actually checked by parsing,
+            // never a later copy of potentially changed caller input.
+            envelopeIdentity = transformed.identity
+            tx = transformed.transactionId
+            cipher = transformed.cipher
+          }
+          decodedCipher = cipher
+          // Every read still uses current material, key, installation/AAD and fresh AEAD.
+          val opened = store.candidateEnrollmentCryptExisting(aad(tx), cipher, false)
           plain = opened
           val cached = memo?.entry
           val exactCached =
@@ -629,8 +703,17 @@ private constructor(
             shape(body)
           }
           if (memo != null && !exactCached) {
+            val tree = ownParsedBody(body)
+            val identity = envelopeIdentity ?: cachedEnvelope?.identity
+            val facts =
+                identity
+                    ?.takeIf { raw.contentEquals(it) }
+                    ?.let {
+                      EnvelopeFacts(it.copyOf(), tx, cipher.copyOf())
+                    }
+            val next = ShapeMemoEntry(raw.copyOf(), opened.copyOf(), tree, facts)
             memo.clear()
-            memo.entry = ShapeMemoEntry(raw.copyOf(), opened.copyOf(), ownParsedBody(body))
+            memo.entry = next
           }
           body
         } catch (failure: Throwable) {
@@ -638,6 +721,8 @@ private constructor(
           throw failure
         } finally {
           plain?.fill(0)
+          envelopeIdentity?.fill(0)
+          decodedCipher?.fill(0)
         }
       }
 

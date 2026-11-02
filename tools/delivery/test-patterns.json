@@ -191,7 +191,10 @@
     "tools/runtime-acceptance/debug-v3/issuer.test.mjs",
     "tools/runtime-acceptance/debug-v3/debug-flow-observer.test.mjs",
     "tools/runtime-acceptance/debug-v3/session-http-observer.test.mjs",
-    "tests/native/mobile-host/ios-qualification-resources.test.mjs"
+    "tests/native/mobile-host/ios-qualification-resources.test.mjs",
+    "packages/foundation-native-observability/ios/tests/diagnostics-contracts.test.mjs",
+    "packages/foundation-native-observability/android/tests/diagnostics.test.mjs",
+    "packages/foundation-native-observability/harmony/src/test/diagnostics.test.mjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",
