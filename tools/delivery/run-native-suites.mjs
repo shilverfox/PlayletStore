@@ -14,6 +14,9 @@ const requirementNames = new Set([
   "json-jar",
   "android-diagnostics-inputs",
   "http-jvm-inputs",
+  "mobile-runtime-inputs",
+  "harmony-runtime-inputs",
+  "native-preservation-tools",
   "commit-deps",
   "groovy",
   "android-sdk",
@@ -171,6 +174,109 @@ export function probeRequirement(
         path.join(home, ".gradle/caches/modules-2/files-2.1");
       detail = path.join(cache, "org.json/json/20180813");
       ok = globExists("**/*.jar", detail);
+    } else if (name === "native-preservation-tools") {
+      const jdk = probeRequirement("jdk", { base, env, spawn, homeDirectory });
+      const jar =
+        env.KTFMT_JAR ||
+        path.join(home, ".cache/foundation-native-format/ktfmt-0.64.jar");
+      const pinned =
+        fs.existsSync(jar) &&
+        fs.statSync(jar).isFile() &&
+        fs.statSync(jar).size <= 96 * 1024 * 1024 &&
+        createHash("sha256").update(fs.readFileSync(jar)).digest("hex") ===
+          "5b3d5286fd2defcc7dc8e28c21ddf156cc6b2d8682bdcd929ce4333e7a6201f2";
+      const bin =
+        env.NATIVE_FORMAT_XCODE_BIN ||
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin";
+      const clang = command(path.join(bin, "clang"), ["--version"]);
+      const formatter = command(path.join(bin, "clang-format"), ["--version"]);
+      ok = jdk.available && pinned && Boolean(clang) && Boolean(formatter);
+      detail = [
+        jdk.detail,
+        pinned
+          ? "pinned ktfmt0.64 SHA verified"
+          : "missing/wrong pinned ktfmt0.64",
+        clang ? "actual Clang available" : "missing Clang",
+        formatter ? "actual clang-format available" : "missing clang-format",
+      ].join("; ");
+      if (ok)
+        environment = {
+          ...jdk.environment,
+          KTFMT_JAR: jar,
+          NATIVE_FORMAT_XCODE_BIN: bin,
+        };
+    } else if (
+      ["mobile-runtime-inputs", "harmony-runtime-inputs"].includes(name)
+    ) {
+      // Presence only: malformed selection/binding contents must reach the actual
+      // assertions and fail there, never be hidden as missing prerequisites.
+      const regular = (file) =>
+        fs.existsSync(file) && fs.statSync(file).isFile();
+      const missing = [];
+      const required = (relative, directory = base) => {
+        if (!regular(path.join(directory, relative))) missing.push(relative);
+      };
+      const generated = (pattern) => {
+        if (
+          ![...fs.globSync(pattern, { cwd: base })].some((file) =>
+            regular(path.join(base, file)),
+          )
+        )
+          missing.push(pattern);
+      };
+      if (name === "mobile-runtime-inputs") {
+        required("apps/mobile/node_modules/react-native/package.json");
+        required(
+          "apps/mobile/node_modules/react-native/sdks/hermes-engine/version.properties",
+        );
+        generated(
+          "apps/mobile/android/app/build/generated/source/buildConfig/production/**/BuildConfig.java",
+        );
+        generated("apps/mobile/android/app/build/generated/autolinking/**/*");
+        generated("apps/mobile/ios/build/generated/ios/**/*");
+        required("apps/mobile/ios/Pods/Manifest.lock");
+        required("apps/mobile/ios/Podfile.lock");
+        detail =
+          "Android and iOS inputs together, regardless of selected --platform; normal locked mobile npm/AGP BuildConfig+autolink/codegen and Pods/codegen prerequisites";
+      } else {
+        required("apps/harmony/node_modules/react-native/package.json");
+        required(
+          "apps/harmony/node_modules/@react-native-oh/react-native-harmony/react_native_openharmony.har",
+        );
+        generated(
+          "apps/harmony/harmony/oh_modules/.ohpm/@rnoh+react-native-openharmony@*/oh_modules/@rnoh/react-native-openharmony/src/main/cpp/RNOH/CMakeLists.txt",
+        );
+        required(
+          "apps/harmony/harmony/entry/.cxx/default/default/debug/arm64-v8a/build.ninja",
+        );
+        required("apps/harmony/.module-build/base.json");
+        required("apps/harmony/.release-build/base.graph.json");
+        const sdk =
+          env.DEVECO_SDK_HOME || "/Applications/DevEco-Studio.app/Contents/sdk";
+        for (const relative of [
+          "default/sdk-pkg.json",
+          "default/openharmony/native/oh-uni-package.json",
+          "default/openharmony/ets/oh-uni-package.json",
+          "default/openharmony/toolchains/oh-uni-package.json",
+          ...[
+            "@ohos.file.fs.d.ts",
+            "@ohos.net.http.d.ts",
+            "@ohos.security.huks.d.ts",
+            "@ohos.security.cryptoFramework.d.ts",
+            "@ohos.multimedia.image.d.ts",
+            "@ohos.multimedia.camera.d.ts",
+            "@ohos.systemDateTime.d.ts",
+            "@ohos.window.d.ts",
+          ].map((file) => "default/openharmony/ets/api/" + file),
+        ])
+          required(relative, sdk);
+        detail =
+          "Harmony locked npm/ohpm HAR, official SDK, actual CMake Hermes selection and Metro graphs; no HAP/device claim";
+      }
+      ok = missing.length === 0;
+      detail += missing.length
+        ? "; missing " + missing.join(", ")
+        : "; required files present (contents validated by suite)";
     } else if (name === "http-jvm-inputs") {
       // Match both HTTP JVM runners' actual cache selection. Models require no
       // Android SDK or RN JNI runtime; only inspect the two pinned transport jars.
@@ -492,6 +598,16 @@ export function parseArguments(args) {
     const arg = args[i];
     if (arg === "--list" && options.list === undefined) options.list = true;
     else if (
+      arg === "--suite" &&
+      args[i + 1] &&
+      !args[i + 1].startsWith("--")
+    ) {
+      options.suites ??= [];
+      const file = args[++i];
+      if (options.suites.includes(file))
+        throw Error("Duplicate native suite selection");
+      options.suites.push(file);
+    } else if (
       ["--platform", "--report"].includes(arg) &&
       options[arg.slice(2)] === undefined &&
       args[i + 1] &&
@@ -500,7 +616,7 @@ export function parseArguments(args) {
       options[arg.slice(2)] = args[++i];
     else
       throw Error(
-        "Usage: delivery:native [--platform ios|android|harmony] [--list] [--report path]",
+        "Usage: delivery:native [--platform ios|android|harmony] [--suite registered-file ...] [--list] [--report path]",
       );
   }
   if (options.platform && !platforms.includes(options.platform))
@@ -511,6 +627,7 @@ export async function runNativeSuites({
   manifest,
   base = root,
   platform,
+  suites,
   list = false,
   report,
   env = process.env,
@@ -527,6 +644,16 @@ export async function runNativeSuites({
     ),
   );
   validateManifest(manifest, base, fs);
+  if (
+    suites !== undefined &&
+    (!Array.isArray(suites) ||
+      !suites.length ||
+      new Set(suites).size !== suites.length ||
+      suites.some(
+        (file) => !manifest.suites.some((suite) => suite.file === file),
+      ))
+  )
+    throw Error("Unknown or duplicate native suite selection");
   if (platform && !platforms.includes(platform))
     throw Error("Invalid platform");
   const target = path.resolve(
@@ -549,6 +676,7 @@ export async function runNativeSuites({
   try {
     for (const suite of manifest.suites)
       for (const run of suite.runs) {
+        if (suites && !suites.includes(suite.file)) continue;
         if (platform && !run.platforms.includes(platform)) continue;
         const prerequisites = [];
         const derived = {};
@@ -691,6 +819,7 @@ export async function runNativeSuites({
       schemaVersion: 1,
       list,
       platform: platform || "all",
+      ...(suites ? { selectedSuites: [...suites] } : {}),
       summary,
       results,
       exitCode: summary.fail ? 1 : 0,

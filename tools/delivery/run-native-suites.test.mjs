@@ -53,10 +53,10 @@ test("native manifest retains original suites and every declared gate exists in 
     ),
   );
   // Original suites plus explicit component/policy/copy/progress/parser/HTTP regressions.
-  assert.equal(manifest.suites.length, 76);
+  assert.equal(manifest.suites.length, 84);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    81,
+    89,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
 });
@@ -755,4 +755,254 @@ test("missing HTTP transport dependencies report not-run without executing or fa
   });
   assert.equal(result.summary["not-run"], 1);
   assert.equal(result.summary.fail, 0);
+});
+
+test("native suite exact selection is repeatable, listable and rejects unknown/duplicate names after manifest validation", async (t) => {
+  assert.deepEqual(
+    parseArguments([
+      "--suite",
+      "a.test.mjs",
+      "--suite",
+      "b.test.mjs",
+      "--list",
+    ]),
+    { suites: ["a.test.mjs", "b.test.mjs"], list: true },
+  );
+  for (const args of [["--suite"], ["--suite", "a", "--suite", "a"]])
+    assert.throws(() => parseArguments(args));
+  const f = fixture(t);
+  fs.writeFileSync(
+    path.join(f.base, "other.test.mjs"),
+    "process.env.FOUNDATION_OTHER_GATE;",
+  );
+  f.manifest.suites.push({
+    ...f.manifest.suites[0],
+    file: "other.test.mjs",
+    runs: [
+      {
+        platforms: ["ios"],
+        environment: { FOUNDATION_OTHER_GATE: "1" },
+        requirements: ["xcode"],
+      },
+    ],
+  });
+  const list = await runNativeSuites({
+    ...f,
+    suites: ["other.test.mjs"],
+    list: true,
+    probe: available,
+    spawn: () => assert.fail("list must not execute"),
+  });
+  assert.equal(list.summary.runs, 1);
+  assert.equal(list.summary.ready, 1);
+  assert.equal(list.results[0].file, "other.test.mjs");
+  for (const suites of [
+    ["missing.test.mjs"],
+    ["suite.test.mjs", "suite.test.mjs"],
+    [],
+  ])
+    await assert.rejects(
+      runNativeSuites({ ...f, report: "bad.json", suites }),
+      /Unknown or duplicate/,
+    );
+  assert.equal(fs.existsSync(path.join(f.base, "bad.json")), false);
+  // Full manifest validation happens even if the invalid entry is not selected.
+  f.manifest.suites[0].runs[0].environment = { MISSING_GATE: "1" };
+  await assert.rejects(
+    runNativeSuites({ ...f, report: "bad.json", suites: ["other.test.mjs"] }),
+    /Gate not read/,
+  );
+});
+
+test("actual native input and preservation files remain explicitly gated and default-discovered", () => {
+  const manifest = validateManifest(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(root, "tools/delivery/native-suites.json"),
+        "utf8",
+      ),
+    ),
+  );
+  const files = testFiles(root);
+  for (const [file, gate, requirement] of [
+    [
+      "packages/tooling/native-runtime-compatibility.test.mjs",
+      "FOUNDATION_MOBILE_RUNTIME_INPUT_TESTS",
+      "mobile-runtime-inputs",
+    ],
+    [
+      "packages/tooling/runtime-baseline.test.mjs",
+      "FOUNDATION_MOBILE_RUNTIME_INPUT_TESTS",
+      "mobile-runtime-inputs",
+    ],
+    [
+      "apps/harmony/tooling/runtime-baseline.test.cjs",
+      "FOUNDATION_HARMONY_RUNTIME_INPUT_TESTS",
+      "harmony-runtime-inputs",
+    ],
+    ...[
+      "tools/native-format/preservation.test.mjs",
+      "packages/foundation-native-boot/tests/mobile-preservation.test.mjs",
+      "packages/foundation-native-deeplink/tests/parity.test.mjs",
+      "packages/foundation-native-session/tests/mobile-preservation.test.mjs",
+      "packages/foundation-native-session/tests/source-equivalence.test.mjs",
+    ].map((file) => [
+      file,
+      "FOUNDATION_NATIVE_PRESERVATION_TESTS",
+      "native-preservation-tools",
+    ]),
+  ]) {
+    const entry = manifest.suites.find((s) => s.file === file);
+    assert.ok(entry, file);
+    assert.deepEqual(entry.runs[0].environment, { [gate]: "1" });
+    assert.deepEqual(entry.runs[0].requirements, [requirement]);
+    assert.ok(files.includes(file), file);
+    if (requirement === "mobile-runtime-inputs")
+      assert.match(entry.notes, /Android and iOS inputs together/);
+    if (requirement === "native-preservation-tools")
+      assert.match(entry.notes, /Missing tools are not-run/);
+  }
+});
+
+function writeInput(base, relative) {
+  const file = path.join(base, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    "intentionally invalid contents: probe verifies presence, actual test verifies schema",
+  );
+  return file;
+}
+
+test("mobile prerequisite probes require both platforms but never swallow schema drift as missing", async (t) => {
+  const f = fixture(t),
+    opts = {
+      base: f.base,
+      env: {},
+      spawn: () => assert.fail("presence probe cannot compile"),
+    };
+  assert.equal(
+    probeRequirement("mobile-runtime-inputs", opts).available,
+    false,
+  );
+  const paths = [
+    "apps/mobile/node_modules/react-native/package.json",
+    "apps/mobile/node_modules/react-native/sdks/hermes-engine/version.properties",
+    "apps/mobile/android/app/build/generated/source/buildConfig/production/fixture/BuildConfig.java",
+    "apps/mobile/android/app/build/generated/autolinking/Fixture.java",
+    "apps/mobile/ios/build/generated/ios/Fixture.h",
+    "apps/mobile/ios/Pods/Manifest.lock",
+    "apps/mobile/ios/Podfile.lock",
+  ];
+  for (const p of paths.slice(0, 4)) writeInput(f.base, p);
+  const androidOnly = probeRequirement("mobile-runtime-inputs", opts);
+  assert.equal(androidOnly.available, false);
+  assert.match(androidOnly.detail, /Android and iOS inputs together/);
+  for (const p of paths.slice(4)) writeInput(f.base, p);
+  assert.equal(probeRequirement("mobile-runtime-inputs", opts).available, true);
+  f.manifest.suites[0].runs[0].requirements = ["mobile-runtime-inputs"];
+  const result = await runNativeSuites({
+    ...f,
+    probe: (name) => probeRequirement(name, opts),
+    spawn: () => tap(0, 0, 1),
+  });
+  assert.equal(result.summary.fail, 1);
+  assert.equal(
+    result.summary["not-run"],
+    0,
+    "invalid contents must reach the real test failure, not be hidden by preflight",
+  );
+});
+
+test("Harmony prerequisite probes honor SDK environment and require actual HAR/CMake/Metro paths without building", (t) => {
+  const f = fixture(t),
+    sdk = path.join(f.base, "sdk"),
+    opts = {
+      base: f.base,
+      env: { DEVECO_SDK_HOME: sdk },
+      spawn: () => assert.fail("probe cannot build"),
+    };
+  assert.equal(
+    probeRequirement("harmony-runtime-inputs", opts).available,
+    false,
+  );
+  for (const p of [
+    "apps/harmony/node_modules/react-native/package.json",
+    "apps/harmony/node_modules/@react-native-oh/react-native-harmony/react_native_openharmony.har",
+    "apps/harmony/harmony/oh_modules/.ohpm/@rnoh+react-native-openharmony@0.84.4/oh_modules/@rnoh/react-native-openharmony/src/main/cpp/RNOH/CMakeLists.txt",
+    "apps/harmony/harmony/entry/.cxx/default/default/debug/arm64-v8a/build.ninja",
+    "apps/harmony/.module-build/base.json",
+    "apps/harmony/.release-build/base.graph.json",
+  ])
+    writeInput(f.base, p);
+  for (const p of [
+    "default/sdk-pkg.json",
+    "default/openharmony/native/oh-uni-package.json",
+    "default/openharmony/ets/oh-uni-package.json",
+    "default/openharmony/toolchains/oh-uni-package.json",
+    ...[
+      "@ohos.file.fs.d.ts",
+      "@ohos.net.http.d.ts",
+      "@ohos.security.huks.d.ts",
+      "@ohos.security.cryptoFramework.d.ts",
+      "@ohos.multimedia.image.d.ts",
+      "@ohos.multimedia.camera.d.ts",
+      "@ohos.systemDateTime.d.ts",
+      "@ohos.window.d.ts",
+    ].map((n) => "default/openharmony/ets/api/" + n),
+  ])
+    writeInput(sdk, p);
+  assert.equal(
+    probeRequirement("harmony-runtime-inputs", opts).available,
+    true,
+  );
+  fs.rmSync(path.join(f.base, "apps/harmony/.module-build/base.json"));
+  assert.equal(
+    probeRequirement("harmony-runtime-inputs", opts).available,
+    false,
+  );
+});
+
+test("missing actual native inputs and preservation tools are not-run and never execute a suite", async (t) => {
+  for (const requirement of [
+    "mobile-runtime-inputs",
+    "harmony-runtime-inputs",
+    "native-preservation-tools",
+  ]) {
+    const f = fixture(t);
+    f.manifest.suites[0].runs[0].requirements = [requirement];
+    const result = await runNativeSuites({
+      ...f,
+      probe: () => ({
+        available: false,
+        detail: "missing actual native prerequisites",
+      }),
+      spawn: () => assert.fail("missing inputs must not execute"),
+    });
+    assert.equal(result.summary["not-run"], 1);
+    assert.equal(result.summary.fail, 0);
+  }
+  const f = fixture(t),
+    calls = [];
+  const result = probeRequirement("native-preservation-tools", {
+    base: f.base,
+    homeDirectory: f.base,
+    env: {
+      KTFMT_JAR: path.join(f.base, "missing.jar"),
+      NATIVE_FORMAT_XCODE_BIN: path.join(f.base, "missing-xcode"),
+      FOUNDATION_NATIVE_TEST_JDK: path.join(f.base, "missing-jdk"),
+    },
+    spawn: (p, args) => {
+      calls.push([p, args]);
+      return { status: 1, stderr: "missing" };
+    },
+  });
+  assert.equal(result.available, false);
+  assert.match(result.detail, /missing\/wrong pinned ktfmt0.64/);
+  assert.ok(
+    calls.every(
+      ([, args]) =>
+        args.length === 1 && ["-version", "--version"].includes(args[0]),
+    ),
+  );
 });

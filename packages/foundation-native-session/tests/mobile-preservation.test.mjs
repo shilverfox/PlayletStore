@@ -4,42 +4,76 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   checkMobilePreservation,
+  checkHistoricalExtraction,
+  checkCurrentSessionOwnership,
   root,
   android,
   ios,
-  legacyEquivalent,
-  originalSource,
 } from "./mobile-source-locations.mjs";
-test("all 19 Android and 17 iOS Session ownership files preserve original bodies across explicit native dependency/IO adaptations", () => {
-  const rows = checkMobilePreservation();
-  assert.equal(rows.filter((r) => r.platform === "android").length, 19);
-  assert.equal(rows.filter((r) => r.platform === "ios").length, 17);
+const nativeEnabled = process.env.FOUNDATION_NATIVE_PRESERVATION_TESTS === "1";
+test("initial extraction audit reconstructs all 36 immutable originals without Git or native tools", () => {
+  const rows = checkHistoricalExtraction();
+  assert.equal(rows.length, 36);
+  assert.ok(rows.every((r) => r.historicalBodyEqual));
 });
-test("a Store AAD change and enrollment BusinessUnavailable bypass cannot hide in dependency normalization", () => {
-  for (const [file, from, to] of [
-    [
-      path.join(android, "FoundationSessionPackage.kt"),
-      "foundation.session.v2.aes.",
-      "changed.session.v2.aes.",
-    ],
-    [
-      path.join(ios, "FoundationSessionCandidateEnrollmentGateV1.h"),
-      "FoundationCandidateEnrollmentSchema3BusinessUnavailable",
-      "FoundationCandidateEnrollmentLegacyV2",
-    ],
-  ]) {
-    assert.throws(
-      () =>
-        checkMobilePreservation((p, encoding) => {
-          const raw = fs.readFileSync(p, encoding);
-          return p === file
-            ? (encoding ? raw : raw.toString()).replace(from, to)
-            : raw;
-        }),
-      /Unexpected native behavior change/,
-    );
-  }
+test("current Session core has one library owner and only explicit host IO/compatibility adapters", () => {
+  const rows = checkCurrentSessionOwnership();
+  assert.equal(rows.length, 36);
+  assert.ok(rows.every((r) => r.currentWholeBodyEquivalent === false));
 });
+test(
+  "initial 19 Android and 17 iOS extraction bodies remain auditable; current owners preserve declared crypto/floor/gate boundaries",
+  { skip: !nativeEnabled },
+  () => {
+    const rows = checkMobilePreservation();
+    assert.equal(rows.filter((r) => r.platform === "android").length, 19);
+    assert.equal(rows.filter((r) => r.platform === "ios").length, 17);
+    assert.ok(rows.every((r) => r.historicalBodyEqual));
+    assert.ok(rows.every((r) => r.currentWholeBodyEquivalent === false));
+  },
+);
+test(
+  "Store key-alias/AAD and enrollment route mutants cannot hide in declared extraction projections",
+  { skip: !nativeEnabled },
+  () => {
+    for (const [file, from, to] of [
+      [
+        path.join(android, "FoundationSessionPackage.kt"),
+        "foundation.session.v2.aes.",
+        "changed.session.v2.aes.",
+      ],
+      [
+        path.join(android, "FoundationSessionPackage.kt"),
+        "cipher.updateAAD(aad.toByteArray(Charsets.UTF_8))",
+        "cipher.updateAAD(ByteArray(0))",
+      ],
+      [
+        path.join(ios, "FoundationSessionCandidateEnrollmentGateV1.h"),
+        "FoundationCandidateEnrollmentSchema3BusinessUnavailable",
+        "FoundationCandidateEnrollmentLegacyV2",
+      ],
+    ]) {
+      const original = fs.readFileSync(file, "utf8");
+      assert.ok(
+        original.includes(from),
+        "Mutant must target an actual current declaration",
+      );
+      const mutant = original.replace(from, to);
+      assert.notEqual(mutant, original);
+      assert.throws(
+        () =>
+          checkMobilePreservation((p, encoding) => {
+            return p === file
+              ? encoding
+                ? mutant
+                : Buffer.from(mutant)
+              : fs.readFileSync(p, encoding);
+          }),
+        /Native declarations changed|Explicit Source3 witness binding missing/,
+      );
+    }
+  },
+);
 test("single library Session bridge registration with host-only ModuleStorage native adapters", () => {
   const main = fs.readFileSync(
     path.join(

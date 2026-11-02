@@ -12,7 +12,7 @@
 | C32 Android | 真 Java 崩溃、watchdog 卡顿、OS native tombstone；原 build 归属、ACK／clear／重启、实际 HTTP 与 LLVM 一致源码定位通过 | API30 起有退出历史、API31 起有 native trace；更早版本明确不可用；watchdog 不是 OS ANR |
 | C32 iOS | 官方可获取 PL 1.12.0 的 host-owned reporter 真崩溃／重启／ACK通过；真实 dSYM／HTTP／SQLite 重启符号定位与 atos 一致 | 默认关闭；host-owned raw spool 与 SDK 白名单队列分开；MetricKit API 接入完成，实际 OS 投递未观测 |
 | C32 Harmony | API23 真崩溃、冻结、A→B 原始归属、ACK／clear 后再次捕获；实际 ELF／HTTP 定位通过；HAR 与公开 C++ 头实际编译通过 | 原生 HAP，未声称 RN C++ 运行；0770 私有 App 组和持久 watcher ID 规则已文档化 |
-| 独立消费 | 43 个冻结包在两个仓库外消费者安装／运行／类型及身份检查通过，行为回归542项通过；CLI36冻结tar实际安装／bin生成与BOM匹配；Native0包外Android AAR／iOS Core、Core+PL及API链接／Harmony HAR通过 | 编译与OS运行分别记录；宿主统一JVM17，当前Xcode下可选PL target使用iOS15.1 |
+| 独立消费 | 43 个冻结包在两个仓库外消费者安装／运行／类型及身份检查通过，行为回归542项通过；NativeConsumer37／SDK-only CLI2 冻结 tar 实际安装／bin 生成与 BOM 匹配；Native0包外Android AAR／iOS Core、Core+PL及API链接／Harmony HAR通过 | 编译与OS运行分别记录；宿主统一JVM17，当前Xcode下可选PL target使用iOS15.1 |
 
 ## 十项整改
 
@@ -29,7 +29,7 @@
 | 9 | 工程化 | Git 分项提交、统一测试清单／JUnit、CI 定义、不可变档案校验；未部署项单列 |
 | 10 | 接入文档 | [快速开始](quick-start.md)、[BOM](BOM.md)、[升级排障](upgrade-and-troubleshooting.md)及能力包 README；本页不再堆迭代流水 |
 
-当前候选保留物理清理、完整 head CAS、容量和原期限，复用既有 cleanup fact 一次发布，并增加提交后读回。Debug 4 项测试（含 26 个清理场景）、HTTP 23 项、Network 28 个场景通过；JVM 中 Session 发布／Android fsync 使用明确模型，不代替 OS 或性能验证。SDK-only CLI 改为消费独立精确版本，10 项测试通过；43 包 build／公开契约／BOM 检查通过。全库首轮 30 个失败正在逐项修复，未声称全部通过。
+当前候选保留物理清理、完整 head CAS、容量和原期限，复用既有 cleanup fact 一次发布，并增加提交后读回。Debug 4 项测试（含 26 个清理场景）、HTTP 23 项、Network 28 个场景通过；JVM 中 Session 发布／Android fsync 使用明确模型，不代替 OS 或性能验证。SDK-only CLI 改为消费独立精确版本，10 项测试通过；43 包 build／公开契约／BOM 检查通过。全库首轮 30 个失败已修复；默认最终回归实际 exit0：2546 条 testcase 记录、0 失败、152 显式跳过，Python 三文件通过。实际原生输入与语言检查独立登记和执行，不将跳过计为原生通过。
 
 ## 收口 checklist
 
@@ -38,7 +38,7 @@
 - [x] 三端 C32 原生故障采集与自部署符号服务实际链路，平台差异明确记录。
 - [x] 新包进入真实 npm workspace、公开 API／BOM／测试入口和发布白名单。
 - [ ] Android 新修复的实际扫码、GUI 重载与 B 取消／健康／安全冷启验收。
-- [ ] 清理后重建真实输入，全库回归最终通过；当前仅各受影响目标通过。
+- [x] 清理后重建真实输入，全库默认回归最终通过；原生输入／语言专项独立通过，Node-only CI 资格边界已修正。
 - [x] R26 的 43 包冻结消费、Network 升降级、Native0 三端包外编译。
 - [x] R27 冻结包仓库外消费与两种实际 tar CLI 默认生成验收。
 - [ ] 最终下载归档与当前接入说明收口。

@@ -24,8 +24,16 @@ npm run delivery:retention:test
 
 ## CI
 
-`ci/Jenkinsfile.sdk-delivery` 用独立无签名权限的 Node runner 验证 SDK。
+`ci/Jenkinsfile.sdk-delivery` 在无签名权限的 Node/Python runner 上只授予 portable SDK／静态边界／受控 fixture 资格。默认回归中的实际原生输入与语言工具断言由显式 gate 关闭，跳过不计为原生通过。
 既有 `ci/Jenkinsfile` 仍负责受信站点的三端发布流程。配置已写入不表示 runner 或私有源已经部署。
+
+实际 build-input 资格使用既有原生 runner；以下命令先只读检查前提，移除 `--list` 后才执行原 actual 断言：
+
+```sh
+npm run delivery:native -- --list --suite packages/tooling/native-runtime-compatibility.test.mjs --suite packages/tooling/runtime-baseline.test.mjs --suite apps/harmony/tooling/runtime-baseline.test.cjs
+```
+
+移动两项共同需要正常锁定 npm 安装、AGP Production BuildConfig／autolink／codegen、iOS Pods／codegen，不因 `--platform android` 省去 iOS 输入。鸿蒙需要正常 npm／ohpm、官方 SDK、CMake Hermes 选择及 Metro module/release 图；不是手造 `.cxx` 或 HAP。先完成这些真实生成前置再执行，输入存在不等于资格已通过。语言保留断言可用 `--suite tools/native-format/preservation.test.mjs`（以及清单中各能力 preservation 入口）选择，要求 JDK17、固定 SHA 的 ktfmt0.64 和 Xcode Clang／clang-format。缺前提显示 `not-run`；关闭 gate 或全部跳过都不算原生 PASS。`--suite` 只接受已登记精确路径，可重复选择不同入口。 runner 保留既有退出码语义：即使出现 `not-run`／`all-skipped`，shell 也可能返回 0；资格判定必须核对报告中所有所选入口实际 `pass`，不能只看退出码。
 
 ## 文档
 

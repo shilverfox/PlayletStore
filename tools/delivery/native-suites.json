@@ -1193,6 +1193,126 @@
       ],
       "clearEnvironment": [],
       "notes": "Actual cached Kotlin/Android36/RN0.84 compilation and protobuf/model/shared-adapter contracts. Exact protobuf digest and cached RN AAR/classes.jar prerequisites are probed; missing inputs are not-run. No OS crash capture."
+    },
+    {
+      "file": "packages/tooling/native-runtime-compatibility.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android", "ios"],
+          "environment": {
+            "FOUNDATION_MOBILE_RUNTIME_INPUT_TESTS": "1"
+          },
+          "requirements": ["mobile-runtime-inputs"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual Android and iOS inputs together, regardless of --platform: normal locked mobile npm/Gradle Production BuildConfig+autolink/codegen and Pod install/codegen required. Pure descriptor/settings/static-hook cases remain portable. No native build or device qualification from source hashing."
+    },
+    {
+      "file": "packages/tooling/runtime-baseline.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android", "ios"],
+          "environment": {
+            "FOUNDATION_MOBILE_RUNTIME_INPUT_TESTS": "1"
+          },
+          "requirements": ["mobile-runtime-inputs"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual Android and iOS inputs together, regardless of --platform: source mutation/identity tests require normally generated mobile and installed Pods inputs, not fixture certificates. Unsupported-platform check remains portable; no device/ABI claim."
+    },
+    {
+      "file": "apps/harmony/tooling/runtime-baseline.test.cjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["harmony"],
+          "environment": {
+            "FOUNDATION_HARMONY_RUNTIME_INPUT_TESTS": "1"
+          },
+          "requirements": ["harmony-runtime-inputs"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual Harmony locked npm/ohpm, official SDK, CMake Hermes selection and Metro module/release graphs required. Generate via normal toolchain first; never synthesize native prerequisites in the actual tree. Pure authored inventory fixtures remain in the default registry. No HAP/device qualification."
+    },
+    {
+      "file": "tools/native-format/preservation.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android", "ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_PRESERVATION_TESTS": "1"
+          },
+          "requirements": ["native-preservation-tools"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Cross Android/iOS language preservation using actual JDK17/javac, SHA-pinned ktfmt0.64 and Xcode Clang/clang-format. Only language-tool assertions opt in; pure historical SHA/owner/static checks remain portable. Missing tools are not-run, never native PASS; no device or SDK runtime qualification."
+    },
+    {
+      "file": "packages/foundation-native-boot/tests/mobile-preservation.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android", "ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_PRESERVATION_TESTS": "1"
+          },
+          "requirements": ["native-preservation-tools"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Cross Android/iOS language preservation using actual JDK17/javac, SHA-pinned ktfmt0.64 and Xcode Clang/clang-format. Only language-tool assertions opt in; pure historical SHA/owner/static checks remain portable. Missing tools are not-run, never native PASS; no device or SDK runtime qualification."
+    },
+    {
+      "file": "packages/foundation-native-deeplink/tests/parity.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android", "ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_PRESERVATION_TESTS": "1"
+          },
+          "requirements": ["native-preservation-tools"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Cross Android/iOS language preservation using actual JDK17/javac, SHA-pinned ktfmt0.64 and Xcode Clang/clang-format. Only language-tool assertions opt in; pure historical SHA/owner/static checks remain portable. Missing tools are not-run, never native PASS; no device or SDK runtime qualification."
+    },
+    {
+      "file": "packages/foundation-native-session/tests/mobile-preservation.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android", "ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_PRESERVATION_TESTS": "1"
+          },
+          "requirements": ["native-preservation-tools"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Cross Android/iOS language preservation using actual JDK17/javac, SHA-pinned ktfmt0.64 and Xcode Clang/clang-format. Only language-tool assertions opt in; pure historical SHA/owner/static checks remain portable. Missing tools are not-run, never native PASS; no device or SDK runtime qualification."
+    },
+    {
+      "file": "packages/foundation-native-session/tests/source-equivalence.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android", "ios"],
+          "environment": {
+            "FOUNDATION_NATIVE_PRESERVATION_TESTS": "1"
+          },
+          "requirements": ["native-preservation-tools"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Cross Android/iOS language preservation using actual JDK17/javac, SHA-pinned ktfmt0.64 and Xcode Clang/clang-format. Only language-tool assertions opt in; pure historical SHA/owner/static checks remain portable. Missing tools are not-run, never native PASS; no device or SDK runtime qualification."
     }
   ]
 }

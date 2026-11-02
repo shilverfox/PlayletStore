@@ -1,7 +1,14 @@
-// SDK/protocol PR job. Unprivileged Node24 + Python 3.9+ (fcntl) runner; loopback fixtures only, no release secrets.
+// Portable SDK/protocol PR qualification only. Node24 + Python3.9+ (fcntl),
+// loopback fixtures and no release secrets. Actual SDK/Pods/CMake/Metro build-input
+// assertions are separately gated/registered in delivery:native, never certified here.
 pipeline {
   agent { label 'foundation-node24' }
   options { disableConcurrentBuilds(); timestamps(); timeout(time: 15, unit: 'MINUTES') }
+  environment {
+    FOUNDATION_MOBILE_RUNTIME_INPUT_TESTS = '0'
+    FOUNDATION_HARMONY_RUNTIME_INPUT_TESTS = '0'
+    FOUNDATION_NATIVE_PRESERVATION_TESTS = '0'
+  }
   stages {
     stage('Runtime') {
       steps {

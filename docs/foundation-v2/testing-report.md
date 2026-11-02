@@ -35,7 +35,7 @@ Debug 安全冷恢复意味着不复用旧 boot/realm、不自动重放旧组件
 - R25 Android pure-envelope优化：原64＋新增3 Attach矩阵**67通过**；fresh key／AEAD／AAD／Current及动态检查不减、错误顺序／隔离／清零通过；主机纯转换比较不能外推设备加速。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/r24-reload-cause-review-r1/final-envelope-memo-report-r1.json)。
 - CLI35实际离线安装和四类registry profile选包与当前BOM匹配；profile/generate 51通过／1既有跳过。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/cli35-current-coordinates-r1/final-selector-and-profile-report-r1.json)。
 - 43包API／BOM／公开边界检查通过；修正真实workspace漏登记和旧42包／旧坐标断言后，5个对应目标通过；未重跑并声称全库2000项通过。
-- 统一原生入口74逻辑文件／79执行实例；注册／前提／发布检查30通过，iOS入口实际通过，缺protobuf／RN AAR等明确not-run。[登记回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/c32-native-suite-registration-r1/final-registration-report-r1.json)。
+- 历史 C32 登记快照为 74 逻辑文件／79 执行实例；当轮注册／前提／发布检查 30 通过，iOS 入口实际通过，缺 protobuf／RN AAR 等明确 not-run。当前入口另见下节。[登记回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/c32-native-suite-registration-r1/final-registration-report-r1.json)。
 - 隔离ops age原21项实际通过，非生产备份／Linux image资格。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ops-age-fixture-runtime-r1/report.json)。
 
 ## 仓库外实际消费
@@ -53,8 +53,10 @@ R27 为 NativeHTTP5／NativeNetwork6／NativeSession17／Session20／NativeDebug
 - Debug 实际生产清理体／原 reducer／Scope：4 项测试通过，含 26 个清理场景。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-debug-single-publication-r1/final-receipt.json)。
 - HTTP 实际完整 Module 与真实 OkHttp JVM：23 项通过；Network 实际 owner 与原 finish 差分：28 个场景通过。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-network-single-publication-r2/acceptance.json)。Session 发布／Android fsync 是显式测试端口，不授予 OS／真实 WAL 或性能资格。主控复验首次遗漏 JAVA_HOME 报 Java 不可用，使用实际 JDK17 后 24 项全部通过，未改产品或跳过测试。
 - SDK-only CLI 使用打包的三项精确 peer 坐标，独立 CLI 版本、缺失／范围坐标与无目录残留等 10 项通过。43 包 build／公开包／BOM 检查通过。
-- 原生测试统一入口补齐 HTTP 两文件，76 个逻辑文件／81 个执行实例；无前提明确 not-run，默认关闭项不算已通过。
-- 全库首轮实际记录 2524 个 testcase／30 个失败／130 个跳过，Python 三文件通过。正在修复真实默认生成错误、失效版本断言、隔离 fixture 遗漏及清理后缺失的生成输入；各目标通过后再执行全库最终回归，不将旧总数计为当前通过。
+- 原生测试统一入口补齐 HTTP 两文件，84 个逻辑文件／89 个执行实例；无前提明确 not-run，默认关闭项不算已通过。
+- 默认最终回归实际 exit0：**2546 条 testcase 记录／0 失败／152 显式跳过**，Python 三文件通过；[本轮汇总](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/r27-portable-regression-r2/acceptance.json)。首轮 30 个失败的原始 JUnit 保留，未覆盖或计为通过。
+
+Node-only CI 仅授予 portable／静态边界／受控 fixture 资格。需要真实 Production BuildConfig、Pods、Harmony CMake／Metro 或 JDK／ktfmt／Clang 的断言完整保留，通过显式 native gate 与前提登记执行；缺输入显示 not-run。受工具访问沙箱限制、无生成输入的隔离源码树实际 40 项：18 通过／22 显式跳过。8 个原生输入／语言入口另外执行通过；原生语言 18 项完整回归及最后 AAD 反例专项通过，其他 5 入口共 22 项通过。[分层回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/portable-native-input-boundary-r1/final-receipt.json)、[保留校验回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/r27-portable-regression-r1/preservation-final-receipt.json)。这不是已部署 runner 或 Linux 全库验证；可执行命令及真实准备条件见 [CONTRIBUTING](../../CONTRIBUTING.md)。
 
 原 R25 GUI timeout 与诊断证据保留，R26 只是一轮未采样实际成功。R27 必须使用冻结新包正常升级后重新扫码、GUI 重载与恢复验证，不能从 JVM 专项推导设备加速。
 
@@ -79,4 +81,4 @@ tools/with-node24.sh node --test packages/foundation-native-observability/harmon
 
 ## 剩余与外部资格
 
-R27 Android 清理修复的设备复验、全库最终回归和 SDK 完整封存尚未完成。Native0三端包外消费已通过，具体范围见上表。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。
+R27 Android 清理修复的设备复验和 SDK 完整封存尚未完成；默认最终回归已通过。Native0三端包外消费已通过，具体范围见上表。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。

@@ -2,23 +2,55 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { checkSourceEquivalence, root, android } from "./candidate-sources.mjs";
+import {
+  checkSourceEquivalence,
+  checkCandidateOwnership,
+  root,
+  android,
+} from "./candidate-sources.mjs";
 import { adaptHarness, harnesses } from "./run-native-harnesses.mjs";
-test("eight candidate implementations retain exact bodies, only Android package changes", () =>
-  assert.equal(checkSourceEquivalence().length, 8));
-test("a native helper behavior/constant change is rejected", () => {
-  const file = android + "/FoundationSessionCandidateKeyPossessionV1.kt";
-  assert.throws(
-    () =>
-      checkSourceEquivalence((p) => {
-        const bytes = fs.readFileSync(path.join(root, p));
-        return p === file
-          ? Buffer.from(bytes.toString().replace("906", "907"))
-          : bytes;
-      }),
-    /Source differs beyond allowed package edge/,
+const nativeEnabled = process.env.FOUNDATION_NATIVE_PRESERVATION_TESTS === "1";
+test("candidate ownership and six immutable body hashes stay portable; evolved declarations are not reported passed", () => {
+  const rows = checkCandidateOwnership();
+  assert.equal(rows.length, 8);
+  assert.equal(rows.filter((r) => r.completeBodyEqual).length, 6);
+  assert.ok(
+    rows
+      .filter((r) => !r.completeBodyEqual)
+      .every((r) => r.nativeDeclarationsValidated === false),
   );
 });
+test(
+  "eight candidate owners retain original captures; six complete bodies and two declared payload preservation boundaries",
+  { skip: !nativeEnabled },
+  () => {
+    const rows = checkSourceEquivalence();
+    assert.equal(rows.length, 8);
+    assert.equal(rows.filter((r) => r.completeBodyEqual).length, 6);
+    for (const row of rows.filter((r) => !r.completeBodyEqual)) {
+      assert.match(row.evolution.currentSourceSHA256, /^[a-f0-9]{64}$/);
+      assert.match(row.evolution.behaviorStatus, /^not executed/);
+      assert.ok(row.preservedDeclarations.length >= 24);
+    }
+  },
+);
+test(
+  "a native helper behavior/constant change is rejected",
+  { skip: !nativeEnabled },
+  () => {
+    const file = android + "/FoundationSessionCandidateKeyPossessionV1.kt";
+    assert.throws(
+      () =>
+        checkSourceEquivalence((p) => {
+          const bytes = fs.readFileSync(path.join(root, p));
+          return p === file
+            ? Buffer.from(bytes.toString().replace("906", "907"))
+            : bytes;
+        }),
+      /Source differs beyond allowed package edge/,
+    );
+  },
+);
 for (const file of harnesses)
   test(
     "original harness assertions remain while candidate lookup edges are explicit: " +

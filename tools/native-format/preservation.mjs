@@ -160,13 +160,19 @@ function objcDeclarationTokens(source, names) {
       )
         continue;
       let start = i;
-      while (
-        start >= 0 &&
-        depths[start] === 0 &&
-        !["static", "+", "-", "RCT_EXPORT_METHOD"].includes(tokens[start][1])
-      )
-        start--;
-      if (start < 0 || depths[start] !== 0) continue;
+      // A storage specifier belongs to this declaration only before the nearest
+      // top-level semicolon/body boundary. Never absorb an earlier static item
+      // into an exported C function's signature.
+      while (start > 0) {
+        const previous = start - 1;
+        if (depths[previous] !== 0 || tokens[previous][0] === "semi") break;
+        start = previous;
+        if (
+          ["static", "+", "-", "RCT_EXPORT_METHOD"].includes(tokens[start][1])
+        )
+          break;
+      }
+      if (depths[start] !== 0) continue;
       let open = i + 1;
       while (
         open < tokens.length &&

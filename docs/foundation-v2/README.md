@@ -1,11 +1,11 @@
 # Foundation 接入入口
 
-更新：2026-11-02。通用 Android／iOS RN 与 HarmonyOS 基座；业务 App 通过版本依赖使用能力库，宿主只负责初始化、配置和业务接线。当前源码43包，NativeSession16／CLI36为已冻结43包、仓库外消费通过、正在Android诊断的候选；已冻结R25的930个成员完成核验，但GUI重载仍实际失败。准确状态见[整改看板](remediation-status.md)，实际资格见[测试报告](testing-report.md)。
+更新：2026-11-02。通用 Android／iOS RN 与 HarmonyOS 基座；业务 App 通过版本依赖使用能力库，宿主只负责初始化、配置和业务接线。当前 R27 候选 43 包／931 成员已冻结，仓库外消费及实际生成器验证通过；Android 新清理逻辑的设备验收和全库回归正在收口。准确状态见[整改看板](remediation-status.md)，实际资格见[测试报告](testing-report.md)。
 
 ## 开始接入
 
 1. 按[快速开始](quick-start.md)安装 SDK、生成仓库外薄壳并构建；不要复制能力实现。
-2. 使用所选SDK归档内的[BOM](BOM.md)和锁文件，按生成器 profile选择依赖。当前源码生成器为`.36`；完整参数见[生成器README](../../tools/native-consumer/README.md)。不同归档的坐标不能混配。
+2. 使用所选SDK归档内的[BOM](BOM.md)和锁文件，按生成器 profile选择依赖。当前源码生成器为 `.37`；完整参数见[生成器README](../../tools/native-consumer/README.md)。不同归档的坐标不能混配。
 3. 配置真实业务端点、认证、签名和平台标识；需要调试／远程模块时再显式提供可信原生策略。[模块运行时](module-release-runtime.md)说明构建、签发、安装、健康和回退。
 4. 升级和故障处理见[升级排障](upgrade-and-troubleshooting.md)及[正式构建](production-builds.md)。
 

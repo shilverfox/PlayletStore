@@ -1,0 +1,1237 @@
+{
+  "schemaVersion": 1,
+  "scope": "Immutable initial library extraction only, not current implementation equivalence. Reconstruct actual first extraction from existing full original fixture plus exact byte-offset migration edits; verify inverse declared namespace/configuration/IO adaptations. No runtime Git or ignored artifacts.",
+  "captureCommit": "4867a581bf88ca88b8505934c3a94ea0246859fe",
+  "files": [
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationCandidateEnrollmentGateV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationCandidateEnrollmentGateV1.kt",
+      "originalSHA256": "ebf791022c92bbe769d2e7eed7cb5ba662b2bfefe11f272d65ec07ce1d17ba49",
+      "extractedSHA256": "4894e3f16acbf7bfd887acbc5d5eade523cce211ca958526ddfc33d54eefee9d",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        },
+        {
+          "byteOffset": 1190,
+          "removeUTF8": "B",
+          "insertUTF8": "Fo"
+        },
+        {
+          "byteOffset": 1192,
+          "removeUTF8": "",
+          "insertUTF8": "ndat"
+        },
+        {
+          "byteOffset": 1193,
+          "removeUTF8": "ldC",
+          "insertUTF8": "onSessionHost.c"
+        },
+        {
+          "byteOffset": 1201,
+          "removeUTF8": "",
+          "insertUTF8": "uration()"
+        },
+        {
+          "byteOffset": 1202,
+          "removeUTF8": "APPL",
+          "insertUTF8": "application"
+        },
+        {
+          "byteOffset": 1207,
+          "removeUTF8": "CATION_ID",
+          "insertUTF8": "d"
+        },
+        {
+          "byteOffset": 1262,
+          "removeUTF8": "B",
+          "insertUTF8": "Fo"
+        },
+        {
+          "byteOffset": 1264,
+          "removeUTF8": "",
+          "insertUTF8": "ndat"
+        },
+        {
+          "byteOffset": 1265,
+          "removeUTF8": "ldC",
+          "insertUTF8": "onSessionHost.c"
+        },
+        {
+          "byteOffset": 1273,
+          "removeUTF8": "",
+          "insertUTF8": "uration()"
+        },
+        {
+          "byteOffset": 1274,
+          "removeUTF8": "FOUNDATION_CANDIDAT",
+          "insertUTF8": "candidateKeyProvider"
+        },
+        {
+          "byteOffset": 1294,
+          "removeUTF8": "_KEY_PROVIDER_ENABLED",
+          "insertUTF8": "nabled"
+        },
+        {
+          "byteOffset": 1331,
+          "removeUTF8": "B",
+          "insertUTF8": "Fo"
+        },
+        {
+          "byteOffset": 1333,
+          "removeUTF8": "",
+          "insertUTF8": "ndat"
+        },
+        {
+          "byteOffset": 1334,
+          "removeUTF8": "ldC",
+          "insertUTF8": "onSessionHost.c"
+        },
+        {
+          "byteOffset": 1342,
+          "removeUTF8": "",
+          "insertUTF8": "uration()"
+        },
+        {
+          "byteOffset": 1343,
+          "removeUTF8": "FOUNDATION_CANDIDATE_",
+          "insertUTF8": "candidate"
+        },
+        {
+          "byteOffset": 1365,
+          "removeUTF8": "EY_",
+          "insertUTF8": "ey"
+        },
+        {
+          "byteOffset": 1369,
+          "removeUTF8": "IGNING_",
+          "insertUTF8": "igning"
+        },
+        {
+          "byteOffset": 1377,
+          "removeUTF8": "OLICY_",
+          "insertUTF8": "olicy"
+        },
+        {
+          "byteOffset": 1384,
+          "removeUTF8": "ASH",
+          "insertUTF8": "ash"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationDebugIdentityRegistry.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationDebugIdentityRegistry.kt",
+      "originalSHA256": "8e09317e837aca768c3d304251a39d9b7de7d8c9d1f8f0a085c747f13d1cf63c",
+      "extractedSHA256": "6a10a1ef5ace43dd1ba13dfd4ca1922b524dc03b90620f48e3c3ead1f47f223b",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        },
+        {
+          "byteOffset": 144,
+          "removeUTF8": "internal ",
+          "insertUTF8": ""
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationMetadataCommitPolicy.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationMetadataCommitPolicy.kt",
+      "originalSHA256": "419b7f470b1bc34259f7a9b4bcfac0de4828b5fdfde3395fd3a31b37eaef044f",
+      "extractedSHA256": "9252175be75af2382afe2f1c8a808b1616f3a601c22833c2c303046ba8176790",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationNetworkLegacyComposite.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationNetworkLegacyComposite.kt",
+      "originalSHA256": "9b1a67f7c8fba985e9f898937573fc3ff50d56614340b17e5891beadc1e59a55",
+      "extractedSHA256": "f78aa2bdf2aaafb7b0dc99c1a2061e545f4c4089953b20884e555fd798343646",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationNetworkLegacyFiles.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationNetworkLegacyFiles.kt",
+      "originalSHA256": "33e2ffe1db8a981d6ec7eaeddb1c415eded6dfd93410e71ab4b760610704f3a6",
+      "extractedSHA256": "ade339bc7a9aa7b189cf70a461433699c8979ee7bfdb41195b8e0b8dd0db1e8e",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionAttachV3.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionAttachV3.kt",
+      "originalSHA256": "470e95e3e47a420f132ed5308116f5ecf0c8ced9794c265d28f233e72387daab",
+      "extractedSHA256": "60c8e82e97587f34f8587931606cc4c72d28b722393ad562d265cdd2cb4a2238",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateCommitmentV3.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateCommitmentV3.kt",
+      "originalSHA256": "02c185349e9846345d9d67a1aa378488635379b1c7dcc3529fdda36d622e497a",
+      "extractedSHA256": "252c00178d41893a0417e8d1c3ca8d14c38b484d017a98fdf1603e72a34b779e",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateCompositeStageV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateCompositeStageV1.kt",
+      "originalSHA256": "95d32a33df70093aeb7ef41965e3b77726fcb2e60fde662585d88c74a0d2e3fb",
+      "extractedSHA256": "599dd0062abaa171c4d5dc0be443e31be3da702115cc4a80a42a00248e035f00",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateEnrollmentBudgetV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentBudgetV1.kt",
+      "originalSHA256": "97110fd3a24b5dd39afdf33c7ab957d6caeed7ba7794c67bbe7bbab01556b4dd",
+      "extractedSHA256": "f41b075b7c9a97dda7f154e5729d5056e69e5c0203a794e9670678becc5e4c80",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateEnrollmentCodecV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentCodecV1.kt",
+      "originalSHA256": "9106af733ad2a20a65337b38b464504087eda9cb488a651738d762a3390e65e8",
+      "extractedSHA256": "91fe033b1c707f915cd8b8bf78e6494946157eee866eb0dac84a17cc4c7d7d0a",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateEnrollmentPublicationV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentPublicationV1.kt",
+      "originalSHA256": "a8dfd52ea8490ed5b3842dd88f98feceff456e794f5a1e88d2ad0bce6142492a",
+      "extractedSHA256": "99fb821ed667d77f86d5a8b27b9b88f6a71d988adb16a1aad415c58a8c8013b4",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateEnrollmentSidecarsV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateEnrollmentSidecarsV1.kt",
+      "originalSHA256": "c5607a98b35ab9c22715b3a8452d569247438d0bf8671de0f85843e9074cbf30",
+      "extractedSHA256": "721a622e805e98a925329e2ad9a1fa9919cba547f12e929b3a46bd8211931e93",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyPossessionV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyPossessionV1.kt",
+      "originalSHA256": "e5885e2627293fcb8e08b15840b2ff3e0729fc83db2c21410eafcbc0df0d2849",
+      "extractedSHA256": "cc6b6d675b42913237c672ad521bb3e0ee07605951b96331f0c1ff20c32f3f06",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionCandidateKeyProviderV1.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionCandidateKeyProviderV1.kt",
+      "originalSHA256": "14f8a604eb8bf970bee7a02e94728ad57b36795eecc4d1cb2e94b91aeab3c1b1",
+      "extractedSHA256": "c99b47bba7f255d5d0d29611193b9c38684e4eca4c5f318b514f878b38f57307",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionDebugIdentity.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionDebugIdentity.kt",
+      "originalSHA256": "e61792900893f6923e89fe36542394cec85df78f91c7cfc50477705719bdd6ac",
+      "extractedSHA256": "2c1fd78d533c38d33341c06a68c6dcdfa7d1fe7204277377c453cf48e522f216",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "",
+          "insertUTF8": "rg.foundation.session\n\ni"
+        },
+        {
+          "byteOffset": 11,
+          "removeUTF8": "",
+          "insertUTF8": "port org.foundation"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "",
+          "insertUTF8": "ot.Foundat"
+        },
+        {
+          "byteOffset": 15,
+          "removeUTF8": "l",
+          "insertUTF8": "onBootLedg"
+        },
+        {
+          "byteOffset": 18,
+          "removeUTF8": "plate",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 1651,
+          "removeUTF8": "D",
+          "insertUTF8": "S"
+        },
+        {
+          "byteOffset": 1653,
+          "removeUTF8": "b",
+          "insertUTF8": "ssionHost.config"
+        },
+        {
+          "byteOffset": 1655,
+          "removeUTF8": "gIden",
+          "insertUTF8": "ra"
+        },
+        {
+          "byteOffset": 1662,
+          "removeUTF8": "tyFi",
+          "insertUTF8": "on().modu"
+        },
+        {
+          "byteOffset": 1668,
+          "removeUTF8": "",
+          "insertUTF8": "Storage.withExclu"
+        },
+        {
+          "byteOffset": 1669,
+          "removeUTF8": ".l",
+          "insertUTF8": "iveL"
+        },
+        {
+          "byteOffset": 1674,
+          "removeUTF8": "ed",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 1700,
+          "removeUTF8": "D",
+          "insertUTF8": "S"
+        },
+        {
+          "byteOffset": 1702,
+          "removeUTF8": "b",
+          "insertUTF8": "ssionHost.config"
+        },
+        {
+          "byteOffset": 1704,
+          "removeUTF8": "gIden",
+          "insertUTF8": "ra"
+        },
+        {
+          "byteOffset": 1711,
+          "removeUTF8": "",
+          "insertUTF8": "on().moduleStorage.validateEmp"
+        },
+        {
+          "byteOffset": 1713,
+          "removeUTF8": "Files.l",
+          "insertUTF8": "L"
+        },
+        {
+          "byteOffset": 1725,
+          "removeUTF8": "Emp",
+          "insertUTF8": "Inven"
+        },
+        {
+          "byteOffset": 1729,
+          "removeUTF8": "",
+          "insertUTF8": "or"
+        },
+        {
+          "byteOffset": 2205,
+          "removeUTF8": "B",
+          "insertUTF8": "Fo"
+        },
+        {
+          "byteOffset": 2207,
+          "removeUTF8": "",
+          "insertUTF8": "ndat"
+        },
+        {
+          "byteOffset": 2208,
+          "removeUTF8": "ldC",
+          "insertUTF8": "onSessionHost.c"
+        },
+        {
+          "byteOffset": 2216,
+          "removeUTF8": "",
+          "insertUTF8": "uration()"
+        },
+        {
+          "byteOffset": 2217,
+          "removeUTF8": "FOUNDATION_INTERNAL_",
+          "insertUTF8": "internal"
+        },
+        {
+          "byteOffset": 2238,
+          "removeUTF8": "OST",
+          "insertUTF8": "ost"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionLifecyclePolicyV3.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionLifecyclePolicyV3.kt",
+      "originalSHA256": "46095055ab09a9c237ac9fb2b3be4638306d0c732ef31a39469007849c487a52",
+      "extractedSHA256": "83b891519e108495f4ebb23eebcfb8cfc7cf68f24a615386e4582fb4a43ddecf",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionPackage.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionPackage.kt",
+      "originalSHA256": "2336a71d742fd8a7c8835ddfc4bb3861b6ef2eeedc7a781cd78d7a37425f7d0b",
+      "extractedSHA256": "9f4bb3c2cee41d44d98078bf3c93d94fd920b434ac3fb7750dda802fb71cbc75",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "",
+          "insertUTF8": "rg.foundation.session\n\ni"
+        },
+        {
+          "byteOffset": 11,
+          "removeUTF8": "",
+          "insertUTF8": "port org.foundation"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "",
+          "insertUTF8": "ot.Foundat"
+        },
+        {
+          "byteOffset": 15,
+          "removeUTF8": "l",
+          "insertUTF8": "onBootLedg"
+        },
+        {
+          "byteOffset": 18,
+          "removeUTF8": "plate",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 33243,
+          "removeUTF8": "B",
+          "insertUTF8": "Fo"
+        },
+        {
+          "byteOffset": 33245,
+          "removeUTF8": "",
+          "insertUTF8": "ndat"
+        },
+        {
+          "byteOffset": 33246,
+          "removeUTF8": "ldC",
+          "insertUTF8": "onSessionHost.c"
+        },
+        {
+          "byteOffset": 33254,
+          "removeUTF8": "",
+          "insertUTF8": "uration()"
+        },
+        {
+          "byteOffset": 33255,
+          "removeUTF8": "FOUNDATION_INTERNAL_",
+          "insertUTF8": "internal"
+        },
+        {
+          "byteOffset": 33276,
+          "removeUTF8": "OST",
+          "insertUTF8": "ost"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionPayloadCodecV3.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionPayloadCodecV3.kt",
+      "originalSHA256": "c53bf5493d730fae15191a111ea6be1dadaba395ee1aee7d20f7e14cdbaba0e3",
+      "extractedSHA256": "a7a229db8b0ff884eab6b0f1843affe2c90b0228a819aac3d45d25ce2a4a4915",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/android/app/src/main/java/com/boilerplate/FoundationSessionPersistenceV3.kt",
+      "target": "packages/foundation-native-session/android/src/main/java/org/foundation/session/FoundationSessionPersistenceV3.kt",
+      "originalSHA256": "a20d7d52b2fd54fa98be6b90d6454a503546e7be8bcaf5fcecf3845f7952ec45",
+      "extractedSHA256": "0b2fb849441eec084ef0df123bb51ef0af6308d8d95ba901179b7b147897cdd5",
+      "edits": [
+        {
+          "byteOffset": 8,
+          "removeUTF8": "c",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 10,
+          "removeUTF8": "m",
+          "insertUTF8": "rg"
+        },
+        {
+          "byteOffset": 12,
+          "removeUTF8": "b",
+          "insertUTF8": "f"
+        },
+        {
+          "byteOffset": 14,
+          "removeUTF8": "ilerpl",
+          "insertUTF8": "und"
+        },
+        {
+          "byteOffset": 22,
+          "removeUTF8": "",
+          "insertUTF8": "ion.s"
+        },
+        {
+          "byteOffset": 23,
+          "removeUTF8": "",
+          "insertUTF8": "ssion"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationCandidateEnrollmentGate.h",
+      "target": "packages/foundation-native-session/ios/FoundationCandidateEnrollmentGate.h",
+      "originalSHA256": "d5dcce082ac828040943e7af82ad058e2eb0898f310963dc15c82c67072e1cc1",
+      "extractedSHA256": "d5dcce082ac828040943e7af82ad058e2eb0898f310963dc15c82c67072e1cc1",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationDebugIdentityRegistry.h",
+      "target": "packages/foundation-native-session/ios/FoundationDebugIdentityRegistry.h",
+      "originalSHA256": "fa913736eb9f9c0a3bc72e576ae727790699c2c21c3cfc83425e786072f1d090",
+      "extractedSHA256": "c1aaeac886d4782a9785480540f45b97aedddb68040d28d075dbe31f5bb3996e",
+      "edits": [
+        {
+          "byteOffset": 25159,
+          "removeUTF8": "The module lock is deliberately acquired BEFORE (or outside) Session gates.\nstatic inline NSString *FDPath(NSString *root, NSString *relative) {\n  struct stat st;FDCheck(lstat(root.fileSystemRepresentation,&st)==0&&S_ISDIR(st.st_mode),@\"E_DEBUG_MIGRATION_REQUIRED\");\n  FDCheck([relative isKindOfClass:NSString.class]&&relative.length>0,@\"E_DEBUG_MIGRATION_REQUIRED\");\n  NSString *path=root;for(NSString *part in [relative componentsSeparatedByString:@\"/\"]) {FDCheck(FDPortable(part),@\"E_DEBUG_MIGRATION_REQUIRED\");path=[path stringByAppendingPathComponent:part];if(lstat(path.fileSystemRepresentation,&st)==0)FDCheck(S_ISDIR(st.st_mode)||S_ISREG(st.st_mode),@\"E_DEBUG_MIGRATION_REQUIRED\");else FDCheck(errno==ENOENT,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");}return path;\n}\nstatic inline void FDTree(NSString *root, NSString *relative) {\n  NSString *path=FDPath(root,relative);struct stat st;if(lstat(path.fileSystemRepresentation,&st)!=0){FDCheck(errno==ENOENT,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");return;}\n  if(S_ISDIR(st.st_mode)){NSError *error=nil;NSArray *children=[NSFileManager.defaultManager contentsOfDirectoryAtPath:path error:&error];FDCheck(children!=nil,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");for(NSString *child in children)FDTree(root,[relative stringByAppendingPathComponent:child]);}\n}\nstatic inline NSArray *FDChildren(NSString *root, NSString *relative) {\n  NSString *path=FDPath(root,relative);struct stat st;if(lstat(path.fileSystemRepresentation,&st)!=0){FDCheck(errno==ENOENT,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");return @[];}FDCheck(S_ISDIR(st.st_mode),@\"E_DEBUG_MIGRATION_REQUIRED\");NSArray *a=[NSFileManager.defaultManager contentsOfDirectoryAtPath:path error:nil];FDCheck(a!=nil,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");return a;\n}\nstatic inline void FDInventory(NSString *root, id registry) {\n  NSMutableSet *namespaces=[NSMutableSet new],*stages=[NSMutableSet new],*quarantines=[NSMutableSet new];NSMutableDictionary *repairs=[NSMutableDictionary new];\n  if(registry&&registry!=NSNull.null)for(NSDictionary *r in registry[@\"records\"])if(![r[@\"status\"] isEqual:@\"completed\"])for(NSDictionary *s in r[@\"sessions\"]) {\n    [namespaces addObject:s[@\"namespace\"]];[stages addObjectsFromArray:s[@\"stages\"]];for(NSDictionary *repair in s[@\"repairs\"]){[quarantines addObject:repair[@\"quarantine\"]];repairs[repair[@\"journal\"]]=repair;}\n  }\n  for(NSString *area in @[@\"installed\",@\"pointers\"]) {\n    NSString *debug=[area stringByAppendingPathComponent:@\"debug\"];\n    for(NSString *session in FDChildren(root,debug)) {\n      NSString *dir=[debug stringByAppendingPathComponent:session];NSArray *modules=FDChildren(root,dir);FDCheck(modules.count>0,@\"E_DEBUG_MIGRATION_REQUIRED\");\n      for(NSString *module in modules){NSString *namespacePath=[NSString stringWithFormat:@\"debug/%@/%@\",session,module];FDCheck([namespaces containsObject:namespacePath],@\"E_DEBUG_MIGRATION_REQUIRED\");FDTree(root,[area stringByAppendingPathComponent:namespacePath]);}\n    }\n  }\n  for(NSString *area in @[@\"staging\",@\"quarantine\"])for(NSString *name in FDChildren(root,area)) {\n    BOOL debug=[name hasPrefix:[area isEqual:@\"staging\"]?@\"modules-debug-\":@\"debug-\"];if(!debug)continue;\n    NSString *relative=[area stringByAppendingPathComponent:name];FDCheck([[area isEqual:@\"staging\"]?stages:quarantines containsObject:relative],@\"E_DEBUG_MIGRATION_REQUIRED\");FDTree(root,relative);\n  }\n  for(NSString *name in FDChildren(root,@\"journals\")) {\n    NSString *relative=[@\"journals\" stringByAppendingPathComponent:name];FDTree(root,relative);NSString *path=FDPath(root,relative);struct stat st;FDCheck(lstat(path.fileSystemRepresentation,&st)==0&&S_ISREG(st.st_mode)&&st.st_size<=1048576,@\"E_DEBUG_MIGRATION_REQUIRED\");\n    NSData *data=[NSData dataWithContentsOfFile:path];id journal=data?[NSJSONSerialization JSONObjectWithData:data options:0 error:nil]:nil;\n    @try { FDExact(journal,@[@\"schemaVersion\",@\"stage\",@\"target\",@\"quarantine\",@\"phase\"]);FDCheck(FDInt(journal[@\"schemaVersion\"])&&[journal[@\"schemaVersion\"] isEqual:@1]&&[@[@\"prepared\",@\"isolated\",@\"committed\"] containsObject:journal[@\"phase\"]],@\"E_DEBUG_MIGRATION_REQUIRED\");\n      FDCheck([name.pathExtension isEqual:@\"json\"]&&FDPortable(name),@\"E_DEBUG_MIGRATION_REQUIRED\");\n      for(NSString *k in @[@\"stage\",@\"target\",@\"quarantine\"])FDPath(root,journal[k]);\n      FDCheck([journal[@\"stage\"] hasPrefix:@\"staging/modules-\"]&&[journal[@\"stage\"] componentsSeparatedByString:@\"/\"].count==2&&\n        [journal[@\"target\"] hasPrefix:@\"installed/\"]&&[journal[@\"target\"] componentsSeparatedByString:@\"/\"].count>=3&&\n        FDMatch([journal[@\"target\"] lastPathComponent],@\"^[a-f0-9]{64}$\")&&\n        [journal[@\"quarantine\"] isEqual:[@\"quarantine\" stringByAppendingPathComponent:name.stringByDeletingPathExtension]],@\"E_DEBUG_MIGRATION_REQUIRED\");\n    } @catch(NSException *e) {FDCheck(NO,@\"E_DEBUG_MIGRATION_REQUIRED\");}\n    BOOL debug=[name hasPrefix:@\"debug-\"]||[journal[@\"stage\"] hasPrefix:@\"staging/modules-debug-\"]||([journal[@\"target\"] isEqual:@\"installed/debug\"]||[journal[@\"target\"] hasPrefix:@\"installed/debug/\"])||[journal[@\"quarantine\"] hasPrefix:@\"quarantine/debug-\"];\n    if(debug){NSDictionary *registered=repairs[relative];FDCheck(registered!=nil,@\"E_DEBUG_MIGRATION_REQUIRED\");for(NSString *k in @[@\"stage\",@\"target\",@\"quarantine\"])FDCheck([registered[k] isEqual:journal[k]],@\"E_DEBUG_MIGRATION_REQUIRED\");}\n  }\n}\nstatic inline void FDSyncParent(NSString *root, NSString *relative) {\n  NSString *parent=relative.stringByDeletingLastPathComponent;\n  while(parent.length){NSString *path=FDPath(root,parent);struct stat st;if(lstat(path.fileSystemRepresentation,&st)==0){FDCheck(S_ISDIR(st.st_mode),@\"E_DEBUG_MIGRATION_REQUIRED\");int fd=open(path.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);FDCheck(fd>=0,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");int result=fsync(fd);close(fd);FDCheck(result==0,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");return;}parent=parent.stringByDeletingLastPathComponent;}\n  int fd=open(root.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);FDCheck(fd>=0,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");int result=fsync(fd);close(fd);FDCheck(result==0,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");\n}\nstatic inline void FDDeletePlan(NSString *root, NSDictionary *plan) {\n  FDCheck([plan[@\"status\"] isEqual:@\"retiring\"],@\"E_DEBUG_OWNER\");NSMutableSet *paths=[NSMutableSet new];\n  for(NSDictionary *s in plan[@\"record\"][@\"sessions\"]) {for(NSString *area in @[@\"installed\",@\"pointers\"])[paths addObject:[area stringByAppendingPathComponent:s[@\"namespace\"]]];[paths addObjectsFromArray:s[@\"stages\"]];for(NSDictionary *r in s[@\"repairs\"]){[paths addObject:r[@\"journal\"]];[paths addObject:r[@\"quarantine\"]];}}\n  // Check the complete plan before any deletion. A failing write leaves the durable record retiring.\n  for(NSString *p in paths)FDTree(root,p);\n  for(NSString *p in paths){NSString *path=FDPath(root,p);struct stat st;if(lstat(path.fileSystemRepresentation,&st)==0)FDCheck([NSFileManager.defaultManager removeItemAtPath:path error:nil],@\"E_DEBUG_IDENTITY_UNAVAILABLE\");else FDCheck(errno==ENOENT,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");FDSyncParent(root,p);}\n  // Remove only now-empty grouping parents created by these exact namespaces.\n  for(NSDictionary *s in plan[@\"record\"][@\"sessions\"])for(NSString *area in @[@\"installed\",@\"pointers\"]){NSString *p=[[area stringByAppendingPathComponent:s[@\"namespace\"]] stringByDeletingLastPathComponent];NSString *path=FDPath(root,p);if(rmdir(path.fileSystemRepresentation)==0)FDSyncParent(root,p);else FDCheck(errno==ENOENT||errno==ENOTEMPTY,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");}\n}\nstatic inline NSString *FDModuleRoot(void) {\n  NSString *root=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES).firstObject stringByAppendingPathComponent:@\"foundation\"];struct stat st;\n  if(lstat(root.fileSystemRepresentation,&st)==0)FDCheck(S_ISDIR(st.st_mode),@\"E_DEBUG_MIGRATION_REQUIRED\");else{FDCheck(errno==ENOENT,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");FDCheck([NSFileManager.defaultManager createDirectoryAtPath:root withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil],@\"E_DEBUG_IDENTITY_UNAVAILABLE\");}return root;\n}\nstatic inline id FDWithModuleLock(NSString *root, id (^work)(void)) {\n  NSString *locks=FDPath(root,@\"locks\");struct stat st;if(lstat(locks.fileSystemRepresentation,&st)!=0){FDCheck(errno==ENOENT&&mkdir(locks.fileSystemRepresentation,0700)==0,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");}else FDCheck(S_ISDIR(st.st_mode),@\"E_DEBUG_MIGRATION_REQUIRED\");\n  NSString *path=FDPath(root,@\"locks/foundation-modules.lock\");int fd=open(path.fileSystemRepresentation,O_CREAT|O_RDWR|O_NOFOLLOW,0600);FDCheck(fd>=0,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");\n  @try{FDCheck(fstat(fd,&st)==0&&S_ISREG(st.st_mode),@\"E_DEBUG_IDENTITY_UNAVAILABLE\");double end=NSProcessInfo.processInfo.systemUptime+3;\n    while(flock(fd,LOCK_EX|LOCK_NB)!=0){FDCheck((errno==EWOULDBLOCK||errno==EAGAIN||errno==EINTR)&&NSProcessInfo.processInfo.systemUptime<end,@\"E_DEBUG_IDENTITY_UNAVAILABLE\");usleep(10000);}return work();\n  }@finally{flock(fd,LOCK_UN);close(fd);}\n}\n// A plan read before waiting for the module lock is never authority to delete/cancel.\n// Every complete path must finalize its Session receipt INSIDE this work block,\n// preventing a waiting old cleanup from crossing completed -> namespace/owner rebind.\nstatic inline id FDWithCurrentCleanupPlan(NSString *root, NSDictionary *(^readPlan)(void), BOOL allowExecuting, id (^work)(NSDictionary *plan)) {\n  return FDWithModuleLock(root,^id {\n    NSDictionary *plan=readPlan();\n    if([plan[@\"status\"] isEqual:@\"completed\"]||(!allowExecuting&&[plan[@\"status\"] isEqual:@\"restart-required\"]))return FDIdentityReceipt(plan[@\"record\"][@\"identity\"],plan[@\"status\"]);\n    return work(plan);\n  });\n}\n// ",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 34990,
+          "removeUTF8": "\"../../../../packages/f",
+          "insertUTF8": "<F"
+        },
+        {
+          "byteOffset": 35022,
+          "removeUTF8": "-n",
+          "insertUTF8": "N"
+        },
+        {
+          "byteOffset": 35029,
+          "removeUTF8": "-h",
+          "insertUTF8": "H"
+        },
+        {
+          "byteOffset": 35034,
+          "removeUTF8": "/ios",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 35071,
+          "removeUTF8": "\"",
+          "insertUTF8": ">"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationNetworkLegacyCompositeV3.h",
+      "target": "packages/foundation-native-session/ios/FoundationNetworkLegacyCompositeV3.h",
+      "originalSHA256": "56549567847e00cc4f9bd5871dc51f680dd6b885b99bf3969c01f11678a01d86",
+      "extractedSHA256": "56549567847e00cc4f9bd5871dc51f680dd6b885b99bf3969c01f11678a01d86",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSession.h",
+      "target": "packages/foundation-native-session/ios/FoundationSession.h",
+      "originalSHA256": "568e3e0fac12b5efcfebf4a567d0d74763b7f8d93423ec43d9112bad7d3c396e",
+      "extractedSHA256": "568e3e0fac12b5efcfebf4a567d0d74763b7f8d93423ec43d9112bad7d3c396e",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSession.mm",
+      "target": "packages/foundation-native-session/ios/FoundationSession.mm",
+      "originalSHA256": "ce75b1fa9ef7fc57d501e0d5bd93458d8c0c6e5ea2014a824c59b96c3bf0b776",
+      "extractedSHA256": "b63f2102e759b2e648eb9b7c9c16038a70c06029b4a89a9ebe3b8a327320eb38",
+      "edits": [
+        {
+          "byteOffset": 38,
+          "removeUTF8": "\"",
+          "insertUTF8": "<FoundationNativeHttp/"
+        },
+        {
+          "byteOffset": 68,
+          "removeUTF8": "",
+          "insertUTF8": ">\n#import \"FoundationSessionNativeServices.h"
+        },
+        {
+          "byteOffset": 89,
+          "removeUTF8": "",
+          "insertUTF8": "SessionHostInternal.h\"\n#import <FoundationNativeBoot/Foundation"
+        },
+        {
+          "byteOffset": 95,
+          "removeUTF8": "\"",
+          "insertUTF8": ">"
+        },
+        {
+          "byteOffset": 149,
+          "removeUTF8": "\"",
+          "insertUTF8": "<FoundationNativeStorage/"
+        },
+        {
+          "byteOffset": 187,
+          "removeUTF8": "\"",
+          "insertUTF8": ">"
+        },
+        {
+          "byteOffset": 2600,
+          "removeUTF8": "",
+          "insertUTF8": "(void)FoundationSessionRequiredHostConfiguration();"
+        },
+        {
+          "byteOffset": 26087,
+          "removeUTF8": "D",
+          "insertUTF8": "oundationSessionValidateModule"
+        },
+        {
+          "byteOffset": 26098,
+          "removeUTF8": "FDModuleRoot(),",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 26902,
+          "removeUTF8": "D",
+          "insertUTF8": "oundationSession"
+        },
+        {
+          "byteOffset": 26913,
+          "removeUTF8": "",
+          "insertUTF8": "Storage"
+        },
+        {
+          "byteOffset": 26918,
+          "removeUTF8": "FDModuleRoot(),",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 27093,
+          "removeUTF8": "D",
+          "insertUTF8": "oundationSession"
+        },
+        {
+          "byteOffset": 27104,
+          "removeUTF8": "",
+          "insertUTF8": "Storage"
+        },
+        {
+          "byteOffset": 27109,
+          "removeUTF8": "FDModuleRoot(),",
+          "insertUTF8": ""
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionAttachV3.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionAttachV3.h",
+      "originalSHA256": "92033cee84c86546abe2bd8e8ac10da2010ce21f8ec570c090d4de9e3c00a052",
+      "extractedSHA256": "92033cee84c86546abe2bd8e8ac10da2010ce21f8ec570c090d4de9e3c00a052",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionCandidateCommitmentV3.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionCandidateCommitmentV3.h",
+      "originalSHA256": "2ca1b1316dd4d47397dff602b4bb5dbec1946e4da2882d70463781cf134ea659",
+      "extractedSHA256": "2ca1b1316dd4d47397dff602b4bb5dbec1946e4da2882d70463781cf134ea659",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionCandidateEnrollmentGateV1.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionCandidateEnrollmentGateV1.h",
+      "originalSHA256": "efcb9903ff6ba0c5792bc3dc8ab0a00a6d44bf5360ee8060489844352c7a0179",
+      "extractedSHA256": "ad306f92b65379f80d14563b7ea039d65ccec713600e6c4a89a4d5ecf07b498a",
+      "edits": [
+        {
+          "byteOffset": 674,
+          "removeUTF8": "NSB",
+          "insertUTF8": "Fo"
+        },
+        {
+          "byteOffset": 680,
+          "removeUTF8": "le.m",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 685,
+          "removeUTF8": "inBundle.infoDic",
+          "insertUTF8": ""
+        },
+        {
+          "byteOffset": 705,
+          "removeUTF8": "",
+          "insertUTF8": "SessionRequiredHostConfigur"
+        },
+        {
+          "byteOffset": 706,
+          "removeUTF8": "",
+          "insertUTF8": "tion().candidateBuildConfigu"
+        },
+        {
+          "byteOffset": 707,
+          "removeUTF8": "y",
+          "insertUTF8": "ation"
+        }
+      ]
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionCandidateEnrollmentPublicationV1.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionCandidateEnrollmentPublicationV1.h",
+      "originalSHA256": "7ed35804fe6ecf62fdf1e24334d48f1af89d1a9c2378e455199cc7bd3b263462",
+      "extractedSHA256": "7ed35804fe6ecf62fdf1e24334d48f1af89d1a9c2378e455199cc7bd3b263462",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionCandidateKeyEnrollmentV1.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionCandidateKeyEnrollmentV1.h",
+      "originalSHA256": "7830499756da5900c3d5738dc67ef8db46caa9cc6c70ec0292194739d78fa409",
+      "extractedSHA256": "7830499756da5900c3d5738dc67ef8db46caa9cc6c70ec0292194739d78fa409",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionCandidateKeyPossessionV1.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionCandidateKeyPossessionV1.h",
+      "originalSHA256": "a82f870ffe461934bf3ff947966bba7a3342184cda8f1c70b09a2f967a73b08a",
+      "extractedSHA256": "a82f870ffe461934bf3ff947966bba7a3342184cda8f1c70b09a2f967a73b08a",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionCandidateKeyProviderV1.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionCandidateKeyProviderV1.h",
+      "originalSHA256": "a900000c3b94173cef0debd955cf75d65288ac7f7af69ef660bf35feff35e9cf",
+      "extractedSHA256": "a900000c3b94173cef0debd955cf75d65288ac7f7af69ef660bf35feff35e9cf",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionCandidateRetainedCommitV1.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionCandidateRetainedCommitV1.h",
+      "originalSHA256": "d0b261eb36211be4fff25540715d81ced99a8b8f133ef0dfa9e021d64a2d06df",
+      "extractedSHA256": "d0b261eb36211be4fff25540715d81ced99a8b8f133ef0dfa9e021d64a2d06df",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionLifecyclePolicyV3.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionLifecyclePolicyV3.h",
+      "originalSHA256": "1f0eb31b241d6d78bb617f1d0ab6cf7c07c6dde131fa884396b0732bf791c99c",
+      "extractedSHA256": "1f0eb31b241d6d78bb617f1d0ab6cf7c07c6dde131fa884396b0732bf791c99c",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionPayloadCodecV3.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionPayloadCodecV3.h",
+      "originalSHA256": "8a582979915317bf3245cff11befd0f90f9e1b147d22fd09d437d69c6bab43b2",
+      "extractedSHA256": "8a582979915317bf3245cff11befd0f90f9e1b147d22fd09d437d69c6bab43b2",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionPersistenceV3.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionPersistenceV3.h",
+      "originalSHA256": "1213e6a4270da8b086409ed3c6e88de50145b83ab5bbd13063bc88f9cdea8f3f",
+      "extractedSHA256": "1213e6a4270da8b086409ed3c6e88de50145b83ab5bbd13063bc88f9cdea8f3f",
+      "edits": []
+    },
+    {
+      "original": "apps/mobile/ios/Boilerplate/FoundationSessionPreparedCommitV3.h",
+      "target": "packages/foundation-native-session/ios/FoundationSessionPreparedCommitV3.h",
+      "originalSHA256": "174390bd8fb35bebcdf4073e0a4379479922e32594b581e44589f61db165646d",
+      "extractedSHA256": "19b1aa0d5a9d40db6dbf1483bf6adf667bca212136d415d1249f168b2a9a2855",
+      "edits": [
+        {
+          "byteOffset": 21,
+          "removeUTF8": "\"",
+          "insertUTF8": "<FoundationNativeStorage/"
+        },
+        {
+          "byteOffset": 59,
+          "removeUTF8": "\"",
+          "insertUTF8": ">"
+        }
+      ]
+    }
+  ]
+}
