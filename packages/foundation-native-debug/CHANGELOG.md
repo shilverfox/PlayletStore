@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.22
+
+- Pin NativeSession17 for the single-publication cleanup candidate. JavaScript Debug behavior is unchanged.
+
 ## 0.1.0-next.21
 
 - Pin native Session16 for the diagnostic candidate. Debug behavior and its current timeout limits are unchanged.

@@ -169,7 +169,7 @@ class FoundationSessionDebugDomainV3(
       JSONObject(
           scope.applyEmbeddedDomainCommand(domain, JSONObject().put("kind", kind).toString()))
 
-  private fun finishedCleanupHead(scope: ResourceSessionScopeV3, cleared: JSONObject): JSONObject {
+  private fun finishedCleanupHead(scope: ResourceSessionScopeV3, source: JSONObject): JSONObject {
     scope.assertActive()
     check(scope.kind == ResourceAuthorizationKindV3.CLEANUP) { "E_RESOURCE_AUTHORITY_KIND" }
     val enrollment = checkNotNull(scope.enrollment(domain)) { "E_DOMAIN_NOT_ENROLLED" }
@@ -197,10 +197,20 @@ class FoundationSessionDebugDomainV3(
                     .put("startGeneration", enrollment.startGeneration))
             .put("retainedPins", JSONArray(scope.retainedPins.map { identity(it) }))
             .put("admittedAt", System.currentTimeMillis())
-    // Clear is already durable. The existing confirmation fact accepts this exact
-    // next head (+1 revision), publishing finish and its proof in the same WAL.
-    return FoundationSessionEmbeddedDomainReducerV3.apply(
-        cleared, JSONObject().put("kind", "finish"), context)
+    val cleared =
+        FoundationSessionEmbeddedDomainReducerV3.apply(
+            source,
+            JSONObject()
+                .put("kind", "debug-clear-retired")
+                .put("expectedRevision", source.getLong("revision")),
+            context)
+    val finished =
+        FoundationSessionEmbeddedDomainReducerV3.apply(
+            cleared, JSONObject().put("kind", "finish"), context)
+    // Both original reducers must succeed with their original capacity checks first.
+    // In particular a two-change source at MAX-1 still fails; this does not grant
+    // extra revision capacity. Only the existing cleanup fact publishes this delta.
+    return finished.put("revision", source.getLong("revision") + 1)
   }
 
   override fun inspectHead(installation: String): String? = authority.inspectDebugHead(installation)
@@ -278,18 +288,17 @@ class FoundationSessionDebugDomainV3(
                       }) {
                         "E_RESTART_REQUIRED"
                       }
+                  val expected = FoundationDebugIdentityRegistry.canonical(current)
                   val all = registry(current)
                   runtime.validateInventory(all)
                   runtime.cleanupAndVerify(all, data)
-                  current =
-                      JSONObject(
-                          scope.applyEmbeddedDomainCommand(
-                              domain,
-                              JSONObject()
-                                  .put("kind", "debug-clear-retired")
-                                  .put("expectedRevision", current.getLong("revision"))
-                                  .toString()))
-                  current = finishedCleanupHead(scope, current)
+                  // Re-read under the same protected scope after physical verification.
+                  // Do not publish a delta computed from a stale pre-cleanup snapshot.
+                  val fresh = head(scope)
+                  check(FoundationDebugIdentityRegistry.canonical(fresh) == expected) {
+                    "E_CANDIDATE_MISMATCH"
+                  }
+                  current = finishedCleanupHead(scope, fresh)
                   "physical"
                 } else {
                   val coverage =
@@ -307,6 +316,9 @@ class FoundationSessionDebugDomainV3(
                   }
                 }
             scope.recordCleanupConfirmation(domain, current.toString(), basis)
+            // A successful callback alone is not proof of the actual durable head.
+            // Failure here leaves the committed fact intact and is reported as failure.
+            check(same(head(scope), current)) { "E_CANDIDATE_MISMATCH" }
           }
         }
       }

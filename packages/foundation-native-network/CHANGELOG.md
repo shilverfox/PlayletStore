@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.6
+
+- Pin NativeHTTP5 for the Android single-publication cleanup candidate. JavaScript transport behavior is unchanged.
+
 ## 0.1.0-next.5
 
 Retain the original requestV3 promise in the existing runtime drain set after observer timeout and cancellation acknowledgement. Disposal waits the original reply as well as cancellation ACK; this is not a claim that the native worker/FD has physically settled. Public signatures and provider/capability defaults remain unchanged.

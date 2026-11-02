@@ -36,3 +36,11 @@
 | P3 原生重复协议只共享纯验证逻辑                         | 减少三端修复漂移                                   | 先协议/共享向量通过；不能把 OS 生命周期、KeyStore、fd ownership 抽成虚假统一实现          | 对等输入/错误/恢复行为 + ABI/构建成本比较，收益不成立保留平台实现                                             |
 
 复杂度结论暂不成立。删除某机制之前，必须记录需求主体、真实故障、旧数据范围、失败注入结果、端上回归、迁移中断与降级限制。不得按 604 个测试、文件数或 LOC 推导“应该重写”。本轮保留全部生产保证。
+
+## Android 嵌入域清理：一次最终发布
+
+R26实测GUI路径中，Debug clear与cleanup fact、Network finish与cleanup fact分别发生两次真实WAL。候选整改把已经完成物理清理的最终head交给原typed cleanup fact一次发布；不新增请求kind或持久格式，不缓存授权、不提高15/60秒期限。设备耗时改善须另行实测，主机测试不授予性能资格。
+
+保持资源锁→Boot→Session、真实flight/cancel/drain、所有权盘点、删除与fsync。在物理验证后重新读取受保护head，与清理前完整canonical快照做精确CAS；Scope/身份/fence/ticket/producer closed和容量仍须有效。Debug仍运行原clear expectedRevision与finish/canFinish，保留escrow stub与其他身份/refs；两原pure步骤先通过原溢出检查，再把最终head revision收敛为一次publication的+1，MAX-1双change仍保守拒绝。Network仅retiring→completed增加一次revision，absent/completed保持原值，并拒绝重复目标行。
+
+只在现有confirmation callback中提交最终head与proof，随后再次读取真实protected head并比较。提交后读回或返回失败允许事实已持久化，必须报告失败/未知；不伪称回滚或重发另一种事务。WAL前中断保持原retiring状态，可重新验证物理缺席；已durable clear/finish但未confirmation的旧状态继续接续。原请求/replay逻辑不改，新最终fact仍满足原reader的delta约束；中间可见状态和提交计数改变，不能宣称旧流程每个切点或随机密文逐字节相同。

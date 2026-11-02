@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.17
+
+- Android Debug cleanup keeps physical verification and fresh protected full-head CAS, runs the original clear/finish rules and capacity checks, then publishes one final head through the existing cleanup fact. Preserve escrow, canFinish, old pending recovery and actual postcommit readback. No new format or timeout change; device verification is pending.
+
 ## 0.1.0-next.16
 
 - Add default-off, fixed-name Android timing attribution for domain/actions, reduced changed/no-change results and envelope/body/dynamic preflight stages. No request values, identifiers, persistence, authority, timeout or bridge changes. This is diagnostic instrumentation; the R25 GUI timeout is not fixed or qualified by this version.

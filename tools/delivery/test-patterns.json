@@ -194,7 +194,9 @@
     "tests/native/mobile-host/ios-qualification-resources.test.mjs",
     "packages/foundation-native-observability/ios/tests/diagnostics-contracts.test.mjs",
     "packages/foundation-native-observability/android/tests/diagnostics.test.mjs",
-    "packages/foundation-native-observability/harmony/src/test/diagnostics.test.mjs"
+    "packages/foundation-native-observability/harmony/src/test/diagnostics.test.mjs",
+    "packages/foundation-native-http/tests/android-http.test.mjs",
+    "packages/foundation-native-http/tests/android-network-cleanup.test.mjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",

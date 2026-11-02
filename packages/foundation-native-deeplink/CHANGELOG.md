@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.15
+
+- Pin NativeSession17. Inbox behavior and persisted formats are unchanged.
+
 ## 0.1.0-next.14
 
 - Pin native Session16. Inbox behavior and persisted formats are unchanged.

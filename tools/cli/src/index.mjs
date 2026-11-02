@@ -15,6 +15,19 @@ export async function createConsumer(
 ) {
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(name))
     throw new Error("Invalid consumer package name");
+  const dependencies = Object.fromEntries(
+    ["@foundation/core", "@foundation/network", "@foundation/sdk"].map(
+      (dependency) => {
+        const version = metadata.peerDependencies?.[dependency];
+        if (
+          typeof version !== "string" ||
+          !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)
+        )
+          throw new Error("Invalid packaged SDK coordinate: " + dependency);
+        return [dependency, version];
+      },
+    ),
+  );
   target = path.resolve(target);
   // Only the final directory is created. Existing directories are never merged or replaced.
   await fs.mkdir(target);
@@ -26,11 +39,7 @@ export async function createConsumer(
       type: "module",
       scripts: { start: "node src/index.mjs" },
       engines: { node: ">=24 <25" },
-      dependencies: {
-        "@foundation/core": metadata.version,
-        "@foundation/network": metadata.version,
-        "@foundation/sdk": metadata.version,
-      },
+      dependencies,
     };
     await fs.mkdir(path.join(target, "src"));
     await fs.writeFile(
@@ -60,7 +69,7 @@ if (
   const [command, target, ...extra] = process.argv.slice(2);
   if (command !== "create-consumer" || !target || extra.length) {
     console.error(
-      "Usage: foundation create-consumer <new-directory>\nCreates an SDK-only consumer; native app generation is not yet migrated.",
+      "Usage: foundation create-consumer <new-directory>\nCreates an SDK-only consumer; use foundation-native-consumer for native projects.",
     );
     process.exitCode = 1;
   } else {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.20
+
+- Pin NativeNetwork6 / NativeSession17. JavaScript session behavior is unchanged; native cleanup runtime verification is pending.
+
 ## 0.1.0-next.19
 
 - Pin the native Session diagnostic candidate16. JavaScript behavior is unchanged; Android GUI reload qualification remains open.

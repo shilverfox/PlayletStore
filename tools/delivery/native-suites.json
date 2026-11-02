@@ -1098,6 +1098,36 @@
       "notes": "Compile-only actual Android untrusted-app copy probe; never invokes adb in the registered run. Explicit tests/android-copy-runtime.py --serial ... independently runs real production copy/JNI/flock/inodes/fsync with ByteArrayInputStream and a compiled publish callback; no full Session/net3 authority claim."
     },
     {
+      "file": "packages/foundation-native-http/tests/android-http.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_HTTP_ANDROID_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar", "http-jvm-inputs"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Full production HTTP Module and real OkHttp JVM regression with explicit Android/RN host models. Uses JDK 17, Kotlin 2.1.20/compiler dependencies, org.json 20180813, OkHttp 4.9.2 and Okio 2.9.0 from the actual FOUNDATION_KOTLIN_MAVEN_CACHE or shared Gradle cache; missing inputs are not-run. No downloads, Android SDK/device/OS authority or performance qualification."
+    },
+    {
+      "file": "packages/foundation-native-http/tests/android-network-cleanup.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_HTTP_ANDROID_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "json-jar", "http-jvm-inputs"]
+        }
+      ],
+      "clearEnvironment": [],
+      "notes": "Actual production Network owner cleanup and pure finish differential with explicit authority/filesystem host models. Uses JDK 17, Kotlin 2.1.20/compiler dependencies, org.json 20180813, OkHttp 4.9.2 and Okio 2.9.0 from the actual FOUNDATION_KOTLIN_MAVEN_CACHE or shared Gradle cache; missing inputs are not-run. No downloads, Android SDK/device/OS authority or performance qualification."
+    },
+    {
       "file": "packages/foundation-native-http/tests/ios-progress.test.mjs",
       "kind": "native-host",
       "runs": [

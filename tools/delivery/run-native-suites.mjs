@@ -13,6 +13,7 @@ const requirementNames = new Set([
   "fixed-kotlin",
   "json-jar",
   "android-diagnostics-inputs",
+  "http-jvm-inputs",
   "commit-deps",
   "groovy",
   "android-sdk",
@@ -170,6 +171,22 @@ export function probeRequirement(
         path.join(home, ".gradle/caches/modules-2/files-2.1");
       detail = path.join(cache, "org.json/json/20180813");
       ok = globExists("**/*.jar", detail);
+    } else if (name === "http-jvm-inputs") {
+      // Match both HTTP JVM runners' actual cache selection. Models require no
+      // Android SDK or RN JNI runtime; only inspect the two pinned transport jars.
+      const cache =
+        env.FOUNDATION_KOTLIN_MAVEN_CACHE ||
+        path.join(home, ".gradle/caches/modules-2/files-2.1");
+      const missing = [
+        "com.squareup.okhttp3/okhttp/4.9.2",
+        "com.squareup.okio/okio/2.9.0",
+      ].filter((coordinate) => !globExists(coordinate + "/**/*.jar", cache));
+      ok = missing.length === 0;
+      detail =
+        cache +
+        (missing.length
+          ? ": missing " + missing.join(", ")
+          : ": OkHttp 4.9.2 and Okio 2.9.0 JVM transport jars");
     } else if (name === "android-diagnostics-inputs") {
       // Match the diagnostics harness's actual fixed cache, not an unrelated
       // caller-provided Maven cache. Never download or compile during probing.

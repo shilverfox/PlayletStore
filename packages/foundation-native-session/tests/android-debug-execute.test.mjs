@@ -689,7 +689,7 @@ fun main(){
 );
 
 test(
-  "actual Debug cleanup body fuses finish and confirmation after durable clear with fresh guards",
+  "actual Debug cleanup body publishes clear, finish and confirmation once with fresh CAS and readback",
   { skip: !enabled },
   () => {
     const work = fs.mkdtempSync(
@@ -727,50 +727,651 @@ test(
       const port = write(
         "CleanupPorts.kt",
         String.raw`package org.foundation.session
+
+import java.io.File
 import org.foundation.storage.*
 import org.json.*
-import java.io.File
-fun clone(v:JSONObject)=JSONObject(v.toString())
-fun identityOf(v:JSONObject):JSONObject {val s=v.getJSONObject("state");val f=s.getJSONObject("fence");return JSONObject().put("installation",f.get("installation")).put("appId","com.boilerplate").put("environment",f.get("environment")).put("accountId",s.get("accountId")).put("generation",f.get("generation"))}
-fun nativeIdentity(v:JSONObject)=ResourceIdentityV3(v.getString("installation"),v.getString("appId"),v.getString("environment"),if(v.isNull("accountId"))null else v.getString("accountId"),v.getLong("generation"))
-fun nativeFence(v:JSONObject)=ResourceFenceV3(v.getString("installation"),v.getString("bootId"),v.getString("realmId"),v.getString("environment"),v.getLong("generation"),v.getLong("revision"))
-class PhysicalPort(val authority:CleanupPort){var held=false;var cancelled=false;var removed=false;var rejectPhysical=false;var rejectLock=false;var physicalCommitCalls=0
- fun captureCancellation(row:JSONObject):()->Unit {check(authority.held&&!held);return {check(!authority.held);cancelled=true}}
- fun <T> withModuleLock(work:()->T):T {check(!authority.held&&cancelled);check(!rejectLock){"E_FIXTURE_MODULE_LOCK"};held=true;try{return work()}finally{held=false}}
- fun validateInventory(registry:JSONObject){check(held&&authority.held)}
- fun cleanupAndVerify(registry:JSONObject,row:JSONObject){check(held&&authority.held&&cancelled);check(!rejectPhysical){"E_FIXTURE_PHYSICAL"};physicalCommitCalls=authority.commitCalls;removed=true}
+
+fun clone(v: JSONObject) = JSONObject(v.toString())
+
+fun same(a: Any?, b: Any?) =
+  FoundationDebugIdentityRegistry.canonical(a) == FoundationDebugIdentityRegistry.canonical(b)
+
+fun identityOf(v: JSONObject): JSONObject {
+  val s = v.getJSONObject("state")
+  val f = s.getJSONObject("fence")
+  return JSONObject()
+    .put("installation", f.get("installation"))
+    .put("appId", "com.boilerplate")
+    .put("environment", f.get("environment"))
+    .put("accountId", s.get("accountId"))
+    .put("generation", f.get("generation"))
 }
-class CleanupPort(var value:JSONObject){var held=false;var calls=0;var commitCalls=0;var durableWrites=0;var confirmations=0;var interruptClear=false;var rejectConfirmation=false
- internal val reducer=FoundationSessionBusinessReducerV3("com.boilerplate","installation-a"){"cleanup-ticket"}
- private val policy=FoundationSessionLifecyclePolicyV3("com.boilerplate","installation-a",JSONObject().put("lifecycleBytes",65536))
- fun jsonId(id:ResourceIdentityV3)=JSONObject().put("installation",id.installation).put("appId",id.appId).put("environment",id.environment).put("accountId",id.accountId?:JSONObject.NULL).put("generation",id.generation)
- fun jsonFence(f:ResourceFenceV3)=JSONObject().put("installation",f.installation).put("bootId",f.bootId).put("realmId",f.realmId).put("environment",f.environment).put("generation",f.generation).put("revision",f.revision)
- fun <T> withCleanup(id:ResourceIdentityV3,f:ResourceFenceV3,ticket:String,work:(ResourceSessionScopeV3)->T):T {
-  check(!held);calls++;val target=jsonId(id);val fence=jsonFence(f)
-  policy.pendingCleanup(JSONObject().put("protocolVersion",3).put("previousIdentity",target).put("currentFence",fence).put("cleanupTicket",ticket),value.getJSONObject("state"),value.getJSONObject("pending"),value.getJSONObject("lifecycle"))
-  val life=value.getJSONObject("lifecycle");val all=life.getJSONObject("enrollment");val enrollments=all.keys().asSequence().associateWith{val e=all.getJSONObject(it);ResourceEnrollmentV3(e.getString("coverageId"),e.getString("environment"),e.getLong("startGeneration"))}
-  held=true;try{return ResourceSessionScopeV3.runAuthorized(ResourceAuthorizationKindV3.CLEANUP,id,f,ticket,life.getLong("producerClosedThrough"),enrollments,authorizeModule={error("unused producer")},leaseMinter={error("unused lease")},publication=object:ResourceSessionPublicationV3{
-   override fun recordEnrollment(domain:String,head:String):Unit=error("unused enrollment")
-   override fun recordAdmission(domain:String,head:String):Unit=error("unused admission")
-   override fun readEmbeddedDomainHead(domain:String)=value.getJSONObject(domain+"Head").toString()
-   override fun applyEmbeddedDomainCommand(domain:String,raw:String):String {check(held);commitCalls++;val command=JSONObject(raw);val result=reducer.embeddedDomainFact(value,JSONObject().put("kind","native-embedded-domain-command").put("domain",domain).put("command",command).put("context",JSONObject().put("kind","cleanup").put("identity",target).put("fence",fence).put("ticket",ticket)).put("admittedAt",System.currentTimeMillis()));value=result.payload;if(result.changed)durableWrites++;if(interruptClear&&command.getString("kind")=="debug-clear-retired")throw IllegalStateException("E_FIXTURE_CLEAR_CUT");return result.reply.toString()}
-   override fun recordCleanupConfirmation(domain:String,head:String,basis:String){check(held);commitCalls++;check(!rejectConfirmation){"E_FIXTURE_CONFIRMATION"};val fact=reducer.domainFact(value,"native-cleanup-confirmation",domain,JSONObject(head),target,fence,ticket,basis);val result=reducer.applyDomainFact(value,fact);value=result.payload;if(result.changed)durableWrites++;confirmations++}
-   override fun cachedCleanupConfirmation(domain:String):ResourceNativeConfirmationV3? {val c=value.getJSONObject("lifecycle").optJSONObject("cleanupConfirmation")?:return null;val p=c.getJSONObject("domains").optJSONObject(domain)?:return null;return ResourceNativeConfirmationV3(p.getString("coverageId"),p.getLong("headRevision"),p.getString("basis"))}
-  },retainedPins=listOf(id),work=work)}finally{held=false}
- }
+
+fun nativeIdentity(v: JSONObject) =
+  ResourceIdentityV3(
+    v.getString("installation"),
+    v.getString("appId"),
+    v.getString("environment"),
+    if (v.isNull("accountId")) null else v.getString("accountId"),
+    v.getLong("generation"),
+  )
+
+fun nativeFence(v: JSONObject) =
+  ResourceFenceV3(
+    v.getString("installation"),
+    v.getString("bootId"),
+    v.getString("realmId"),
+    v.getString("environment"),
+    v.getLong("generation"),
+    v.getLong("revision"),
+  )
+
+class PhysicalPort(val authority: CleanupPort) {
+  var held = false
+  var cancelled = false
+  var removed = false
+  var rejectPhysical = false
+  var rejectLock = false
+  var physicalCommitCalls = 0
+  var physicalCalls = 0
+  var afterPhysical: () -> Unit = {}
+
+  fun captureCancellation(row: JSONObject): () -> Unit {
+    check(authority.held && !held)
+    return {
+      check(!authority.held)
+      cancelled = true
+    }
+  }
+
+  fun <T> withModuleLock(work: () -> T): T {
+    check(!authority.held && cancelled)
+    check(!rejectLock) { "E_FIXTURE_MODULE_LOCK" }
+    held = true
+    try {
+      return work()
+    } finally {
+      held = false
+    }
+  }
+
+  fun validateInventory(registry: JSONObject) {
+    check(held && authority.held)
+  }
+
+  fun cleanupAndVerify(registry: JSONObject, row: JSONObject) {
+    check(held && authority.held && cancelled)
+    check(!rejectPhysical) { "E_FIXTURE_PHYSICAL" }
+    physicalCommitCalls = authority.commitCalls
+    physicalCalls++
+    removed = true
+    afterPhysical()
+  }
 }
-fun main(args:Array<String>){val template=JSONObject(File(args[0]).readText()).getJSONArray("cases").getJSONObject(0).getJSONObject("android")
- fun fixture():Triple<CleanupPort,PhysicalPort,CleanupBoundary>{val value=clone(template);val id=identityOf(value);val session=JSONObject().put("debugSessionId","debug-a").put("moduleId","module-a").put("namespace","debug/debug-a/module-a").put("owner",JSONObject().put("moduleId","debug-controller").put("sessionId","controller-a")).put("creatorRealmId","realm-old").put("executionRealmId",JSONObject.NULL).put("stages",JSONArray()).put("repairs",JSONArray()).put("handoff",JSONObject.NULL);value.getJSONObject("debugHead").getJSONArray("live").put(JSONObject().put("identity",id).put("status","prepared").put("payload",JSONObject().put("sessions",JSONArray().put(session))));val p=CleanupPort(value);p.value=p.reducer.negativeTransition(value,JSONObject().put("protocolVersion",2).put("kind","begin").put("operationId","cleanup-begin").put("fence",value.getJSONObject("state").getJSONObject("fence")).put("intent","logout").put("nextEnvironment","development")).payload;val m=PhysicalPort(p);return Triple(p,m,CleanupBoundary(p,m))}
- fun invoke(p:CleanupPort,d:CleanupBoundary,id:JSONObject?=null,f:JSONObject?=null,ticket:String="cleanup-ticket"){val pending=p.value.getJSONObject("pending");val old=id?:identityOf(JSONObject().put("state",pending.get("cleanupPrevious")));d.closeAndConfirm(nativeIdentity(old),nativeFence(f?:p.value.getJSONObject("state").getJSONObject("fence")),ticket)}
- var cases=0
- fun reject(work:()->Unit){check(runCatching(work).isFailure);cases++}
- run{val(p,m,d)=fixture();invoke(p,d);check(m.removed&&p.confirmations==1&&p.commitCalls==3&&p.durableWrites==3&&p.commitCalls-m.physicalCommitCalls==2);val head=clone(p.value.getJSONObject("debugHead"));val proof=p.value.getJSONObject("lifecycle").getJSONObject("cleanupConfirmation").getJSONObject("domains").getJSONObject("debug");check(head.getLong("revision")==3L&&proof.getLong("headRevision")==3L);check(head.getJSONArray("live").getJSONObject(0).getString("status")=="completed");invoke(p,d);check(p.commitCalls==3&&p.value.getJSONObject("debugHead").toString()==head.toString());cases++}
- run{val(p,m,d)=fixture();p.interruptClear=true;reject{invoke(p,d)};check(m.removed&&p.confirmations==0);check(p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getString("status")=="retiring");p.interruptClear=false;invoke(p,d);check(p.confirmations==1);cases++}
- run{val(p,m,d)=fixture();p.rejectConfirmation=true;reject{invoke(p,d)};check(m.removed&&p.confirmations==0&&p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getString("status")=="retiring");p.rejectConfirmation=false;invoke(p,d);check(p.confirmations==1);cases++}
- run{val(p,m,d)=fixture();m.rejectLock=true;reject{invoke(p,d)};check(!m.removed&&p.confirmations==0)}
- run{val(p,m,d)=fixture();val id=identityOf(template);val target=nativeIdentity(id);val f=nativeFence(p.value.getJSONObject("state").getJSONObject("fence"));p.withCleanup(target,f,"cleanup-ticket"){scope->scope.applyEmbeddedDomainCommand("debug","{\"kind\":\"retire\"}");reject{d.preview(scope,p.value.getJSONObject("debugHead"))}};check(p.confirmations==0)}
- for(kind in listOf("ticket","fence","producer","realm","physical","identity")){val(p,m,d)=fixture();when(kind){"producer"->p.value.getJSONObject("lifecycle").put("producerClosedThrough",-1);"realm"->p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0).getJSONObject("payload").getJSONArray("sessions").getJSONObject(0).put("executionRealmId","realm-a");"physical"->m.rejectPhysical=true};reject{invoke(p,d,if(kind=="identity")identityOf(template).put("accountId","wrong")else null,if(kind=="fence")clone(p.value.getJSONObject("state").getJSONObject("fence")).put("revision",999)else null,if(kind=="ticket")"wrong-ticket"else "cleanup-ticket")};check(p.confirmations==0)}
- println(JSONObject().put("cases",cases).put("actualCleanupBody",true).put("realReducerAndScope",true).put("fixtureLedgerAndPhysicalPorts",true).put("osAuthorityQualified",false).toString())
+
+class CleanupPort(var value: JSONObject) {
+  var held = false
+  var calls = 0
+  var commitCalls = 0
+  var durableWrites = 0
+  var confirmations = 0
+  var rejectConfirmation = false
+  var interruptAfterCommit = false
+  var corruptReadback = false
+  var lastFact: JSONObject? = null
+  var lastFactSource: JSONObject? = null
+  val commands = mutableListOf<String>()
+  internal val reducer =
+    FoundationSessionBusinessReducerV3("com.boilerplate", "installation-a") { "cleanup-ticket" }
+  private val policy =
+    FoundationSessionLifecyclePolicyV3(
+      "com.boilerplate",
+      "installation-a",
+      JSONObject().put("lifecycleBytes", 65536),
+    )
+
+  fun jsonId(id: ResourceIdentityV3) =
+    JSONObject()
+      .put("installation", id.installation)
+      .put("appId", id.appId)
+      .put("environment", id.environment)
+      .put("accountId", id.accountId ?: JSONObject.NULL)
+      .put("generation", id.generation)
+
+  fun jsonFence(f: ResourceFenceV3) =
+    JSONObject()
+      .put("installation", f.installation)
+      .put("bootId", f.bootId)
+      .put("realmId", f.realmId)
+      .put("environment", f.environment)
+      .put("generation", f.generation)
+      .put("revision", f.revision)
+
+  fun <T> withCleanup(
+    id: ResourceIdentityV3,
+    f: ResourceFenceV3,
+    ticket: String,
+    work: (ResourceSessionScopeV3) -> T,
+  ): T {
+    check(!held)
+    calls++
+    val target = jsonId(id)
+    val fence = jsonFence(f)
+    policy.pendingCleanup(
+      JSONObject()
+        .put("protocolVersion", 3)
+        .put("previousIdentity", target)
+        .put("currentFence", fence)
+        .put("cleanupTicket", ticket),
+      value.getJSONObject("state"),
+      value.getJSONObject("pending"),
+      value.getJSONObject("lifecycle"),
+    )
+    val life = value.getJSONObject("lifecycle")
+    val all = life.getJSONObject("enrollment")
+    val enrollments =
+      all.keys().asSequence().associateWith {
+        val e = all.getJSONObject(it)
+        ResourceEnrollmentV3(
+          e.getString("coverageId"),
+          e.getString("environment"),
+          e.getLong("startGeneration"),
+        )
+      }
+    held = true
+    try {
+      return ResourceSessionScopeV3.runAuthorized(
+        ResourceAuthorizationKindV3.CLEANUP,
+        id,
+        f,
+        ticket,
+        life.getLong("producerClosedThrough"),
+        enrollments,
+        authorizeModule = { error("unused producer") },
+        leaseMinter = { error("unused lease") },
+        publication =
+          object : ResourceSessionPublicationV3 {
+            override fun recordEnrollment(domain: String, head: String): Unit =
+              error("unused enrollment")
+
+            override fun recordAdmission(domain: String, head: String): Unit =
+              error("unused admission")
+
+            override fun readEmbeddedDomainHead(domain: String): String {
+              check(held)
+              val head = clone(value.getJSONObject(domain + "Head"))
+              if (corruptReadback && confirmations > 0)
+                head.put("revision", head.getLong("revision") + 1)
+              return head.toString()
+            }
+
+            override fun applyEmbeddedDomainCommand(domain: String, raw: String): String {
+              check(held)
+              commitCalls++
+              val command = JSONObject(raw)
+              commands.add(command.getString("kind"))
+              val result =
+                reducer.embeddedDomainFact(
+                  value,
+                  JSONObject()
+                    .put("kind", "native-embedded-domain-command")
+                    .put("domain", domain)
+                    .put("command", command)
+                    .put(
+                      "context",
+                      JSONObject()
+                        .put("kind", "cleanup")
+                        .put("identity", target)
+                        .put("fence", fence)
+                        .put("ticket", ticket),
+                    )
+                    .put("admittedAt", System.currentTimeMillis()),
+                )
+              value = result.payload
+              if (result.changed) durableWrites++
+              return result.reply.toString()
+            }
+
+            override fun recordCleanupConfirmation(domain: String, head: String, basis: String) {
+              check(held)
+              commitCalls++
+              check(!rejectConfirmation) { "E_FIXTURE_CONFIRMATION" }
+              val fact =
+                reducer.domainFact(
+                  value,
+                  "native-cleanup-confirmation",
+                  domain,
+                  JSONObject(head),
+                  target,
+                  fence,
+                  ticket,
+                  basis,
+                )
+              lastFactSource = clone(value)
+            val result = reducer.applyDomainFact(value, fact)
+              lastFact = clone(fact)
+              value = result.payload
+              if (result.changed) durableWrites++
+              confirmations++
+              check(!interruptAfterCommit) { "E_FIXTURE_AFTER_COMMIT" }
+            }
+
+            override fun cachedCleanupConfirmation(domain: String): ResourceNativeConfirmationV3? {
+              val c =
+                value.getJSONObject("lifecycle").optJSONObject("cleanupConfirmation") ?: return null
+              val p = c.getJSONObject("domains").optJSONObject(domain) ?: return null
+              return ResourceNativeConfirmationV3(
+                p.getString("coverageId"),
+                p.getLong("headRevision"),
+                p.getString("basis"),
+              )
+            }
+          },
+        retainedPins = listOf(id),
+        work = work,
+      )
+    } finally {
+      held = false
+    }
+  }
+}
+
+fun main(args: Array<String>) {
+  val template =
+    JSONObject(File(args[0]).readText())
+      .getJSONArray("cases")
+      .getJSONObject(0)
+      .getJSONObject("android")
+  fun fixture(escrow: Boolean = false): Triple<CleanupPort, PhysicalPort, CleanupBoundary> {
+    var value = clone(template)
+    val id = identityOf(value)
+    val session =
+      JSONObject()
+        .put("debugSessionId", "debug-a")
+        .put("moduleId", "module-a")
+        .put("namespace", "debug/debug-a/module-a")
+        .put(
+          "owner",
+          JSONObject().put("moduleId", "debug-controller").put("sessionId", "controller-a"),
+        )
+        .put("creatorRealmId", "realm-old")
+        .put("executionRealmId", JSONObject.NULL)
+        .put("stages", JSONArray())
+        .put("repairs", JSONArray())
+        .put("handoff", JSONObject.NULL)
+    value
+      .getJSONObject("debugHead")
+      .getJSONArray("live")
+      .put(
+        JSONObject()
+          .put("identity", id)
+          .put("status", "prepared")
+          .put("payload", JSONObject().put("sessions", JSONArray().put(session)))
+      )
+    val p = CleanupPort(value)
+    if (escrow) {
+      session.put(
+        "creatorRealmId",
+        value.getJSONObject("state").getJSONObject("fence").getString("realmId"),
+      )
+      val link = "foundation-debug://session?url=https%3A%2F%2Fexample.invalid%2Fsession"
+      val digest =
+        java.security.MessageDigest.getInstance("SHA-256").digest(link.toByteArray()).joinToString(
+          ""
+        ) {
+          "%02x".format(it)
+        }
+      val command =
+        JSONObject()
+          .put("kind", "debug-handoff")
+          .put("debugSessionId", "debug-a")
+          .put("moduleId", "module-a")
+          .put("namespace", "debug/debug-a/module-a")
+          .put("owner", session.getJSONObject("owner"))
+          .put("link", link)
+          .put("digest", digest)
+          .put("expiresAt", System.currentTimeMillis() + 60000)
+      value =
+        p.reducer
+          .embeddedDomainFact(
+            value,
+            JSONObject()
+              .put("kind", "native-embedded-domain-command")
+              .put("domain", "debug")
+              .put("command", command)
+              .put("admittedAt", System.currentTimeMillis())
+              .put(
+                "context",
+                JSONObject()
+                  .put("kind", "current")
+                  .put("identity", id)
+                  .put("fence", value.getJSONObject("state").getJSONObject("fence"))
+                  .put("ticket", JSONObject.NULL),
+              ),
+          )
+          .payload
+    }
+    p.value =
+      p.reducer
+        .negativeTransition(
+          value,
+          JSONObject()
+            .put("protocolVersion", 2)
+            .put("kind", "begin")
+            .put("operationId", "cleanup-begin")
+            .put("fence", value.getJSONObject("state").getJSONObject("fence"))
+            .put("intent", if (escrow) "restore" else "logout")
+            .put("nextEnvironment", "development"),
+          System.currentTimeMillis(),
+        )
+        .payload
+    val m = PhysicalPort(p)
+    return Triple(p, m, CleanupBoundary(p, m))
+  }
+  fun old(p: CleanupPort) =
+    identityOf(JSONObject().put("state", p.value.getJSONObject("pending").get("cleanupPrevious")))
+  fun <T> scope(p: CleanupPort, work: (ResourceSessionScopeV3) -> T) =
+    p.withCleanup(
+      nativeIdentity(old(p)),
+      nativeFence(p.value.getJSONObject("state").getJSONObject("fence")),
+      "cleanup-ticket",
+      work,
+    )
+  fun invoke(
+    p: CleanupPort,
+    d: CleanupBoundary,
+    id: JSONObject? = null,
+    f: JSONObject? = null,
+    ticket: String = "cleanup-ticket",
+  ) {
+    d.closeAndConfirm(
+      nativeIdentity(id ?: old(p)),
+      nativeFence(f ?: p.value.getJSONObject("state").getJSONObject("fence")),
+      ticket,
+    )
+  }
+  fun target(p: CleanupPort) =
+    p.value.getJSONObject("debugHead").getJSONArray("live").getJSONObject(0)
+  fun legacy(p: CleanupPort, kind: String) {
+    scope(p) { s ->
+      val cmd = JSONObject().put("kind", kind)
+      if (kind == "debug-clear-retired")
+        cmd.put("expectedRevision", p.value.getJSONObject("debugHead").getLong("revision"))
+      s.applyEmbeddedDomainCommand("debug", cmd.toString())
+    }
+  }
+  val names = mutableListOf<String>()
+  fun case(name: String, work: () -> Unit) {
+    try {
+      work()
+    } catch (e: Throwable) {
+      throw AssertionError(name, e)
+    }
+    names.add(name)
+  }
+  fun reject(code: String? = null, work: () -> Unit) {
+    val e = runCatching(work).exceptionOrNull()
+    check(e != null) { "expected rejection" }
+    if (code != null) check(e.message == code) { "expected $code got ${"${"}e.message}" }
+  }
+  case(
+    "one publication after physical verification, proof matches actual final head, cached retry"
+  ) {
+    val (p, m, d) = fixture()
+    invoke(p, d)
+    check(m.removed && p.confirmations == 1 && p.commitCalls == 2 && p.durableWrites == 2)
+    check(p.commitCalls - m.physicalCommitCalls == 1 && p.commands == listOf("retire"))
+    val head = clone(p.value.getJSONObject("debugHead"))
+    val proof =
+      p.value
+        .getJSONObject("lifecycle")
+        .getJSONObject("cleanupConfirmation")
+        .getJSONObject("domains")
+        .getJSONObject("debug")
+    check(head.getLong("revision") == 2L && proof.getLong("headRevision") == 2L)
+    check(
+      same(p.lastFact!!.get("head"), head) &&
+        p.lastFact!!.getString("headDigest") ==
+          java.security.MessageDigest.getInstance("SHA-256")
+            .digest(FoundationDebugIdentityRegistry.canonical(head).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    )
+    check(target(p).getString("status") == "completed")
+    invoke(p, d)
+    check(p.commitCalls == 2 && same(p.value.getJSONObject("debugHead"), head))
+  }
+  case("existing cleanup fact replay binds final head and rejects a corrupted digest") {
+    val (p, _, d) = fixture()
+    invoke(p, d)
+    val source = clone(p.lastFactSource!!)
+    val original = source.toString()
+    val fact = clone(p.lastFact!!)
+    val replay = p.reducer.applyDomainFact(source, fact)
+    check(replay.changed && same(replay.payload, p.value))
+    fact.put("headDigest", "0".repeat(64))
+    reject("E_CANDIDATE_MISMATCH") { p.reducer.applyDomainFact(source, fact) }
+    check(source.toString() == original)
+  }
+  case("post-physical pre-publication crash retains retiring original payload and retries") {
+    val (p, m, d) = fixture()
+    m.afterPhysical = { error("E_FIXTURE_PHYSICAL_CUT") }
+    reject("E_FIXTURE_PHYSICAL_CUT") { invoke(p, d) }
+    check(m.removed && p.confirmations == 0 && target(p).getString("status") == "retiring")
+    check(target(p).getJSONObject("payload").getJSONArray("sessions").length() == 1)
+    m.afterPhysical = {}
+    invoke(p, d)
+    check(p.confirmations == 1 && m.physicalCalls == 2)
+  }
+  case("publication rejection retains original retiring payload and retries") {
+    val (p, m, d) = fixture()
+    p.rejectConfirmation = true
+    reject("E_FIXTURE_CONFIRMATION") { invoke(p, d) }
+    check(m.removed && p.confirmations == 0 && target(p).getString("status") == "retiring")
+    check(target(p).getJSONObject("payload").getJSONArray("sessions").length() == 1)
+    p.rejectConfirmation = false
+    invoke(p, d)
+    check(p.confirmations == 1)
+  }
+  case("committed callback interruption keeps fact and cached retry makes no second write") {
+    val (p, m, d) = fixture()
+    p.interruptAfterCommit = true
+    reject("E_FIXTURE_AFTER_COMMIT") { invoke(p, d) }
+    check(p.confirmations == 1 && target(p).getString("status") == "completed")
+    val calls = p.commitCalls
+    p.interruptAfterCommit = false
+    invoke(p, d)
+    check(p.commitCalls == calls && m.physicalCalls == 1)
+  }
+  case("actual post-publication readback mismatch fails without claiming rollback") {
+    val (p, _, d) = fixture()
+    p.corruptReadback = true
+    reject("E_CANDIDATE_MISMATCH") { invoke(p, d) }
+    check(p.confirmations == 1 && target(p).getString("status") == "completed")
+    check(p.value.getJSONObject("debugHead").getLong("revision") == 2L)
+  }
+  for (mode in listOf("revision", "payload")) case(
+    "fresh CAS rejects $mode change after physical cleanup"
+  ) {
+    val (p, m, d) = fixture()
+    m.afterPhysical = {
+      if (mode == "revision") p.value.getJSONObject("debugHead").put("revision", 2)
+      else
+        target(p)
+          .getJSONObject("payload")
+          .getJSONArray("sessions")
+          .getJSONObject(0)
+          .put("creatorRealmId", "other-old-realm")
+    }
+    reject("E_CANDIDATE_MISMATCH") { invoke(p, d) }
+    check(m.removed && p.confirmations == 0 && p.commands == listOf("retire"))
+  }
+  case("module lock failure performs no physical cleanup") {
+    val (p, m, d) = fixture()
+    m.rejectLock = true
+    reject("E_FIXTURE_MODULE_LOCK") { invoke(p, d) }
+    check(!m.removed && p.confirmations == 0)
+  }
+  case("old durable clear without confirmation remains resumable") {
+    val (p, m, d) = fixture()
+    legacy(p, "retire")
+    legacy(p, "debug-clear-retired")
+    val rev = p.value.getJSONObject("debugHead").getLong("revision")
+    val writes = p.durableWrites
+    invoke(p, d)
+    check(m.removed && p.confirmations == 1 && p.durableWrites == writes + 1)
+    check(p.value.getJSONObject("debugHead").getLong("revision") == rev + 1)
+  }
+  case("old durable finish without confirmation remains resumable") {
+    val (p, m, d) = fixture()
+    legacy(p, "retire")
+    legacy(p, "debug-clear-retired")
+    legacy(p, "finish")
+    val rev = p.value.getJSONObject("debugHead").getLong("revision")
+    invoke(p, d)
+    check(
+      !m.removed &&
+        p.confirmations == 1 &&
+        p.value.getJSONObject("debugHead").getLong("revision") == rev
+    )
+  }
+  case("original two-change MAX-1 overflow remains rejected before publication") {
+    val (p, m, d) = fixture()
+    legacy(p, "retire")
+    p.value.getJSONObject("debugHead").put("revision", 9007199254740990L)
+    reject("E_IDENTITY_METADATA_CAPACITY") { invoke(p, d) }
+    check(m.removed && p.confirmations == 0 && target(p).getString("status") == "retiring")
+    check(target(p).getJSONObject("payload").getJSONArray("sessions").length() == 1)
+  }
+  case("two-change MAX-2 still succeeds only at one publication revision") {
+    val (p, _, d) = fixture()
+    legacy(p, "retire")
+    p.value.getJSONObject("debugHead").put("revision", 9007199254740989L)
+    invoke(p, d)
+    check(
+      p.confirmations == 1 &&
+        p.value.getJSONObject("debugHead").getLong("revision") == 9007199254740990L
+    )
+  }
+  case("old cleared MAX-1 keeps original one-change capacity") {
+    val (p, _, d) = fixture()
+    legacy(p, "retire")
+    legacy(p, "debug-clear-retired")
+    p.value.getJSONObject("debugHead").put("revision", 9007199254740990L)
+    invoke(p, d)
+    check(
+      p.confirmations == 1 &&
+        p.value.getJSONObject("debugHead").getLong("revision") == 9007199254740991L
+    )
+  }
+  case("real clear and finish preserve escrow metadata-only source stub and references") {
+    val (p, _, d) = fixture(true)
+    val refs = clone(p.value.getJSONObject("debugHead").getJSONObject("references"))
+    check(!refs.isNull("handoffEscrow"))
+    invoke(p, d)
+    check(same(refs, p.value.getJSONObject("debugHead").getJSONObject("references")))
+    val sessions = target(p).getJSONObject("payload").getJSONArray("sessions")
+    check(sessions.length() == 1)
+    val s = sessions.getJSONObject(0)
+    check(
+      s.getJSONArray("stages").length() == 0 &&
+        s.getJSONArray("repairs").length() == 0 &&
+        s.isNull("handoff")
+    )
+  }
+  for (escrow in listOf(false, true)) case(
+    "staged head matches actual old clear+finish except publication revision, escrow=$escrow"
+  ) {
+    val (p, _, d) = fixture(escrow)
+    legacy(p, "retire")
+    scope(p) { s ->
+      val before = clone(p.value.getJSONObject("debugHead"))
+      val captured = before.toString()
+      val staged = d.preview(s, before)
+      s.applyEmbeddedDomainCommand(
+        "debug",
+        JSONObject()
+          .put("kind", "debug-clear-retired")
+          .put("expectedRevision", before.getLong("revision"))
+          .toString(),
+      )
+      s.applyEmbeddedDomainCommand("debug", "{\"kind\":\"finish\"}")
+      val oldHead = clone(p.value.getJSONObject("debugHead"))
+      check(
+        before.toString() == captured &&
+          staged.getLong("revision") == before.getLong("revision") + 1
+      )
+      staged.put("revision", oldHead.getLong("revision"))
+      check(same(staged, oldHead))
+    }
+  }
+  case("pure preview cannot clear a prepared row") {
+    val (p, _, d) = fixture()
+    scope(p) { s ->
+      reject("E_CLEANUP_REQUIRED") { d.preview(s, p.value.getJSONObject("debugHead")) }
+    }
+    check(p.confirmations == 0)
+  }
+  case("original exact expectedRevision and canFinish reject unchanged") {
+    val (p, _, _) = fixture()
+    legacy(p, "retire")
+    scope(p) { s ->
+      reject("E_CANDIDATE_MISMATCH") {
+        s.applyEmbeddedDomainCommand(
+          "debug",
+          "{\"kind\":\"debug-clear-retired\",\"expectedRevision\":999}",
+        )
+      }
+      reject("E_CLEANUP_REQUIRED") {
+        s.applyEmbeddedDomainCommand("debug", "{\"kind\":\"finish\"}")
+      }
+    }
+    check(p.confirmations == 0 && target(p).getString("status") == "retiring")
+  }
+  case("expired scope cannot preview publication") {
+    val (p, _, d) = fixture()
+    var escaped: ResourceSessionScopeV3? = null
+    scope(p) { escaped = it }
+    reject { d.preview(escaped!!, p.value.getJSONObject("debugHead")) }
+    check(p.confirmations == 0)
+  }
+  for (kind in listOf("ticket", "fence", "producer", "realm", "physical", "identity")) case(
+    "fresh $kind rejection is retained"
+  ) {
+    val (p, m, d) = fixture()
+    when (kind) {
+      "producer" -> p.value.getJSONObject("lifecycle").put("producerClosedThrough", -1)
+      "realm" ->
+        target(p)
+          .getJSONObject("payload")
+          .getJSONArray("sessions")
+          .getJSONObject(0)
+          .put("executionRealmId", "realm-a")
+      "physical" -> m.rejectPhysical = true
+    }
+    reject {
+      invoke(
+        p,
+        d,
+        if (kind == "identity") identityOf(template).put("accountId", "wrong") else null,
+        if (kind == "fence")
+          clone(p.value.getJSONObject("state").getJSONObject("fence")).put("revision", 999)
+        else null,
+        if (kind == "ticket") "wrong-ticket" else "cleanup-ticket",
+      )
+    }
+    check(p.confirmations == 0)
+  }
+  println(
+    JSONObject()
+      .put("cases", names.size)
+      .put("caseNames", JSONArray(names))
+      .put("actualCleanupBody", true)
+      .put("realReducerAndScope", true)
+      .put("fixtureLedgerAndPhysicalPorts", true)
+      .put("osAuthorityQualified", false)
+      .toString()
+  )
 }
 `,
       );
@@ -857,7 +1458,7 @@ fun main(args:Array<String>){val template=JSONObject(File(args[0]).readText()).g
       assert.equal(observed.actualCleanupBody, true);
       assert.equal(observed.realReducerAndScope, true);
       assert.equal(observed.osAuthorityQualified, false);
-      assert.equal(observed.cases, 13);
+      assert.equal(observed.cases, 26);
       console.info("native-debug-cleanup-fixture", JSON.stringify(observed));
     } finally {
       fs.rmSync(work, { recursive: true, force: true });

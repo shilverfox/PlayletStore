@@ -86,6 +86,7 @@ function prepare() {
       "HttpHostConfiguration.kt",
       "NativeHttpSessionService.kt",
       "NativeHttpSessionServiceV3.kt",
+      "NativeHttpReleaseProviderV3.kt",
       "FoundationNetworkLifecycleOwnerV3.kt",
     ].map((name) => path.join(http, name)),
     ...[

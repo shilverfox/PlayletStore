@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.37
+
+- Select NativeHTTP5 / NativeNetwork6 / NativeSession17 / Session20 / NativeDebug22 / ReleaseRuntime21 / NativeDeepLink15 as one exact candidate closure. No core implementation is copied.
+
 ## 0.1.0-next.36
 
 - Select Session19 / NativeSession16, NativeDebug21, ReleaseRuntime20 and NativeDeepLink14 as one exact diagnostic dependency closure. No application implementation is copied and no runtime timeout fix is implied.

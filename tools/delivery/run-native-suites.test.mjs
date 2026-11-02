@@ -52,11 +52,11 @@ test("native manifest retains original suites and every declared gate exists in 
       fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
     ),
   );
-  // Original suites plus explicitly gated extraction/policy/copy/progress/parser regressions.
-  assert.equal(manifest.suites.length, 74);
+  // Original suites plus explicit component/policy/copy/progress/parser/HTTP regressions.
+  assert.equal(manifest.suites.length, 76);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    79,
+    81,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
 });
@@ -661,4 +661,98 @@ test("native diagnostics published whitelist excludes all regression and OS prob
     assert.ok(manifest.files.includes(file));
     assert.doesNotMatch(file, /(^|\/)(tests?|__tests__)(\/|$)|\.test\./);
   }
+});
+
+test("both Android HTTP runners are registered and discovered with the original host-model gate", () => {
+  const manifest = validateManifest(
+    JSON.parse(
+      fs.readFileSync(path.join(root, "tools/delivery/native-suites.json")),
+    ),
+  );
+  const discovered = testFiles(root);
+  for (const file of [
+    "packages/foundation-native-http/tests/android-http.test.mjs",
+    "packages/foundation-native-http/tests/android-network-cleanup.test.mjs",
+  ]) {
+    const suite = manifest.suites.find((entry) => entry.file === file);
+    assert.equal(suite?.kind, "native-host");
+    assert.deepEqual(suite.runs, [
+      {
+        platforms: ["android"],
+        environment: { FOUNDATION_NATIVE_HTTP_ANDROID_TESTS: "1" },
+        requirements: ["jdk", "kotlin", "json-jar", "http-jvm-inputs"],
+      },
+    ]);
+    assert.ok(discovered.includes(file), file);
+    assert.match(suite.notes, /host models/);
+    assert.match(
+      suite.notes,
+      /No downloads, Android SDK\/device\/OS authority/,
+    );
+  }
+});
+
+test("HTTP transport prerequisites use the actual overridden cache and require both pinned jars without spawning", (t) => {
+  const f = fixture(t);
+  const cache = path.join(f.base, "actual-maven-cache");
+  const homeDirectory = path.join(f.base, "home");
+  const spawn = () =>
+    assert.fail("HTTP jar probing must never compile or download");
+  const coordinates = [
+    "com.squareup.okhttp3/okhttp/4.9.2",
+    "com.squareup.okio/okio/2.9.0",
+  ];
+  const writeJar = (base, coordinate) => {
+    const file = path.join(base, coordinate, "hash/input.jar");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "fixture jar, existence probe only");
+    return file;
+  };
+  const defaults = path.join(
+    homeDirectory,
+    ".gradle/caches/modules-2/files-2.1",
+  );
+  for (const coordinate of coordinates) writeJar(defaults, coordinate);
+  assert.equal(
+    probeRequirement("http-jvm-inputs", { homeDirectory, env: {}, spawn })
+      .available,
+    true,
+  );
+  const options = {
+    homeDirectory,
+    env: { FOUNDATION_KOTLIN_MAVEN_CACHE: cache },
+    spawn,
+  };
+  const missing = probeRequirement("http-jvm-inputs", options);
+  assert.equal(missing.available, false);
+  assert.match(missing.detail, /okhttp\/4\.9\.2/);
+  assert.match(missing.detail, /okio\/2\.9\.0/);
+  writeJar(cache, "com.squareup.okhttp3/okhttp/4.12.0");
+  writeJar(cache, "com.squareup.okio/okio/3.0.0");
+  assert.equal(probeRequirement("http-jvm-inputs", options).available, false);
+  const okhttp = writeJar(cache, coordinates[0]);
+  const onlyHttp = probeRequirement("http-jvm-inputs", options);
+  assert.equal(onlyHttp.available, false);
+  assert.doesNotMatch(onlyHttp.detail, /missing com\.squareup\.okhttp3/);
+  const okio = writeJar(cache, coordinates[1]);
+  assert.equal(probeRequirement("http-jvm-inputs", options).available, true);
+  fs.unlinkSync(okhttp);
+  assert.equal(probeRequirement("http-jvm-inputs", options).available, false);
+  fs.unlinkSync(okio);
+});
+
+test("missing HTTP transport dependencies report not-run without executing or failing the product", async (t) => {
+  const f = fixture(t);
+  f.manifest.suites[0].runs[0].requirements = ["http-jvm-inputs"];
+  const result = await runNativeSuites({
+    ...f,
+    probe: () => ({
+      available: false,
+      detail: "missing OkHttp4.9.2 or Okio2.9.0",
+    }),
+    spawn: () =>
+      assert.fail("missing transport jar must not execute the suite"),
+  });
+  assert.equal(result.summary["not-run"], 1);
+  assert.equal(result.summary.fail, 0);
 });

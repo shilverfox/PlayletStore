@@ -3,6 +3,8 @@
 Native-only HTTP and file-transfer implementation. RN bridge name remains
 `FoundationNetwork`. No JavaScript root entry is provided.
 
+Android Network cleanup retains actual cross-process flight draining, owned-file deletion and directory synchronization. In one native cleanup scope it checks the fresh closed generation, requires an exact protected-head CAS, stages the fixed finish result and publishes it through the existing cleanup confirmation once. It then compares the actual protected readback before returning completion. No request kind, persisted format or timeout is added; postcommit failures may leave a committed fact and must not trigger a blind fallback write. The retired-range path is unchanged. Device/performance qualification is recorded separately.
+
 Android/iOS retain v1 request/download/upload and v2 requestFenced plus durable
 identity retirement. V2 requests obtain authorization through a trusted,
 synchronous native Session provider at dispatch and result publication. Legacy

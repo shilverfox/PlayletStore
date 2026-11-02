@@ -1,6 +1,6 @@
 {
   "name": "@foundation/native-http",
-  "version": "0.1.0-next.4",
+  "version": "0.1.0-next.5",
   "description": "Independent native HTTP, file transfers and trusted Session fence integration",
   "license": "UNLICENSED",
   "exports": {

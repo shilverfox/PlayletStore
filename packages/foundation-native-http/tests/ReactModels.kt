@@ -45,7 +45,8 @@ class ReadableMapKeySetIterator(private val iterator: Iterator<String>) {
   fun nextKey() = iterator.next()
 }
 
-class WritableMap(val data: MutableMap<String, Any?> = mutableMapOf()) {
+/** RN WritableMap extends ReadableMap; the JVM model keeps the same map backing. */
+class WritableMap(val data: MutableMap<String, Any?> = mutableMapOf()) : ReadableMap(data) {
   fun putString(key: String, value: String?) {
     data[key] = value
   }
@@ -79,7 +80,8 @@ class TestPromise : Promise {
   override fun resolve(value: Any?) {
     check(settlements.incrementAndGet() == 1)
     onTerminal?.invoke()
-    this.value = value
+    // Promise delivery models the JS-visible object, not a JNI-backed RN map.
+    this.value = if (value is ReadableMap) value.toHashMap() else value
     done.countDown()
   }
 
@@ -137,5 +139,5 @@ annotation class ReactMethod
 object Arguments {
   fun createMap() = WritableMap()
 
-  fun makeNativeMap(value: Map<String, Any?>) = value
+  fun makeNativeMap(value: Map<String, Any?>) = WritableMap(value.toMutableMap())
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.21
+
+- Pin NativeSession17. Release runtime behavior is unchanged; no new device qualification is implied.
+
 ## 0.1.0-next.20
 
 - Pin native Session16. Release behavior is unchanged; no new runtime qualification is implied.

@@ -4189,18 +4189,20 @@ internal class NativeNetworkOwnerV3 private constructor(private val context: Con
     // No Session lock is held during this nonblocking cross-process flight probe.
     exclusiveFlight(key(identity)) {
       invoke(ResourceAuthorizationKindV3.CLEANUP, current, ticket) { scope ->
-        var head = head(scope)
+        val head = head(scope)
         val coverage = slot(head, scope)
-        val target = row(head, identity)
+        val target = cleanupTarget(head, identity)
         val start = FoundationResourceJsonV3.uint(coverage.get("startGeneration"))
+        require(identity.generation <= scope.producerClosedThrough, "E_NETWORK_V3_PRODUCER_OPEN")
         require(target != null || identity.generation >= start, "E_NETWORK_V3_MIGRATION_REQUIRED")
         require(
-            target == null || target.getString("status") != "prepared",
+            target == null || target.getString("status") in setOf("retiring", "completed"),
             "E_NETWORK_V3_CLEANUP_NOT_BEGUN")
         require(
             handles.values.none { it.current.identity == identity } &&
                 shared[key(identity)] == null,
             "E_NETWORK_V3_DRAIN_PENDING")
+        val expectedHead = FoundationResourceJsonV3.canonical(head)
         if (target == null)
             require(!ownedDirectory(identity, false).exists(), "E_NETWORK_V3_LOST_OWNER")
         else deleteOwned(identity)
@@ -4211,12 +4213,51 @@ internal class NativeNetworkOwnerV3 private constructor(private val context: Con
               "E_NETWORK_V3_IO")
           sync(root)
         }
-        head = command(scope, "finish")
+        // The physical cleanup above does not authorize a stale head replacement.
+        // Observe the protected head again before deriving the fixed finish delta.
+        require(
+            FoundationResourceJsonV3.canonical(head(scope)) == expectedHead,
+            "E_NETWORK_V3_HEAD_CAS")
+        val finished = finishedCleanupHead(head, identity)
+        val expected = FoundationResourceJsonV3.canonical(finished)
         val basis = if (target == null) "covered-empty" else "physical"
-        scope.recordCleanupConfirmation("network", FoundationResourceJsonV3.canonical(head), basis)
-        reply(head, coverage, "completed", basis)
+        // Session's existing typed confirmation publishes this completed head and
+        // its proof in one WAL. No separate finish publication precedes it.
+        scope.recordCleanupConfirmation("network", expected, basis)
+        // A failure from here may follow a successful commit; never fall back to
+        // another publication or return an unverified completed result.
+        val readback = head(scope)
+        require(FoundationResourceJsonV3.canonical(readback) == expected, "E_NETWORK_V3_READBACK")
+        reply(readback, slot(readback, scope), "completed", basis)
       }
     } ?: first
+  }
+
+  /** Equivalent to the fixed Network embedded-domain finish command only. */
+  private fun finishedCleanupHead(head: JSONObject, identity: ResourceIdentityV3): JSONObject {
+    val result = JSONObject(head.toString())
+    val target = cleanupTarget(result, identity)
+    if (target != null && target.getString("status") == "retiring") {
+      val revision = FoundationResourceJsonV3.uint(result.get("revision"))
+      require(revision < 9007199254740991L, "E_IDENTITY_METADATA_CAPACITY")
+      target.put("status", "completed")
+      result.put("revision", revision + 1)
+    }
+    return result
+  }
+
+  private fun cleanupTarget(head: JSONObject, identity: ResourceIdentityV3): JSONObject? {
+    val matches =
+        listOf("live", "legacy")
+            .flatMap { kind ->
+              val rows = head.getJSONArray(kind)
+              (0 until rows.length()).map { rows.getJSONObject(it) }
+            }
+            .filter {
+              FoundationResourceJsonV3.identity(it.getJSONObject("identity")) == identity
+            }
+    require(matches.size <= 1, "E_NETWORK_V3_HEAD")
+    return matches.singleOrNull()
   }
 
   private fun reply(head: JSONObject, slot: JSONObject, status: String, basis: String? = null) =

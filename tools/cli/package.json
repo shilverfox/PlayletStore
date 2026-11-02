@@ -1,6 +1,6 @@
 {
   "name": "@foundation/cli",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "description": "Generate a dependency-only consumer for the Foundation SDK delivery pilot",
   "type": "module",
   "bin": {
@@ -13,7 +13,8 @@
     "src/index.mjs",
     "templates/index.mjs",
     "templates/README.md",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=24 <25"
@@ -22,5 +23,21 @@
     "access": "restricted",
     "tag": "next"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "peerDependencies": {
+    "@foundation/core": "0.1.0-next.0",
+    "@foundation/network": "0.1.0-next.0",
+    "@foundation/sdk": "0.1.0-next.0"
+  },
+  "peerDependenciesMeta": {
+    "@foundation/core": {
+      "optional": true
+    },
+    "@foundation/network": {
+      "optional": true
+    },
+    "@foundation/sdk": {
+      "optional": true
+    }
+  }
 }
