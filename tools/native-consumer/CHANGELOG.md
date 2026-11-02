@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.34
+
+Pair exact R23 dependency coordinates including NativeSession .next.13. Reformat static template source with constant string fragments while preserving generated UTF-8 bytes: seven old/new CLI profiles and 296 generated files compare exactly. No template output, native policy or execution budget change.
+
 ## 0.1.0-next.33
 
 Select exact optional ReleaseRuntime .next.16, which exposes the reviewed control-plane timeout option. All other SDK coordinates, generated host behavior and policy formats remain unchanged.

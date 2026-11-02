@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.16
+
+Pair the exact NativeSession .next.13 dependency/optional peer. JavaScript implementation, declarations and lifecycle budgets remain unchanged; rebuild the consumed native dependency graph.
+
 ## 0.1.0-next.15
 
 Pair the exact optional NativeSession .next.12 peer. JavaScript implementation, declarations, sequencing and lifecycle budgets are unchanged.

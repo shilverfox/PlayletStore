@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.13
+
+On iOS, append parsed JSON UTF-16 code units into an owned local buffer instead of using per-character NSString formatting. Preserve strict UTF-8, escape, surrogate, duplicate-key, numeric and typed payload validation; no authority, persistence format, cache, bridge or deadline change. Bounded codec comparisons do not establish system startup or OTA performance qualification.
+
 ## 0.1.0-next.12
 
 On Android, encode canonical JSON recursively into one owned StringBuilder instead of allocating intermediate strings for every field and subtree. Preserve sorted keys, quote-before-get and array access order, the existing UTF-16 rejection, unchanged uint/Number semantics and canonical bytes. No authority/cache/timeout/persistent-format/public-protocol change. Canonical calls appendQuoted directly; a standalone quote-wrapper microbenchmark does not establish all-input speedup or application bootstrap-budget success.

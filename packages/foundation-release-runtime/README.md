@@ -1,4 +1,4 @@
-# @foundation/release-runtime@0.1.0-next.16
+# @foundation/release-runtime@0.1.0-next.17
 
 组合发布协调、票据、健康确认、取消恢复和持久outbox。native-installer与native-storage通过公开ModuleRuntime／NativeNetwork连接真实平台实现；签名验证、可信作用域和持久化绑定由宿主提供，缺失能力保持拒绝。
 
@@ -7,7 +7,7 @@ JS execution permit／健康计时只在完整 launch 准备、真实 native beg
 `createReleaseNativeIOV3` accepts optional `controlTimeoutMs` as a safe integer from 1 through 60000. The value is captured once before opening the native runtime and applied to both the control-plane provider and each metadata request. Omitting it sends no timeout override and keeps the existing V3 provider/client default of 5000ms; the unrelated generic NetworkClient default is unchanged. Transfers retain their native 60-second budget, and JS execution and independent NativeBoot 15-second limits are unchanged. Cancellation still waits for real raw-request settlement; this is not a physical FD-drain or OTA-health claim.
 
 ```sh
-npm install --save-exact @foundation/release-runtime@0.1.0-next.16
+npm install --save-exact @foundation/release-runtime@0.1.0-next.17
 ```
 
 公开子入口：., ./validator, ./native-installer, ./native-storage, ./health-commit, ./health-outbox。升级保持原记录、签名与安装身份。专项验证与平台验证分别记录，不以主机端口替代原生运行。
