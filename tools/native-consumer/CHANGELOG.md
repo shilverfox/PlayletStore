@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.36
+
+- Select Session19 / NativeSession16, NativeDebug21, ReleaseRuntime20 and NativeDeepLink14 as one exact diagnostic dependency closure. No application implementation is copied and no runtime timeout fix is implied.
+
 ## 0.1.0-next.35
 
 - Update the bundled exact Foundation package graph for the Android origin decoding optimization and current diagnostics SDK. Generated application behavior and native execution deadlines remain unchanged.

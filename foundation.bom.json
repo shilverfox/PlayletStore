@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "67a701ce50de6e50ada66a96df07a85415b376ace1d0fa610c59a8b71961c38c"
+        "sha256": "82eba3f24c13a1162a59306e7c57e35b2ab54f2917224c6f051ba1a2245092a8"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -140,11 +140,11 @@
       },
       {
         "path": "packages/foundation-native-debug/FoundationNativeDebug.podspec",
-        "sha256": "23b1bf4fcf2839223ac4b9586799dd8c8989f998dfec92f82c64773b0c519fb8"
+        "sha256": "9ebba420a82e7fe96805ad42930e727bd3ec821084ffd6141f706e7caaaa7931"
       },
       {
         "path": "packages/foundation-native-debug/package.json",
-        "sha256": "01720e4f52a8c48dcb859dbe896982eb309d0cf681236d3a6e03e299ac966ae0"
+        "sha256": "16c8ba232c87e2eee9fcb82982e8cc4e94df169df8093da53684a4bd934bad97"
       },
       {
         "path": "packages/foundation-native-deeplink/android/build.gradle",
@@ -156,7 +156,7 @@
       },
       {
         "path": "packages/foundation-native-deeplink/package.json",
-        "sha256": "730c0dfaf4fa3d426adb36d103ffb47041b614d5e4d172b484f2eae14b1931bd"
+        "sha256": "3ae0ea14f11af26ae7940cf2c8ec0884063d7a7ac2b96fb7fd208a67ae49b62d"
       },
       {
         "path": "packages/foundation-native-files/android/build.gradle",
@@ -308,7 +308,7 @@
       },
       {
         "path": "packages/foundation-native-session/package.json",
-        "sha256": "fec2ec1efe9ea8ab83c890be89f2a4a015e71307e2da61083c285999b987ded8"
+        "sha256": "ef19758dc4a3215e8db75e9fc0252840d91e8833e32d377c403056f063a16450"
       },
       {
         "path": "packages/foundation-native-storage/android/build.gradle",
@@ -340,7 +340,7 @@
       },
       {
         "path": "packages/foundation-release-runtime/package.json",
-        "sha256": "f9ed16a48cc064525b721e63889e5f26a602f7bd575af42c06b77140b00217f2"
+        "sha256": "f0662217a4c87a5de65bd05b2343602f1525d27f5db9f05ad9136edf74b98452"
       },
       {
         "path": "packages/foundation-routing/package.json",
@@ -356,7 +356,7 @@
       },
       {
         "path": "packages/foundation-session/package.json",
-        "sha256": "1949e74b0c2a225b44cda30e194c8593f2632df8665851050f86fddc389acdf8"
+        "sha256": "88f589f3b3e3d8d7ec4d200f7619af216ea04f76f6c60018783dcb2b5237d81b"
       },
       {
         "path": "packages/foundation-storage/package.json",
@@ -376,7 +376,7 @@
       },
       {
         "path": "tools/native-consumer/package.json",
-        "sha256": "6a69a553778bac0dbe8fa9ec3dff34fd4d5bb4dc8139f3e9eec027115c477451"
+        "sha256": "cf3622d235d320747da17f097f9f9139dcf9558c2c141818e0807f20e90be3bf"
       }
     ]
   },
@@ -1073,7 +1073,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.35"
+      "version": "0.1.0-next.36"
     },
     {
       "directory": "packages/foundation-native-debug",
@@ -1088,7 +1088,7 @@
               "project": ":foundation-native-debug-scanner",
               "selected": {
                 "name": "@foundation/native-debug",
-                "version": "0.1.0-next.20"
+                "version": "0.1.0-next.21"
               },
               "subproject": "android/scanner",
               "versionSource": "BOM-local-project-not-Maven-published-version"
@@ -1098,7 +1098,7 @@
               "project": ":foundation-native-session",
               "selected": {
                 "name": "@foundation/native-session",
-                "version": "0.1.0-next.15"
+                "version": "0.1.0-next.16"
               },
               "versionSource": "BOM-local-project-not-Maven-published-version"
             },
@@ -1215,18 +1215,18 @@
               "requested": null,
               "selected": {
                 "name": "@foundation/native-debug",
-                "version": "0.1.0-next.20"
+                "version": "0.1.0-next.21"
               },
               "subspec": "Bridge",
               "versionSource": "BOM-local-Pod-not-an-upstream-pin"
             },
             {
-              "expression": "'= 0.1.0-next.15'",
+              "expression": "'= 0.1.0-next.16'",
               "name": "FoundationNativeSession",
-              "requested": "0.1.0-next.15",
+              "requested": "0.1.0-next.16",
               "selected": {
                 "name": "@foundation/native-session",
-                "version": "0.1.0-next.15"
+                "version": "0.1.0-next.16"
               },
               "subspec": "Bridge",
               "versionSource": "podspec-pin"
@@ -1298,7 +1298,7 @@
             "Scanner",
             "Bridge"
           ],
-          "version": "0.1.0-next.20",
+          "version": "0.1.0-next.21",
           "versionSource": "npm-package.json"
         }
       },
@@ -1321,7 +1321,7 @@
           "@foundation/native-files": "0.1.0-next.3",
           "@foundation/native-http": "0.1.0-next.4",
           "@foundation/native-permissions": "0.1.0-next.1",
-          "@foundation/native-session": "0.1.0-next.15",
+          "@foundation/native-session": "0.1.0-next.16",
           "@foundation/native-storage": "0.1.0-next.3",
           "react-native": "0.84.0 || 0.84.1"
         },
@@ -1376,7 +1376,7 @@
         {
           "name": "@foundation/native-session",
           "optional": true,
-          "version": "0.1.0-next.15"
+          "version": "0.1.0-next.16"
         },
         {
           "name": "@foundation/native-storage",
@@ -1384,7 +1384,7 @@
           "version": "0.1.0-next.3"
         }
       ],
-      "version": "0.1.0-next.20"
+      "version": "0.1.0-next.21"
     },
     {
       "directory": "packages/foundation-native-deeplink",
@@ -1399,7 +1399,7 @@
               "project": ":foundation-native-session",
               "selected": {
                 "name": "@foundation/native-session",
-                "version": "0.1.0-next.15"
+                "version": "0.1.0-next.16"
               },
               "versionSource": "BOM-local-project-not-Maven-published-version"
             },
@@ -1429,13 +1429,13 @@
           ],
           "name": "FoundationNativeDeepLink",
           "podspec": "packages/foundation-native-deeplink/FoundationNativeDeepLink.podspec",
-          "version": "0.1.0-next.13",
+          "version": "0.1.0-next.14",
           "versionSource": "npm-package.json"
         }
       },
       "npm": {
         "dependencies": {
-          "@foundation/native-session": "0.1.0-next.15",
+          "@foundation/native-session": "0.1.0-next.16",
           "@foundation/native-storage": "0.1.0-next.3"
         },
         "devDependencies": {},
@@ -1447,7 +1447,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.13"
+      "version": "0.1.0-next.14"
     },
     {
       "directory": "packages/foundation-native-files",
@@ -2237,7 +2237,7 @@
           ],
           "name": "FoundationNativeSession",
           "podspec": "packages/foundation-native-session/FoundationNativeSession.podspec",
-          "version": "0.1.0-next.15",
+          "version": "0.1.0-next.16",
           "versionSource": "npm-package.json"
         }
       },
@@ -2264,7 +2264,7 @@
         }
       },
       "peerPairs": [],
-      "version": "0.1.0-next.15"
+      "version": "0.1.0-next.16"
     },
     {
       "directory": "packages/foundation-native-storage",
@@ -2393,7 +2393,7 @@
           "@foundation/module-policy": "0.1.0-next.0",
           "@foundation/module-runtime": "0.1.0-next.3",
           "@foundation/native-network": "0.1.0-next.5",
-          "@foundation/native-session": "0.1.0-next.15",
+          "@foundation/native-session": "0.1.0-next.16",
           "@foundation/network": "0.1.0-next.0",
           "@foundation/release-contracts": "0.1.0-next.1"
         },
@@ -2406,7 +2406,7 @@
         "peerDependenciesMeta": {}
       },
       "peerPairs": [],
-      "version": "0.1.0-next.19"
+      "version": "0.1.0-next.20"
     },
     {
       "directory": "packages/foundation-routing",
@@ -2513,7 +2513,7 @@
         },
         "optionalDependencies": {},
         "peerDependencies": {
-          "@foundation/native-session": "0.1.0-next.15"
+          "@foundation/native-session": "0.1.0-next.16"
         },
         "peerDependenciesMeta": {
           "@foundation/native-session": {
@@ -2525,10 +2525,10 @@
         {
           "name": "@foundation/native-session",
           "optional": true,
-          "version": "0.1.0-next.15"
+          "version": "0.1.0-next.16"
         }
       ],
-      "version": "0.1.0-next.18"
+      "version": "0.1.0-next.19"
     },
     {
       "directory": "packages/foundation-ui",
@@ -2578,11 +2578,11 @@
         },
         {
           "name": "@foundation/native-debug",
-          "version": "0.1.0-next.20"
+          "version": "0.1.0-next.21"
         },
         {
           "name": "@foundation/native-deeplink",
-          "version": "0.1.0-next.13"
+          "version": "0.1.0-next.14"
         },
         {
           "name": "@foundation/native-files",
@@ -2614,7 +2614,7 @@
         },
         {
           "name": "@foundation/native-session",
-          "version": "0.1.0-next.15"
+          "version": "0.1.0-next.16"
         },
         {
           "name": "@foundation/native-storage",
@@ -2652,11 +2652,11 @@
         },
         {
           "name": "@foundation/native-debug",
-          "version": "0.1.0-next.20"
+          "version": "0.1.0-next.21"
         },
         {
           "name": "@foundation/native-deeplink",
-          "version": "0.1.0-next.13"
+          "version": "0.1.0-next.14"
         },
         {
           "name": "@foundation/native-files",
@@ -2688,7 +2688,7 @@
         },
         {
           "name": "@foundation/native-session",
-          "version": "0.1.0-next.15"
+          "version": "0.1.0-next.16"
         },
         {
           "name": "@foundation/native-storage",

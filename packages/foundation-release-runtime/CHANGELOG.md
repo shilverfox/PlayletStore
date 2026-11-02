@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.20
+
+- Pin native Session16. Release behavior is unchanged; no new runtime qualification is implied.
+
 ## 0.1.0-next.19
 
 - Pair the exact NativeSession .next.15 pure-envelope transformation optimization; preserve public protocol and native deadlines.

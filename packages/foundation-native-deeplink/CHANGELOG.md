@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.1.0-next.14
+
+- Pin native Session16. Inbox behavior and persisted formats are unchanged.
+
 ## 0.1.0-next.13
 
 - Pair the exact NativeSession .next.15 pure-envelope transformation optimization; preserve public protocol and native deadlines.

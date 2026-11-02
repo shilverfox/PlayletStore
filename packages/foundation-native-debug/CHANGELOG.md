@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.21
+
+- Pin native Session16 for the diagnostic candidate. Debug behavior and its current timeout limits are unchanged.
+
 ## 0.1.0-next.20
 
 - Pair the exact NativeSession .next.15 pure-envelope transformation optimization; preserve public protocol and native deadlines.

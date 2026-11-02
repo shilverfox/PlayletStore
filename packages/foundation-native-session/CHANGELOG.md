@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.16
+
+- Add default-off, fixed-name Android timing attribution for domain/actions, reduced changed/no-change results and envelope/body/dynamic preflight stages. No request values, identifiers, persistence, authority, timeout or bridge changes. This is diagnostic instrumentation; the R25 GUI timeout is not fixed or qualified by this version.
+
 ## 0.1.0-next.15
 
 - Extend the existing synchronous Android action memo with exact-byte envelope parsing, canonicalization and Base64 facts. Keep fresh material/key/AAD/AEAD, plaintext matching and every dynamic authority check; clear owned bytes on every exit. No persistence, bridge or execution-budget change.

@@ -4,7 +4,7 @@
 
 ## 当前候选
 
-R25：43 个精确版本包、930 个发布成员逐字节匹配源码／产物，原档案不改写；[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r25-package-set-receipt.json)，SHA `dbae83c0…9d30aa`。包完整性、原生编译、App 运行和正式分发是不同结果。外层下载归档尚未封存，原[可下载 R21](../../releases/foundation-sdk-20261102-candidate-r21/release.json)保留其旧资格快照。
+R25冻结时（源码3712698）：43个精确版本包、930个发布成员逐字节匹配该次源码／产物，原档案不改写；[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r25-package-set-receipt.json)，SHA `dbae83c0…9d30aa`。包完整性、原生编译、App 运行和正式分发是不同结果。外层下载归档尚未封存，原[可下载 R21](../../releases/foundation-sdk-20261102-candidate-r21/release.json)保留其旧资格快照。
 
 | 能力／实际版本 | 已执行结果 | 证据 |
 | --- | --- | --- |
@@ -42,6 +42,12 @@ Debug 安全冷恢复意味着不复用旧 boot/realm、不自动重放旧组件
 43个冻结tar直接提供给两个独立消费者，未重新pack：各自安装43包、Node入口运行、严格声明检查、首方身份唯一通过；行为回归合计**542通过、0失败／跳过**，Network独立消费版本升级／降级通过。SHA256／SHA512前后不变。[消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r25-frozen-consumer-smoke-r1/execution-receipt-r1.json)，SHA `a142e284…f689b`。此项是SDK验证，不代替原生设备验收。
 
 Native0实际安装后的38个发布文件保持逐字节不变；包外Android AAR、iOS正常Pods Core／Core+PL及公开API链接、Harmony HAR均通过。[三端消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/native-obs0-external-consumer-r1/acceptance.json)，SHA `0e40acaa…67a131e`。宿主须统一Java/Kotlin JVM17；Xcode27.2下对官方PL的默认iOS12 target使用宿主15.1 baseline。SDK、官方PL podspec均未修改；未把此次轻编译计为RN设备运行。
+
+## 后续诊断源码（未打包／未设备验证）
+
+当前源码为NativeSession16／Session19／NativeDebug21／ReleaseRuntime20／NativeDeepLink14／CLI36。仅新增默认关闭的29个固定phase，区分原生域／动作、reduced changed或unchanged、envelope、AEAD、body及dynamic preflight；不改业务、授权、持久格式或15/60秒期限。两生产文件SHA和剥除诊断后的token一致性见[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-fixed-phase-diagnostics-r1/report.json)，原timing专项1项与Attach故障矩阵67项均通过、0跳过；build、BOM和43包公开检查通过，四类生成profile51通过／1既有环境跳过。此项没有修复GUI timeout，也不授予新包消费或设备资格。
+
+同一次受控cold的两段方法采样分别覆盖attach和Network admission，诊断cold自然ready不覆盖GUI失败。[诊断运行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r25/device-public-host-r3/diagnostic-completion.json)。方法采样有开销、top链截断，不能将inclusive时间相加或当全局精确排名。独立ART数组比较未证实替换contentEquals的普遍收益，因此未据此改业务实现。[比较回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-art-array-compare-r1/acceptance.json)。
 
 ## 复现入口
 

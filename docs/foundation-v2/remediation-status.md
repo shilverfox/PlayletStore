@@ -6,7 +6,7 @@
 
 | 范围 | 当前事实 | 验收边界 |
 | --- | --- | --- |
-| 源码与版本 | 分项 Git 提交；43 个精确版本包、930 个发布成员已组装并逐字节核对；Node 24 工具链持久安装 | R25 尚未封外层下载归档；原 R21 下载及资格快照保持不变 |
+| 源码与版本 | 分项 Git 提交；冻结R25的43包／930成员已逐字节核对；当前源码进入NativeSession16／CLI36诊断候选，Node24工具链持久安装 | 诊断候选尚未pack／设备运行，不代表timeout已修；R25未封完整验收归档，原R21下载保持不变 |
 | Android Debug | R24 A3、B4 真实扫码／渲染／原生指针健康、完整 inventory 与 P256 验签通过；从 active B 正常冷启后安全回到新 Boot／realm 的 ready／idle，旧 namespace 清理通过 | R24 GUI 重载实际 `timeout`，最大 Store 锁 60.538 秒；未通过事实保留。R25 A4 真扫码／render／10文件 SHA、P256、原生健康通过，但 GUI 重载仍实际 timeout，Store 锁最长63.665秒／CPU48.601秒。B未执行，未以cold替代失败 |
 | iOS OTA | R23 同二进制通过双模块 QA、G4 正常 OTA；1.0.13 真故障后经真实发布 API 回滚 G6 到 1.0.12，原生 ACK、后台失败／健康唯一记录和 outbox 清空均通过 | G5 失败事件在回滚冷启动自然补报，未声称同轮即时后台 ACK、自动 UI 回退或 R25 新运行时通过 |
 | C32 Android | 真 Java 崩溃、watchdog 卡顿、OS native tombstone；原 build 归属、ACK／clear／重启、实际 HTTP 与 LLVM 一致源码定位通过 | API30 起有退出历史、API31 起有 native trace；更早版本明确不可用；watchdog 不是 OS ANR |
@@ -28,6 +28,8 @@
 | 8 | 版本与补丁 | API／BOM／锁、支持组合、补丁用途和退出条件；旧坐标不重发不同字节 |
 | 9 | 工程化 | Git 分项提交、统一测试清单／JUnit、CI 定义、不可变档案校验；未部署项单列 |
 | 10 | 接入文档 | [快速开始](quick-start.md)、[BOM](BOM.md)、[升级排障](upgrade-and-troubleshooting.md)及能力包 README；本页不再堆迭代流水 |
+
+当前诊断增强仅新增29个固定phase，默认关闭，不记录请求／身份／秘密；两文件剥离新增诊断后的业务Kotlin tokens与冻结NS15相同。原timing专项1项、Attach故障矩阵67项通过；新依赖闭包build／43包公开检查通过，生成器51通过／1既有环境跳过。[诊断源码回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-fixed-phase-diagnostics-r1/report.json)。下一步从实际GUI重载的固定域／动作时序定位首错；不以局部方法采样、冷启动恢复或源码诊断测试替代运行通过。
 
 ## 收口 checklist
 

@@ -1,6 +1,6 @@
 # Session 与 ScopedStorage 公开 SDK
 
-`@foundation/session` 与 `@foundation/scoped-storage` 提供公开 ESM、声明和依赖闭包。当前源码为 Session `.18`／ScopedStorage `.1`，NativeSession `.15`为optional peer；封存SDK应使用其自身BOM和锁，不照抄开发分支版本。Session当前精确依赖Core `.0`、ScopedStorage `.1`、Image `.4`、Network `.0`和NativeNetwork `.5`；图片身份清理使用 `@foundation/image/identity`。原生库须显式安装和可信初始化，完整配对见[BOM](BOM.md)。
+`@foundation/session` 与 `@foundation/scoped-storage` 提供公开 ESM、声明和依赖闭包。当前源码为 Session `.19`／ScopedStorage `.1`，NativeSession `.16`为optional peer；封存SDK应使用其自身BOM和锁，不照抄开发分支版本。Session当前精确依赖Core `.0`、ScopedStorage `.1`、Image `.4`、Network `.0`和NativeNetwork `.5`；图片身份清理使用 `@foundation/image/identity`。原生库须显式安装和可信初始化，完整配对见[BOM](BOM.md)。
 
 ## 入口与责任
 
@@ -17,7 +17,7 @@
 安装精确版本并保留应用锁文件。包源配置见[包源指南](package-registry.md)，长期服务按当前约定暂不部署。
 
 ```sh
-npm install --save-exact @foundation/session@0.1.0-next.18 @foundation/scoped-storage@0.1.0-next.1 --registry https://your-registry.example
+npm install --save-exact @foundation/session@0.1.0-next.19 @foundation/scoped-storage@0.1.0-next.1 --registry https://your-registry.example
 ```
 
 ```ts

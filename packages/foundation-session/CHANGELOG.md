@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-next.19
+
+- Pin the native Session diagnostic candidate16. JavaScript behavior is unchanged; Android GUI reload qualification remains open.
+
 ## 0.1.0-next.18
 
 - Pair the exact NativeSession .next.15 pure-envelope transformation optimization; preserve public protocol and native deadlines.

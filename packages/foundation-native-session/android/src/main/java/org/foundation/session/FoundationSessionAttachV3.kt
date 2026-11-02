@@ -480,11 +480,17 @@ private constructor(
   private fun recheckDynamicBindings(body: JSONObject): Unit =
       timed(DiagnosticPhase.ATTACH_DYNAMIC_BINDINGS) {
         if (mode == Mode.Business)
-            store.attachV3Validate(
-                decode(body.get("sourceCipher"), FoundationSessionStore.LIMIT),
-                body.getJSONObject("sourceFloors"))
-        store.attachV3Validate(candidate(body), afterFloors(body))
-        store.attachV3Wal().preflightPreparedRetaining(body.getJSONObject("inner"))
+            timed(DiagnosticPhase.ATTACH_DYNAMIC_SOURCE) {
+              store.attachV3Validate(
+                  decode(body.get("sourceCipher"), FoundationSessionStore.LIMIT),
+                  body.getJSONObject("sourceFloors"))
+            }
+        timed(DiagnosticPhase.ATTACH_DYNAMIC_CANDIDATE) {
+          store.attachV3Validate(candidate(body), afterFloors(body))
+        }
+        timed(DiagnosticPhase.ATTACH_DYNAMIC_PREFLIGHT) {
+          store.attachV3Wal().preflightPreparedRetaining(body.getJSONObject("inner"))
+        }
       }
 
   private fun afterFloors(body: JSONObject) =
@@ -661,14 +667,20 @@ private constructor(
           // The getter checks existing material and must run even on a pure memo hit.
           val parser = engine
           val cachedEnvelope = memo?.entry?.envelope
-          val hitCipher = cachedEnvelope?.cipherCopyIfMatches(raw)
+          val hitCipher =
+              timed(DiagnosticPhase.ATTACH_ENVELOPE_MATCH) {
+                cachedEnvelope?.cipherCopyIfMatches(raw)
+              }
           val tx: String
           val cipher: ByteArray
           if (hitCipher != null) {
             tx = checkNotNull(cachedEnvelope).transactionId
             cipher = hitCipher
           } else {
-            val transformed = decodeEnvelope(raw, parser)
+            val transformed =
+                timed(DiagnosticPhase.ATTACH_ENVELOPE_TRANSFORM) {
+                  decodeEnvelope(raw, parser)
+                }
             // These are the self-owned canonical bytes actually checked by parsing,
             // never a later copy of potentially changed caller input.
             envelopeIdentity = transformed.identity
@@ -677,21 +689,30 @@ private constructor(
           }
           decodedCipher = cipher
           // Every read still uses current material, key, installation/AAD and fresh AEAD.
-          val opened = store.candidateEnrollmentCryptExisting(aad(tx), cipher, false)
+          val opened =
+              timed(DiagnosticPhase.ATTACH_AEAD_OPEN) {
+                store.candidateEnrollmentCryptExisting(aad(tx), cipher, false)
+              }
           plain = opened
           val cached = memo?.entry
           val exactCached =
-              cached != null &&
-                  raw.contentEquals(cached.raw) &&
-                  opened.contentEquals(cached.canonicalPlain)
+              timed(DiagnosticPhase.ATTACH_BODY_MATCH) {
+                cached != null &&
+                    raw.contentEquals(cached.raw) &&
+                    opened.contentEquals(cached.canonicalPlain)
+              }
           // An exact hit still opened the actual envelope with the current key/AAD.
           // Each caller receives a fresh mutable JSON tree with the original scalar types.
           val body =
               if (exactCached) {
-                checkNotNull(cached?.bodyTree).fresh() as JSONObject
+                timed(DiagnosticPhase.ATTACH_BODY_COPY) {
+                  checkNotNull(cached?.bodyTree).fresh() as JSONObject
+                }
               } else {
-                engine.strictPrivateJSON(opened, actualLimit).also {
-                  check(bytes(it).contentEquals(opened))
+                timed(DiagnosticPhase.ATTACH_BODY_PARSE) {
+                  engine.strictPrivateJSON(opened, actualLimit).also {
+                    check(bytes(it).contentEquals(opened))
+                  }
                 }
               }
           check(body.get("transactionId") == tx)
@@ -703,17 +724,19 @@ private constructor(
             shape(body)
           }
           if (memo != null && !exactCached) {
-            val tree = ownParsedBody(body)
-            val identity = envelopeIdentity ?: cachedEnvelope?.identity
-            val facts =
-                identity
-                    ?.takeIf { raw.contentEquals(it) }
-                    ?.let {
-                      EnvelopeFacts(it.copyOf(), tx, cipher.copyOf())
-                    }
-            val next = ShapeMemoEntry(raw.copyOf(), opened.copyOf(), tree, facts)
-            memo.clear()
-            memo.entry = next
+            timed(DiagnosticPhase.ATTACH_BODY_SNAPSHOT) {
+              val tree = ownParsedBody(body)
+              val identity = envelopeIdentity ?: cachedEnvelope?.identity
+              val facts =
+                  identity
+                      ?.takeIf { raw.contentEquals(it) }
+                      ?.let {
+                        EnvelopeFacts(it.copyOf(), tx, cipher.copyOf())
+                      }
+              val next = ShapeMemoEntry(raw.copyOf(), opened.copyOf(), tree, facts)
+              memo.clear()
+              memo.entry = next
+            }
           }
           body
         } catch (failure: Throwable) {
@@ -1219,6 +1242,15 @@ private constructor(
     return reply
   }
 
+  // Selection is observational: disabled hosts never inspect diagnostic-only input fields.
+  // An unknown value or selector failure cannot replace the business return or exception.
+  private fun <T> timedBusinessKind(select: () -> DiagnosticPhase, work: () -> T): T {
+    if (!runCatching { FoundationSessionHost.configuration().internalHost }.getOrDefault(false))
+        return work()
+    val phase = runCatching(select).getOrDefault(DiagnosticPhase.BUSINESS_COMMIT)
+    return if (phase == DiagnosticPhase.BUSINESS_COMMIT) work() else timed(phase, work)
+  }
+
   fun commitEmbeddedDomain(
       domain: String,
       command: JSONObject,
@@ -1229,24 +1261,47 @@ private constructor(
   ): JSONObject {
     val enrollment = command.optString("kind") == "enroll"
     check(!enrollment || kind == "enrollment") { "E_INVALID_REQUEST" }
-    return commitBusiness { source ->
-      val now = System.currentTimeMillis()
-      val reducer = FoundationSessionBusinessReducerV3(app, installation)
-      JSONObject()
-          .put(
-              "kind",
-              if (enrollment) "native-embedded-domain-enrollment"
-              else "native-embedded-domain-command")
-          .put("domain", domain)
-          .put("command", clone(command))
-          .put("admittedAt", now)
-          .put(
-              "context",
-              JSONObject()
-                  .put("kind", kind)
-                  .put("identity", clone(identity))
-                  .put("fence", clone(fence))
-                  .put("ticket", ticket ?: JSONObject.NULL))
+    // Only fixed enum names reach diagnostics; command fields and identities never do.
+    return timedBusinessKind({
+      val commandKind = command.opt("kind") as? String
+      when (domain) {
+        "debug" ->
+            when (commandKind) {
+              "admit" -> DiagnosticPhase.BUSINESS_DEBUG_ADMIT
+              "retire" -> DiagnosticPhase.BUSINESS_DEBUG_RETIRE
+              "finish" -> DiagnosticPhase.BUSINESS_DEBUG_FINISH
+              "debug-clear-retired" -> DiagnosticPhase.BUSINESS_DEBUG_CLEAR_RETIRED
+              else -> DiagnosticPhase.BUSINESS_DEBUG_OTHER
+            }
+        "network" ->
+            when (commandKind) {
+              "admit" -> DiagnosticPhase.BUSINESS_NETWORK_ADMIT
+              "retire" -> DiagnosticPhase.BUSINESS_NETWORK_RETIRE
+              "finish" -> DiagnosticPhase.BUSINESS_NETWORK_FINISH
+              else -> DiagnosticPhase.BUSINESS_NETWORK_OTHER
+            }
+        else -> DiagnosticPhase.BUSINESS_COMMIT
+      }
+    }) {
+      commitBusiness { source ->
+        val now = System.currentTimeMillis()
+        val reducer = FoundationSessionBusinessReducerV3(app, installation)
+        JSONObject()
+            .put(
+                "kind",
+                if (enrollment) "native-embedded-domain-enrollment"
+                else "native-embedded-domain-command")
+            .put("domain", domain)
+            .put("command", clone(command))
+            .put("admittedAt", now)
+            .put(
+                "context",
+                JSONObject()
+                    .put("kind", kind)
+                    .put("identity", clone(identity))
+                    .put("fence", clone(fence))
+                    .put("ticket", ticket ?: JSONObject.NULL))
+      }
     }
   }
 
@@ -1393,9 +1448,28 @@ private constructor(
       basis: String? = null
   ) {
     check(kind in setOf("native-admission", "native-cleanup-confirmation"))
-    commitBusiness { source ->
-      FoundationSessionBusinessReducerV3(app, installation)
-          .domainFact(source, kind, domain, head, identity, currentFence, ticket, basis)
+    timedBusinessKind({
+      val admission = kind == "native-admission"
+      when (domain) {
+        "debug" ->
+            if (admission) DiagnosticPhase.BUSINESS_DEBUG_ADMISSION_FACT
+            else DiagnosticPhase.BUSINESS_DEBUG_CLEANUP_FACT
+        "network" ->
+            if (admission) DiagnosticPhase.BUSINESS_NETWORK_ADMISSION_FACT
+            else DiagnosticPhase.BUSINESS_NETWORK_CLEANUP_FACT
+        "storage" ->
+            if (admission) DiagnosticPhase.BUSINESS_STORAGE_ADMISSION_FACT
+            else DiagnosticPhase.BUSINESS_STORAGE_CLEANUP_FACT
+        "image" ->
+            if (admission) DiagnosticPhase.BUSINESS_IMAGE_ADMISSION_FACT
+            else DiagnosticPhase.BUSINESS_IMAGE_CLEANUP_FACT
+        else -> DiagnosticPhase.BUSINESS_COMMIT
+      }
+    }) {
+      commitBusiness { source ->
+        FoundationSessionBusinessReducerV3(app, installation)
+            .domainFact(source, kind, domain, head, identity, currentFence, ticket, basis)
+      }
     }
   }
 
@@ -1428,6 +1502,12 @@ private constructor(
                 else -> reducer.negativeTransition(before, request)
               }
           reply = reduced.reply
+          // Counts completed reductions, not successful WAL commits. The marker has no payload.
+          timed(
+              if (reduced.changed) DiagnosticPhase.BUSINESS_REDUCED_CHANGED
+              else DiagnosticPhase.BUSINESS_REDUCED_UNCHANGED) {
+                Unit
+              }
           if (!reduced.changed) return@authorized
           val candidate = store.attachV3Seal(reduced.payload)
           val source = store.attachV3Floors()
