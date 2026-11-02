@@ -1,19 +1,19 @@
 # 十项整改状态
 
-更新：2026-11-02。**项目尚未完成整体功能验收。Android R21 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；B 取消／恢复／成功和 iOS 正常 OTA 仍待闭合。** 最新本机交付集合为 R22，源码 `18bf35a`；可下载不可变候选仍为 R21；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
+更新：2026-11-02。**项目尚未完成整体功能验收。Android R21 的 A 单模块 Debug 已通过真实扫码、渲染与持久模块指针健康；B 取消／恢复／成功和 iOS 正常 OTA 仍待闭合。** 最新本机交付集合为 R23，源码 `4bc49b6`；可下载不可变候选仍为 R21；运行结果按实际 SDK 图分别记载，不能把包版本更新当成系统通过。
 
 ## 当前交付与运行
 
 <!-- prettier-ignore -->
 | 范围 | 已确认事实 | 当前限制 |
 | --- | --- | --- |
-| SDK 交付 | R22 共42份 npm tar／886成员：ReleaseRuntime `.16`、CLI `.33` 两新包80成员，40包原字节复用806成员；66条精确依赖边核对。R21可下载外层归档保持原字节 | R22 iOS外仓Release构建、保留数据安装通过，1.0.11独立QA实际失败；R21已有冷启动及A通过，重载／B待验。候选封存不表示整体通过；长期包源／远端runner暂缓 |
+| SDK 交付 | R23共42份npm tar／886成员：6新包314成员，36包原字节复用572成员；全成员SHA／66条精确边／175原生API文件及237 TS源与产物核对。R21可下载外层归档保持原字节 | R22 iOS外仓Release构建、保留数据安装通过，1.0.11独立QA实际失败；R21已有冷启动及A通过，重载／B待验。候选封存不表示整体通过；长期包源／远端runner暂缓 |
 | Android R21 A | 公开 SDK 的真实 QR→会话／下载→验签／完整 inventory→render→持久模块指针健康通过；A artifact `d15955…9d1fc`、generation3，10 文件全 SHA 匹配，current 正确、launching／candidate 均 null、模块失败数0；实际截图 active | 首次保留状态恢复约500秒；无时延达标声明。只属于该 A Debug 范围，不是 Production OTA 或 NativeBoot release health ACK、真机资格 |
 | Android B／恢复 | R20 A 公开 GUI 关闭／真实 RN reload 后，Host 再次 timeout；返回的最长单次原生锁调用96.89秒、线程CPU43.19秒，超过原60秒预算；R20 B 尚未签发 | 现有性能修复仍不足；需修复重载再验 B 在途取消、真实收尾、冷恢复与 B2 成功；不把 A 通过扩大为 A/B 闭环 |
 | iOS 正常 OTA | 原 G2 失败事实已获 native ACK，真实服务端接受失败上报且 outbox 清空；新 A/B1.0.7 独立 QA 渲染并获 NativeBoot healthy ACK，真实 gate／publish／channel G3 已完成 | 正常 OTA 的 G3 仍执行失败，原生 failed count1 已自然 ACK，旧 G2 count1 保持；第一错误待有界持久观测。独立 QA 不替代正常 OTA |
 | Harmony | 公开 HAR／默认薄壳 HAP 实际构建；Session2／HUKS 受控 Image 首次／冷启通过 8 barrier、16 张系统截图 | owned API23、fixture 账号、unsigned 开发 HAP；不扩大为 Source3、真机或生产认证支持 |
 
-证据：[R22 包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r22-package-set-receipt.json)、[Android A 实际通过](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r2/scan-active-a-result.json)及[渲染截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r2/active-a.png)、[iOS 旧失败上报恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-recovery-r2/failed-outbox-recovery-receipt.json)、[1.0.7 独立 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-qa-r1/final-good-qa-report.json)及[正常 OTA 失败现场](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/normal-ota-good-r1/runtime-r1/late-terminal-r2.json)。Debug 模块指针健康、独立 QA 的 NativeBoot 健康和正常 OTA 健康是不同结果。
+证据：[R23包集合](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r23-package-set-receipt.json)、[Android A 实际通过](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r2/scan-active-a-result.json)及[渲染截图](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r21/device-public-host-r2/active-a.png)、[iOS 旧失败上报恢复](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-recovery-r2/failed-outbox-recovery-receipt.json)、[1.0.7 独立 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/runtime-qa-r1/final-good-qa-report.json)及[正常 OTA 失败现场](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-observation-r1/normal-ota-good-r1/runtime-r1/late-terminal-r2.json)。Debug 模块指针健康、独立 QA 的 NativeBoot 健康和正常 OTA 健康是不同结果。
 
 R20 Android 修复将字符串 UTF-16 校验与转义合并为一遍，并由原 reducer 计算清理完成状态、使用既有 confirmation WAL 原子提交 head 与 proof；保留 clear 独立 WAL、原有预算及授权检查。[原生回归与组合库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/debug-cleanup-finish-confirm-r20/source-freeze.json)已通过；[纯数据 ART 比较](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-utf16-quote-proposal-r1/art-r1/report.json)只说明编码 CPU 改善，[实际重载仍失败](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r20/device-public-host-r1/post-a-reload-host-result.json)，不扩大为时延达标。
 
@@ -24,6 +24,8 @@ R19 ReleaseRuntime `.13` 只修正 JS permit／健康 clock 的启动相位：�
 相同完整 inventory／签名字节直接复用的安装器修复已有 iOS no-op 系统证据，但不能据此跳过执行／健康。既有[独立双模块 QA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r1-build/boot-attach-r3/runtime-qa-r1/actual-good-qa-report.json)也只保留其 QA 范围。旧 R12／R13／R15 失败、R14 ART 分支撤回及其他组件回执只按原身份保留短索引，见[测试报告](testing-report.md)。
 
 R22 增加可选 `controlTimeoutMs`，仅显式配置时传入控制面 provider／request，省略仍保持原默认；实际 compiled 3项通过、0跳过，[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/release-control-timeout-r22/compiled-regression.json)。传输预算、JS及NativeBoot截止保持。iOS1.0.10独立QA实际失败且未发gate／publish，[失败回执](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/control-operation-budget-r1/runtime-qa-r1/final-qa-failure-report.json)保留；R22外仓npm及Pod正常重试成功，Release构建经Root独立复核372输入和3脚本。保留161文件安装后，1.0.11独立QA实际失败：phase8加载阶段`ModulePolicyError`，20文件下载完成、NativeBoot gen27 failed／acknowledged；[失败回执](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r22-upgrade-build-r1/runtime-qa-r1/final-qa-failure-report.json)。原生begin返回至两次load结束约16.3秒，但具体策略错误码仍unknown，不直接推断根因；没有gate／publish。
+
+R23由实际iOS栈采样中的严格解析热点驱动，仅将`FSC3Parser::string()`改为256个UTF-16单元局部缓冲；其余解析、校验、授权、数据格式与原截止保持。固定老解析器对照**142,523输入**、完整codec与iOS SDK编译、迁移／WAL原2项及runner26项均通过且0跳过，[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-parser-string-product-r23/report.json)。短macOS host比较CPU中位数20.21→7.80毫秒，不能当作iOS系统改善或OTA通过；新消费者尚待运行。
 
 ## 十项整改
 
@@ -41,7 +43,7 @@ R22 增加可选 `controlTimeoutMs`，仅显式配置时传入控制面 provider
 | 9 | 工程化 | Git 分项提交、严格编译、统一回归清单／JUnit、CI 与自部署定义 | 干净 runner 复现；长期包源／远端 runner 依用户要求暂不部署，无远端执行或异机备份声明 |
 | 10 | 使用者文档 | 快速开始、公开 API、生成器、升级与排障入口 | 无原作者参与的接入、定位故障、维护与安全发版演练 |
 
-已按[审核计划执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)清理约 1.88 GiB 可重建缓存／中间对象，主 iOS DerivedData 约 8.56 GiB；36,158 个保留文件及 4,912 项关键 SHA 保持。R21 外层候选已封存；[DeepLink 生产压行](native-host-retirement.md)已由 103 降为 0，tools内部30条长行已降至0，14份Python整AST、2份JS归一化AST及生成字符串字节保持，Swift非空白字符保持；[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/tools-format-completion-r1/report.json)。Swift场景旧导入接线另修复后[3项通过](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/tools-scene-harness-repair-r1/report.json)；公开生成器剩余13条正在整理，未重发旧坐标。
+已按[审核计划执行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-derived-cleanup-r1/apply-receipt.json)清理约 1.88 GiB 可重建缓存／中间对象，主 iOS DerivedData 约 8.56 GiB；36,158 个保留文件及 4,912 项关键 SHA 保持。R21 外层候选已封存；[DeepLink 生产压行](native-host-retirement.md)已由 103 降为 0，tools内部30条长行已降至0，14份Python整AST、2份JS归一化AST及生成字符串字节保持，Swift非空白字符保持；[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/tools-format-completion-r1/report.json)。Swift场景旧导入接线另修复后[3项通过](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/tools-scene-harness-repair-r1/report.json)；公开生成器13条也已清零，7类实际CLI生成共296文件逐字节一致；[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/tools-public-template-format-r23/report.json)。CLI随新坐标交付，旧归档保持。
 
 ## 功能与验收缺口
 

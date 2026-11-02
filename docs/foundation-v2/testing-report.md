@@ -4,7 +4,9 @@
 
 ## 当前新批次验证
 
-最新本机集合为 R22，源码 `18bf35a`：42份npm tar／886成员，2新包80成员、40包原字节复用806成员，66条精确依赖边核对。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r22-package-set-receipt.json)。R22尚待外仓新运行；可下载归档仍为R21。[可下载外层候选](../../releases/foundation-sdk-20261102-candidate-r21/release.json)为9,856,501字节，SHA `a800d346…dc4830`；封存后重新验证47个外层文件及886个内层发布成员，资格快照明确包含已知失败，不是整体通过版。当前系统结果分别属于下表的实际 SDK／应用范围，不能按最新包集合重贴标签。
+最新本机集合为R23，源码`4bc49b6`：42份npm tar／886成员，6新包314成员、36包原字节复用572成员，66条精确依赖边核对；175原生API文件与237 TS源／产物字节保持。[集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r23-package-set-receipt.json)。R23尚待外仓新运行；可下载归档仍为R21。[可下载外层候选](../../releases/foundation-sdk-20261102-candidate-r21/release.json)为9,856,501字节，SHA `a800d346…dc4830`；封存后重新验证47个外层文件及886个内层发布成员，资格快照明确包含已知失败，不是整体通过版。当前系统结果分别属于下表的实际 SDK／应用范围，不能按最新包集合重贴标签。
+
+R23 `21c1f35`仅将iOS严格parser的字符串写入改为256个UTF-16单元局部缓冲；固定老parser差分142,523输入，含98共享payload向量，精确比较值及异常name／reason（nil与空串区分）；完整codec及iOS SDK编译、原迁移／inner-WAL2项和runner26项均实际通过、0跳过。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/ios-parser-string-product-r23/report.json)。该方法以外字节SHA保持；macOS短host比较中位CPU20.21→7.80毫秒，不授予系统时延或OTA健康。旧persistence缺失的Release端口另以显式拒绝补齐，原行为断言保持。
 
 R21 `42970ee` 仅将 canonical 改为共享局部 StringBuilder，数值／授权／协议不变；实际编码差分及原3项 typed／加密回归通过，见[冻结](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-product-r21/source-freeze.json)。测试 Kotlin 夹具再做纯空白整理，[PSI／非空白字符与幂等证明](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/attach-canonical-builder-product-r21/source-freeze-formatted-tests.json)关联原执行结果，不伪称重新执行。另有[7项 WAL 故障／旧记录回放及唯一原生库编译](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/canonical-builder-product-r21/h-validation.json)通过、0跳过；237 TS 源／dist 及原 compiled28 仅原字节沿用。公开 fixture 混合 CPU 约改善17%不证明系统超时已消除，整数快路径未采用；后续两端重型运行串行验证。
 
@@ -90,7 +92,7 @@ tools/with-node24.sh npm run -s delivery:native -- --platform ios
 tools/with-node24.sh npm run -s delivery:native -- --platform android --report artifacts/native-suites/manual-android/report.json
 ```
 
-提交的 [native-suites.json](../../tools/delivery/native-suites.json) 登记 70 个逻辑文件；5 个双平台文件分开选择测试名称或 gate 值，共 75 个执行实例。两个平台无关 host 专项只执行一次；`--platform harmony` 仅选择这两个公共专项，不代表 Harmony 原生覆盖。每项先做只读工具链/输入探测；缺少 JDK、Kotlin 缓存、SDK、冻结输入或可安全写入的前提时记录 `not-run`，不算通过。`all-skipped` 单独列出；非零退出、超时或无有效测试汇总算失败。默认报告写到独立的 `artifacts/native-suites/<时间戳及随机标识>/report.json`，指定报告已存在则拒绝执行。继承的专项 gate、未声明的证据输出覆盖和可选设备 serial 会清除，防止误写旧证据或连接设备。
+提交的 [native-suites.json](../../tools/delivery/native-suites.json) 登记 71 个逻辑文件；5 个双平台文件分开选择测试名称或 gate 值，共 76 个执行实例。两个平台无关 host 专项只执行一次；`--platform harmony` 仅选择这两个公共专项，不代表 Harmony 原生覆盖。每项先做只读工具链/输入探测；缺少 JDK、Kotlin 缓存、SDK、冻结输入或可安全写入的前提时记录 `not-run`，不算通过。`all-skipped` 单独列出；非零退出、超时或无有效测试汇总算失败。默认报告写到独立的 `artifacts/native-suites/<时间戳及随机标识>/report.json`，指定报告已存在则拒绝执行。继承的专项 gate、未声明的证据输出覆盖和可选设备 serial 会清除，防止误写旧证据或连接设备。
 
 清单中的 `derivedInputs` 声明 `kotlin-deps` / `android-types`：从现有 JDK 17、固定版本 Gradle jar 缓存和 SDK 36 现场计算 SHA256，在本次报告目录生成不覆盖的 JSON；`workDirectories` 声明的证据目录必须新建。用户显式提供的依赖 JSON 和工作目录变量优先，工作目录已存在则拒绝复用；缺少任一输入时记为 `not-run`，不生成残缺清单。`--list` 只探测，不生成派生输入或工作目录。
 

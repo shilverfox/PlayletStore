@@ -12,7 +12,7 @@ iOS [Boilerplate 宿主目录](../../apps/mobile/ios/Boilerplate/) 直属现有 
 - Debug 的 Session metadata、凭据与持久化状态已经由 NativeSession 持有。宿主保留真实 ModuleStorage 路径校验、目录锁、inventory 和定向删除，以及扫码/重载 UI；不能把这些删除为成功空回执。
 - DeepLink/Inbox 主 App 已显式链接独立 Gradle／静态 Pod owner，宿主不再保留核心副本。其 V1/V2 codec、prepared、journal、head、bootstrap 与 Session floor/commit 是不同格式/职责，不能仅按名字相似删除。
 
-此前同口径（Native 包生产 `.kt/.h/.mm/.m/.c/.cpp/.hpp/.ets`，排除 tests／test／fixtures／dist／harmony-dist）有 **103 行超过 400 字符、分布 10 个 DeepLink 文件**（Kotlin 51、ObjC++ 52 行）；本轮这 10 文件已降为 **0 行超过 400 字符**。5 个 Kotlin 与 3 个 ObjC++ 文件通过实际语言等价及幂等证明；另 2 个含宏的 ObjC++ 文件仅格式化指定函数体，体外字节、预处理指令和整文件 Clang token 均保持一致，见[格式证明](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/native-deeplink-format-r14/final-report.json)。这不等于全仓库格式门禁或运行资格；[格式工具范围](../../tools/native-format/README.md)仍不覆盖 tools 脚本，相关工具格式问题需单独核对。
+此前同口径（Native 包生产 `.kt/.h/.mm/.m/.c/.cpp/.hpp/.ets`，排除 tests／test／fixtures／dist／harmony-dist）有 **103 行超过 400 字符、分布 10 个 DeepLink 文件**（Kotlin 51、ObjC++ 52 行）；本轮这 10 文件已降为 **0 行超过 400 字符**。5 个 Kotlin 与 3 个 ObjC++ 文件通过实际语言等价及幂等证明；另 2 个含宏的 ObjC++ 文件仅格式化指定函数体，体外字节、预处理指令和整文件 Clang token 均保持一致，见[格式证明](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/native-deeplink-format-r14/final-report.json)。这不等于运行资格。[格式工具范围](../../tools/native-format/README.md)不覆盖 tools 脚本；tools 已另行完成内部17文件与公开CLI8文件的保值整理，源码中超过400字符的长行由43降为0。内部Python整AST／JS归一化AST和字符串字节保持，公开CLI的7类实际生成场景共296文件逐字节相同；见[内部工具回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/tools-format-completion-r1/report.json)及[公开模板回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/tools-public-template-format-r23/report.json)。公开模板随CLI新坐标交付，旧归档不覆盖。
 
 ## 本轮已移除
 
