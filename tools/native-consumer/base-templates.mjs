@@ -346,116 +346,78 @@ function iosFoundation(files, name) {
   const host = `ios/${name}/FoundationBaseHost`;
   files.set(
     host + ".h",
-    `#import <UIKit/UIKit.h>
-NS_ASSUME_NONNULL_BEGIN
-@interface FoundationBaseHost : NSObject
-+ (NSDictionary *)prepare;
-+ (NSDictionary *)retry;
-+ (UIViewController *)recoveryControllerWithRetry:(void (^)(void))retry NS_SWIFT_NAME(recoveryController(retry:));
-@end
-NS_ASSUME_NONNULL_END
-`,
+    "#import <UIKit/UIKit.h>\nNS_ASSUME_NONNULL_BEGIN\n@interface FoundationBaseHost : NSObject\n+" +
+      " (NSDictionary *)prepare;\n+ (NSDictionary *)retry;\n+ (UIViewController *)recoveryControlle" +
+      "rWithRetry:(void (^)(void))retry NS_SWIFT_NAME(recoveryController(retry:));\n@end\nNS_ASSUME" +
+      "_NONNULL_END\n",
   );
   files.set(
     host + ".mm",
-    `#import "FoundationBaseHost.h"
-#import <FoundationNativeBoot/FoundationBoot.h>
-#import <FoundationNativeDeepLink/FoundationNativeDeepLink.h>
-#import <FoundationNativeSession/FoundationSessionHostConfiguration.h>
-#import <FoundationNativeSession/FoundationCandidateEnrollmentGate.h>
-#import <FoundationNativeSession/FoundationSessionNativeServices.h>
-#import <FoundationNativeSession/FoundationDebugIdentityRegistry.h>
-#import <FoundationNativeHttp/FoundationNetworkHostConfiguration.h>
-#include <sys/stat.h>
-#include <sys/file.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include <errno.h>
-
-static void BaseRequire(BOOL ok) { if (!ok) @throw [NSException exceptionWithName:@"FoundationBaseInventory" reason:@"E_DEBUG_MIGRATION_REQUIRED" userInfo:nil]; }
-static NSString *BaseRoot(void) {
-  NSString *support = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
-  BaseRequire(support != nil);
-  NSString *root = [support stringByAppendingPathComponent:@"foundation"];
-  struct stat st;
-  if (lstat(root.fileSystemRepresentation, &st) != 0) {
-    BaseRequire(errno == ENOENT);
-    BaseRequire([NSFileManager.defaultManager createDirectoryAtPath:root withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil]);
-    BaseRequire(lstat(root.fileSystemRepresentation, &st) == 0);
-  }
-  BaseRequire(S_ISDIR(st.st_mode)); return root;
-}
-static NSString *BaseDirectory(NSString *root, NSString *relative) {
-  NSString *current = root; struct stat st;
-  for (NSString *part in [relative componentsSeparatedByString:@"/"]) {
-    current = [current stringByAppendingPathComponent:part];
-    if (lstat(current.fileSystemRepresentation, &st) != 0) { BaseRequire(errno == ENOENT); return nil; }
-    BaseRequire(S_ISDIR(st.st_mode));
-  }
-  return current;
-}
-@interface FoundationBaseModuleStorage : NSObject<FoundationSessionModuleStoragePort>
-@end
-@implementation FoundationBaseModuleStorage
-- (id)withExclusiveLock:(id (^)(void))work {
-  NSString *root = BaseRoot(); NSString *locks = [root stringByAppendingPathComponent:@"locks"]; struct stat st;
-  if (lstat(locks.fileSystemRepresentation, &st) != 0) { BaseRequire(errno == ENOENT && mkdir(locks.fileSystemRepresentation, 0700) == 0); }
-  else BaseRequire(S_ISDIR(st.st_mode));
-  NSString *path = [locks stringByAppendingPathComponent:@"foundation-modules.lock"];
-  int fd = open(path.fileSystemRepresentation, O_CREAT|O_RDWR|O_NOFOLLOW, 0600); BaseRequire(fd >= 0);
-  @try {
-    BaseRequire(fstat(fd, &st) == 0 && S_ISREG(st.st_mode));
-    struct stat named; BaseRequire(lstat(path.fileSystemRepresentation, &named) == 0 && named.st_dev == st.st_dev && named.st_ino == st.st_ino);
-    double deadline = NSProcessInfo.processInfo.systemUptime + 3;
-    while (flock(fd, LOCK_EX|LOCK_NB) != 0) { BaseRequire((errno == EWOULDBLOCK || errno == EAGAIN || errno == EINTR) && NSProcessInfo.processInfo.systemUptime < deadline); usleep(10000); }
-    return work();
-  } @finally { flock(fd, LOCK_UN); close(fd); }
-}
-- (void)validateDebugInventory:(id)registry {
-  // This thin base has no dynamic module writer. Unknown/registered Debug state
-  // requires an application's full inventory adapter, never an invented empty result.
-  if (registry && registry != NSNull.null) {
-    FDValidateRegistry(registry);
-    BaseRequire([registry isKindOfClass:NSDictionary.class] && [registry[@"records"] isKindOfClass:NSArray.class]);
-    for (NSDictionary *record in registry[@"records"]) {
-      BaseRequire([record isKindOfClass:NSDictionary.class] && [record[@"sessions"] isKindOfClass:NSArray.class]);
-      BaseRequire([record[@"sessions"] count] == 0);
-    }
-  }
-  NSString *root = BaseRoot();
-  for (NSString *relative in @[@"installed/debug", @"pointers/debug", @"staging", @"quarantine", @"journals"]) {
-    NSString *directory = BaseDirectory(root, relative); if (!directory) continue;
-    NSError *error = nil; NSArray *children = [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory error:&error];
-    BaseRequire(children != nil && error == nil && children.count == 0);
-  }
-}
-@end
-@interface FoundationBaseSessionFence : NSObject<FoundationNetworkSessionFenceProvider>
-@end
-@implementation FoundationBaseSessionFence
-- (id)withNetworkFence:(NSDictionary *)identity fence:(NSDictionary *)fence authentication:(NSString *)authentication work:(id (^)(NSString *))work { return FoundationSessionWithNetworkFence(identity, fence, authentication, work); }
-- (id)retireNetworkIdentity:(NSDictionary *)identity work:(id (^)(void))work { return FoundationSessionRetireNetworkIdentity(identity, work); }
-@end
-static NSDictionary *BaseBootSnapshot;
-@implementation FoundationBaseHost
-+ (NSDictionary *)prepare {
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{
-    BaseRequire(FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc] initWithModuleStorage:[FoundationBaseModuleStorage new] authenticationProvider:nil moduleAuthorizer:nil domainOwners:nil anonymousOnly:YES]));
-    FoundationConfigureNativeBootPreflight(^{ FoundationCandidateEnrollmentPreBootCheck(); });
-    BaseRequire(FoundationNetworkConfigureHost([[FoundationNetworkHostConfiguration alloc] initWithTransportPolicy:FoundationNetworkTransportHTTPSOnly sessionFenceProvider:[FoundationBaseSessionFence new]]));
-    BaseBootSnapshot = [FoundationBootLedger beginHostBoot];
-  });
-  return BaseBootSnapshot;
-}
-+ (NSDictionary *)retry {
-  NSError *error = nil; NSDictionary *next = [FoundationBootLedger retryHostBoot:BaseBootSnapshot[@"bootId"] error:&error];
-  if (next) BaseBootSnapshot = next;
-  return BaseBootSnapshot;
-}
-+ (UIViewController *)recoveryControllerWithRetry:(void (^)(void))retry { return [FoundationBootLedger recoveryControllerWithSnapshot:BaseBootSnapshot retry:retry]; }
-@end
-`,
+    '#import "FoundationBaseHost.h"\n#import <FoundationNativeBoot/FoundationBoot.h>\n#import <Fo' +
+      "undationNativeDeepLink/FoundationNativeDeepLink.h>\n#import <FoundationNativeSession/Founda" +
+      "tionSessionHostConfiguration.h>\n#import <FoundationNativeSession/FoundationCandidateEnroll" +
+      "mentGate.h>\n#import <FoundationNativeSession/FoundationSessionNativeServices.h>\n#import <F" +
+      "oundationNativeSession/FoundationDebugIdentityRegistry.h>\n#import <FoundationNativeHttp/Fo" +
+      "undationNetworkHostConfiguration.h>\n#include <sys/stat.h>\n#include <sys/file.h>\n#include <" +
+      "fcntl.h>\n#include <unistd.h>\n#include <errno.h>\n\nstatic void BaseRequire(BOOL ok) { if (!o" +
+      'k) @throw [NSException exceptionWithName:@"FoundationBaseInventory" reason:@"E_DEBUG_MIGRA' +
+      'TION_REQUIRED" userInfo:nil]; }\nstatic NSString *BaseRoot(void) {\n  NSString *support = NS' +
+      "SearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).fi" +
+      "rstObject;\n  BaseRequire(support != nil);\n  NSString *root = [support stringByAppendingPat" +
+      'hComponent:@"foundation"];\n  struct stat st;\n  if (lstat(root.fileSystemRepresentation, &s' +
+      "t) != 0) {\n    BaseRequire(errno == ENOENT);\n    BaseRequire([NSFileManager.defaultManager" +
+      " createDirectoryAtPath:root withIntermediateDirectories:YES attributes:@{NSFilePosixPermis" +
+      "sions:@0700} error:nil]);\n    BaseRequire(lstat(root.fileSystemRepresentation, &st) == 0);" +
+      "\n  }\n  BaseRequire(S_ISDIR(st.st_mode)); return root;\n}\nstatic NSString *BaseDirectory(NSS" +
+      "tring *root, NSString *relative) {\n  NSString *current = root; struct stat st;\n  for (NSSt" +
+      'ring *part in [relative componentsSeparatedByString:@"/"]) {\n    current = [current string' +
+      "ByAppendingPathComponent:part];\n    if (lstat(current.fileSystemRepresentation, &st) != 0)" +
+      " { BaseRequire(errno == ENOENT); return nil; }\n    BaseRequire(S_ISDIR(st.st_mode));\n  }\n " +
+      " return current;\n}\n@interface FoundationBaseModuleStorage : NSObject<FoundationSessionModu" +
+      "leStoragePort>\n@end\n@implementation FoundationBaseModuleStorage\n- (id)withExclusiveLock:(i" +
+      "d (^)(void))work {\n  NSString *root = BaseRoot(); NSString *locks = [root stringByAppendin" +
+      'gPathComponent:@"locks"]; struct stat st;\n  if (lstat(locks.fileSystemRepresentation, &st)' +
+      " != 0) { BaseRequire(errno == ENOENT && mkdir(locks.fileSystemRepresentation, 0700) == 0);" +
+      " }\n  else BaseRequire(S_ISDIR(st.st_mode));\n  NSString *path = [locks stringByAppendingPat" +
+      'hComponent:@"foundation-modules.lock"];\n  int fd = open(path.fileSystemRepresentation, O_C' +
+      "REAT|O_RDWR|O_NOFOLLOW, 0600); BaseRequire(fd >= 0);\n  @try {\n    BaseRequire(fstat(fd, &s" +
+      "t) == 0 && S_ISREG(st.st_mode));\n    struct stat named; BaseRequire(lstat(path.fileSystemR" +
+      "epresentation, &named) == 0 && named.st_dev == st.st_dev && named.st_ino == st.st_ino);\n  " +
+      "  double deadline = NSProcessInfo.processInfo.systemUptime + 3;\n    while (flock(fd, LOCK_" +
+      "EX|LOCK_NB) != 0) { BaseRequire((errno == EWOULDBLOCK || errno == EAGAIN || errno == EINTR" +
+      ") && NSProcessInfo.processInfo.systemUptime < deadline); usleep(10000); }\n    return work(" +
+      ");\n  } @finally { flock(fd, LOCK_UN); close(fd); }\n}\n- (void)validateDebugInventory:(id)re" +
+      "gistry {\n  // This thin base has no dynamic module writer. Unknown/registered Debug state\n" +
+      "  // requires an application's full inventory adapter, never an invented empty result.\n  i" +
+      "f (registry && registry != NSNull.null) {\n    FDValidateRegistry(registry);\n    BaseRequir" +
+      'e([registry isKindOfClass:NSDictionary.class] && [registry[@"records"] isKindOfClass:NSArr' +
+      'ay.class]);\n    for (NSDictionary *record in registry[@"records"]) {\n      BaseRequire([re' +
+      'cord isKindOfClass:NSDictionary.class] && [record[@"sessions"] isKindOfClass:NSArray.class' +
+      ']);\n      BaseRequire([record[@"sessions"] count] == 0);\n    }\n  }\n  NSString *root = Base' +
+      'Root();\n  for (NSString *relative in @[@"installed/debug", @"pointers/debug", @"staging", ' +
+      '@"quarantine", @"journals"]) {\n    NSString *directory = BaseDirectory(root, relative); if' +
+      " (!directory) continue;\n    NSError *error = nil; NSArray *children = [NSFileManager.defau" +
+      "ltManager contentsOfDirectoryAtPath:directory error:&error];\n    BaseRequire(children != n" +
+      "il && error == nil && children.count == 0);\n  }\n}\n@end\n@interface FoundationBaseSessionFen" +
+      "ce : NSObject<FoundationNetworkSessionFenceProvider>\n@end\n@implementation FoundationBaseSe" +
+      "ssionFence\n- (id)withNetworkFence:(NSDictionary *)identity fence:(NSDictionary *)fence aut" +
+      "hentication:(NSString *)authentication work:(id (^)(NSString *))work { return FoundationSe" +
+      "ssionWithNetworkFence(identity, fence, authentication, work); }\n- (id)retireNetworkIdentit" +
+      "y:(NSDictionary *)identity work:(id (^)(void))work { return FoundationSessionRetireNetwork" +
+      "Identity(identity, work); }\n@end\nstatic NSDictionary *BaseBootSnapshot;\n@implementation Fo" +
+      "undationBaseHost\n+ (NSDictionary *)prepare {\n  static dispatch_once_t once;\n  dispatch_onc" +
+      "e(&once, ^{\n    BaseRequire(FoundationSessionConfigureHost([[FoundationSessionHostConfigur" +
+      "ation alloc] initWithModuleStorage:[FoundationBaseModuleStorage new] authenticationProvide" +
+      "r:nil moduleAuthorizer:nil domainOwners:nil anonymousOnly:YES]));\n    FoundationConfigureN" +
+      "ativeBootPreflight(^{ FoundationCandidateEnrollmentPreBootCheck(); });\n    BaseRequire(Fou" +
+      "ndationNetworkConfigureHost([[FoundationNetworkHostConfiguration alloc] initWithTransportP" +
+      "olicy:FoundationNetworkTransportHTTPSOnly sessionFenceProvider:[FoundationBaseSessionFence" +
+      " new]]));\n    BaseBootSnapshot = [FoundationBootLedger beginHostBoot];\n  });\n  return Base" +
+      "BootSnapshot;\n}\n+ (NSDictionary *)retry {\n  NSError *error = nil; NSDictionary *next = [Fo" +
+      'undationBootLedger retryHostBoot:BaseBootSnapshot[@"bootId"] error:&error];\n  if (next) Ba' +
+      "seBootSnapshot = next;\n  return BaseBootSnapshot;\n}\n+ (UIViewController *)recoveryControll" +
+      "erWithRetry:(void (^)(void))retry { return [FoundationBootLedger recoveryControllerWithSna" +
+      "pshot:BaseBootSnapshot retry:retry]; }\n@end\n",
   );
   let delegate = files.get(`ios/${name}/AppDelegate.swift`);
   delegate = delegate.replace(
@@ -468,16 +430,12 @@ static NSDictionary *BaseBootSnapshot;
   );
   delegate = delegate.replace(
     "    if let root = retainedRootViewController {",
-    `    if (foundationBootSnapshot?["recoveryRequired"] as? Bool) != false {
-      window.rootViewController = FoundationBaseHost.recoveryController(retry: { [weak self, weak window] in
-        guard let self, let window else { return }
-        self.foundationBootSnapshot = FoundationBaseHost.retry()
-        _ = self.attachReactNative(to: window, sessionIdentifier: sessionIdentifier)
-      })
-      window.makeKeyAndVisible()
-      return true
-    }
-    if let root = retainedRootViewController {`,
+    '    if (foundationBootSnapshot?["recoveryRequired"] as? Bool) != false {\n      window.root' +
+      "ViewController = FoundationBaseHost.recoveryController(retry: { [weak self, weak window] i" +
+      "n\n        guard let self, let window else { return }\n        self.foundationBootSnapshot =" +
+      " FoundationBaseHost.retry()\n        _ = self.attachReactNative(to: window, sessionIdentifi" +
+      "er: sessionIdentifier)\n      })\n      window.makeKeyAndVisible()\n      return true\n    }\n " +
+      "   if let root = retainedRootViewController {",
   );
   files.set(`ios/${name}/AppDelegate.swift`, delegate);
   let project = files.get(`ios/${name}.xcodeproj/project.pbxproj`);
@@ -495,10 +453,11 @@ static NSDictionary *BaseBootSnapshot;
   );
   project = project.replace(
     "}; rootObject =",
-    `000000000000000000000030 = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = FoundationBaseHost.mm; sourceTree = "<group>";};
-000000000000000000000031 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FoundationBaseHost.h; sourceTree = "<group>";};
-000000000000000000000032 = {isa = PBXBuildFile; fileRef = 000000000000000000000030;};
-}; rootObject =`,
+    "000000000000000000000030 = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.obj" +
+      'cpp; path = FoundationBaseHost.mm; sourceTree = "<group>";};\n000000000000000000000031 = {i' +
+      "sa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FoundationBaseHost.h; so" +
+      'urceTree = "<group>";};\n000000000000000000000032 = {isa = PBXBuildFile; fileRef = 00000000' +
+      "0000000000000030;};\n}; rootObject =",
   );
   files.set(`ios/${name}.xcodeproj/project.pbxproj`, project);
   files.set(
@@ -703,45 +662,35 @@ export function generateFoundation({
     );
   files.set(
     "consumer.ts",
-    `import { createNativeBoot, type NativeBootBinding } from '@foundation/boot';
-import { validatePublicSessionV2, type NativeSessionV2 } from '@foundation/session/fenced-v2';
-export async function attachBase(bootBinding: NativeBootBinding, session: NativeSessionV2) {
-  const boot = createNativeBoot(bootBinding);
-  const state = await boot.attach();
-  if (state.recoveryRequired) throw Error('Native Boot requires recovery');
-  const capabilities = await session.getCapabilities({ protocolVersion: 2 });
-  const flags = capabilities as Record<string, unknown>;
-  if (!flags || flags.protocolVersion !== 2 || flags.atomicFence !== true || flags.secureTombstone !== true || flags.operationReceipts !== true)
-    return { boot: state, capabilities, session: null, sessionStatus: 'unsupported' };
-  const attached = validatePublicSessionV2(await session.attach({ protocolVersion: 2, bootId: state.bootId, environment: 'production' }));
-  return { boot: await boot.markHostReady(), capabilities, session: attached, sessionStatus: attached.phase };
-}
-`,
+    "import { createNativeBoot, type NativeBootBinding } from '@foundation/boot';\nimport { vali" +
+      "datePublicSessionV2, type NativeSessionV2 } from '@foundation/session/fenced-v2';\nexport a" +
+      "sync function attachBase(bootBinding: NativeBootBinding, session: NativeSessionV2) {\n  con" +
+      "st boot = createNativeBoot(bootBinding);\n  const state = await boot.attach();\n  if (state." +
+      "recoveryRequired) throw Error('Native Boot requires recovery');\n  const capabilities = awa" +
+      "it session.getCapabilities({ protocolVersion: 2 });\n  const flags = capabilities as Record" +
+      "<string, unknown>;\n  if (!flags || flags.protocolVersion !== 2 || flags.atomicFence !== tr" +
+      "ue || flags.secureTombstone !== true || flags.operationReceipts !== true)\n    return { boo" +
+      "t: state, capabilities, session: null, sessionStatus: 'unsupported' };\n  const attached = " +
+      "validatePublicSessionV2(await session.attach({ protocolVersion: 2, bootId: state.bootId, e" +
+      "nvironment: 'production' }));\n  return { boot: await boot.markHostReady(), capabilities, s" +
+      "ession: attached, sessionStatus: attached.phase };\n}\n",
   );
   files.set(
     "App.tsx",
-    `import React, { useEffect, useState } from 'react';
-import { NativeModules, ScrollView, Text } from 'react-native';
-import { attachBase } from './consumer';
-export default function App({ onReady, onUnavailable }: { onReady?: () => void; onUnavailable?: () => void } = {}) {
-  const [status, setStatus] = useState('Reading real native Boot and Session…');
-  useEffect(() => {
-    let active = true;
-    onUnavailable?.();
-    attachBase(NativeModules.FoundationBoot, NativeModules.FoundationSession)
-      .then(value => {
-        if (!active) return;
-        setStatus(JSON.stringify(value, null, 2));
-        if (value.session && !value.session.cleanupPending && ['anonymous', 'authenticated'].includes(value.session.phase) && !value.boot.recoveryRequired && !value.boot.hostPending)
-          onReady?.();
-        else onUnavailable?.();
-      })
-      .catch(error => { if (active) { onUnavailable?.(); setStatus('Native capability unavailable: ' + String(error?.message ?? error)); } });
-    return () => { active = false; onUnavailable?.(); };
-  }, [onReady, onUnavailable]);
-  return <ScrollView contentContainerStyle={{ padding: 24 }}><Text accessibilityRole="header">Foundation Base</Text><Text selectable>{status}</Text></ScrollView>;
-}
-`,
+    "import React, { useEffect, useState } from 'react';\nimport { NativeModules, ScrollView, Te" +
+      "xt } from 'react-native';\nimport { attachBase } from './consumer';\nexport default function" +
+      " App({ onReady, onUnavailable }: { onReady?: () => void; onUnavailable?: () => void } = {}" +
+      ") {\n  const [status, setStatus] = useState('Reading real native Boot and Session…');\n  use" +
+      "Effect(() => {\n    let active = true;\n    onUnavailable?.();\n    attachBase(NativeModules." +
+      "FoundationBoot, NativeModules.FoundationSession)\n      .then(value => {\n        if (!activ" +
+      "e) return;\n        setStatus(JSON.stringify(value, null, 2));\n        if (value.session &&" +
+      " !value.session.cleanupPending && ['anonymous', 'authenticated'].includes(value.session.ph" +
+      "ase) && !value.boot.recoveryRequired && !value.boot.hostPending)\n          onReady?.();\n  " +
+      "      else onUnavailable?.();\n      })\n      .catch(error => { if (active) { onUnavailable" +
+      "?.(); setStatus('Native capability unavailable: ' + String(error?.message ?? error)); } })" +
+      ";\n    return () => { active = false; onUnavailable?.(); };\n  }, [onReady, onUnavailable]);" +
+      '\n  return <ScrollView contentContainerStyle={{ padding: 24 }}><Text accessibilityRole="hea' +
+      'der">Foundation Base</Text><Text selectable>{status}</Text></ScrollView>;\n}\n',
   );
   if (mobile) {
     const template = (name) =>
@@ -844,13 +793,53 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
   files.set("package.json", JSON.stringify(manifest, null, 2) + "\n");
   files.set(
     "README.md",
-    `# ${name}\n\nFoundation base for ${identity}: public Boot, Session and HTTP libraries, with exact package versions. Android/iOS also link the public native DeepLink/Inbox library; its operations remain explicit and native-only, with no automatic initialization, URL ingestion or JS provider. Harmony does not claim this capability. Only native initialization, fixed HTTPS policy, conservative ModuleStorage IO and App entry are generated. Session store, cryptography, Candidate and Boot algorithms remain owned by installed libraries.\n\nRun npm install with Node 24; retain package-lock.json and use npm ci thereafter. Archive inputs are absolute .tgz dependencies, never workspace source aliases or links. Registry credentials belong in your external npm configuration.\n\nAndroid: install JDK17 / Android SDK36, use shared ~/.gradle with Gradle9.0.0; run gradle -p android assembleDebug. iOS: cd ios && pod install, then open ${name}.xcworkspace. Release iOS embeds the normal Metro bundle. Device signing belongs to the application team.\n\nSession is configured before Boot native preflight and early beginHostBoot. NativeHTTP uses the real Session fence service and HTTPS-only policy. Native recovery pauses RN startup. Candidate key enrollment defaults disabled; an explicit reviewed native policy directory supplies the fixed compiled V3 inputs, never JS input.\n\nThe App reads actual Boot state and Session capabilities, performs one production-environment Session attach, and marks the host ready after successful attach. New data starts anonymous; existing state is displayed unchanged. It does not create credentials, simulate authentication or reset existing data. Unsupported platform capabilities are displayed as unsupported.\n\nThe generated ModuleStorage adapter takes the real OS lock and inspects real filesystem inventory. It intentionally rejects unknown/non-empty debug, staging, quarantine, journal or legacy secure inventory rather than guessing ownership. The generated Debug RN bridge delegates only the six native lifecycle operations to the SDK. This base has no scanner UI or script loader. An existing app with such data must provide its actual inventory adapter before migration; no data is deleted.\n\nGenerated files are implementation scaffolding, not a build, install or OS verification receipt. consumer.json leaves nativeRuntimeVerified false.\n`,
+    `# ${name}\n\nFoundation base for ${identity}${
+      ": public Boot, Session and HTTP libraries, with exact package versions. Android/iOS also l" +
+      "ink the public native DeepLink/Inbox library; its operations remain explicit and native-on" +
+      "ly, with no automatic initialization, URL ingestion or JS provider. Harmony does not claim" +
+      " this capability. Only native initialization, fixed HTTPS policy, conservative ModuleStora" +
+      "ge IO and App entry are generated. Session store, cryptography, Candidate and Boot algorit" +
+      "hms remain owned by installed libraries.\n\nRun npm install with Node 24; retain package-loc" +
+      "k.json and use npm ci thereafter. Archive inputs are absolute .tgz dependencies, never wor" +
+      "kspace source aliases or links. Registry credentials belong in your external npm configura" +
+      "tion.\n\nAndroid: install JDK17 / Android SDK36, use shared ~/.gradle with Gradle9.0.0; run " +
+      "gradle -p android assembleDebug. iOS: cd ios && pod install, then open "
+    }${name}${
+      ".xcworkspace. Release iOS embeds the normal Metro bundle. Device signing belongs to the ap" +
+      "plication team.\n\nSession is configured before Boot native preflight and early beginHostBoo" +
+      "t. NativeHTTP uses the real Session fence service and HTTPS-only policy. Native recovery p" +
+      "auses RN startup. Candidate key enrollment defaults disabled; an explicit reviewed native " +
+      "policy directory supplies the fixed compiled V3 inputs, never JS input.\n\nThe App reads act" +
+      "ual Boot state and Session capabilities, performs one production-environment Session attac" +
+      "h, and marks the host ready after successful attach. New data starts anonymous; existing s" +
+      "tate is displayed unchanged. It does not create credentials, simulate authentication or re" +
+      "set existing data. Unsupported platform capabilities are displayed as unsupported.\n\nThe ge" +
+      "nerated ModuleStorage adapter takes the real OS lock and inspects real filesystem inventor" +
+      "y. It intentionally rejects unknown/non-empty debug, staging, quarantine, journal or legac" +
+      "y secure inventory rather than guessing ownership. The generated Debug RN bridge delegates" +
+      " only the six native lifecycle operations to the SDK. This base has no scanner UI or scrip" +
+      "t loader. An existing app with such data must provide its actual inventory adapter before " +
+      "migration; no data is deleted.\n\nGenerated files are implementation scaffolding, not a buil" +
+      "d, install or OS verification receipt. consumer.json leaves nativeRuntimeVerified false.\n"
+    }`,
   );
   if (mobile)
     files.set(
       "README.md",
       files.get("README.md") +
-        "\nSession V3 JS uses the public @foundation/session/host-v3, @foundation/native-network/v3 and @foundation/scoped-storage/v3 APIs. The installed binary's read-only resourceProtocol must be exactly 2 or 3: 2 retains legacy attach; 3 never falls back to 2. Without an explicit reviewed native policy directory, the generated native default remains Candidate-disabled / V2 and explicitly anonymous-only. Existing authenticated data requires its real authentication integration; no keys or account data are reset.\n\nSet --foundation-base-url to the actual reviewed HTTPS API ending in / and --foundation-environment to the intended environment, or edit foundation-site.ts. V3 with no real URL fails as unconfigured. Business auth requires matching compiled native trusted-provider mode and a real JS authProvider; no backend is fabricated. The generated App creates no JS Debug controllers; if one is added, supply the real settlement callback. The generated native composition binds all four public domain owners to one Session authority. Enabling V3 requires the explicit reviewed policy directory; default binaries remain V2. See RESOURCE_HOST_V3.md.\n",
+        ("\nSession V3 JS uses the public @foundation/session/host-v3, @foundation/native-network/v3 " +
+          "and @foundation/scoped-storage/v3 APIs. The installed binary's read-only resourceProtocol " +
+          "must be exactly 2 or 3: 2 retains legacy attach; 3 never falls back to 2. Without an expli" +
+          "cit reviewed native policy directory, the generated native default remains Candidate-disab" +
+          "led / V2 and explicitly anonymous-only. Existing authenticated data requires its real auth" +
+          "entication integration; no keys or account data are reset.\n\nSet --foundation-base-url to t" +
+          "he actual reviewed HTTPS API ending in / and --foundation-environment to the intended envi" +
+          "ronment, or edit foundation-site.ts. V3 with no real URL fails as unconfigured. Business a" +
+          "uth requires matching compiled native trusted-provider mode and a real JS authProvider; no" +
+          " backend is fabricated. The generated App creates no JS Debug controllers; if one is added" +
+          ", supply the real settlement callback. The generated native composition binds all four pub" +
+          "lic domain owners to one Session authority. Enabling V3 requires the explicit reviewed pol" +
+          "icy directory; default binaries remain V2. See RESOURCE_HOST_V3.md.\n"),
     );
   if (mobile)
     files.set(
@@ -891,7 +880,25 @@ export default function App({ onReady, onUnavailable }: { onReady?: () => void; 
     );
     files.set(
       "federation/README.md",
-      `# Foundation base with Federation\n\nThis is the same Boot/Session/HTTP thin shell with the public @foundation/federation-build factory and exact Core dependency. Keep development dependencies in native build CI. The Foundation App remains mounted as the host child. Its actual Boot/Session attach and markHostReady must succeed before the remote button is enabled; unsupported, blocked, transitioning or cleanup-pending Session state grants no remote load. The handler also checks live local readiness before importing the loader and immediately before loadRemote. No remote prefetch is requested.\n\nRun npm install and retain the lock. Use npm start for Repack; npm run bundle:android and bundle:remote:android (or their ios equivalents) generate host and remote; npm run serve:modules serves the local example. Android development needs adb reverse tcp:8081 tcp:8081 and tcp:9100 tcp:9100. Native Android registration stays explicit and unique; ScriptManager alone uses its normal autolinking. iOS keeps normal CocoaPods discovery and its configured native Session fence service.\n\nThe button validates the exposed remote identity and shared public Core constructors, then disposes the example scope. The HTTP loopback origin is a local development example; use reviewed HTTPS origins for deployed modules. NativeHTTP's HTTPS policy remains unchanged and does not authorize Repack scripts. This sample does not implement signed module admission, rollout, full OTA, rollback, auth or a fresh-runtime safety policy. Cancellation after script evaluation starts cannot unexecute it. No generated file claims native build or OS acceptance. Harmony remains Metro.\n`,
+      "# Foundation base with Federation\n\nThis is the same Boot/Session/HTTP thin shell with the " +
+        "public @foundation/federation-build factory and exact Core dependency. Keep development de" +
+        "pendencies in native build CI. The Foundation App remains mounted as the host child. Its a" +
+        "ctual Boot/Session attach and markHostReady must succeed before the remote button is enabl" +
+        "ed; unsupported, blocked, transitioning or cleanup-pending Session state grants no remote " +
+        "load. The handler also checks live local readiness before importing the loader and immedia" +
+        "tely before loadRemote. No remote prefetch is requested.\n\nRun npm install and retain the l" +
+        "ock. Use npm start for Repack; npm run bundle:android and bundle:remote:android (or their " +
+        "ios equivalents) generate host and remote; npm run serve:modules serves the local example." +
+        " Android development needs adb reverse tcp:8081 tcp:8081 and tcp:9100 tcp:9100. Native And" +
+        "roid registration stays explicit and unique; ScriptManager alone uses its normal autolinki" +
+        "ng. iOS keeps normal CocoaPods discovery and its configured native Session fence service.\n" +
+        "\nThe button validates the exposed remote identity and shared public Core constructors, the" +
+        "n disposes the example scope. The HTTP loopback origin is a local development example; use" +
+        " reviewed HTTPS origins for deployed modules. NativeHTTP's HTTPS policy remains unchanged " +
+        "and does not authorize Repack scripts. This sample does not implement signed module admiss" +
+        "ion, rollout, full OTA, rollback, auth or a fresh-runtime safety policy. Cancellation afte" +
+        "r script evaluation starts cannot unexecute it. No generated file claims native build or O" +
+        "S acceptance. Harmony remains Metro.\n",
     );
     files.set(
       "README.md",

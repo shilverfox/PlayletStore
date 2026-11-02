@@ -249,7 +249,12 @@ export function applyDevtools(files, { name, identity, platforms, devtools }) {
     files.set(
       "android/settings.gradle",
       files.get("android/settings.gradle") +
-        "\ninclude ':foundation-native-debug-scanner', ':foundation-native-debug-bridge'\nproject(':foundation-native-debug-scanner').projectDir=file('../node_modules/@foundation/native-debug/android/scanner')\nproject(':foundation-native-debug-bridge').projectDir=file('../node_modules/@foundation/native-debug/android')\ninclude ':foundation-native-permissions'\nproject(':foundation-native-permissions').projectDir=file('../node_modules/@foundation/native-permissions/android')\n",
+        ("\ninclude ':foundation-native-debug-scanner', ':foundation-native-debug-bridge'\nproject(':f" +
+          "oundation-native-debug-scanner').projectDir=file('../node_modules/@foundation/native-debug" +
+          "/android/scanner')\nproject(':foundation-native-debug-bridge').projectDir=file('../node_mod" +
+          "ules/@foundation/native-debug/android')\ninclude ':foundation-native-permissions'\nproject('" +
+          ":foundation-native-permissions').projectDir=file('../node_modules/@foundation/native-permi" +
+          "ssions/android')\n"),
     );
     let gradle = files.get("android/app/build.gradle");
     gradle = gradle.replace(
@@ -258,7 +263,9 @@ export function applyDevtools(files, { name, identity, platforms, devtools }) {
     );
     gradle = gradle.replace(
       "defaultConfig {",
-      "sourceSets.debug.assets.srcDir('../../native-debug-policy')\n  buildTypes { debug { buildConfigField 'boolean','FOUNDATION_DEVTOOLS_ENABLED','true' }; release { buildConfigField 'boolean','FOUNDATION_DEVTOOLS_ENABLED','false' } }\n  defaultConfig {",
+      "sourceSets.debug.assets.srcDir('../../native-debug-policy')\n  buildTypes { debug { buildCo" +
+        "nfigField 'boolean','FOUNDATION_DEVTOOLS_ENABLED','true' }; release { buildConfigField 'bo" +
+        "olean','FOUNDATION_DEVTOOLS_ENABLED','false' } }\n  defaultConfig {",
     );
     files.set("android/app/build.gradle", gradle);
     for (const variant of ["debug", "release"])
@@ -316,7 +323,9 @@ export function applyDevtools(files, { name, identity, platforms, devtools }) {
       pod;
     pod = pod.replace(
       "  config = use_native_modules!",
-      "  pod 'FoundationNativeDebug/Bridge', :path => '../node_modules/@foundation/native-debug', :configurations => ['Debug']\n  pod 'FoundationNativePermissions/HostVariants', :path => '../node_modules/@foundation/native-permissions'\n  config = use_native_modules!",
+      "  pod 'FoundationNativeDebug/Bridge', :path => '../node_modules/@foundation/native-debug'," +
+        " :configurations => ['Debug']\n  pod 'FoundationNativePermissions/HostVariants', :path => '" +
+        "../node_modules/@foundation/native-permissions'\n  config = use_native_modules!",
     );
     pod = pod.replace(
       "    react_native_post_install(",
@@ -331,7 +340,9 @@ export function applyDevtools(files, { name, identity, platforms, devtools }) {
     );
     host = host.replace(
       "FoundationSessionInitializeResourceOwnersV3();",
-      "FoundationSessionInitializeResourceOwnersV3();\n#if FOUNDATION_DEVTOOLS_ENABLED\n    FoundationDebugConfigureHost(YES, policy, ^(NSDictionary *snapshot) { [FoundationBaseHost acceptDebugReloadSnapshot:snapshot]; });\n#endif",
+      "FoundationSessionInitializeResourceOwnersV3();\n#if FOUNDATION_DEVTOOLS_ENABLED\n    Foundat" +
+        "ionDebugConfigureHost(YES, policy, ^(NSDictionary *snapshot) { [FoundationBaseHost acceptD" +
+        "ebugReloadSnapshot:snapshot]; });\n#endif",
     );
     host = host.replace(
       "// Native lifecycle only.",
@@ -382,13 +393,25 @@ export function applyDevtools(files, { name, identity, platforms, devtools }) {
         )
         .replace(
           'for (const p of ["rspack.config.mjs", "metro.config.cjs"])',
-          'sourceInputs.push("index.devtools.js", "native-debug-policy");\nif(configuration === "Debug") fs.copyFileSync(path.join(root,"native-debug-policy/native-devtools.json"),path.join(resources,"native-devtools.json"));\nfor (const p of ["rspack.config.mjs", "metro.config.cjs"])',
+          'sourceInputs.push("index.devtools.js", "native-debug-policy");\nif(configuration === "Debug' +
+            '") fs.copyFileSync(path.join(root,"native-debug-policy/native-devtools.json"),path.join(re' +
+            'sources,"native-devtools.json"));\nfor (const p of ["rspack.config.mjs", "metro.config.cjs"' +
+            "])",
         ),
     );
   }
   files.set(
     "README.md",
     files.get("README.md") +
-      "\nExplicit DevTools opt-in: Debug builds link the installed native-debug Bridge+Scanner and use index.devtools.js. Release uses index.js, no DevTools bridge/UI/camera permission. Reviewed native-devtools.json binds real HTTPS origins, artifact keys, module declarations and binary build-inputs identity. Only signed bundle mode is supported; no dev-server bypass, fake credentials or altered Candidate policy. Scan or paste the session QR link; installer, NativeSession, opaque transfers and native signed evaluation perform actual admission. Remote must call onFoundationReady with its declared identity. Executed JavaScript requires a fresh native RN realm to replace; account retirement can require restart rather than pretending to unload code. The optional DevTools library is not autolinked. Production release/OTA is separate from this Debug-only feature.\n",
+      ("\nExplicit DevTools opt-in: Debug builds link the installed native-debug Bridge+Scanner and" +
+        " use index.devtools.js. Release uses index.js, no DevTools bridge/UI/camera permission. Re" +
+        "viewed native-devtools.json binds real HTTPS origins, artifact keys, module declarations a" +
+        "nd binary build-inputs identity. Only signed bundle mode is supported; no dev-server bypas" +
+        "s, fake credentials or altered Candidate policy. Scan or paste the session QR link; instal" +
+        "ler, NativeSession, opaque transfers and native signed evaluation perform actual admission" +
+        ". Remote must call onFoundationReady with its declared identity. Executed JavaScript requi" +
+        "res a fresh native RN realm to replace; account retirement can require restart rather than" +
+        " pretending to unload code. The optional DevTools library is not autolinked. Production re" +
+        "lease/OTA is separate from this Debug-only feature.\n"),
   );
 }

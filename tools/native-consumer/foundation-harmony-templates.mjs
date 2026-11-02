@@ -56,10 +56,10 @@ export function applyFoundationHarmony(
     "react-native bundle-harmony --entry-file index.js --dev false --bundle-output harmony/entry/src/main/resources/rawfile/bundle.harmony.js --assets-dest harmony/entry/src/main/resources/rawfile/assets";
   files.set(
     "metro.config.cjs",
-    `const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
-const { createHarmonyMetroConfig } = require('@react-native-oh/react-native-harmony/metro.config');
-module.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConfig({ reactNativeHarmonyPackageName: '@react-native-oh/react-native-harmony' }), {});
-`,
+    "const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');\nconst { c" +
+      "reateHarmonyMetroConfig } = require('@react-native-oh/react-native-harmony/metro.config');" +
+      "\nmodule.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConfig({ reac" +
+      "tNativeHarmonyPackageName: '@react-native-oh/react-native-harmony' }), {});\n",
   );
   files.set(
     "harmony/oh-package.json5",
@@ -79,121 +79,88 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConf
   );
   files.set(
     "harmony/entry/src/main/ets/HostNativeServices.ets",
-    `import { SessionService, SessionIdentity, SessionFence, SessionError } from '@foundation/native-session';
-import { NativeSessionAccess, HttpSessionIdentity, HttpSessionFence, TransferFilesAccess, FoundationHttpError } from '@foundation/native-http';
-import { FoundationFiles } from '@foundation/native-files';
-import { UITurboModuleContext } from '@rnoh/react-native-openharmony';
-
-/** Delegation to the sole native Session owner, with no host ledger/key copy. */
-export class HostSessionHttpAccess implements NativeSessionAccess {
-  async assertAvailable(): Promise<void> { await SessionService.current().assertAvailable(); }
-  private identity(value: HttpSessionIdentity): SessionIdentity {
-    if (Object.keys(value).sort().join(',') !== 'accountId,appId,environment,generation,installation') throw new SessionError('Invalid HTTP Session identity', 'E_INVALID_REQUEST');
-    return { accountId: value.accountId, appId: value.appId, environment: value.environment, generation: value.generation, installation: value.installation };
-  }
-  private fence(value: HttpSessionFence): SessionFence {
-    if (Object.keys(value).sort().join(',') !== 'bootId,environment,generation,installation,realmId,revision') throw new SessionError('Invalid HTTP Session fence', 'E_INVALID_REQUEST');
-    return { installation: value.installation, bootId: value.bootId, realmId: value.realmId, environment: value.environment, generation: value.generation, revision: value.revision };
-  }
-  async withFence<T>(identity: HttpSessionIdentity, fence: HttpSessionFence, authentication: string, work: (token: string | null) => Promise<T>): Promise<T> {
-    return SessionService.current().withFence<T>(this.identity(identity), this.fence(fence), authentication, work);
-  }
-  async retireIdentity(identity: HttpSessionIdentity, work: () => Promise<void>): Promise<void> {
-    return SessionService.current().retire(this.identity(identity), work);
-  }
-}
-/** Installation-selected paths only. Transfer validation remains in NativeHTTP/Files. */
-export class HostTransferFiles implements TransferFilesAccess {
-  private readonly files: FoundationFiles;
-  private readonly snapshotRoot: string;
-  constructor(context: UITurboModuleContext) {
-    this.files = new FoundationFiles(context, { production: true, debug: false, internal: false });
-    this.snapshotRoot = context.uiAbilityContext.filesDir + '/foundation-upload';
-  }
-  target(handle: string, makeParent: boolean = false): string {
-    if (!handle.startsWith('staging/')) throw new FoundationHttpError('E_FILE', 'Only staging transfers allowed');
-    return this.files.target(handle, makeParent);
-  }
-  syncParent(file: string): void { this.files.syncParent(file); }
-  uploadSnapshotRoot(): string { return this.snapshotRoot; }
-}
-`,
+    "import { SessionService, SessionIdentity, SessionFence, SessionError } from '@foundation/n" +
+      "ative-session';\nimport { NativeSessionAccess, HttpSessionIdentity, HttpSessionFence, Trans" +
+      "ferFilesAccess, FoundationHttpError } from '@foundation/native-http';\nimport { FoundationF" +
+      "iles } from '@foundation/native-files';\nimport { UITurboModuleContext } from '@rnoh/react-" +
+      "native-openharmony';\n\n/** Delegation to the sole native Session owner, with no host ledger" +
+      "/key copy. */\nexport class HostSessionHttpAccess implements NativeSessionAccess {\n  async " +
+      "assertAvailable(): Promise<void> { await SessionService.current().assertAvailable(); }\n  p" +
+      "rivate identity(value: HttpSessionIdentity): SessionIdentity {\n    if (Object.keys(value)." +
+      "sort().join(',') !== 'accountId,appId,environment,generation,installation') throw new Sess" +
+      "ionError('Invalid HTTP Session identity', 'E_INVALID_REQUEST');\n    return { accountId: va" +
+      "lue.accountId, appId: value.appId, environment: value.environment, generation: value.gener" +
+      "ation, installation: value.installation };\n  }\n  private fence(value: HttpSessionFence): S" +
+      "essionFence {\n    if (Object.keys(value).sort().join(',') !== 'bootId,environment,generati" +
+      "on,installation,realmId,revision') throw new SessionError('Invalid HTTP Session fence', 'E" +
+      "_INVALID_REQUEST');\n    return { installation: value.installation, bootId: value.bootId, r" +
+      "ealmId: value.realmId, environment: value.environment, generation: value.generation, revis" +
+      "ion: value.revision };\n  }\n  async withFence<T>(identity: HttpSessionIdentity, fence: Http" +
+      "SessionFence, authentication: string, work: (token: string | null) => Promise<T>): Promise" +
+      "<T> {\n    return SessionService.current().withFence<T>(this.identity(identity), this.fence" +
+      "(fence), authentication, work);\n  }\n  async retireIdentity(identity: HttpSessionIdentity, " +
+      "work: () => Promise<void>): Promise<void> {\n    return SessionService.current().retire(thi" +
+      "s.identity(identity), work);\n  }\n}\n/** Installation-selected paths only. Transfer validati" +
+      "on remains in NativeHTTP/Files. */\nexport class HostTransferFiles implements TransferFiles" +
+      "Access {\n  private readonly files: FoundationFiles;\n  private readonly snapshotRoot: strin" +
+      "g;\n  constructor(context: UITurboModuleContext) {\n    this.files = new FoundationFiles(con" +
+      "text, { production: true, debug: false, internal: false });\n    this.snapshotRoot = contex" +
+      "t.uiAbilityContext.filesDir + '/foundation-upload';\n  }\n  target(handle: string, makeParen" +
+      "t: boolean = false): string {\n    if (!handle.startsWith('staging/')) throw new Foundation" +
+      "HttpError('E_FILE', 'Only staging transfers allowed');\n    return this.files.target(handle" +
+      ", makeParent);\n  }\n  syncParent(file: string): void { this.files.syncParent(file); }\n  upl" +
+      "oadSnapshotRoot(): string { return this.snapshotRoot; }\n}\n",
   );
   files.set(
     "harmony/entry/src/main/ets/PackageProvider.ets",
-    `import { FoundationBootPackage } from '@foundation/native-boot';
-import { FoundationSessionPackage } from '@foundation/native-session';
-import { FoundationHttpPackage } from '@foundation/native-http';
-import { FoundationSecurityPackage } from '@foundation/native-security';
-import { FoundationFilesPackage } from '@foundation/native-files';
-import { HostSessionHttpAccess, HostTransferFiles } from './HostNativeServices';
-import type { RNPackageContext, RNOHPackage } from '@rnoh/react-native-openharmony';
-export function getRNOHPackages(context: RNPackageContext): RNOHPackage[] {
-  return [
-    new FoundationBootPackage(context),
-    new FoundationSessionPackage(context),
-    new FoundationHttpPackage(context, (uiContext) => new HostTransferFiles(uiContext), { production: true, debug: false, internal: false }, new HostSessionHttpAccess()),
-    new FoundationSecurityPackage(context),
-    new FoundationFilesPackage(context, { production: true, debug: false, internal: false }),
-  ];
-}
-`,
+    "import { FoundationBootPackage } from '@foundation/native-boot';\nimport { FoundationSessio" +
+      "nPackage } from '@foundation/native-session';\nimport { FoundationHttpPackage } from '@foun" +
+      "dation/native-http';\nimport { FoundationSecurityPackage } from '@foundation/native-securit" +
+      "y';\nimport { FoundationFilesPackage } from '@foundation/native-files';\nimport { HostSessio" +
+      "nHttpAccess, HostTransferFiles } from './HostNativeServices';\nimport type { RNPackageConte" +
+      "xt, RNOHPackage } from '@rnoh/react-native-openharmony';\nexport function getRNOHPackages(c" +
+      "ontext: RNPackageContext): RNOHPackage[] {\n  return [\n    new FoundationBootPackage(contex" +
+      "t),\n    new FoundationSessionPackage(context),\n    new FoundationHttpPackage(context, (uiC" +
+      "ontext) => new HostTransferFiles(uiContext), { production: true, debug: false, internal: f" +
+      "alse }, new HostSessionHttpAccess()),\n    new FoundationSecurityPackage(context),\n    new " +
+      "FoundationFilesPackage(context, { production: true, debug: false, internal: false }),\n  ];" +
+      "\n}\n",
   );
   files.set(
     "harmony/entry/src/main/cpp/PackageProvider.cpp",
-    `#include "RNOH/PackageProvider.h"
-#include "FoundationBootPackage.h"
-#include "FoundationSessionPackage.h"
-#include "FoundationHttpPackage.h"
-#include "FoundationSecurityPackage.h"
-#include "FoundationFilesPackage.h"
-std::vector<std::shared_ptr<rnoh::Package>> rnoh::PackageProvider::getPackages(rnoh::Package::Context context) {
-  return {
-    std::make_shared<foundation::boot::BootPackage>(context),
-    std::make_shared<foundation::session::SessionPackage>(context),
-    std::make_shared<foundation::http::HttpPackage>(context),
-    std::make_shared<foundation::security::SecurityPackage>(context),
-    std::make_shared<foundation::files::FilesPackage>(context),
-  };
-}
-`,
+    '#include "RNOH/PackageProvider.h"\n#include "FoundationBootPackage.h"\n#include "FoundationS' +
+      'essionPackage.h"\n#include "FoundationHttpPackage.h"\n#include "FoundationSecurityPackage.h"' +
+      '\n#include "FoundationFilesPackage.h"\nstd::vector<std::shared_ptr<rnoh::Package>> rnoh::Pac' +
+      "kageProvider::getPackages(rnoh::Package::Context context) {\n  return {\n    std::make_share" +
+      "d<foundation::boot::BootPackage>(context),\n    std::make_shared<foundation::session::Sessi" +
+      "onPackage>(context),\n    std::make_shared<foundation::http::HttpPackage>(context),\n    std" +
+      "::make_shared<foundation::security::SecurityPackage>(context),\n    std::make_shared<founda" +
+      "tion::files::FilesPackage>(context),\n  };\n}\n",
   );
   files.set(
     "harmony/entry/src/main/cpp/CMakeLists.txt",
-    `cmake_minimum_required(VERSION 3.13)
-project(foundation_base_consumer)
-set(RNOH_APP_DIR "\u0024{CMAKE_CURRENT_SOURCE_DIR}")
-set(OH_MODULES_DIR "\u0024{CMAKE_CURRENT_SOURCE_DIR}/../../../../oh_modules")
-set(RNOH_CPP_DIR "\u0024{OH_MODULES_DIR}/@rnoh/react-native-openharmony/src/main/cpp")
-set(LOG_VERBOSITY_LEVEL 1)
-add_subdirectory("\u0024{RNOH_CPP_DIR}" ./rnoh)
-add_library(rnoh_app SHARED PackageProvider.cpp "\u0024{RNOH_CPP_DIR}/RNOHAppNapiBridge.cpp")
-target_include_directories(rnoh_app PRIVATE
-  "\u0024{OH_MODULES_DIR}/@foundation/native-boot/src/main/cpp"
-  "\u0024{OH_MODULES_DIR}/@foundation/native-session/src/main/cpp"
-  "\u0024{OH_MODULES_DIR}/@foundation/native-http/include"
-  "\u0024{OH_MODULES_DIR}/@foundation/native-security/src/main/cpp"
-  "\u0024{OH_MODULES_DIR}/@foundation/native-files/src/main/cpp")
-target_link_libraries(rnoh_app PUBLIC rnoh)
-`,
+    'cmake_minimum_required(VERSION 3.13)\nproject(foundation_base_consumer)\nset(RNOH_APP_DIR "$' +
+      '{CMAKE_CURRENT_SOURCE_DIR}")\nset(OH_MODULES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../o' +
+      'h_modules")\nset(RNOH_CPP_DIR "${OH_MODULES_DIR}/@rnoh/react-native-openharmony/src/main/cp' +
+      'p")\nset(LOG_VERBOSITY_LEVEL 1)\nadd_subdirectory("${RNOH_CPP_DIR}" ./rnoh)\nadd_library(rnoh' +
+      '_app SHARED PackageProvider.cpp "${RNOH_CPP_DIR}/RNOHAppNapiBridge.cpp")\ntarget_include_di' +
+      'rectories(rnoh_app PRIVATE\n  "${OH_MODULES_DIR}/@foundation/native-boot/src/main/cpp"\n  "$' +
+      '{OH_MODULES_DIR}/@foundation/native-session/src/main/cpp"\n  "${OH_MODULES_DIR}/@foundation' +
+      '/native-http/include"\n  "${OH_MODULES_DIR}/@foundation/native-security/src/main/cpp"\n  "${' +
+      'OH_MODULES_DIR}/@foundation/native-files/src/main/cpp")\ntarget_link_libraries(rnoh_app PUB' +
+      "LIC rnoh)\n",
   );
   files.set(
     "harmony/entry/src/main/ets/entryability/EntryAbility.ets",
-    `import { RNAbility, RNOHCoreContext } from '@rnoh/react-native-openharmony';
-import { BootCoordinator } from '@foundation/native-boot';
-import { SessionService } from '@foundation/native-session';
-export default class EntryAbility extends RNAbility {
-  protected override getPagePath(): string { return 'pages/Index'; }
-  protected override async onPrepareRNInstance(context: RNOHCoreContext): Promise<void> {
-    AppStorage.setOrCreate('FoundationBootAllowed', false);
-    const boot = await BootCoordinator.begin(this.context);
-    if (boot.recoveryRequired) throw new Error('Native Boot recovery required');
-    // Immutable native environment; there is no JS configuration setter.
-    SessionService.initialize(this.context, 'production');
-    AppStorage.setOrCreate('FoundationBootAllowed', true);
-  }
-}
-`,
+    "import { RNAbility, RNOHCoreContext } from '@rnoh/react-native-openharmony';\nimport { Boot" +
+      "Coordinator } from '@foundation/native-boot';\nimport { SessionService } from '@foundation/" +
+      "native-session';\nexport default class EntryAbility extends RNAbility {\n  protected overrid" +
+      "e getPagePath(): string { return 'pages/Index'; }\n  protected override async onPrepareRNIn" +
+      "stance(context: RNOHCoreContext): Promise<void> {\n    AppStorage.setOrCreate('FoundationBo" +
+      "otAllowed', false);\n    const boot = await BootCoordinator.begin(this.context);\n    if (bo" +
+      "ot.recoveryRequired) throw new Error('Native Boot recovery required');\n    // Immutable na" +
+      "tive environment; there is no JS configuration setter.\n    SessionService.initialize(this." +
+      "context, 'production');\n    AppStorage.setOrCreate('FoundationBootAllowed', true);\n  }\n}\n",
   );
   files.set(
     "harmony/entry/src/main/ets/pages/Index.ets",
@@ -231,7 +198,29 @@ struct Index {
   );
   files.set(
     "harmony/README.md",
-    `# ${name} Foundation Harmony base\n\nIdentity: ${identity}. RN 0.84.1 / RNOH 0.84.4. This project consumes explicit static HAR inputs for RNOH, NativeBoot 0.1.0-next.2, NativeSession 0.1.0-next.2, NativeHTTP 0.1.0-next.2, NativeSecurity 0.1.0-next.3 and NativeFiles 0.1.0-next.0. Supply the correct released HARs; generation validates file paths, not their platform implementation or provenance. There is no Storage HAR requirement. The static HAR ETS is compiled by the consumer; it is not a precompiled ABC deployment.\n\nRun npm install, retain package-lock.json, then npm run bundle:harmony. With your installed DevEco SDK 6.1.1(24), set DEVECO_SDK_HOME/JAVA_HOME/NODE_HOME and RNOH_C_API_ARCH=1; run ohpm install in harmony, retain its own oh-package-lock.json5, and run the normal hvigor assembleHap. Configure your own signing identity separately. No signing account or deployment is generated.\n\nBootCoordinator.begin runs before RN starts. Recovery refuses RN startup. Native Session initializes once in the fixed production environment. The ETS and C++ factories each register the five native packages exactly once. NativeHTTP delegates authorization and retirement to SessionService.current(); Files exposes only staging transfer paths. HTTP uses immutable production=true/debug=false/internal=false.\n\nThe App uses the actual four-method Session bridge. Candidate key enrollment/schema3 remains unsupported on Harmony; no generic fallback makes those features available. Unsupported native capabilities or initialization failures remain errors. This minimal base includes no Debug bridge, business authentication provider, dynamic OTA module loader or complete application-specific cleanup integrations.\n\nA generated project does not establish native build or OS execution. HAP builds, real protected-store behavior, data-preserving upgrades and release gates require separate execution after the current implementation-only phase.\n`,
+    `# ${name} Foundation Harmony base\n\nIdentity: ${identity}${
+      ". RN 0.84.1 / RNOH 0.84.4. This project consumes explicit static HAR inputs for RNOH, Nati" +
+      "veBoot 0.1.0-next.2, NativeSession 0.1.0-next.2, NativeHTTP 0.1.0-next.2, NativeSecurity 0" +
+      ".1.0-next.3 and NativeFiles 0.1.0-next.0. Supply the correct released HARs; generation val" +
+      "idates file paths, not their platform implementation or provenance. There is no Storage HA" +
+      "R requirement. The static HAR ETS is compiled by the consumer; it is not a precompiled ABC" +
+      " deployment.\n\nRun npm install, retain package-lock.json, then npm run bundle:harmony. With" +
+      " your installed DevEco SDK 6.1.1(24), set DEVECO_SDK_HOME/JAVA_HOME/NODE_HOME and RNOH_C_A" +
+      "PI_ARCH=1; run ohpm install in harmony, retain its own oh-package-lock.json5, and run the " +
+      "normal hvigor assembleHap. Configure your own signing identity separately. No signing acco" +
+      "unt or deployment is generated.\n\nBootCoordinator.begin runs before RN starts. Recovery ref" +
+      "uses RN startup. Native Session initializes once in the fixed production environment. The " +
+      "ETS and C++ factories each register the five native packages exactly once. NativeHTTP dele" +
+      "gates authorization and retirement to SessionService.current(); Files exposes only staging" +
+      " transfer paths. HTTP uses immutable production=true/debug=false/internal=false.\n\nThe App " +
+      "uses the actual four-method Session bridge. Candidate key enrollment/schema3 remains unsup" +
+      "ported on Harmony; no generic fallback makes those features available. Unsupported native " +
+      "capabilities or initialization failures remain errors. This minimal base includes no Debug" +
+      " bridge, business authentication provider, dynamic OTA module loader or complete applicati" +
+      "on-specific cleanup integrations.\n\nA generated project does not establish native build or " +
+      "OS execution. HAP builds, real protected-store behavior, data-preserving upgrades and rele" +
+      "ase gates require separate execution after the current implementation-only phase.\n"
+    }`,
   );
   const consumer = JSON.parse(files.get("consumer.json"));
   consumer.harmonyHarInputs = coordinates.map(([option, name]) => ({

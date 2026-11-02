@@ -46,16 +46,12 @@ export function applyReleaseRuntime(
       replace(
         files.get(file),
         "            listOf(",
-        `            FoundationSessionReleaseHostV3.configure(this.context, authority, network, policy) { caller, bytes, source ->
-              @OptIn(com.facebook.react.common.annotations.FrameworkAPI::class)
-              fun evaluate(): Boolean {
-                check((caller.javaScriptContextHolder?.get() ?: 0L) != 0L) { "E_RELEASE_CALLER_REALM" }
-                com.callstack.repack.NativeScriptLoader(caller).evaluate(bytes, source)
-                return true
-              }
-              evaluate()
-            }
-            listOf(`,
+        "            FoundationSessionReleaseHostV3.configure(this.context, authority, network, pol" +
+          "icy) { caller, bytes, source ->\n              @OptIn(com.facebook.react.common.annotations" +
+          ".FrameworkAPI::class)\n              fun evaluate(): Boolean {\n                check((calle" +
+          'r.javaScriptContextHolder?.get() ?: 0L) != 0L) { "E_RELEASE_CALLER_REALM" }\n              ' +
+          "  com.callstack.repack.NativeScriptLoader(caller).evaluate(bytes, source)\n                " +
+          "return true\n              }\n              evaluate()\n            }\n            listOf(",
       ),
     );
     const main = `${folder}/MainApplication.kt`;
@@ -76,16 +72,15 @@ export function applyReleaseRuntime(
     source = replace(
       source,
       "                  return @[",
-      `                  FoundationSessionConfigureReleaseV3(authority, network, policy, ^id(id caller, NSData *bytes, NSString *url) {
-                    RCTModuleRegistry *registry = [(id<RCTBridgeModule>)caller moduleRegistry];
-                    BaseRequire([registry moduleForName:"FoundationSession"] == caller);
-                    id<NativeScriptManagerSpec> loader = [registry moduleForName:"ScriptManager"];
-                    BaseRequire([loader conformsToProtocol:@protocol(NativeScriptManagerSpec)]);
-                    NSString *text = [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding];
-                    BaseRequire(text != nil);
-                    return [loader unstable_evaluateScript:text scriptSourceUrl:url];
-                  });
-                  return @[`,
+      "                  FoundationSessionConfigureReleaseV3(authority, network, policy, ^id(id c" +
+        "aller, NSData *bytes, NSString *url) {\n                    RCTModuleRegistry *registry = [" +
+        "(id<RCTBridgeModule>)caller moduleRegistry];\n                    BaseRequire([registry mod" +
+        'uleForName:"FoundationSession"] == caller);\n                    id<NativeScriptManagerSpec' +
+        '> loader = [registry moduleForName:"ScriptManager"];\n                    BaseRequire([load' +
+        "er conformsToProtocol:@protocol(NativeScriptManagerSpec)]);\n                    NSString *" +
+        "text = [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding];\n              " +
+        "      BaseRequire(text != nil);\n                    return [loader unstable_evaluateScript" +
+        ":text scriptSourceUrl:url];\n                  });\n                  return @[",
     );
     files.set(file, source);
     const host = `ios/${name}/FoundationBaseHost.mm`;
@@ -138,6 +133,17 @@ export function applyReleaseRuntime(
   files.set(
     "README.md",
     files.get("README.md") +
-      "\nRelease runtime opt-in: native initialization uses the same Session authority and Network owner, reviewed installed policy and real Repack synchronous evaluator. Scoped Boot failure journal is enabled before the first Boot start. release-native.ts only injects NativeModules/ScriptManager into the public @foundation/release-runtime/native-io-v3 adapter; no runtime implementation is copied. After real V3 Host restore, pass its resources, exact scopeKey/origin, digest and owning signal. Register the returned network.dispose() with Host lifetime and await it on shutdown. Wire files/downloader/executionFiles through the public host-controller and real signed release configuration, actual installed runtime descriptor, current module policy and credentials. No credentials, service backend, signing keys or pre-authorized module are fabricated. The local Federation example is separate; this opt-in does not auto-load a release or certify OTA. Preserve package locks and perform native builds, signed download/execution/health/failure and data-preserving upgrades separately.\n",
+      ("\nRelease runtime opt-in: native initialization uses the same Session authority and Network" +
+        " owner, reviewed installed policy and real Repack synchronous evaluator. Scoped Boot failu" +
+        "re journal is enabled before the first Boot start. release-native.ts only injects NativeMo" +
+        "dules/ScriptManager into the public @foundation/release-runtime/native-io-v3 adapter; no r" +
+        "untime implementation is copied. After real V3 Host restore, pass its resources, exact sco" +
+        "peKey/origin, digest and owning signal. Register the returned network.dispose() with Host " +
+        "lifetime and await it on shutdown. Wire files/downloader/executionFiles through the public" +
+        " host-controller and real signed release configuration, actual installed runtime descripto" +
+        "r, current module policy and credentials. No credentials, service backend, signing keys or" +
+        " pre-authorized module are fabricated. The local Federation example is separate; this opt-" +
+        "in does not auto-load a release or certify OTA. Preserve package locks and perform native " +
+        "builds, signed download/execution/health/failure and data-preserving upgrades separately.\n"),
   );
 }

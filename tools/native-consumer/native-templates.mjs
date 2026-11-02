@@ -12,13 +12,11 @@ includeBuild('../node_modules/@react-native/gradle-plugin')
     ],
     [
       "android/build.gradle",
-      `buildscript {
-  ext { buildToolsVersion = '36.0.0'; minSdkVersion = 24; compileSdkVersion = 36; targetSdkVersion = 36; ndkVersion = '27.1.12297006'; kotlinVersion = '2.1.20' }
-  repositories { google(); mavenCentral() }
-  dependencies { classpath('com.android.tools.build:gradle'); classpath('com.facebook.react:react-native-gradle-plugin'); classpath('org.jetbrains.kotlin:kotlin-gradle-plugin') }
-}
-apply plugin: 'com.facebook.react.rootproject'
-`,
+      "buildscript {\n  ext { buildToolsVersion = '36.0.0'; minSdkVersion = 24; compileSdkVersion " +
+        "= 36; targetSdkVersion = 36; ndkVersion = '27.1.12297006'; kotlinVersion = '2.1.20' }\n  re" +
+        "positories { google(); mavenCentral() }\n  dependencies { classpath('com.android.tools.buil" +
+        "d:gradle'); classpath('com.facebook.react:react-native-gradle-plugin'); classpath('org.jet" +
+        "brains.kotlin:kotlin-gradle-plugin') }\n}\napply plugin: 'com.facebook.react.rootproject'\n",
     ],
     [
       "android/gradle.properties",
@@ -193,33 +191,19 @@ class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
     ],
     [
       `ios/${name}/SceneDelegate.swift`,
-      `import UIKit
-
-class SceneDelegate: UIResponder, UIWindowSceneDelegate {
-  var window: UIWindow?
-
-  func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-    guard let windowScene = scene as? UIWindowScene,
-      windowScene.session.persistentIdentifier == session.persistentIdentifier,
-      let app = UIApplication.shared.delegate as? AppDelegate else { return }
-    if let window {
-      guard window.windowScene === windowScene else { return }
-      _ = app.attachReactNative(to: window, sessionIdentifier: session.persistentIdentifier)
-      return
-    }
-    let window = UIWindow(windowScene: windowScene)
-    guard app.attachReactNative(to: window, sessionIdentifier: session.persistentIdentifier) else { return }
-    self.window = window
-  }
-
-  func sceneDidDisconnect(_ scene: UIScene) {
-    guard let window, window.windowScene === scene,
-      let app = UIApplication.shared.delegate as? AppDelegate else { return }
-    _ = app.detachReactNative(from: window, sessionIdentifier: scene.session.persistentIdentifier)
-    self.window = nil
-  }
-}
-`,
+      "import UIKit\n\nclass SceneDelegate: UIResponder, UIWindowSceneDelegate {\n  var window: UIWi" +
+        "ndow?\n\n  func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options conne" +
+        "ctionOptions: UIScene.ConnectionOptions) {\n    guard let windowScene = scene as? UIWindowS" +
+        "cene,\n      windowScene.session.persistentIdentifier == session.persistentIdentifier,\n    " +
+        "  let app = UIApplication.shared.delegate as? AppDelegate else { return }\n    if let windo" +
+        "w {\n      guard window.windowScene === windowScene else { return }\n      _ = app.attachRea" +
+        "ctNative(to: window, sessionIdentifier: session.persistentIdentifier)\n      return\n    }\n " +
+        "   let window = UIWindow(windowScene: windowScene)\n    guard app.attachReactNative(to: win" +
+        "dow, sessionIdentifier: session.persistentIdentifier) else { return }\n    self.window = wi" +
+        "ndow\n  }\n\n  func sceneDidDisconnect(_ scene: UIScene) {\n    guard let window, window.windo" +
+        "wScene === scene,\n      let app = UIApplication.shared.delegate as? AppDelegate else { ret" +
+        "urn }\n    _ = app.detachReactNative(from: window, sessionIdentifier: scene.session.persist" +
+        "entIdentifier)\n    self.window = nil\n  }\n}\n",
     ],
     [
       `ios/${name}/Info.plist`,
@@ -252,7 +236,26 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     [`ios/${name}.xcodeproj/project.pbxproj`, pbx(name, id)],
     [
       `ios/${name}.xcodeproj/xcshareddata/xcschemes/${name}.xcscheme`,
-      `<?xml version="1.0" encoding="UTF-8"?><Scheme LastUpgradeVersion="1600" version="1.3"><BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries><BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="000000000000000000000005" BuildableName="${name}.app" BlueprintName="${name}" ReferencedContainer="container:${name}.xcodeproj"/></BuildActionEntry></BuildActionEntries></BuildAction><LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="000000000000000000000005" BuildableName="${name}.app" BlueprintName="${name}" ReferencedContainer="container:${name}.xcodeproj"/></BuildableProductRunnable></LaunchAction><ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" useCustomWorkingDirectory="NO" debugDocumentVersioning="YES"/><AnalyzeAction buildConfiguration="Debug"/><ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/></Scheme>\n`,
+      `${
+        '<?xml version="1.0" encoding="UTF-8"?><Scheme LastUpgradeVersion="1600" version="1.3"><Bui' +
+        'ldAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries><' +
+        'BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" build' +
+        'ForArchiving="YES" buildForAnalyzing="YES"><BuildableReference BuildableIdentifier="primar' +
+        'y" BlueprintIdentifier="000000000000000000000005" BuildableName="'
+      }${name}.app" BlueprintName="${name}" ReferencedContainer="container:${name}${
+        '.xcodeproj"/></BuildActionEntry></BuildActionEntries></BuildAction><LaunchAction buildConf' +
+        'iguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" sele' +
+        'ctedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkin' +
+        'gDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugSer' +
+        'viceExtension="internal" allowLocationSimulation="YES"><BuildableProductRunnable runnableD' +
+        'ebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="00' +
+        '0000000000000000000005" BuildableName="'
+      }${name}.app" BlueprintName="${name}" ReferencedContainer="container:${name}${
+        '.xcodeproj"/></BuildableProductRunnable></LaunchAction><ProfileAction buildConfiguration="' +
+        'Release" shouldUseLaunchSchemeArgsEnv="YES" useCustomWorkingDirectory="NO" debugDocumentVe' +
+        'rsioning="YES"/><AnalyzeAction buildConfiguration="Debug"/><ArchiveAction buildConfigurati' +
+        'on="Release" revealArchiveInOrganizer="YES"/></Scheme>\n'
+      }`,
     ],
   ]);
 }
@@ -260,30 +263,54 @@ function pbx(name, id) {
   const key = (n) => String(n).padStart(24, "0");
   const projectSettings =
     'CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CLANG_CXX_LANGUAGE_STANDARD = "c++20"; IPHONEOS_DEPLOYMENT_TARGET = 15.1; SDKROOT = iphoneos;';
-  const targetSettings = `PRODUCT_BUNDLE_IDENTIFIER = ${id}; PRODUCT_NAME = "$(TARGET_NAME)"; INFOPLIST_FILE = ${name}/Info.plist; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.0.0; CODE_SIGN_STYLE = Automatic; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); OTHER_LDFLAGS = ("$(inherited)", "-ObjC");`;
-  return `// !$*UTF8*$!
-{archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
-${key(1)} = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600;}; buildConfigurationList = ${key(10)}; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = ${key(2)}; productRefGroup = ${key(3)}; projectDirPath = ""; projectRoot = ""; targets = (${key(5)});};
+  const targetSettings = `PRODUCT_BUNDLE_IDENTIFIER = ${id}; PRODUCT_NAME = "$(TARGET_NAME)"; INFOPLIST_FILE = ${name}${
+    '/Info.plist; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; CURRENT_PROJECT_VERSION ' +
+    '= 1; MARKETING_VERSION = 0.0.0; CODE_SIGN_STYLE = Automatic; LD_RUNPATH_SEARCH_PATHS = ("$' +
+    '(inherited)", "@executable_path/Frameworks"); OTHER_LDFLAGS = ("$(inherited)", "-ObjC");'
+  }`;
+  return `${"// !$*UTF8*$!\n{archiveVersion = 1; classes = {}; objectVersion = 56; objects = {\n"}${key(1)}${" = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600;}; buildConfigurationList = "}${key(10)}${
+    '; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base); ' +
+    "mainGroup = "
+  }${key(2)}; productRefGroup = ${key(3)}; projectDirPath = ""; projectRoot = ""; targets = (${key(5)});};
 ${key(2)} = {isa = PBXGroup; children = (${key(4)}, ${key(3)}); sourceTree = "<group>";};
 ${key(3)} = {isa = PBXGroup; name = Products; children = (${key(6)}); sourceTree = "<group>";};
 ${key(4)} = {isa = PBXGroup; path = ${name}; children = (${key(7)}, ${key(8)}, ${key(20)}); sourceTree = "<group>";};
 ${key(5)} = {isa = PBXNativeTarget; buildConfigurationList = ${key(11)}; buildPhases = (${key(12)}, ${key(13)}, ${key(14)}, ${key(15)}); buildRules = (); dependencies = (); name = ${name}; productName = ${name}; productReference = ${key(6)}; productType = "com.apple.product-type.application";};
-${key(6)} = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ${name}.app; sourceTree = BUILT_PRODUCTS_DIR;};
-${key(7)} = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>";};
-${key(8)} = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
-${key(9)} = {isa = PBXBuildFile; fileRef = ${key(7)};};
+${key(6)}${
+    " = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; pa" +
+    "th = "
+  }${name}.app; sourceTree = BUILT_PRODUCTS_DIR;};
+${key(7)}${
+    " = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift" +
+    '; sourceTree = "<group>";};\n'
+  }${key(8)}${
+    " = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceT" +
+    'ree = "<group>";};\n'
+  }${key(9)} = {isa = PBXBuildFile; fileRef = ${key(7)};};
 ${key(10)} = {isa = XCConfigurationList; buildConfigurations = (${key(16)}, ${key(17)}); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
 ${key(11)} = {isa = XCConfigurationList; buildConfigurations = (${key(18)}, ${key(19)}); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
 ${key(12)} = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (${key(9)}, ${key(21)}); runOnlyForDeploymentPostprocessing = 0;};
-${key(13)} = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
-${key(14)} = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
-${key(15)} = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Bundle React Native code and images"; outputPaths = (); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "set -e\\nWITH_ENVIRONMENT=\\\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\\\"\\nREACT_NATIVE_XCODE=\\\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\\\"\\n/bin/sh -c \\\"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\\\"\\n";};
-${key(16)} = {isa = XCBuildConfiguration; name = Debug; buildSettings = {${projectSettings} DEBUG_INFORMATION_FORMAT = dwarf; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "DEBUG=1");};};
-${key(17)} = {isa = XCBuildConfiguration; name = Release; buildSettings = {${projectSettings} DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule;};};
-${key(18)} = {isa = XCBuildConfiguration; name = Debug; buildSettings = {${targetSettings} SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";};};
+${key(13)}${
+    " = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDep" +
+    "loymentPostprocessing = 0;};\n"
+  }${key(14)}${
+    " = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDepl" +
+    "oymentPostprocessing = 0;};\n"
+  }${key(15)}${
+    " = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); inputPaths =" +
+    ' (); name = "Bundle React Native code and images"; outputPaths = (); runOnlyForDeploymentP' +
+    'ostprocessing = 0; shellPath = /bin/sh; shellScript = "set -e\\nWITH_ENVIRONMENT=\\"$REACT_N' +
+    'ATIVE_PATH/scripts/xcode/with-environment.sh\\"\\nREACT_NATIVE_XCODE=\\"$REACT_NATIVE_PATH/sc' +
+    'ripts/react-native-xcode.sh\\"\\n/bin/sh -c \\"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\\"\\n";};\n'
+  }${key(16)} = {isa = XCBuildConfiguration; name = Debug; buildSettings = {${projectSettings}${
+    ' DEBUG_INFORMATION_FORMAT = dwarf; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; GCC_PREPROCESSOR_D' +
+    'EFINITIONS = ("$(inherited)", "DEBUG=1");};};\n'
+  }${key(17)} = {isa = XCBuildConfiguration; name = Release; buildSettings = {${projectSettings}${' DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule;};};\n'}${key(18)} = {isa = XCBuildConfiguration; name = Debug; buildSettings = {${targetSettings} SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";};};
 ${key(19)} = {isa = XCBuildConfiguration; name = Release; buildSettings = {${targetSettings}};};
-${key(20)} = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>";};
-${key(21)} = {isa = PBXBuildFile; fileRef = ${key(20)};};
+${key(20)}${
+    " = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swi" +
+    'ft; sourceTree = "<group>";};\n'
+  }${key(21)} = {isa = PBXBuildFile; fileRef = ${key(20)};};
 }; rootObject = ${key(1)};}
 `;
 }

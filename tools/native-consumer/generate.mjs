@@ -317,51 +317,41 @@ export function generate(options) {
         '",\n',
       __LIFECYCLE_ABILITY_IMPORTS__:
         "import window from '@ohos.window';\nimport { HostLifecycle } from '@foundation/native-lifecycle';\n",
-      __LIFECYCLE_ABILITY_METHODS__: `  private lifecycleStage: window.WindowStage | undefined = undefined;
-  private lifecycleWindowListener: ((event: window.WindowStageEventType) => void) | undefined = undefined;
-  override onWindowStageCreate(stage: window.WindowStage): void {
-    this.releaseLifecycleStage();
-    this.lifecycleStage = stage;
-    HostLifecycle.registerStage(this.context, stage);
-    this.lifecycleWindowListener = (event: window.WindowStageEventType): void => { HostLifecycle.stageEvent(this.context, stage, event); };
-    stage.on('windowStageEvent', this.lifecycleWindowListener);
-    // Subscribe before reading real window state; an unknown state never grants admission.
-    try {
-      const main = stage.getMainWindowSync(), shown = main.isWindowShowing();
-      HostLifecycle.stageEvent(this.context, stage, shown ? window.WindowStageEventType.SHOWN : window.WindowStageEventType.HIDDEN);
-      if (shown) HostLifecycle.stageEvent(this.context, stage, main.isFocused() ? window.WindowStageEventType.ACTIVE : window.WindowStageEventType.INACTIVE);
-    } catch (error) { /* Unknown native window state stays inadmissible. */ }
-    super.onWindowStageCreate(stage);
-  }
-  private releaseLifecycleStage(): void {
-    const stage = this.lifecycleStage, listener = this.lifecycleWindowListener;
-    this.lifecycleStage = undefined;
-    this.lifecycleWindowListener = undefined;
-    if (stage) {
-      HostLifecycle.unregisterStage(this.context, stage);
-      if (listener) stage.off('windowStageEvent', listener);
-    }
-  }
-  override onWindowStageWillDestroy(): void { this.releaseLifecycleStage(); super.onWindowStageWillDestroy(); }
-  override onForeground(): void { HostLifecycle.ability(this.context, true); super.onForeground(); }
-  override onBackground(): void { HostLifecycle.ability(this.context, false); super.onBackground(); }
-  override onMemoryLevel(level: number): void { super.onMemoryLevel(level); HostLifecycle.emit('lowMemory'); }
-`,
+      __LIFECYCLE_ABILITY_METHODS__:
+        "  private lifecycleStage: window.WindowStage | undefined = undefined;\n  private lifecycleW" +
+        "indowListener: ((event: window.WindowStageEventType) => void) | undefined = undefined;\n  o" +
+        "verride onWindowStageCreate(stage: window.WindowStage): void {\n    this.releaseLifecycleSt" +
+        "age();\n    this.lifecycleStage = stage;\n    HostLifecycle.registerStage(this.context, stag" +
+        "e);\n    this.lifecycleWindowListener = (event: window.WindowStageEventType): void => { Hos" +
+        "tLifecycle.stageEvent(this.context, stage, event); };\n    stage.on('windowStageEvent', thi" +
+        "s.lifecycleWindowListener);\n    // Subscribe before reading real window state; an unknown " +
+        "state never grants admission.\n    try {\n      const main = stage.getMainWindowSync(), show" +
+        "n = main.isWindowShowing();\n      HostLifecycle.stageEvent(this.context, stage, shown ? wi" +
+        "ndow.WindowStageEventType.SHOWN : window.WindowStageEventType.HIDDEN);\n      if (shown) Ho" +
+        "stLifecycle.stageEvent(this.context, stage, main.isFocused() ? window.WindowStageEventType" +
+        ".ACTIVE : window.WindowStageEventType.INACTIVE);\n    } catch (error) { /* Unknown native w" +
+        "indow state stays inadmissible. */ }\n    super.onWindowStageCreate(stage);\n  }\n  private r" +
+        "eleaseLifecycleStage(): void {\n    const stage = this.lifecycleStage, listener = this.life" +
+        "cycleWindowListener;\n    this.lifecycleStage = undefined;\n    this.lifecycleWindowListener" +
+        " = undefined;\n    if (stage) {\n      HostLifecycle.unregisterStage(this.context, stage);\n " +
+        "     if (listener) stage.off('windowStageEvent', listener);\n    }\n  }\n  override onWindowS" +
+        "tageWillDestroy(): void { this.releaseLifecycleStage(); super.onWindowStageWillDestroy(); " +
+        "}\n  override onForeground(): void { HostLifecycle.ability(this.context, true); super.onFor" +
+        "eground(); }\n  override onBackground(): void { HostLifecycle.ability(this.context, false);" +
+        " super.onBackground(); }\n  override onMemoryLevel(level: number): void { super.onMemoryLev" +
+        "el(level); HostLifecycle.emit('lowMemory'); }\n",
       __LIFECYCLE_PAGE_IMPORTS__:
         "import common from '@ohos.app.ability.common';\nimport { HostLifecycle } from '@foundation/native-lifecycle';\n",
       __LIFECYCLE_CONTEXT_WATCH__: "@Watch('lifecycleContextChanged') ",
-      __LIFECYCLE_PAGE_METHODS__: `  private lifecycleContext: common.UIAbilityContext | undefined = undefined;
-  private lifecyclePageVisible: boolean = false;
-  aboutToAppear(): void { this.lifecyclePageVisible = true; this.lifecycleContextChanged(); }
-  aboutToDisappear(): void { this.lifecyclePageVisible = false; this.lifecycleContextChanged(); }
-  private lifecycleContextChanged(): void {
-    const next = this.lifecyclePageVisible ? this.ctx?.uiAbilityContext : undefined;
-    if (next === this.lifecycleContext) return;
-    if (this.lifecycleContext) HostLifecycle.detachPage(this.lifecycleContext, this);
-    this.lifecycleContext = next;
-    if (next) HostLifecycle.attachPage(next, this);
-  }
-`,
+      __LIFECYCLE_PAGE_METHODS__:
+        "  private lifecycleContext: common.UIAbilityContext | undefined = undefined;\n  private lif" +
+        "ecyclePageVisible: boolean = false;\n  aboutToAppear(): void { this.lifecyclePageVisible = " +
+        "true; this.lifecycleContextChanged(); }\n  aboutToDisappear(): void { this.lifecyclePageVis" +
+        "ible = false; this.lifecycleContextChanged(); }\n  private lifecycleContextChanged(): void " +
+        "{\n    const next = this.lifecyclePageVisible ? this.ctx?.uiAbilityContext : undefined;\n   " +
+        " if (next === this.lifecycleContext) return;\n    if (this.lifecycleContext) HostLifecycle." +
+        "detachPage(this.lifecycleContext, this);\n    this.lifecycleContext = next;\n    if (next) H" +
+        "ostLifecycle.attachPage(next, this);\n  }\n",
     });
   }
   if (options["security-har"]) {
@@ -498,10 +488,10 @@ export function generate(options) {
   if (platforms.includes("harmony")) {
     add(
       "metro.config.cjs",
-      `const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
-const {createHarmonyMetroConfig} = require('@react-native-oh/react-native-harmony/metro.config');
-module.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConfig({reactNativeHarmonyPackageName: '@react-native-oh/react-native-harmony'}), {});
-`,
+      "const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');\nconst {crea" +
+        "teHarmonyMetroConfig} = require('@react-native-oh/react-native-harmony/metro.config');\nmod" +
+        "ule.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConfig({reactNati" +
+        "veHarmonyPackageName: '@react-native-oh/react-native-harmony'}), {});\n",
     );
     const visit = (relative) => {
       for (const item of fs.readdirSync(
@@ -555,7 +545,30 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConf
   }
   add(
     "README.md",
-    `# ${name}\n\nIndependent Connectivity consumer: ${identity}. Generated from static thin-shell templates; no foundation runtime implementation is copied.\n\n1. Install Node 24+, JDK 17+, Android SDK 36 / Xcode and CocoaPods as appropriate.\n2. Run npm install; review and commit package-lock.json. Do not use workspace links. Run npm run typecheck and npm run test:contract. These validate the installed JS package only.\n3. Start Metro with npm start. Android: use Gradle 9.0.0 (shared ~/.gradle), run gradle -p android assembleDebug; install and open the resulting APK separately. The Debug APK needs the running Metro server (for an Android emulator/device configure adb reverse tcp:8081 tcp:8081); Release uses its embedded bundle. Set ANDROID_HOME or android/local.properties.\n4. iOS: cd ios && pod install; open ${name}.xcworkspace, choose a simulator and build. A device needs your own signing team. Do not ship debug cleartext transport settings.\n5. On each platform verify the screen initially renders a native snapshot, then changes on disconnect/reconnect, and unmount/reload releases the observation. Record real device evidence separately; generated consumer.json intentionally does not claim native verification.\n\nTo upgrade a local dependency: npm install /absolute/path/to/new-package.tgz; rerun checks and native builds. For a private registry use npm install @foundation/connectivity@EXACT_VERSION with credentials configured outside this directory. Never replace a registry release in place. Retain package-lock.json, source revision, dependency SHA and native build receipts.\n\nScope: one advisory network capability; no HTTP replay, session, credentials, Boot, Files, OTA or diagnostic packages. Harmony requires explicit platform selection plus --rnoh-har and --connectivity-har inputs; inspect its own README and record HAP build/runtime acceptance separately.\n`,
+    `# ${name}\n\nIndependent Connectivity consumer: ${identity}${
+      ". Generated from static thin-shell templates; no foundation runtime implementation is copi" +
+      "ed.\n\n1. Install Node 24+, JDK 17+, Android SDK 36 / Xcode and CocoaPods as appropriate.\n2." +
+      " Run npm install; review and commit package-lock.json. Do not use workspace links. Run npm" +
+      " run typecheck and npm run test:contract. These validate the installed JS package only.\n3." +
+      " Start Metro with npm start. Android: use Gradle 9.0.0 (shared ~/.gradle), run gradle -p a" +
+      "ndroid assembleDebug; install and open the resulting APK separately. The Debug APK needs t" +
+      "he running Metro server (for an Android emulator/device configure adb reverse tcp:8081 tcp" +
+      ":8081); Release uses its embedded bundle. Set ANDROID_HOME or android/local.properties.\n4." +
+      " iOS: cd ios && pod install; open "
+    }${name}${
+      ".xcworkspace, choose a simulator and build. A device needs your own signing team. Do not s" +
+      "hip debug cleartext transport settings.\n5. On each platform verify the screen initially re" +
+      "nders a native snapshot, then changes on disconnect/reconnect, and unmount/reload releases" +
+      " the observation. Record real device evidence separately; generated consumer.json intentio" +
+      "nally does not claim native verification.\n\nTo upgrade a local dependency: npm install /abs" +
+      "olute/path/to/new-package.tgz; rerun checks and native builds. For a private registry use " +
+      "npm install @foundation/connectivity@EXACT_VERSION with credentials configured outside thi" +
+      "s directory. Never replace a registry release in place. Retain package-lock.json, source r" +
+      "evision, dependency SHA and native build receipts.\n\nScope: one advisory network capability" +
+      "; no HTTP replay, session, credentials, Boot, Files, OTA or diagnostic packages. Harmony r" +
+      "equires explicit platform selection plus --rnoh-har and --connectivity-har inputs; inspect" +
+      " its own README and record HAP build/runtime acceptance separately.\n"
+    }`,
   );
   if (options["security-har"]) {
     files.set(
@@ -566,7 +579,13 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), createHarmonyMetroConf
           "Scope: one advisory network capability; no HTTP replay, session, credentials, Boot, Files, OTA or diagnostic packages.",
           "Scope: the Connectivity sample plus explicitly selected Security/Files binary HARs; no Boot/Session/authority implementation is copied.",
         ) +
-        "\nOptional Harmony Security: the selected --security-har and --files-har register canonical library packages once. NativeFiles uses its default policy (debug cleanup denied); Security uses its own default FoundationSecurityError constructor. The explicit NativeFiles/RNOH overrides bind exact binary artifacts. The sample JS remains Connectivity-only; install the exact public @foundation/security SDK separately for a Security page. Harmony has eight methods and no claimReleaseRealm/native Session support. Preserve original native files unchanged when using a separate test-only JS probe.\n",
+        ("\nOptional Harmony Security: the selected --security-har and --files-har register canonical" +
+          " library packages once. NativeFiles uses its default policy (debug cleanup denied); Securi" +
+          "ty uses its own default FoundationSecurityError constructor. The explicit NativeFiles/RNOH" +
+          " overrides bind exact binary artifacts. The sample JS remains Connectivity-only; install t" +
+          "he exact public @foundation/security SDK separately for a Security page. Harmony has eight" +
+          " methods and no claimReleaseRealm/native Session support. Preserve original native files u" +
+          "nchanged when using a separate test-only JS probe.\n"),
     );
   }
   if (bundler === "federation") applyFederationFiles(files, { name, identity });

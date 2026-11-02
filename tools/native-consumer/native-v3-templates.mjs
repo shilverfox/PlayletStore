@@ -233,9 +233,9 @@ export function applyFoundationNativeV3(
     );
     main =
       main.slice(0, start) +
-      `  protected open fun createNativeAuthenticationProvider(): org.foundation.session.SessionAuthenticationProvider? = null
-  private val resources by lazy { FoundationResourceHost(this, createNativeAuthenticationProvider()) }
-` +
+      ("  protected open fun createNativeAuthenticationProvider(): org.foundation.session.SessionA" +
+        "uthenticationProvider? = null\n  private val resources by lazy { FoundationResourceHost(thi" +
+        "s, createNativeAuthenticationProvider()) }\n") +
       main.slice(end);
     main = main
       .replace("class MainApplication :", "open class MainApplication :")
@@ -287,7 +287,9 @@ export function applyFoundationNativeV3(
           '#include "FoundationResourceHost.inc"\nstatic NSDictionary *BaseBootSnapshot;',
         )
         .replace(
-          "BaseRequire(FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc] initWithModuleStorage:[FoundationBaseModuleStorage new] authenticationProvider:nil moduleAuthorizer:nil domainOwners:nil anonymousOnly:YES]));",
+          "BaseRequire(FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc] ini" +
+            "tWithModuleStorage:[FoundationBaseModuleStorage new] authenticationProvider:nil moduleAuth" +
+            "orizer:nil domainOwners:nil anonymousOnly:YES]));",
           "BaseConfigureResourceHost([FoundationBaseModuleStorage new], [self authenticationProvider]);",
         )
         .replace(
@@ -323,7 +325,10 @@ export function applyFoundationNativeV3(
         )
         .replace(
           "}; rootObject =",
-          '000000000000000000000033 = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Foundation runtime build identity"; outputPaths = (); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "/bin/sh \\\"$SRCROOT/../scripts/foundation-runtime-ios.sh\\\"\\n";};\n}; rootObject =',
+          "000000000000000000000033 = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; " +
+            'files = (); inputPaths = (); name = "Foundation runtime build identity"; outputPaths = ();' +
+            ' runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "/bin/sh \\"$SR' +
+            'CROOT/../scripts/foundation-runtime-ios.sh\\"\\n";};\n}; rootObject =',
         ),
     );
     if (policy.enabled) {
@@ -346,7 +351,11 @@ export function applyFoundationNativeV3(
       );
       files.set(
         `ios/${name}/Foundation.entitlements`,
-        `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>application-identifier</key><string>${xml(p.appIdentifierPrefix)}.${xml(identity)}</string><key>keychain-access-groups</key><array><string>${xml(p.accessGroup)}</string></array>${p.teamIdentifier ? `<key>com.apple.developer.team-identifier</key><string>${xml(p.teamIdentifier)}</string>` : ""}</dict></plist>\n`,
+        `${
+          '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"' +
+          ' "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>applicat' +
+          "ion-identifier</key><string>"
+        }${xml(p.appIdentifierPrefix)}.${xml(identity)}</string><key>keychain-access-groups</key><array><string>${xml(p.accessGroup)}</string></array>${p.teamIdentifier ? `<key>com.apple.developer.team-identifier</key><string>${xml(p.teamIdentifier)}</string>` : ""}</dict></plist>\n`,
       );
       files.set(
         `ios/${name}.xcodeproj/project.pbxproj`,

@@ -98,6 +98,10 @@ export BUNDLE_CONFIG=rspack.config.mjs
   files.set(
     "README.md",
     files.get("README.md").replace("Start Metro", "Start Repack") +
-      "\nFederation profile: use npm start for the Repack host, npm run bundle:remote:android or bundle:remote:ios and npm run serve:modules for the local example. Android development also requires adb reverse tcp:9100 tcp:9100. Build policy and fallback are imported from the installed @foundation/federation-build package; they are not copied here. See federation/README.md for the exact commands, public Core identity check and limitations.\n",
+      ("\nFederation profile: use npm start for the Repack host, npm run bundle:remote:android or b" +
+        "undle:remote:ios and npm run serve:modules for the local example. Android development also" +
+        " requires adb reverse tcp:9100 tcp:9100. Build policy and fallback are imported from the i" +
+        "nstalled @foundation/federation-build package; they are not copied here. See federation/RE" +
+        "ADME.md for the exact commands, public Core identity check and limitations.\n"),
   );
 }
