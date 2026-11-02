@@ -138,13 +138,44 @@ test("native hooks select real build configuration and keep only the minimal des
     "utf8",
   );
   assert.match(project, /native-runtime-compatibility\.sh/);
-  assert.match(project, /native-host-manifest\.json/);
+  // The PBX phase delegates to the real hook; resource policy names now live
+  // behind its qualified copy planner, not as stale PBX string literals.
+  const hook = fs.readFileSync(
+    path.join(root, "apps/mobile/ios/scripts/native-runtime-compatibility.sh"),
+    "utf8",
+  );
+  assert.match(
+    hook,
+    /exec "\$ROOT\/tools\/with-node24\.sh" node "\$ROOT\/packages\/tooling\/native-runtime-xcode\.mjs"/,
+  );
   const xcode = fs.readFileSync(
     path.join(root, "packages/tooling/native-runtime-xcode.mjs"),
     "utf8",
   );
   assert.match(xcode, /TARGET_BUILD_DIR/);
   assert.match(xcode, /UNLOCALIZED_RESOURCES_FOLDER_PATH/);
+  assert.match(xcode, /qualificationResourcePlan\(\{ root, env \}\)/);
+  assert.match(xcode, /copyQualificationResources\(\{/);
+  assert.match(xcode, /configuration: env\.CONFIGURATION/);
+  assert.match(
+    xcode,
+    /profile: production \? "production" : "module-acceptance"/,
+  );
+  assert.match(xcode, /Production native runtime build flags differ/);
+  const resources = fs.readFileSync(
+    path.join(root, "apps/mobile/ios/scripts/qualification-resources.mjs"),
+    "utf8",
+  );
+  for (const name of [
+    "native-host-manifest.json",
+    "host-modules.json",
+    "module-host-acceptance.json",
+  ])
+    assert.ok(resources.includes("'" + name + "'"), name);
+  assert.match(
+    resources,
+    /env\.FOUNDATION_INTERNAL_HOST === 'YES' &&\s*env\.CONFIGURATION !== 'Production'/,
+  );
   assert.doesNotMatch(xcode, /installationFixture/);
 });
 
@@ -183,6 +214,82 @@ test("Production source, compiled policy resource, generated BuildConfig and nat
     const produce = () =>
       productionRuntime(base, "android", work, { buildSettings: selection });
     const first = produce();
+    // Mutations below are confined to this explicit temporary source fixture.
+    // The actual tree's BuildConfig is generated only by the real AGP task.
+    const generated = path.join(
+      work,
+      "apps/mobile/android/app/build/generated/source/buildConfig/production/com/boilerplate/BuildConfig.java",
+    );
+    const generatedOriginal = fs.readFileSync(generated, "utf8");
+    for (const [before, after] of [
+      ["boolean DEBUG = false;", "boolean DEBUG = true;"],
+      ['String BUILD_TYPE = "production";', 'String BUILD_TYPE = "debug";'],
+      [
+        "boolean FOUNDATION_INTERNAL_HOST = false;",
+        "boolean FOUNDATION_INTERNAL_HOST = true;",
+      ],
+      [
+        "boolean IS_HERMES_ENABLED = true;",
+        "boolean IS_HERMES_ENABLED = false;",
+      ],
+    ]) {
+      assert.ok(
+        generatedOriginal.includes(before),
+        "Actual AGP field must be present: " + before,
+      );
+      fs.writeFileSync(generated, generatedOriginal.replace(before, after));
+      assert.throws(produce, /Generated Production BuildConfig differs/);
+    }
+    fs.writeFileSync(generated, generatedOriginal);
+    const duplicate = path.join(
+      path.dirname(generated),
+      "duplicate/BuildConfig.java",
+    );
+    fs.mkdirSync(path.dirname(duplicate));
+    fs.writeFileSync(duplicate, generatedOriginal);
+    assert.throws(produce, /generated exactly once/);
+    fs.rmSync(path.dirname(duplicate), { recursive: true });
+    const debug = path.join(
+      work,
+      "apps/mobile/android/app/build/generated/source/buildConfig/debug/com/boilerplate/BuildConfig.java",
+    );
+    fs.mkdirSync(path.dirname(debug), { recursive: true });
+    fs.writeFileSync(
+      debug,
+      generatedOriginal.replace(
+        'String BUILD_TYPE = "production";',
+        'String BUILD_TYPE = "debug";',
+      ),
+    );
+    assert.deepEqual(
+      produce(),
+      first,
+      "Unselected Debug BuildConfig cannot certify or alter Production selection",
+    );
+    fs.renameSync(generated, generated + ".unselected");
+    try {
+      assert.throws(
+        produce,
+        /Empty Production source inventory/,
+        "Debug BuildConfig cannot replace a missing Production selection",
+      );
+    } finally {
+      fs.renameSync(generated + ".unselected", generated);
+    }
+    for (const change of [
+      { configuration: "debug" },
+      { internalHost: true },
+      { hermesEnabled: false },
+    ]) {
+      assert.throws(
+        () =>
+          productionRuntime(base, "android", work, {
+            buildSettings: { ...selection, ...change },
+          }),
+        /Production/,
+      );
+    }
+    assert.deepEqual(produce(), first);
     const source = path.join(
       work,
       "apps/mobile/src/production/ProductionApp.tsx",

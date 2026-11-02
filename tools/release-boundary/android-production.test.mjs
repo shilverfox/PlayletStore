@@ -25,27 +25,35 @@ test("production source closure cannot import scanner, CameraX or ZXing implemen
     ...sources(path.join(app, "src/main/java")),
     ...sources(path.join(app, "src/production/java")),
     ...[
-      "native-http",
-      "native-storage",
-      "native-image",
-      "native-files",
-      "native-app-info",
-    ].flatMap((name) =>
-      sources(
-        fileURLToPath(
-          new URL(
-            `../../packages/foundation-${name}/android/src/main/java/`,
-            import.meta.url,
-          ),
-        ),
+      ...read("build.gradle").matchAll(
+        /(?:^|\n)\s*implementation\s+project\(["'](:foundation-[^"']+)["']\)/g,
       ),
-    ),
+    ].flatMap(([, id]) => {
+      const settings = fs.readFileSync(
+        path.join(app, "../settings.gradle"),
+        "utf8",
+      );
+      const projects = new Map(
+        [
+          ...settings.matchAll(
+            /project\(["']([^"']+)["']\)\.projectDir\s*=\s*file\(["']([^"']+)["']\)/g,
+          ),
+        ].map(([, key, value]) => [key, value]),
+      );
+      assert.ok(
+        projects.has(id),
+        "Production dependency must resolve actual project: " + id,
+      );
+      return sources(
+        path.resolve(app, "..", projects.get(id), "src/main/java"),
+      );
+    }),
   ];
   for (const name of closure) {
     const source = fs.readFileSync(name, "utf8");
     assert.doesNotMatch(
       source,
-      /(?:import\s+androidx\.camera\.|import\s+com\.google\.zxing\.|FoundationScanActivity)/,
+      /(?:import\s+androidx\.camera\.|import\s+com\.google\.zxing\.|FoundationScan(?:ner)?Activity)/,
       name,
     );
   }
@@ -87,8 +95,37 @@ test("camera permission, scan Activity and debug link are only in the internal m
     gradle,
     /\bimplementation\("(?:androidx\.camera:|com\.google\.zxing:)/,
   );
-  assert.match(gradle, /debugImplementation\("androidx\.camera:/);
-  assert.match(gradle, /releaseImplementation\("com\.google\.zxing:/);
+  for (const variant of ["debug", "release"])
+    assert.match(
+      gradle,
+      new RegExp(
+        variant +
+          "Implementation\\s+project\\([\"']:foundation-native-debug-scanner[\"']\\)",
+      ),
+    );
+  assert.doesNotMatch(
+    gradle,
+    /(?:^|\n)\s*(?:implementation|productionImplementation)\s+project\(["']:foundation-native-debug(?:-scanner)?["']\)/,
+  );
+  const scanner = fs.readFileSync(
+    path.join(
+      root,
+      "packages/foundation-native-debug/android/scanner/build.gradle",
+    ),
+    "utf8",
+  );
+  assert.match(
+    scanner,
+    /implementation\s+['"]androidx\.camera:camera-camera2:1\.4\.2['"]/,
+  );
+  assert.match(
+    scanner,
+    /implementation\s+['"]com\.google\.zxing:core:3\.5\.3['"]/,
+  );
+  assert.match(
+    scanner,
+    /implementation\s+project\(['"]:foundation-native-permissions['"]\)/,
+  );
 });
 
 test("production transport rejects cleartext while internal diagnostics retain explicit loopback policy", () => {
@@ -129,7 +166,16 @@ test("production transport rejects cleartext while internal diagnostics retain e
   );
   assert.match(
     read("src/main/java/com/boilerplate/MainApplication.kt"),
-    /FoundationNetworkPackage\(HttpHostConfiguration\(ExistingSessionHttpService\(this@MainApplication\), FoundationHostTransportPolicy\)\)/,
+    /add\(FoundationNetworkPackage\(httpConfiguration\)\)/,
+  );
+  const host = read("src/main/java/com/boilerplate/MainApplication.kt");
+  assert.match(
+    host,
+    /httpConfiguration\s*=\s*HttpHostConfiguration\(\s*http,\s*FoundationHostTransportPolicy,\s*http,\s*installedModulePolicy\)/,
+  );
+  assert.match(
+    host,
+    /httpConfiguration\s*=\s*HttpHostConfiguration\(\s*ExistingSessionHttpService\(this\),\s*FoundationHostTransportPolicy,\s*controlAuthorizationPolicy\s*=\s*installedModulePolicy\)/,
   );
   const httpConfiguration = fs.readFileSync(
     fileURLToPath(
@@ -176,7 +222,15 @@ test("production transport rejects cleartext while internal diagnostics retain e
   );
   assert.match(
     read("src/main/java/com/boilerplate/MainApplication.kt"),
-    /FoundationImagePackage\(ImageHostConfiguration\(ExistingSessionInstallationProvider, FoundationHostTransportPolicy\)\)/,
+    /add\(FoundationImagePackage\(imageConfiguration\)\)/,
+  );
+  assert.match(
+    host,
+    /imageConfiguration\s*=\s*ImageHostConfiguration\(\s*ExistingSessionInstallationProvider,\s*FoundationHostTransportPolicy,\s*authority\)/,
+  );
+  assert.match(
+    host,
+    /imageConfiguration\s*=\s*ImageHostConfiguration\(ExistingSessionInstallationProvider,\s*FoundationHostTransportPolicy\)/,
   );
 });
 
@@ -198,7 +252,7 @@ test("production retains durable identity cleanup independently of the absent sc
   ]) {
     assert.match(
       debug,
-      new RegExp("@ReactMethod fun " + method + "\\("),
+      new RegExp("@ReactMethod\\s+fun\\s+" + method + "\\("),
       method,
     );
   }
@@ -218,7 +272,7 @@ test("production retains durable identity cleanup independently of the absent sc
   const host = read("src/main/java/com/boilerplate/MainApplication.kt");
   assert.match(
     host,
-    /if \(BuildConfig\.FOUNDATION_INTERNAL_HOST\) CameraAvailability\.SYSTEM_FEATURE_CAMERA_ANY else CameraAvailability\.UNAVAILABLE/,
+    /if\s*\(BuildConfig\.FOUNDATION_INTERNAL_HOST\)\s+CameraAvailability\.SYSTEM_FEATURE_CAMERA_ANY\s+else\s+CameraAvailability\.UNAVAILABLE/,
   );
   assert.ok(
     host.indexOf(
@@ -336,7 +390,7 @@ test("Files library defaults deny debug cleanup and only trusted host configurat
   assert.doesNotMatch(module, /com\.boilerplate|BuildConfig/);
   assert.match(
     module,
-    /class FoundationFilesPackage\(private val configuration: FilesHostConfiguration = FilesHostConfiguration\(\)\)/,
+    /class\s+FoundationFilesPackage\(\s*private val configuration:\s*FilesHostConfiguration\s*=\s*FilesHostConfiguration\(\)\s*\)/,
   );
   assert.equal(
     fs.existsSync(
@@ -347,9 +401,14 @@ test("Files library defaults deny debug cleanup and only trusted host configurat
   const host = read("src/main/java/com/boilerplate/MainApplication.kt");
   assert.match(host, /import org\.foundation\.files\.FoundationFilesPackage/);
   assert.equal((host.match(/add\(FoundationFilesPackage\(/g) ?? []).length, 1);
+  assert.match(host, /add\(FoundationFilesPackage\(filesConfiguration\)\)/);
   assert.match(
     host,
-    /FoundationFilesPackage\(FilesHostConfiguration\(BuildConfig\.FOUNDATION_INTERNAL_HOST\)\)/,
+    /filesConfiguration\s*=\s*FilesHostConfiguration\(BuildConfig\.FOUNDATION_INTERNAL_HOST,\s*storage\)/,
+  );
+  assert.match(
+    host,
+    /filesConfiguration\s*=\s*FilesHostConfiguration\(BuildConfig\.FOUNDATION_INTERNAL_HOST\)/,
   );
   const gradle = read("build.gradle");
   const production = gradle.slice(

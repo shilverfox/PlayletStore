@@ -15,7 +15,8 @@ const catalog = json(path.join(root, "foundation.packages.json")).packages.find(
 
 test("DeepLink library exposes only native Android and iOS package metadata", () => {
   assert.equal(manifest.name, "@foundation/native-deeplink");
-  assert.equal(manifest.version, "0.1.0-next.0");
+  assert.equal(manifest.version, catalog.version);
+  assert.match(manifest.version, /^0\.1\.0-next\.(?:0|[1-9][0-9]*)$/);
   assert.equal(manifest.nativeOnly, true);
   assert.equal(catalog.nativeOnly, true);
   assert.deepEqual(manifest.platforms, ["android", "ios"]);
@@ -39,10 +40,21 @@ test("DeepLink publication whitelist is exact and excludes development inputs", 
     );
     assert.ok(fs.statSync(path.join(base, file)).isFile(), file);
   }
-  assert.deepEqual(manifest.dependencies, {
-    "@foundation/native-session": "0.1.0-next.1",
-    "@foundation/native-storage": "0.1.0-next.1",
-  });
+  assert.deepEqual(Object.keys(manifest.dependencies).sort(), [
+    "@foundation/native-session",
+    "@foundation/native-storage",
+  ]);
+  const all = json(path.join(root, "foundation.packages.json")).packages;
+  for (const [name, version] of Object.entries(manifest.dependencies)) {
+    const dependency = all.find((item) => item.name === name);
+    assert.ok(dependency, name);
+    assert.equal(version, dependency.version, name + " catalog pin");
+    assert.equal(
+      version,
+      json(path.join(root, dependency.directory, "package.json")).version,
+      name + " actual published dependency",
+    );
+  }
 });
 
 test("DeepLink public native surface contains only facade declarations", () => {

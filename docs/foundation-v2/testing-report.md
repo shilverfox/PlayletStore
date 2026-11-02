@@ -4,13 +4,14 @@
 
 ## 当前候选
 
-R26诊断候选（源码d06da0e6）：43个精确版本包、930个发布成员逐字节匹配当前源码／产物；6包新打包、37包原样复用，全部旧R25归档SHA不变。[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r26-package-set-receipt.json)，SHA `bf46a5cb…b7a671c`。这是内层包完整性与组件资格，Android诊断正在进行；外层完整验收下载归档未封存，原[可下载R21](../../releases/foundation-sdk-20261102-candidate-r21/release.json)保持旧资格快照。
+R27 候选（源码 `26d7fee`）：43 个精确版本包、931 个发布成员逐字节匹配当前源码／产物；9 包新打包、34 包原样复用，原 R26 归档 SHA 不变。[包集合回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/sdk-r27-package-set-receipt.json)。当前为包完整性资格，仓库外消费与新 Android 运行验收进行中；完整下载归档未封存，原[可下载 R21](../../releases/foundation-sdk-20261102-candidate-r21/release.json)保持旧资格快照。
 
 | 能力／实际版本 | 已执行结果 | 证据 |
 | --- | --- | --- |
 | Android R24／NativeSession14 | A3/B4 真扫码、render、原生 current 健康、候选／launching 空、10文件 SHA 与 P256；active B 正常 cold→新 Boot／realm ready／idle、旧 namespace 清理；安装／keys／旧服务记录保持 | [最终运行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r24/final-runtime-report.json)，SHA `5d3d994a…53fb240` |
 | Android R24 GUI 重载 | **实际失败**：`Native capability unavailable: timeout`，Store 锁最长60.538秒／CPU46.526秒；终态固定后才正常 cold，未清数据或修改时限 | [首错与时序](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r24/device-public-host-r2/first-failure-native-timing.json) |
 | Android R25／NativeSession15 | 新 APK／361 输入／原签名保留数据安装；A4实际扫码、render、10文件SHA／P256／current健康通过。**GUI重载实际失败**：timeout，tap后418.799秒观测，Store锁63.665秒／CPU48.601秒；B未执行 | [实际首错](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r25/device-public-host-r2/first-real-failure.json)；原deadline、data、计数保持 |
+| Android R26／NativeSession16 | A5 实际扫码、10 文件 SHA／P256、render／原生健康通过；同 PID GUI tap→ready／idle 实际 497.077 秒，未提高原期限或用 cold 替代 | [最终运行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r26/final-runtime-report.json)；固定时序发现两类清理各有两次 WAL，单次成功不证明历史 timeout 已修复或性能达标 |
 | iOS R23 正常 OTA | 同二进制1.0.12双模块QA、G4正常OTA、原生健康ACK、后台唯一healthy与空outbox；Root独立20文件／5关键文件核验 | [正常OTA](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/normal-ota-r1/runtime-r1/final-normal-ota-report.json) |
 | iOS R23 故障／回滚 | 1.0.13真实React故障，native failed ACK/current12保留；真实API回滚G6，冷启动自然补报旧G5 failed并获得G6 healthy，失败计数保持 | [最终回执](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/fault-rollback-preparation-r1/rollback12-r1/runtime-r1/final-rollback-report.json)、[Root端上复核](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/fault-rollback-preparation-r1/rollback12-r1/runtime-r1/root-independent-device-review.json)、[Root只读后台](../../artifacts/foundation-v2/revalidation-20261031T2345/public-release-ios-r3-build/sdk-r23-upgrade-build-r1/fault-rollback-preparation-r1/rollback12-r1/runtime-r1/root-independent-backend-review.json) |
 
@@ -43,11 +44,17 @@ R26的43个冻结tar直接提供给两个独立消费者，未重新pack：各�
 
 Native0实际安装后的38个发布文件保持逐字节不变；包外Android AAR、iOS正常Pods Core／Core+PL及公开API链接、Harmony HAR均通过。[三端消费回执](../../artifacts/foundation-v2/revalidation-20261031T2345/native-obs0-external-consumer-r1/acceptance.json)，SHA `0e40acaa…67a131e`。宿主须统一Java/Kotlin JVM17；Xcode27.2下对官方PL的默认iOS12 target使用宿主15.1 baseline。SDK、官方PL podspec均未修改；未把此次轻编译计为RN设备运行。
 
-## 后续诊断候选（包消费通过／设备诊断进行中）
+## 当前清理修复与回归
 
-当前源码为NativeSession16／Session19／NativeDebug21／ReleaseRuntime20／NativeDeepLink14／CLI36。仅新增默认关闭的29个固定phase，区分原生域／动作、reduced changed或unchanged、envelope、AEAD、body及dynamic preflight；不改业务、授权、持久格式或15/60秒期限。两生产文件SHA和剥除诊断后的token一致性见[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-fixed-phase-diagnostics-r1/report.json)，原timing专项1项与Attach故障矩阵67项均通过、0跳过；build、BOM和43包公开检查通过，四类生成profile51通过／1既有环境跳过。R26包消费资格见上节；此诊断增强没有修复GUI timeout，也不授予设备通过资格。
+R27 为 NativeHTTP5／NativeNetwork6／NativeSession17／Session20／NativeDebug22／ReleaseRuntime21／NativeDeepLink15／NativeConsumer37／SDK-only CLI2。源码与版本闭包已提交 `26d7fee`。Android Debug clear+finish 与 Network finish 交给已有 cleanup confirmation 一次发布，保留真实物理清理、fresh full-head CAS、原 reducer 容量检查、原期限及提交后读回；不新增持久 kind／格式或授权缓存。
 
-同一次受控cold的两段方法采样分别覆盖attach和Network admission，诊断cold自然ready不覆盖GUI失败。[诊断运行回执](../../artifacts/foundation-v2/revalidation-20261031T2345/sdk-native-consumer-android-r25/device-public-host-r3/diagnostic-completion.json)。方法采样有开销、top链截断，不能将inclusive时间相加或当全局精确排名。独立ART数组比较未证实替换contentEquals的普遍收益，因此未据此改业务实现。[比较回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-art-array-compare-r1/acceptance.json)。
+- Debug 实际生产清理体／原 reducer／Scope：4 项测试通过，含 26 个清理场景。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-debug-single-publication-r1/final-receipt.json)。
+- HTTP 实际完整 Module 与真实 OkHttp JVM：23 项通过；Network 实际 owner 与原 finish 差分：28 个场景通过。[回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-network-single-publication-r2/acceptance.json)。Session 发布／Android fsync 是显式测试端口，不授予 OS／真实 WAL 或性能资格。主控复验首次遗漏 JAVA_HOME 报 Java 不可用，使用实际 JDK17 后 24 项全部通过，未改产品或跳过测试。
+- SDK-only CLI 使用打包的三项精确 peer 坐标，独立 CLI 版本、缺失／范围坐标与无目录残留等 10 项通过。43 包 build／公开包／BOM 检查通过。
+- 原生测试统一入口补齐 HTTP 两文件，76 个逻辑文件／81 个执行实例；无前提明确 not-run，默认关闭项不算已通过。
+- 全库首轮实际记录 2524 个 testcase／30 个失败／130 个跳过，Python 三文件通过。正在修复真实默认生成错误、失效版本断言、隔离 fixture 遗漏及清理后缺失的生成输入；各目标通过后再执行全库最终回归，不将旧总数计为当前通过。
+
+原 R25 GUI timeout 与诊断证据保留，R26 只是一轮未采样实际成功。R27 必须使用冻结新包正常升级后重新扫码、GUI 重载与恢复验证，不能从 JVM 专项推导设备加速。
 
 ## 复现入口
 
@@ -70,4 +77,4 @@ tools/with-node24.sh node --test packages/foundation-native-observability/harmon
 
 ## 剩余与外部资格
 
-R25 Android GUI重载实际复验仍失败，需要继续诊断与修复；最终SDK完整验收封存因此未完成。Native0三端包外消费已通过，具体范围见上表。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。
+R27 Android 清理修复的设备复验、全库最终回归和 SDK 完整封存尚未完成。Native0三端包外消费已通过，具体范围见上表。长期私有包源／远端runner按用户要求暂不部署；真实业务账号／HTTPS／正式签名、商店与物理设备验证单列。当前受控fixture不授予全部生产兼容或时延资格。

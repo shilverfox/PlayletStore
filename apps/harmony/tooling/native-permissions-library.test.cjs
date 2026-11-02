@@ -463,10 +463,45 @@ test("library owns exactly four bridge methods and host scanner/registries refer
       "FoundationHostServices",
     ),
   );
-  assert.deepEqual(JSON.parse(read("oh-package.json5")).dependencies, {
-    "@rnoh/react-native-openharmony": "0.84.4",
-    "@foundation/native-lifecycle": "0.1.0-next.0",
+  const permissionsHar = JSON.parse(read("oh-package.json5"));
+  const lifecycleHar = JSON.parse(
+    fs.readFileSync(
+      path.join(
+        root,
+        "packages/foundation-native-lifecycle/harmony/oh-package.json5",
+      ),
+      "utf8",
+    ),
+  );
+  const permissionsPackage = JSON.parse(
+    fs.readFileSync(
+      path.join(root, "packages/foundation-native-permissions/package.json"),
+      "utf8",
+    ),
+  );
+  const rnohVersion = JSON.parse(
+    fs.readFileSync(
+      path.join(
+        root,
+        "apps/harmony/node_modules/@react-native-oh/react-native-harmony/package.json",
+      ),
+      "utf8",
+    ),
+  ).version;
+  assert.equal(lifecycleHar.name, "@foundation/native-lifecycle");
+  assert.match(lifecycleHar.version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
+  assert.deepEqual(permissionsHar.dependencies, {
+    "@rnoh/react-native-openharmony": rnohVersion,
+    [lifecycleHar.name]: lifecycleHar.version,
   });
+  assert.equal(
+    lifecycleHar.dependencies["@rnoh/react-native-openharmony"],
+    rnohVersion,
+  );
+  assert.equal(
+    permissionsPackage.peerDependencies[lifecycleHar.name],
+    lifecycleHar.version,
+  );
 });
 test("trusted native host initializer configures internal camera before use and cannot promote after unavailable first use", () => {
   const source = fs.readFileSync(

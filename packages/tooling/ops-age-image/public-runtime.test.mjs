@@ -17,6 +17,31 @@ test("ops compiled allowlist supports a physical offline npm install and real pu
   );
   const staged = path.join(temporary, "candidate");
   stageSources(root, staged);
+  const registry = JSON.parse(
+    fs.readFileSync(path.join(root, "foundation.packages.json"), "utf8"),
+  );
+  const catalog = registry.packages;
+  const stagedManifests = new Map();
+  for (const name of ["config", "app-upgrade"]) {
+    const relative = "packages/foundation-" + name;
+    const source = JSON.parse(
+      fs.readFileSync(path.join(staged, relative, "package.json"), "utf8"),
+    );
+    const actual = JSON.parse(
+      fs.readFileSync(path.join(root, relative, "package.json"), "utf8"),
+    );
+    const entry = catalog.find((item) => item.name === "@foundation/" + name);
+    assert.ok(entry, "Published capability must have a catalog entry: " + name);
+    assert.equal(entry.directory, relative);
+    assert.equal(source.name, entry.name);
+    assert.equal(source.version, entry.version ?? registry.release);
+    assert.deepEqual(
+      source,
+      actual,
+      "Staged manifest must be exact current source, not an invented install coordinate",
+    );
+    stagedManifests.set(name, source);
+  }
   // The old schema files are conservative source provenance, never a resolver fallback.
   for (const name of ["config", "app-upgrade"]) {
     fs.rmSync(path.join(staged, "packages/foundation-" + name, "src"), {
@@ -59,7 +84,11 @@ test("ops compiled allowlist supports a physical offline npm install and real pu
     const manifest = JSON.parse(
       fs.readFileSync(path.join(installed, "package.json")),
     );
-    assert.equal(manifest.version, "0.1.0-next.0");
+    const source = stagedManifests.get(name);
+    assert.equal(manifest.name, source.name);
+    assert.equal(manifest.version, source.version);
+    assert.deepEqual(manifest.exports, source.exports);
+    assert.deepEqual(manifest.dependencies, source.dependencies);
     for (const file of fs.readdirSync(path.join(installed, "dist"))) {
       assert.deepEqual(
         fs.readFileSync(path.join(installed, "dist", file)),

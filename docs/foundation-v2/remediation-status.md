@@ -1,13 +1,13 @@
 # 十项整改状态
 
-更新：2026-11-02。**尚未完成最终验收。当前剩余运行门禁是 Android GUI 重载超时：R25 修复实际复验仍失败，需要继续定位与修复；新的 SDK 归档随后收口。** 三端 C32 原生诊断已完成实际故障与符号定位验证。
+更新：2026-11-02。**功能整改已落地，最终验收尚未完成。当前正在验证 Android 清理路径的新修复，并收口全库回归和最终 SDK。R26 单次实际 GUI 重载成功，但耗时仍长，不计为性能问题已解决。** 三端 C32 原生诊断已完成实际故障与符号定位验证。
 
 ## 当前交付与运行
 
 | 范围 | 当前事实 | 验收边界 |
 | --- | --- | --- |
-| 源码与版本 | 分项 Git 提交；R26诊断候选43包／930成员已逐字节核对；6个新坐标／37包精确复用，Node24工具链持久安装 | R26内层包已冻结且仓库外消费通过，Android升级诊断进行中；timeout未修，未封完整验收归档，原R21下载保持不变 |
-| Android Debug | R24 A3、B4 真实扫码／渲染／原生指针健康、完整 inventory 与 P256 验签通过；从 active B 正常冷启后安全回到新 Boot／realm 的 ready／idle，旧 namespace 清理通过 | R24 GUI 重载实际 `timeout`，最大 Store 锁 60.538 秒；未通过事实保留。R25 A4 真扫码／render／10文件 SHA、P256、原生健康通过，但 GUI 重载仍实际 timeout，Store 锁最长63.665秒／CPU48.601秒。B未执行，未以cold替代失败 |
+| 源码与版本 | 核心清理修复与 CLI 坐标修复已提交 `26d7fee`；R27 候选 43 包／931 成员逐字节核对，9 个新坐标／34 包原样复用；Node24 持久安装 | R27 仓库外消费、Android 新 APK 验收进行中；未封完整验收归档，原 R21 下载保持不变 |
+| Android Debug | R24 A／B 扫码、健康与安全冷恢复通过；R25 GUI timeout 失败保留。R26 A5 真扫码／10 文件验签／render／原生健康通过，同 PID 实际 GUI 重载回到 ready／idle，用时 497.077 秒 | R26 固定时序确认 Debug 与 Network 清理各发生两次 WAL；R27 改为保留原约束的一次最终发布，专项通过，设备改善未验收；不声称 timeout 或性能问题已解决 |
 | iOS OTA | R23 同二进制通过双模块 QA、G4 正常 OTA；1.0.13 真故障后经真实发布 API 回滚 G6 到 1.0.12，原生 ACK、后台失败／健康唯一记录和 outbox 清空均通过 | G5 失败事件在回滚冷启动自然补报，未声称同轮即时后台 ACK、自动 UI 回退或 R25 新运行时通过 |
 | C32 Android | 真 Java 崩溃、watchdog 卡顿、OS native tombstone；原 build 归属、ACK／clear／重启、实际 HTTP 与 LLVM 一致源码定位通过 | API30 起有退出历史、API31 起有 native trace；更早版本明确不可用；watchdog 不是 OS ANR |
 | C32 iOS | 官方可获取 PL 1.12.0 的 host-owned reporter 真崩溃／重启／ACK通过；真实 dSYM／HTTP／SQLite 重启符号定位与 atos 一致 | 默认关闭；host-owned raw spool 与 SDK 白名单队列分开；MetricKit API 接入完成，实际 OS 投递未观测 |
@@ -29,7 +29,7 @@
 | 9 | 工程化 | Git 分项提交、统一测试清单／JUnit、CI 定义、不可变档案校验；未部署项单列 |
 | 10 | 接入文档 | [快速开始](quick-start.md)、[BOM](BOM.md)、[升级排障](upgrade-and-troubleshooting.md)及能力包 README；本页不再堆迭代流水 |
 
-当前诊断增强仅新增29个固定phase，默认关闭，不记录请求／身份／秘密；两文件剥离新增诊断后的业务Kotlin tokens与冻结NS15相同。原timing专项1项、Attach故障矩阵67项通过；新依赖闭包build／43包公开检查通过，生成器51通过／1既有环境跳过。[诊断源码回执](../../artifacts/foundation-v2/revalidation-20261031T2345/delivery-audit/android-fixed-phase-diagnostics-r1/report.json)。下一步从实际GUI重载的固定域／动作时序定位首错；不以局部方法采样、冷启动恢复或源码诊断测试替代运行通过。
+当前候选保留物理清理、完整 head CAS、容量和原期限，复用既有 cleanup fact 一次发布，并增加提交后读回。Debug 4 项测试（含 26 个清理场景）、HTTP 23 项、Network 28 个场景通过；JVM 中 Session 发布／Android fsync 使用明确模型，不代替 OS 或性能验证。SDK-only CLI 改为消费独立精确版本，10 项测试通过；43 包 build／公开契约／BOM 检查通过。全库首轮 30 个失败正在逐项修复，未声称全部通过。
 
 ## 收口 checklist
 
@@ -37,8 +37,10 @@
 - [x] Android A／B 健康运行与 active Debug 状态冷启后的安全恢复；冷启不自动重放旧调试代码。
 - [x] 三端 C32 原生故障采集与自部署符号服务实际链路，平台差异明确记录。
 - [x] 新包进入真实 npm workspace、公开 API／BOM／测试入口和发布白名单。
-- [ ] Android GUI 退出重载修复：R25真实复验仍超时，正在诊断；不计通过。
-- [x] 43 包冻结消费、Network 升降级、Native0 三端包外编译。
+- [ ] Android 新修复的实际扫码、GUI 重载与 B 取消／健康／安全冷启验收。
+- [ ] 清理后重建真实输入，全库回归最终通过；当前仅各受影响目标通过。
+- [x] R26 的 43 包冻结消费、Network 升降级、Native0 三端包外编译。
+- [ ] R27 冻结包仓库外消费与新 CLI 默认生成验收。
 - [ ] 最终下载归档与当前接入说明收口。
 
 长期自部署包源／远端 CI runner 按用户要求暂不部署。真实业务认证、生产签名／商店、物理设备与 MetricKit OS 投递资格分别记录，不能由本轮受控模拟器结果代替。

@@ -306,9 +306,21 @@ function records(root, inputs) {
       ),
     );
   const visit = (file) => {
+    const relative = path.relative(root, file).split(path.sep).join("/");
+    // These are separate Harmony test source sets, not default/production HAR
+    // inputs. Do not relax the runtime import policy for files under src/main,
+    // internal or production, nor omit anything from delivered vendor trees.
+    const sourceSet = roots.find((har) =>
+      relative.startsWith(har.relative + "/"),
+    );
+    const local = sourceSet
+      ? relative.slice(sourceSet.relative.length + 1)
+      : relative.startsWith("apps/harmony/harmony/entry/")
+        ? relative.slice("apps/harmony/harmony/entry/".length)
+        : undefined;
+    if (local && /^src\/(?:test|ohosTest)(?:\/|$)/.test(local)) return;
     const stat = fs.lstatSync(file);
     rejectSourceSymlink(file, stat);
-    const relative = path.relative(root, file).split(path.sep).join("/");
     if (excluded.has(relative)) {
       if (!stat.isFile())
         throw Error("Expected generated HAR metadata file: " + file);
@@ -357,16 +369,23 @@ function digest(list) {
 // current demo base. Adding a new foundation package must change host identity.
 function sdkSourceInputs(root) {
   const inputs = [];
-  for (const entry of fs.readdirSync(path.join(root, "packages"), { withFileTypes: true })) {
+  for (const entry of fs.readdirSync(path.join(root, "packages"), {
+    withFileTypes: true,
+  })) {
     if (!entry.isDirectory() || !entry.name.startsWith("foundation-")) continue;
     const base = "packages/" + entry.name;
     for (const relative of ["src", "dist", "package.json"]) {
-      if (fs.existsSync(path.join(root, base, relative))) inputs.push(base + "/" + relative);
+      if (fs.existsSync(path.join(root, base, relative)))
+        inputs.push(base + "/" + relative);
     }
   }
-  inputs.push("packages/module-contracts/package.json", "packages/module-contracts/artifact-manifest.mjs",
-    "packages/module-contracts/artifact-manifest.d.mts", "packages/module-contracts/platform-artifact-policy.mjs",
-    "packages/module-contracts/platform-artifact-policy.d.mts");
+  inputs.push(
+    "packages/module-contracts/package.json",
+    "packages/module-contracts/artifact-manifest.mjs",
+    "packages/module-contracts/artifact-manifest.d.mts",
+    "packages/module-contracts/platform-artifact-policy.mjs",
+    "packages/module-contracts/platform-artifact-policy.d.mts",
+  );
   return inputs.sort();
 }
 function sdkSourceRecords(root) {

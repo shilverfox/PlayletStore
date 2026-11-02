@@ -243,6 +243,56 @@ const identity = (r) => ({
   runtimeId: r.runtime.runtimeId,
   basePackageFingerprint: r.basePackageFingerprint,
 });
+test("separate Harmony test source sets never enter production fingerprints or runtime path checks", (t) => {
+  const f = createBaselineFixture(t),
+    clean = f.run();
+  const paths = [
+    f.nativeRoot + "src/test/diagnostics.test.mjs",
+    f.nativeRoot + "src/ohosTest/ets/Probe.ets",
+    "apps/harmony/harmony/entry/src/test/Probe.mjs",
+    "apps/harmony/harmony/entry/src/ohosTest/ets/Probe.ets",
+  ];
+  const source =
+    "const modulePath = './BuildProfile'; void import(modulePath);";
+  for (const file of paths) f.put(file, source);
+  const withTests = f.run();
+  assert.deepEqual(identity(withTests), identity(clean));
+  assert(
+    paths.every(
+      (file) =>
+        !withTests.evidence.inputs.nativeDependencies.some(
+          (row) => row.path === file,
+        ),
+    ),
+  );
+  for (const file of paths) {
+    f.put(file, source + "\n// test-only mutation " + file);
+    assert.deepEqual(identity(f.run()), identity(clean), file);
+  }
+  for (const file of [
+    f.nativeRoot + "src/main/ets/Probe.ets",
+    f.nativeRoot + "src/main/ets/test/Probe.ets",
+    "apps/harmony/harmony/entry/src/internal/ets/Probe.ets",
+    "apps/harmony/harmony/entry/src/production/ets/Probe.ets",
+  ]) {
+    f.put(file, source);
+    assert.throws(() => f.run(), /Unsupported dynamic module path/, file);
+    f.remove(file);
+  }
+});
+test("test source-set exclusion does not omit delivered vendor bytes with the same directory names", (t) => {
+  const f = createBaselineFixture(t),
+    clean = f.run();
+  const file = "packages/foundation-probe/vendor/src/test/cacert.pem";
+  f.put(file, "delivered vendor data");
+  const added = f.run();
+  assert.notDeepEqual(identity(added), identity(clean));
+  assert(
+    added.evidence.inputs.nativeDependencies.some((row) => row.path === file),
+  );
+  f.put(file, "different vendor data");
+  assert.notDeepEqual(identity(f.run()), identity(added));
+});
 test("HAR generated metadata lifecycle is diagnostic evidence without changing either actual baseline identity", (t) => {
   const f = createBaselineFixture(t),
     clean = f.run();

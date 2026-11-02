@@ -25,7 +25,7 @@ test("mobile hosts remove old complete implementation and register only independ
   );
   assert.match(
     android,
-    /if \(BuildConfig\.FOUNDATION_INTERNAL_HOST\) CameraAvailability\.SYSTEM_FEATURE_CAMERA_ANY else CameraAvailability\.UNAVAILABLE/,
+    /if\s*\(BuildConfig\.FOUNDATION_INTERNAL_HOST\)\s+CameraAvailability\.SYSTEM_FEATURE_CAMERA_ANY\s+else\s+CameraAvailability\.UNAVAILABLE/,
   );
   assert.ok(
     android.indexOf(
@@ -52,22 +52,83 @@ test("mobile hosts remove old complete implementation and register only independ
     /FoundationPermissionsHostVariants\.configure\(installer, camera_configurations: \['Debug', 'Release'\]\)/,
   );
 });
-test("native scanner behavior unchanged except importing the unique packaged broker", () => {
-  const a =
-    "apps/mobile/android/app/src/internal/java/com/boilerplate/FoundationScanActivity.kt";
-  const i = "apps/mobile/ios/Boilerplate/FoundationScannerViewController.mm";
-  assert.equal(
-    read(a),
-    original[a].source.replace(
-      "package com.boilerplate\n",
-      "package com.boilerplate\nimport org.foundation.permissions.FoundationPermissionBroker\n",
-    ),
+test("host aliases delegate to the sole packaged scanner and its unique permission broker", () => {
+  const androidAlias = read(
+    "apps/mobile/android/app/src/internal/java/com/boilerplate/FoundationScanActivity.kt",
   );
-  assert.equal(
-    read(i),
-    original[i].source.replace(
-      '#import "FoundationPermissions.h"',
-      "#import <FoundationNativePermissions/FoundationPermissions.h>",
-    ),
+  const iosAlias = read(
+    "apps/mobile/ios/Boilerplate/FoundationScannerViewController.mm",
+  );
+  const iosHeader = read(
+    "apps/mobile/ios/Boilerplate/FoundationScannerViewController.h",
+  );
+  assert.match(
+    androidAlias,
+    /class\s+FoundationScanActivity\s*:\s*org\.foundation\.debugtools\.FoundationScannerActivity\(\)/,
+  );
+  for (const method of ["prepare", "cancel", "cancelAndDrain"])
+    assert.match(
+      androidAlias,
+      new RegExp(
+        "fun\\s+" +
+          method +
+          "\\(id: String\\)\\s*=\\s*org\\.foundation\\.debugtools\\.FoundationScannerActivity\\." +
+          method +
+          "\\(id\\)",
+      ),
+    );
+  assert.match(
+    iosHeader,
+    /#import <FoundationNativeDebug\/FoundationNativeScannerViewController\.h>/,
+  );
+  assert.match(
+    iosHeader,
+    /@interface FoundationScannerViewController : FoundationNativeScannerViewController/,
+  );
+  assert.match(
+    iosAlias,
+    /@implementation FoundationScannerViewController\s*@end/,
+  );
+  for (const source of [androidAlias, iosAlias])
+    assert.doesNotMatch(
+      source,
+      /requestPermissions\(|requestAccessForMediaType|androidx\.camera|AVCaptureSession/,
+    );
+  const scanner = read(
+    "packages/foundation-native-debug/android/scanner/src/main/java/org/foundation/debugtools/FoundationScannerActivity.kt",
+  );
+  assert.match(
+    scanner,
+    /import org\.foundation\.permissions\.FoundationPermissionBroker/,
+  );
+  assert.match(scanner, /FoundationPermissionBroker\.request\(this\)/);
+  assert.match(
+    scanner,
+    /FoundationPermissionBroker\.complete\(this, requestCode\)/,
+  );
+  const iosScanner = read(
+    "packages/foundation-native-debug/ios/Scanner/FoundationNativeScannerViewController.mm",
+  );
+  assert.match(
+    iosScanner,
+    /#import <FoundationNativePermissions\/FoundationPermissions\.h>/,
+  );
+  assert.match(iosScanner, /FoundationRequestCameraPermission\(/);
+  assert.doesNotMatch(iosScanner, /requestAccessForMediaType/);
+  assert.match(
+    read("apps/mobile/android/app/build.gradle"),
+    /debugImplementation\s+project\(["']:foundation-native-debug-scanner["']\)/,
+  );
+  assert.match(
+    read("apps/mobile/android/app/build.gradle"),
+    /releaseImplementation\s+project\(["']:foundation-native-debug-scanner["']\)/,
+  );
+  assert.doesNotMatch(
+    read("apps/mobile/android/app/build.gradle"),
+    /(?:^|\n)\s*(?:implementation|productionImplementation)\s+project\(["']:foundation-native-debug-scanner["']\)/,
+  );
+  assert.match(
+    read("apps/mobile/ios/Podfile"),
+    /pod 'FoundationNativeDebug\/Scanner'[^\n]+:configurations => \['Debug', 'Release'\]/,
   );
 });

@@ -27,6 +27,37 @@ const parse = (file) => {
   assert.equal(result.status, 0, result.stderr || String(result.error));
   return JSON.parse(result.stdout);
 };
+const runtimeGate =
+  '/bin/sh "$SRCROOT/scripts/native-runtime-compatibility.sh"';
+function fontSubphase(phase) {
+  // This unit exercises only the actual font subphase. Require the real runtime
+  // guard first; a separate negative case executes the complete original phase.
+  const prefix = "set -eu\n" + runtimeGate + "\n";
+  assert.ok(
+    phase.shellScript.startsWith(prefix),
+    "Runtime gate must precede font copies",
+  );
+  assert.equal(
+    phase.shellScript.split(runtimeGate).length - 1,
+    1,
+    "Unique runtime gate required",
+  );
+  return "set -eu\n" + phase.shellScript.slice(prefix.length);
+}
+function fontEnvironment(configuration, bundle) {
+  return {
+    // Preserve the real toolchain home without inheriting signing/build inputs.
+    HOME: process.env.HOME ?? os.homedir(),
+    ...(process.env.FOUNDATION_NODE24_HOME
+      ? { FOUNDATION_NODE24_HOME: process.env.FOUNDATION_NODE24_HOME }
+      : {}),
+    CONFIGURATION: configuration,
+    SRCROOT: iosRoot,
+    TARGET_BUILD_DIR: path.dirname(bundle),
+    UNLOCALIZED_RESOURCES_FOLDER_PATH: path.basename(bundle),
+    PATH: "/usr/bin:/bin",
+  };
+}
 function registrationGraph(project, infoByPath) {
   const objects = project.objects,
     projectObject = objects[project.rootObject],
@@ -102,6 +133,7 @@ function registrationGraph(project, infoByPath) {
     "Production",
     "Release",
   ]);
+  const copyScript = fontSubphase(fontPhase);
   const directory = fs.mkdtempSync(
     path.join(os.tmpdir(), "foundation font graph "),
   );
@@ -142,21 +174,11 @@ function registrationGraph(project, infoByPath) {
         "Boilerplate.app",
       );
       fs.mkdirSync(bundle, { recursive: true });
-      const copied = spawnSync(
-        fontPhase.shellPath,
-        ["-c", fontPhase.shellScript],
-        {
-          encoding: "utf8",
-          timeout: 10000,
-          env: {
-            CONFIGURATION: configuration.name,
-            SRCROOT: iosRoot,
-            TARGET_BUILD_DIR: path.dirname(bundle),
-            UNLOCALIZED_RESOURCES_FOLDER_PATH: path.basename(bundle),
-            PATH: "/usr/bin:/bin",
-          },
-        },
-      );
+      const copied = spawnSync(fontPhase.shellPath, ["-c", copyScript], {
+        encoding: "utf8",
+        timeout: 10000,
+        env: fontEnvironment(configuration.name, bundle),
+      });
       assert.equal(copied.status, 0, copied.stderr || String(copied.error));
       assert.deepEqual(
         fs.readdirSync(bundle).sort(),
@@ -240,7 +262,7 @@ test("static family names match actual font metadata and Android native asset na
   assert.equal(Object.hasOwn(diagnosticFont, "runtimeVerified"), false);
 });
 test(
-  "actual main App config graph copies exact font/license for Debug/Release and excludes both from Production",
+  "actual main App font subphase copies exact font/license for Debug/Release and excludes both from Production",
   { skip: process.platform !== "darwin" },
   () => {
     registrationGraph(
@@ -349,5 +371,59 @@ test(
       () => registrationGraph(detached, info),
       /Unique main App target/,
     );
+  },
+);
+
+test(
+  "complete actual font phase fails closed at the runtime gate without actual Xcode inputs",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const project = parse(
+      path.join(iosRoot, "Boilerplate.xcodeproj/project.pbxproj"),
+    );
+    const graph = registrationGraph(project, actualInfo());
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), "foundation font runtime gate "),
+    );
+    const bundle = path.join(directory, "Boilerplate.app");
+    fs.mkdirSync(bundle);
+    try {
+      const result = spawnSync(
+        graph.fontPhase.shellPath,
+        ["-c", graph.fontPhase.shellScript],
+        {
+          encoding: "utf8",
+          timeout: 10000,
+          env: fontEnvironment("Debug", bundle),
+        },
+      );
+      assert.notEqual(
+        result.status,
+        0,
+        "Missing build inputs must not bypass runtime qualification",
+      );
+      assert.match(
+        result.stderr,
+        /Missing actual Xcode build setting PRODUCT_BUNDLE_IDENTIFIER/,
+      );
+      assert.deepEqual(
+        fs.readdirSync(bundle),
+        [],
+        "Runtime guard failure must precede any font copy",
+      );
+      for (const mutation of [
+        graph.fontPhase.shellScript.replace(runtimeGate + "\n", ""),
+        graph.fontPhase.shellScript.replace(runtimeGate + "\n", "") +
+          runtimeGate +
+          "\n",
+        graph.fontPhase.shellScript + runtimeGate + "\n",
+      ])
+        assert.throws(
+          () => fontSubphase({ ...graph.fontPhase, shellScript: mutation }),
+          /Runtime gate|Unique runtime gate/,
+        );
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   },
 );
