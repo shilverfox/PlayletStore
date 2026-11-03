@@ -43,10 +43,15 @@ def parse_trace(path):
     size = struct.unpack_from("<H", raw, end + 16)[0]
     if size != 14 or offset < 18 or (len(raw) - end - offset) % size:
         raise ValueError("ART record alignment")
-    statistics = collections.defaultdict(lambda: {
-        "selfCpuUs": 0, "inclusiveCpuUs": 0,
-        "selfWallUs": 0, "inclusiveWallUs": 0, "sampledEntries": 0,
-    })
+    statistics = collections.defaultdict(
+        lambda: {
+            "selfCpuUs": 0,
+            "inclusiveCpuUs": 0,
+            "selfWallUs": 0,
+            "inclusiveWallUs": 0,
+            "sampledEntries": 0,
+        }
+    )
     stacks, previous = {}, {}
     mismatches, records = 0, 0
     spans = {}
@@ -77,28 +82,38 @@ def parse_trace(path):
             stack.pop()
         elif method in stack:
             mismatches += 1
-            del stack[len(stack) - 1 - stack[::-1].index(method):]
+            del stack[len(stack) - 1 - stack[::-1].index(method) :]
         else:
             mismatches += 1
         records += 1
-    ordered = sorted(statistics.items(), key=lambda entry: entry[1]["selfCpuUs"], reverse=True)
+    ordered = sorted(
+        statistics.items(), key=lambda entry: entry[1]["selfCpuUs"], reverse=True
+    )
     rows = [{"method": methods[key], **values} for key, values in ordered]
     return {
         "formatVersion": 1,
         "traceFormat": "ART dual-clock sampled v3",
         "formatSource": "https://android.googlesource.com/platform/art/+/android13-release/runtime/trace.cc",
         "rawTraceSHA256": hashlib.sha256(raw).hexdigest(),
-        "rawTraceBytes": len(raw), "records": records,
+        "rawTraceBytes": len(raw),
+        "records": records,
         "overflow": options.get("data-file-overflow"),
         "sampledEntriesMeaning": "Observed stack entries; not exact invocation counts",
         "stackMismatches": mismatches,
         "sumAttributedThreadCpuUs": sum(row["selfCpuUs"] for row in rows),
         "methods": rows[:200],
-        "foundationMethods": [row for row in rows if "org/foundation/" in row["method"]][:200],
-        "threads": [{"id": tid, "name": threads.get(tid, "unknown"),
-                     "cpuSpanUs": values[2] - values[0],
-                     "wallSpanUs": values[3] - values[1]}
-                    for tid, values in spans.items()],
+        "foundationMethods": [
+            row for row in rows if "org/foundation/" in row["method"]
+        ][:200],
+        "threads": [
+            {
+                "id": tid,
+                "name": threads.get(tid, "unknown"),
+                "cpuSpanUs": values[2] - values[0],
+                "wallSpanUs": values[3] - values[1],
+            }
+            for tid, values in spans.items()
+        ],
         "argumentsOrHeapCaptured": False,
     }
 

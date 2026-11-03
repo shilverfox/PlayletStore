@@ -179,55 +179,53 @@ def main():
             and relative.rsplit("-", 1)[1].isdigit()
         )
         source = (
-            '// TEST ONLY: own sandbox fixture producer, no Security code or key access.\n'
+            "// TEST ONLY: own sandbox fixture producer, no Security code or key access.\n"
             "import { RNAbility } from '@rnoh/react-native-openharmony';\n"
             "import fs from '@ohos.file.fs';\n"
             "import util from '@ohos.util';\n"
             "import { BusinessError } from '@kit.BasicServicesKit';\n"
-            'interface FixtureReport { filesDir: string; relative: string; fileBytes: number[]; fileSize: number; '
-            'isSymlink: boolean; isDirectory: boolean; symlinkErrorCode: number; }\n'
-            'function exists(path: string): boolean { try { fs.lstatSync(path); return true; } catch (error) { if ((error '
-            'as BusinessError).code === 13900002) return false; throw error as Error; } }\n'
-            'function directory(path: string): void { if (!exists(path)) fs.mkdirSync(path); const stat = '
+            "interface FixtureReport { filesDir: string; relative: string; fileBytes: number[]; fileSize: number; "
+            "isSymlink: boolean; isDirectory: boolean; symlinkErrorCode: number; }\n"
+            "function exists(path: string): boolean { try { fs.lstatSync(path); return true; } catch (error) { if ((error "
+            "as BusinessError).code === 13900002) return false; throw error as Error; } }\n"
+            "function directory(path: string): void { if (!exists(path)) fs.mkdirSync(path); const stat = "
             "fs.lstatSync(path); if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Unsafe fixture directory'); }\n"
             "function write(path: string, bytes: Uint8Array): void { if (exists(path)) throw new Error('Fixture "
             "collision'); const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | "
-            'fs.OpenMode.NOFOLLOW); try { let offset = 0; while (offset < bytes.length) { const n = fs.writeSync(file.fd, '
+            "fs.OpenMode.NOFOLLOW); try { let offset = 0; while (offset < bytes.length) { const n = fs.writeSync(file.fd, "
             "bytes.slice(offset).buffer); if (n <= 0) throw new Error('Short fixture write'); offset += n; } "
-            'fs.fsyncSync(file.fd); } finally { fs.closeSync(file); } }\n'
-            'export default class EntryAbility extends RNAbility {\n'
-            '  protected override getPagePath(): string {\n'
+            "fs.fsyncSync(file.fd); } finally { fs.closeSync(file); } }\n"
+            "export default class EntryAbility extends RNAbility {\n"
+            "  protected override getPagePath(): string {\n"
             "    console.info('FOUNDATION_FIXTURE_STEP filesDir=' + this.context.filesDir);\n"
             "    const root = this.context.filesDir + '/foundation'; directory(root); directory(root + '/staging');\n"
             "    console.info('FOUNDATION_FIXTURE_STEP parents-ready');\n"
             "    const base = root + '/' + RELATIVE;\n"
             "    directory(base); directory(base + '/dir'); console.info('FOUNDATION_FIXTURE_STEP dirs-ready');\n"
             "    const data = new Uint8Array([97,98,99]); write(base + '/fixture.txt', data); console.info('FOUNDATION_FIXTURE_STEP abc-written');\n"
-            '    let isSymlink: boolean = false; let symlinkErrorCode: number = 0;\n'
+            "    let isSymlink: boolean = false; let symlinkErrorCode: number = 0;\n"
             "    try { fs.symlinkSync(base + '/fixture.txt', base + '/link.txt'); isSymlink = fs.lstatSync(base + '/link.txt').isSymbolicLink(); }\n"
-            '    catch (error) { symlinkErrorCode = (error as BusinessError).code; if (symlinkErrorCode !== 13900012) throw error as Error; }\n'
+            "    catch (error) { symlinkErrorCode = (error as BusinessError).code; if (symlinkErrorCode !== 13900012) throw error as Error; }\n"
             "    console.info('FOUNDATION_FIXTURE_STEP symlink-result=' + symlinkErrorCode);\n"
-            '    const report: FixtureReport = {filesDir: this.context.filesDir, relative: RELATIVE, fileBytes: '
+            "    const report: FixtureReport = {filesDir: this.context.filesDir, relative: RELATIVE, fileBytes: "
             "Array.from(data), fileSize: fs.lstatSync(base + '/fixture.txt').size, isSymlink, symlinkErrorCode, "
             "isDirectory: fs.lstatSync(base + '/dir').isDirectory()};\n"
             "    write(base + '/fixture-status.json', new util.TextEncoder().encodeInto(JSON.stringify(report)));\n"
             "    return 'pages/Index';\n"
-            '  }\n'
-            '}\n'
-        ).replace(
-            "RELATIVE", json.dumps(relative)
-        )
+            "  }\n"
+            "}\n"
+        ).replace("RELATIVE", json.dumps(relative))
         entry = app / "entry.fixture.js"
         entry.write_text(
             "import React,{useEffect,useState}from'react';import{AppRegistry,NativeModules,Text}from'react-native';const c="
             + json.dumps(config)
             + (
-                ';function App(){const[state,setState]=useState({starting:true});useEffect(()=>{(async()=>{const text=await '
+                ";function App(){const[state,setState]=useState({starting:true});useEffect(()=>{(async()=>{const text=await "
                 "NativeModules.FoundationFiles.readText(c.fixture.handle.replace('fixture.txt','fixture-status.json'));const "
                 "value=JSON.parse(text);setState(value);await fetch(c.endpoint+'/records',{method:'POST',"
                 "headers:{'Content-Type':'application/json'},body:JSON.stringify({session:c.session,phase:'fixture',"
                 "kind:'complete',ordinal:1,value,timestamp:Date.now()})})})().catch(e=>setState({error:String(e)}))},[]);"
-                'return <Text>{JSON.stringify(state)}</Text>};AppRegistry.registerComponent(c.componentName,()=>App);'
+                "return <Text>{JSON.stringify(state)}</Text>};AppRegistry.registerComponent(c.componentName,()=>App);"
             )
         )
         source_receipt = dict(

@@ -546,9 +546,9 @@ def main():
                 "import React,{useEffect,useState} from 'react';import {NativeModules,Text} from 'react-native';import "
                 "{PermissionProvider} from '@foundation/permissions';export default function App(){const [status,"
                 "setStatus]=useState('pending');useEffect(()=>{const provider=new "
-                'PermissionProvider(NativeModules.FoundationPermissions);'
-                'provider.getStatus().then(value=>setStatus(JSON.stringify(value)),error=>setStatus(String(error)));return '
-                '()=>provider.dispose();},[]);return <Text>{status}</Text>;}\n'
+                "PermissionProvider(NativeModules.FoundationPermissions);"
+                "provider.getStatus().then(value=>setStatus(JSON.stringify(value)),error=>setStatus(String(error)));return "
+                "()=>provider.dispose();},[]);return <Text>{status}</Text>;}\n"
             ),
         )
         original_entry = (app / "index.js").read_text()

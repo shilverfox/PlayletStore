@@ -236,10 +236,10 @@ def execute(a):
                 + ";\n"
                 + (
                     "const {NativeModules}=require('react-native');\n"
-                    'const originalLog=console.log.bind(console);let rawCancelObserved=false;\n'
+                    "const originalLog=console.log.bind(console);let rawCancelObserved=false;\n"
                     "const send=record=>{fetch(config.endpoint+'/records',{method:'POST',"
                     "headers:{'Content-Type':'application/json'},body:JSON.stringify(record)}).catch(()=>{})};\n"
-                    'console.log=(...values)=>{originalLog(...values);const text=values[0];if(typeof '
+                    "console.log=(...values)=>{originalLog(...values);const text=values[0];if(typeof "
                     "text==='string'&&text.startsWith('PERMISSIONS_RUNTIME ')){const "
                     "record=JSON.parse(text.slice('PERMISSIONS_RUNTIME '.length));send(record);"
                     "if(record.kind==='mounted'&&!rawCancelObserved){rawCancelObserved=true;"

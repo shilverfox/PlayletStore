@@ -427,13 +427,13 @@ def main():
                 "import common from '@ohos.app.ability.common';\n"
                 "import fs from '@ohos.file.fs';\n"
                 "import util from '@ohos.util';\n"
-                'export function recordLedger(context:common.UIAbilityContext):void {\n'
+                "export function recordLedger(context:common.UIAbilityContext):void {\n"
                 "const path=context.filesDir+'/foundation-boot/ledger.json';\n"
-                'try {const file=fs.openSync(path,fs.OpenMode.READ_ONLY|fs.OpenMode.NOFOLLOW);try{const st=fs.lstatSync(path);'
+                "try {const file=fs.openSync(path,fs.OpenMode.READ_ONLY|fs.OpenMode.NOFOLLOW);try{const st=fs.lstatSync(path);"
                 "const b=new ArrayBuffer(st.size);fs.readSync(file.fd,b);console.info('BOOT_TEST_LEDGER "
                 "'+JSON.stringify({filesDir:context.filesDir,record:new util.TextDecoder('utf-8',"
                 "{fatal:true}).decodeWithStream(new Uint8Array(b))}));}finally{fs.closeSync(file);}}catch(e){console.info('BOOT_TEST_LEDGER_READ_ERROR');}\n"
-                '}\n'
+                "}\n"
             )
             write(h / "entry/src/main/ets/BootTestLedger.ets", diagnostic)
             products = []
@@ -495,11 +495,11 @@ def main():
                         + (
                             "import { RNAbility,RNOHCoreContext } from '@rnoh/react-native-openharmony';\n"
                             "import { recordLedger } from '../BootTestLedger';\n"
-                            'export default class EntryAbility extends RNAbility {\n'
+                            "export default class EntryAbility extends RNAbility {\n"
                             " protected override getPagePath():string{return 'pages/Index';}\n"
-                            ' protected override async onPrepareRNInstance(ctx:RNOHCoreContext):Promise<void>{recordLedger(this.context);'
+                            " protected override async onPrepareRNInstance(ctx:RNOHCoreContext):Promise<void>{recordLedger(this.context);"
                             "const state=await BootCoordinator.begin(this.context);console.info('BOOT_TEST_BEGIN '+JSON.stringify(state));recordLedger(this.context);}\n"
-                            '}\n'
+                            "}\n"
                         ),
                     )
                     f = "entry/src/main/ets/PackageProvider.ets"

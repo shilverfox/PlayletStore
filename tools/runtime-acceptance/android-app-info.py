@@ -359,18 +359,18 @@ def main():
         )
         metro_config = (
             "const fs=require('fs'),crypto=require('crypto');\n"
-            'const {getDefaultConfig}=require(METRO_CONFIG);\n'
-            'const base=getDefaultConfig(__dirname);let responses=[];\n'
-            'module.exports={...base,projectRoot:__dirname,watchFolders:[MOBILE_MODULES,ROOT_MODULES,TOOLS],cacheStores:[],fileMapCacheDirectory:FILE_MAP,\n'
-            'resolver:{...base.resolver,disableHierarchicalLookup:true,nodeModulesPaths:[MOBILE_MODULES,ROOT_MODULES]},\n'
-            'server:{...base.server,enhanceMiddleware:(middleware)=> (req,res,next)=>{\n'
+            "const {getDefaultConfig}=require(METRO_CONFIG);\n"
+            "const base=getDefaultConfig(__dirname);let responses=[];\n"
+            "module.exports={...base,projectRoot:__dirname,watchFolders:[MOBILE_MODULES,ROOT_MODULES,TOOLS],cacheStores:[],fileMapCacheDirectory:FILE_MAP,\n"
+            "resolver:{...base.resolver,disableHierarchicalLookup:true,nodeModulesPaths:[MOBILE_MODULES,ROOT_MODULES]},\n"
+            "server:{...base.server,enhanceMiddleware:(middleware)=> (req,res,next)=>{\n"
             "if(req.url.includes('.bundle')){let chunks=[];const write=res.write.bind(res),end=res.end.bind(res);"
-            'res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));return write(b,...rest)};res.end=(b,'
-            '...rest)=>{if(b)chunks.push(Buffer.from(b));const bytes=Buffer.concat(chunks),'
+            "res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));return write(b,...rest)};res.end=(b,"
+            "...rest)=>{if(b)chunks.push(Buffer.from(b));const bytes=Buffer.concat(chunks),"
             "sha256=crypto.createHash('sha256').update(bytes).digest('hex');"
             "fs.writeFileSync(OUT+'/probe-served-'+sha256+'.bundle',bytes);responses.push({url:req.url,"
             "status:res.statusCode,bytes:bytes.length,sha256});fs.writeFileSync(OUT+'/metro-bundle-responses.json',"
-            'JSON.stringify(responses,null,2));return end(b,...rest)}}return middleware(req,res,next)}}};\n'
+            "JSON.stringify(responses,null,2));return end(b,...rest)}}return middleware(req,res,next)}}};\n"
         )
         for key, value in {
             "METRO_CONFIG": str(modules / "@react-native/metro-config/dist/index.js"),

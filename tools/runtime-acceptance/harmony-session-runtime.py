@@ -3,7 +3,13 @@
 Never wipes/uninstalls applications; stops only the emulator started by this driver.
 """
 import argparse, hashlib, http.server, json, pathlib, signal, subprocess, threading, time
-from harmony_image_observer import pattern_png, check_visual, validate_record, require_image_app_id, VISUALS
+from harmony_image_observer import (
+    pattern_png,
+    check_visual,
+    validate_record,
+    require_image_app_id,
+    VISUALS,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DE = pathlib.Path("/Applications/DevEco-Studio.app/Contents")
@@ -95,10 +101,13 @@ def main():
 
     def observe_visuals(current):
         for row in current:
-            if row["kind"] != "visual-request": continue
-            value = row["value"]; name = value["name"]
+            if row["kind"] != "visual-request":
+                continue
+            value = row["value"]
+            name = value["name"]
             assert name in VISUALS and value["patterns"] == VISUALS[name]
-            if visual_acks.get(name): continue
+            if visual_acks.get(name):
+                continue
             index = sum(item["name"] == name for item in visual_rows)
             label = "image-" + name + "-" + str(index)
             remote = "/data/local/tmp/" + label + ".jpeg"
@@ -106,18 +115,35 @@ def main():
             shot = out / (label + ".jpeg")
             device(label + "-recv", "file", "recv", remote, shot)
             remote_layout = "/data/local/tmp/" + label + ".json"
-            device(label + "-layout", "shell", "uitest", "dumpLayout", "-p", remote_layout)
+            device(
+                label + "-layout", "shell", "uitest", "dumpLayout", "-p", remote_layout
+            )
             layout = out / (label + ".json")
             device(label + "-layout-recv", "file", "recv", remote_layout, layout)
             # Empty pixels only count while the real RN probe remains foreground.
             tree = json.loads(layout.read_text())
-            assert "IMAGE SYSTEM PROBE" in json.dumps(tree) or "image-system-probe-root" in json.dumps(tree), "Probe viewport not observed"
+            assert "IMAGE SYSTEM PROBE" in json.dumps(
+                tree
+            ) or "image-system-probe-root" in json.dumps(
+                tree
+            ), "Probe viewport not observed"
             result = check_visual(shot, name, value["patterns"])
-            visual_rows.append(dict(name=name, screenshot=shot.name, sha256=sha(shot), layoutSHA256=sha(layout), **result))
-            visual_streak[name] = visual_streak.get(name, 0) + 1 if result["passed"] else 0
+            visual_rows.append(
+                dict(
+                    name=name,
+                    screenshot=shot.name,
+                    sha256=sha(shot),
+                    layoutSHA256=sha(layout),
+                    **result
+                )
+            )
+            visual_streak[name] = (
+                visual_streak.get(name, 0) + 1 if result["passed"] else 0
+            )
             # Require two actual frames, including release/retirement with the
             # original binding still mounted. No onLayout or JS success oracle.
-            if visual_streak[name] >= 2: visual_acks[name] = True
+            if visual_streak[name] >= 2:
+                visual_acks[name] = True
             save("visual-evidence.json", visual_rows)
 
     def capture(label):
@@ -152,10 +178,16 @@ def main():
             if path.endswith(".lock"):
                 continue
             if a.image_probe:
-                hashed = device(label + "-hash-" + str(index), "shell", "sha256sum", path).strip()
+                hashed = device(
+                    label + "-hash-" + str(index), "shell", "sha256sum", path
+                ).strip()
                 digest = hashed.split()[0]
-                assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)
-                results.append(dict(devicePath=path, sha256=digest, opaqueBytesExported=False))
+                assert len(digest) == 64 and all(
+                    c in "0123456789abcdef" for c in digest
+                )
+                results.append(
+                    dict(devicePath=path, sha256=digest, opaqueBytesExported=False)
+                )
                 continue
             target = out / (label + "-opaque-" + str(index) + ".json")
             device(
@@ -175,38 +207,75 @@ def main():
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
         def log_message(self, *args):
             pass
 
         def do_GET(self):
-            if a.image_probe and self.path in ["/pattern-a.png", "/pattern-b.png", "/slow-cancel.png", "/slow-retire.png"]:
-                if self.headers.get("X-Fixture-Account") not in ["image-fixture-A", "image-fixture-B"]:
-                    self.send_error(403); return
+            if a.image_probe and self.path in [
+                "/pattern-a.png",
+                "/pattern-b.png",
+                "/slow-cancel.png",
+                "/slow-retire.png",
+            ]:
+                if self.headers.get("X-Fixture-Account") not in [
+                    "image-fixture-A",
+                    "image-fixture-B",
+                ]:
+                    self.send_error(403)
+                    return
                 name = self.path[1:-4]
                 if name in image_release:
-                    with lock: image_started.add(name)
-                    if not image_release[name].wait(15): self.send_error(408); return
-                data = pattern_png('b' if name == 'pattern-b' else 'a')
-                self.send_response(200); self.send_header("Content-Type", "image/png")
+                    with lock:
+                        image_started.add(name)
+                    if not image_release[name].wait(15):
+                        self.send_error(408)
+                        return
+                data = pattern_png("b" if name == "pattern-b" else "a")
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
             else:
-                if self.path == "/control": value = dict(phase=phase)
-                elif a.image_probe and self.path.startswith("/barrier/") and self.path[9:] in VISUALS:
+                if self.path == "/control":
+                    value = dict(phase=phase)
+                elif (
+                    a.image_probe
+                    and self.path.startswith("/barrier/")
+                    and self.path[9:] in VISUALS
+                ):
                     value = dict(passed=visual_acks.get(self.path[9:], False))
-                elif a.image_probe and self.path.startswith("/network-state/") and self.path[15:] in image_release:
+                elif (
+                    a.image_probe
+                    and self.path.startswith("/network-state/")
+                    and self.path[15:] in image_release
+                ):
                     value = dict(started=self.path[15:] in image_started)
-                else: self.send_error(404); return
+                else:
+                    self.send_error(404)
+                    return
                 data = json.dumps(value).encode()
-                self.send_response(200); self.send_header("Content-Type", "application/json")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            try: self.wfile.write(data)
-            except (BrokenPipeError, ConnectionResetError): pass
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
         def do_POST(self):
-            if a.image_probe and self.path.startswith("/release/") and self.path[9:] in image_release:
+            if (
+                a.image_probe
+                and self.path.startswith("/release/")
+                and self.path[9:] in image_release
+            ):
                 image_release[self.path[9:]].set()
-                self.send_response(200); self.send_header("Content-Length", "0"); self.end_headers(); return
-            if self.path != "/records": self.send_error(404); return
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if self.path != "/records":
+                self.send_error(404)
+                return
             count = int(self.headers.get("Content-Length", 0))
             assert 0 < count < 262144
             row = json.loads(self.rfile.read(count))
@@ -246,7 +315,9 @@ def main():
         before = run("targets-before", [HDC, "list", "targets"])
         ps = run("processes-before", ["ps", "-axo", "pid=,comm="])
         assert TARGET not in before
-        assert not has_harmony_emulator(ps), "Pre-existing Harmony emulator is preserved"
+        assert not has_harmony_emulator(
+            ps
+        ), "Pre-existing Harmony emulator is preserved"
         server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         argv = [
@@ -288,17 +359,29 @@ def main():
         device("device-user", "shell", "id")
         prior = device("bundle-before", "shell", "bm", "dump", "-n", app, check=False)
         installed_before = "bundleName" in prior and app in prior
-        assert a.image_probe or not installed_before, "App already installed; preserve its data and choose a new owned identity"
+        assert (
+            a.image_probe or not installed_before
+        ), "App already installed; preserve its data and choose a new owned identity"
         if a.image_probe and installed_before:
-            assert not device("prior-pid", "shell", "pidof", app, check=False).strip(), "Existing probe is live; inspect its pending operation before replacing it"
+            assert not device(
+                "prior-pid", "shell", "pidof", app, check=False
+            ).strip(), "Existing probe is live; inspect its pending operation before replacing it"
             prior_snapshot = snapshot("before-install")
         else:
             prior_snapshot = None
-        result = device("install", "install", *(["-r"] if a.image_probe else []), product["hap"], timeout=70)
+        result = device(
+            "install",
+            "install",
+            *(["-r"] if a.image_probe else []),
+            product["hap"],
+            timeout=70
+        )
         assert "success" in result.lower()
         device("bundle-installed", "shell", "bm", "dump", "-n", app)
         if prior_snapshot is not None:
-            assert prior_snapshot == snapshot("after-install"), "Normal install must preserve all observed protected ledger bytes"
+            assert prior_snapshot == snapshot(
+                "after-install"
+            ), "Normal install must preserve all observed protected ledger bytes"
         device("reverse", "rport", "tcp:" + str(PORT), "tcp:" + str(PORT))
         reverse = True
         finals = []
@@ -347,9 +430,15 @@ def main():
             assert cold["value"]["counts"]["restored"] > 0
             assert all(item["value"]["counts"]["rawPending"] == 0 for item in finals)
             assert set(visual_acks) == set(VISUALS) and all(visual_acks.values())
-            first_installation = [x for x in opaque[0] if "installation" in x["devicePath"]]
-            cold_installation = [x for x in opaque[1] if "installation" in x["devicePath"]]
-            assert first_installation and first_installation == cold_installation, "Preserved native installation identifier required"
+            first_installation = [
+                x for x in opaque[0] if "installation" in x["devicePath"]
+            ]
+            cold_installation = [
+                x for x in opaque[1] if "installation" in x["devicePath"]
+            ]
+            assert (
+                first_installation and first_installation == cold_installation
+            ), "Preserved native installation identifier required"
         else:
             assert (
                 first["value"]["final"]["fence"]["installation"]
@@ -367,7 +456,11 @@ def main():
         save(
             "verification.json",
             dict(
-                status="PASS_REAL_API23_SESSION2_CONTROLLED_IMAGE_DISPLAY_CANCEL_RETIRE_FIRST_COLD" if a.image_probe else "PASS_REAL_API23_SESSION_FIRST_COLD_IMAGE_DEBUG_FIVE_DOMAIN_CLEANUP",
+                status=(
+                    "PASS_REAL_API23_SESSION2_CONTROLLED_IMAGE_DISPLAY_CANCEL_RETIRE_FIRST_COLD"
+                    if a.image_probe
+                    else "PASS_REAL_API23_SESSION_FIRST_COLD_IMAGE_DEBUG_FIVE_DOMAIN_CLEANUP"
+                ),
                 api=23,
                 appId=app,
                 pids=pids,
@@ -392,7 +485,16 @@ def main():
         raise
     finally:
         if emulator and a.image_probe and not succeeded:
-            save("cleanup-deferred.json", dict(reason="Image probe failed or has unknown work; preserve process and owned instance for inspection", ownedPid=emulator.pid, appId=app, dataCleared=False, uninstalled=False))
+            save(
+                "cleanup-deferred.json",
+                dict(
+                    reason="Image probe failed or has unknown work; preserve process and owned instance for inspection",
+                    ownedPid=emulator.pid,
+                    appId=app,
+                    dataCleared=False,
+                    uninstalled=False,
+                ),
+            )
         if emulator and (not a.image_probe or succeeded):
             if app:
                 device("cleanup-stop", "shell", "aa", "force-stop", app, check=False)

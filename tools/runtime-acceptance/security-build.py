@@ -539,12 +539,12 @@ dependencies { implementation project(':foundation-native-storage'); implementat
     (old_dir / "android/src/main/AndroidManifest.xml").write_text("<manifest />\n")
     (old_dir / "FoundationLegacySecurity.podspec").write_text(
         (
-            'Pod::Spec.new do |s|\n'
+            "Pod::Spec.new do |s|\n"
             " s.name='FoundationLegacySecurity'; s.version='0.0.0'; s.summary='Test-only exact pre-extraction source "
             "control'; s.homepage='https://example.invalid/test'; s.license={:type=>'UNLICENSED'}; s.author='Test runner'; "
             "s.source={:git=>s.homepage}; s.platforms={:ios=>'15.1'}; s.source_files='ios/**/*.{h,mm}'; "
             "s.frameworks='Foundation','Security'; s.dependency 'React-Core'; s.pod_target_xcconfig={'CLANG_CXX_LANGUAGE_STANDARD'=>'c++20'}\n"
-            'end\n'
+            "end\n"
         )
     )
     override = consumer / "react-native.config.cjs"

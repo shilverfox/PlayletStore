@@ -41,9 +41,11 @@ def main():
     installed = output("shell", "pm", "path", app).decode().strip()
     if not installed.startswith("package:") or "\n" in installed:
         parser.error("Exactly one owned installed APK is required")
-    actual = output(
-        "shell", "run-as", app, "sha256sum", installed.removeprefix("package:")
-    ).decode().split()[0]
+    actual = (
+        output("shell", "run-as", app, "sha256sum", installed.removeprefix("package:"))
+        .decode()
+        .split()[0]
+    )
     if actual != args.apk_sha256:
         parser.error("Installed APK differs from the requested observation input")
     directory = scope / "ui-transitions"
@@ -56,8 +58,16 @@ def main():
     valid = 0
     errors = 0
     statuses = {
-        "initializing", "idle", "resolving", "installing", "executing",
-        "active", "closed", "reload-required", "error", "disposed",
+        "initializing",
+        "idle",
+        "resolving",
+        "installing",
+        "executing",
+        "active",
+        "closed",
+        "reload-required",
+        "error",
+        "disposed",
     }
     # Unique OS scratch path prevents a failed dump from reusing an older XML.
     remote = f"/sdcard/foundation-ui-{time.time_ns()}.xml"
@@ -69,8 +79,11 @@ def main():
                 raw = output("exec-out", "cat", remote)
                 tree = ET.fromstring(raw)
                 text = next(
-                    (node.get("text", "") for node in tree.iter("node")
-                     if node.get("text", "").startswith("Debug: ")),
+                    (
+                        node.get("text", "")
+                        for node in tree.iter("node")
+                        if node.get("text", "").startswith("Debug: ")
+                    ),
                     None,
                 )
                 host_text = None
@@ -88,15 +101,24 @@ def main():
                             if isinstance(state, dict) and "boot" in state:
                                 host_text = value
                                 status = state.get("status")
-                                host_status = status if status in {
-                                    "ready", "blocked", "disposed", "initializing",
-                                } else "unknown"
+                                host_status = (
+                                    status
+                                    if status
+                                    in {
+                                        "ready",
+                                        "blocked",
+                                        "disposed",
+                                        "initializing",
+                                    }
+                                    else "unknown"
+                                )
                         except (ValueError, TypeError):
                             pass
                 valid += 1
                 fingerprint = (
                     hashlib.sha256(json.dumps([text, host_text]).encode()).hexdigest()
-                    if text or host_text else None
+                    if text or host_text
+                    else None
                 )
                 if fingerprint != previous or valid == 1:
                     previous = fingerprint
@@ -108,15 +130,23 @@ def main():
                         "elapsedSeconds": round(time.monotonic() - started, 3),
                         "status": status if status in statuses else "not-visible",
                         "hostStatus": host_status,
-                        "debugTextSHA256": hashlib.sha256(text.encode()).hexdigest() if text else None,
-                        "hostTextSHA256": hashlib.sha256(host_text.encode()).hexdigest() if host_text else None,
+                        "debugTextSHA256": (
+                            hashlib.sha256(text.encode()).hexdigest() if text else None
+                        ),
+                        "hostTextSHA256": (
+                            hashlib.sha256(host_text.encode()).hexdigest()
+                            if host_text
+                            else None
+                        ),
                     }
                     if text:
                         path = directory / f"transition-{changes}.xml"
                         with path.open("xb") as target:
                             target.write(raw)
                         path.chmod(0o600)
-                        row.update(xml=path.name, xmlSHA256=hashlib.sha256(raw).hexdigest())
+                        row.update(
+                            xml=path.name, xmlSHA256=hashlib.sha256(raw).hexdigest()
+                        )
                     events.write(json.dumps(row) + "\n")
                     events.flush()
                     print(json.dumps(row), flush=True)

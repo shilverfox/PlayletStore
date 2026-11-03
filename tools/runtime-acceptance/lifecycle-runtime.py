@@ -292,19 +292,17 @@ def run_probe(args):
                 (
                     "const fs=require('fs'),crypto=require('crypto');\n"
                     "const config=require('./metro.config.cjs');const rows=[];const out=OUTPUT;\n"
-                    'config.server={...config.server,enhanceMiddleware:middleware=>(req,res,next)=>{\n'
+                    "config.server={...config.server,enhanceMiddleware:middleware=>(req,res,next)=>{\n"
                     "if(req.url.startsWith('/index.bundle')||req.url.startsWith('/index.map'))req.url=req.url.replace('/index.','/lifecycle-probe-entry.');\n"
                     "if(req.url.includes('.bundle')){let chunks=[];const write=res.write.bind(res),end=res.end.bind(res);"
-                    'res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));return write(b,...rest)};res.end=(b,'
-                    '...rest)=>{if(b)chunks.push(Buffer.from(b));const bytes=Buffer.concat(chunks),'
+                    "res.write=(b,...rest)=>{if(b)chunks.push(Buffer.from(b));return write(b,...rest)};res.end=(b,"
+                    "...rest)=>{if(b)chunks.push(Buffer.from(b));const bytes=Buffer.concat(chunks),"
                     "hash=crypto.createHash('sha256').update(bytes).digest('hex');"
                     "fs.writeFileSync(out+'/metro-served-'+hash+'.bundle',bytes);rows.push({url:req.url,status:res.statusCode,"
                     "bytes:bytes.length,sha256:hash});fs.writeFileSync(out+'/metro-bundle-responses.json',JSON.stringify(rows,null,"
-                    '2));return end(b,...rest)}}return middleware(req,res,next)}};\n'
-                    'module.exports=config;\n'
-                ).replace(
-                    "OUTPUT", json.dumps(str(output))
-                )
+                    "2));return end(b,...rest)}}return middleware(req,res,next)}};\n"
+                    "module.exports=config;\n"
+                ).replace("OUTPUT", json.dumps(str(output)))
             )
             report["metroConfigSha256"] = sha(configuration_file)
             handle = (output / "metro.log").open("w")

@@ -8,7 +8,10 @@ from harmony_image_observer import pattern_png, require_image_app_id
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DE = pathlib.Path("/Applications/DevEco-Studio.app/Contents")
 NODE = pathlib.Path(
-    str(pathlib.Path.home() / ".local/share/foundation/toolchains/node-v24.19.0/bin/node")
+    str(
+        pathlib.Path.home()
+        / ".local/share/foundation/toolchains/node-v24.19.0/bin/node"
+    )
 )
 sha = lambda p: hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 
@@ -32,10 +35,16 @@ def main():
         "--phase", choices=["prepare", "refresh", "probe"], default="prepare"
     )
     p.add_argument("--application-id", default="org.foundation.sessionprobea20261025")
-    p.add_argument("--image-probe", action="store_true", help="Isolated controlled Image RN system probe, never Production")
+    p.add_argument(
+        "--image-probe",
+        action="store_true",
+        help="Isolated controlled Image RN system probe, never Production",
+    )
     a = p.parse_args()
     if a.image_probe and a.phase != "probe":
-        p.error("--image-probe is restricted to --phase probe after normal prepare/refresh")
+        p.error(
+            "--image-probe is restricted to --phase probe after normal prepare/refresh"
+        )
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     work = (
@@ -210,7 +219,12 @@ def main():
                     type="module",
                     dependencies={
                         name: "file:" + str(archives[name])
-                        for name in ["@foundation/native-consumer", "@foundation/federation-build", "@foundation/core", "@foundation/module-contracts"]
+                        for name in [
+                            "@foundation/native-consumer",
+                            "@foundation/federation-build",
+                            "@foundation/core",
+                            "@foundation/module-contracts",
+                        ]
                     },
                 ),
             )
@@ -496,7 +510,12 @@ def main():
                     type="module",
                     dependencies={
                         name: "file:" + str(archives[name])
-                        for name in ["@foundation/native-consumer", "@foundation/federation-build", "@foundation/core", "@foundation/module-contracts"]
+                        for name in [
+                            "@foundation/native-consumer",
+                            "@foundation/federation-build",
+                            "@foundation/core",
+                            "@foundation/module-contracts",
+                        ]
                     },
                 ),
             )
@@ -693,8 +712,8 @@ def main():
                 (
                     "import { RNOHPackage, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony';\n"
                     "import { FoundationDebug } from './foundation/FoundationDebug';\n"
-                    'export class ProbePackage extends RNOHPackage { override getUITurboModuleFactoryByNameMap():Map<string,'
-                    '(ctx:UITurboModuleContext)=>UITurboModule|null>{return new Map<string,'
+                    "export class ProbePackage extends RNOHPackage { override getUITurboModuleFactoryByNameMap():Map<string,"
+                    "(ctx:UITurboModuleContext)=>UITurboModule|null>{return new Map<string,"
                     "(ctx:UITurboModuleContext)=>UITurboModule|null>().set('FoundationDebug',(ctx:UITurboModuleContext)=>new FoundationDebug(ctx));}}\n"
                 ),
             )
@@ -704,9 +723,13 @@ def main():
                 "import { FoundationImagePackage } from '@foundation/native-image';\nimport { HostSessionImageIdentityAccess } from './foundation/HostSessionService';\nimport { ProbePackage } from './ProbePackage';\n"
                 + f.read_text().replace(
                     "return [",
-                    "return [new ProbePackage(context), new FoundationImagePackage(context, " +
-                    ("{ production: false, debug: true, internal: true }" if a.image_probe else "{ production: true, debug: false, internal: false }") +
-                    ", new HostSessionImageIdentityAccess()),",
+                    "return [new ProbePackage(context), new FoundationImagePackage(context, "
+                    + (
+                        "{ production: false, debug: true, internal: true }"
+                        if a.image_probe
+                        else "{ production: true, debug: false, internal: false }"
+                    )
+                    + ", new HostSessionImageIdentityAccess()),",
                     1,
                 ),
             )
@@ -792,19 +815,35 @@ class Package:public rnoh::Package {public:explicit Package(rnoh::Package::Conte
                 ROOT / "apps/harmony/NativeSessionHost.js", app / "NativeSessionHost.js"
             )
             shutil.copyfile(
-                ROOT / ("tools/runtime-acceptance/harmony-image-probe.js" if a.image_probe else "tools/runtime-acceptance/harmony-session-probe.js"),
+                ROOT
+                / (
+                    "tools/runtime-acceptance/harmony-image-probe.js"
+                    if a.image_probe
+                    else "tools/runtime-acceptance/harmony-session-probe.js"
+                ),
                 app / "session-probe.js",
             )
             write(
                 app / "index.js",
-                ("globalThis.__HARMONY_IMAGE_PROBE__=" if a.image_probe else "globalThis.__HARMONY_SESSION_PROBE__=")
+                (
+                    "globalThis.__HARMONY_IMAGE_PROBE__="
+                    if a.image_probe
+                    else "globalThis.__HARMONY_SESSION_PROBE__="
+                )
                 + json.dumps(
                     dict(
                         componentName="HarmonySessionProbe",
                         endpoint="http://127.0.0.1:38089",
                         appId=prepared["appId"],
                         run=prepared["run"],
-                        **(dict(fixtureAuthentication=True, patternBase64=base64.b64encode(pattern_png()).decode()) if a.image_probe else {}),
+                        **(
+                            dict(
+                                fixtureAuthentication=True,
+                                patternBase64=base64.b64encode(pattern_png()).decode(),
+                            )
+                            if a.image_probe
+                            else {}
+                        ),
                     )
                 )
                 + ";require('./session-probe');\n",
