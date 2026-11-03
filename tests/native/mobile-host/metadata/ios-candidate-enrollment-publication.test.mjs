@@ -1,3 +1,4 @@
+import { source2EnrollmentFixture } from "../../../../packages/foundation-native-session/tests/ios-source2-enrollment-fixture.mjs";
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,readdirSync,rmSync,lstatSync,existsSync,realpathSync,symlinkSync,openSync,closeSync,ftruncateSync,chmodSync} from 'node:fs';
@@ -58,35 +59,7 @@ extern "C" void FoundationConfigureReleaseFailureJournal(BOOL enabled) {FMCRequi
 @implementation FoundationSessionResourceAuthorityV3
 -(instancetype)init {@throw [NSException exceptionWithName:@"UnexercisedResourceAuthority" reason:@"Publication fixture has no resource authority" userInfo:nil];}
 @end
-// Explicit native oracle for this isolated synthetic source only. Backend IO
-// runs outside FSLocked; ordinary login/refresh is never requested.
-@interface ESourceProvider:NSObject<FoundationSessionSource2AuthenticationProvider>
-@end
-@implementation ESourceProvider
--(void)authenticate:(FoundationSessionAuthenticationRequest *)request completion:(FoundationSessionAuthenticationCompletion)completion {abort();}
--(void)validateExistingSource:(FoundationSessionSource2AuthenticationRequest *)request completion:(FoundationSessionAuthenticationCompletion)completion {
- if(getenv("SOURCE_PROVIDER_REJECT")){completion(nil);return;}
- NSString *pair=[NSString stringWithFormat:@"%C%C",(unichar)34,(unichar)92],*maximum=[@"" stringByPaddingToLength:16384 withString:pair startingAtIndex:0];
- BOOL standard=[request.accessToken isEqual:@"synthetic-access"] && [request.refreshToken isEqual:@"synthetic-refresh"];
- BOOL large=[request.accessToken isEqual:maximum] && [request.refreshToken isEqual:maximum];
- if(![request.accountId isEqual:@"synthetic-account"] || !(standard || large)){completion(nil);return;}
- completion([[FoundationSessionVerifiedAuthentication alloc]initWithAccountId:request.accountId accessToken:request.accessToken refreshToken:request.refreshToken expiresAt:request.expiresAt]);
-}
-@end
-static FoundationSessionSource2Binding *ESourceBinding(void) {
- FoundationSessionSource2Capture *capture=FSLocked(^id(NSString *root) {
-  NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]),*raw=FSKeychainRead(FSHash(key));
-  return [FoundationSessionSource2Capture captureApplicationId:NSBundle.mainBundle.bundleIdentifier cipher:raw source:FSDecodeCipher(raw,key,FSHash(key))];
- });
- dispatch_semaphore_t done=dispatch_semaphore_create(0);__block FoundationSessionSource2Approval *approval=nil;
- FoundationSessionSource2Authorize([ESourceProvider new],capture,^(FoundationSessionSource2Approval *value,NSString *){approval=value;dispatch_semaphore_signal(done);});
- FMCRequire(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0 && approval);
- return FSLocked(^id(NSString *root) {
-  NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]),*raw=FSKeychainRead(FSHash(key));
-  FoundationSessionSource2Capture *actual=[FoundationSessionSource2Capture captureApplicationId:NSBundle.mainBundle.bundleIdentifier cipher:raw source:FSDecodeCipher(raw,key,FSHash(key))];
-  return [[approval claimCurrent:actual]normalized:actual];
- });
-}
+`+source2EnrollmentFixture+String.raw`
 static NSString *Expected(NSString *kind){return [TestBase()stringByAppendingPathComponent:[NSString stringWithFormat:@"expected-%@.enc",kind]];}
 static NSData *ExpectedBytes(NSString *kind,NSUInteger cap){return FNCRead(Expected(kind),cap);}
 static NSDictionary *ExpectedP(FSCE1Sidecars &files){return files.intent(ExpectedBytes(@"p",FSCE1IntentLimit));}
@@ -118,7 +91,7 @@ static id EEnrollment(NSString *root,NSData *key,NSString *action,FoundationSess
  if([action isEqual:@"enroll-successor"]){FSP3Store store(root,key);FMCConfig c=store.configForEnrollmentStableSuccessor();NSData *before=c.readActive();c.validateStable(before);NSError *error=nil;NSData *plain=[FSSessionCrypto open:before key:key aad:FSAAD(FSHash(key))error:&error];NSMutableDictionary *p=FSP3Clone(FSC3Decode(plain,context.appId,context.installation));p[@"debugHead"][@"revision"]=@([p[@"debugHead"][@"revision"]unsignedLongLongValue]+1);p[@"lifecycle"][@"migration"][@"targetDigests"][@"debug"]=FSP3HeadDigest(p[@"debugHead"]);NSData *candidate=[FSSessionCrypto seal:FSC3Encode(p,context.appId,context.installation)key:key aad:FSAAD(FSHash(key))error:&error];NSDictionary *floor=FSCommitFloor(context.installation);FMCCommit(c,candidate,@[@{@"version":@([floor[@"version"]unsignedLongLongValue]+1),@"digest":FSHash(candidate)},@{@"version":p[@"fence"][@"revision"],@"digest":FSHash(candidate)}]);return @{};}
  FMCRequire(NO);return @{};
 }
-static id EOperation(NSString *action){FoundationSessionSource2Binding *authentication=([action isEqual:@"prepare"] || [action isEqual:@"enroll-prepare"])?ESourceBinding():nil;return FSLocked(^id(NSString *root){NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]);FSCE1Sidecars files(root,key);NSString *installation=FSHash(key),*app=NSBundle.mainBundle.bundleIdentifier;if([action hasPrefix:@"retained-"])return ERetained(root,key,action);if([action hasPrefix:@"enroll-"])return EEnrollment(root,key,action,authentication);
+static id EOperation(NSString *action){FoundationSessionSource2Binding *authentication=ESourceBindingFor(action);return FSLocked(^id(NSString *root){NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]);FSCE1Sidecars files(root,key);NSString *installation=FSHash(key),*app=NSBundle.mainBundle.bundleIdentifier;if([action hasPrefix:@"retained-"])return ERetained(root,key,action);if([action hasPrefix:@"enroll-"])return EEnrollment(root,key,action,authentication);
  if([action isEqual:@"prepare"]){FSP3Store store(root,key);NSDictionary *source=store.persistedPayload();NSData *active=FSKeychainRead(installation);NSDictionary *floor=FSCommitFloor(installation);NSData *anchor=FSRead([root stringByAppendingPathComponent:@"anchor.json"]);NSData *raw=store.prepareControlledMigrationExact(FSP3PartialMigrationTarget(source,@"candidate-enrollment-partial"));FMCRequire([FSKeychainRead(installation)isEqual:active]&&FMCSame(FSCommitFloor(installation),floor)&&[FSRead([root stringByAppendingPathComponent:@"anchor.json"])isEqual:anchor]);FNCConfig c{};c.session=FSCommitConfig(root,key,installation,NO);NSDictionary *plan=FNCDecode(c,raw);NSDictionary *p=@{@"formatVersion":@1,@"purpose":FSCE1IntentPurpose,@"algorithm":@"HMAC-SHA256",@"candidateCanonicalVersion":@1,@"appId":app,@"installation":installation,@"keyId":NSUUID.UUID.UUIDString.lowercaseString,@"enrollmentTransactionId":NSUUID.UUID.UUIDString.lowercaseString,@"challenge":FSHash(FSRandom(32)),@"source":@{@"sessionSchema":@2,@"sessionCipherHash":FSHash(active),@"fullFloors":plan[@"source"][@"sourceFloors"],@"authentication":[authentication markerForCandidate:files.authenticationCandidateForComposite(raw) sourceHash:FSHash(active)]},@"compositePrepareCipherHash":FSHash(raw),@"sessionTransactionId":plan[@"sessionTransactionId"],@"sessionCandidateCipherHash":plan[@"sessionCandidateHash"]};NSData *pRaw=files.sealIntent(p);NSMutableDictionary *r=[NSMutableDictionary new];for(NSString *k in @[@"formatVersion",@"algorithm",@"candidateCanonicalVersion",@"appId",@"installation",@"keyId",@"enrollmentTransactionId",@"challenge",@"compositePrepareCipherHash",@"sessionTransactionId",@"sessionCandidateCipherHash"])r[k]=p[k];r[@"purpose"]=FSCE1BindingPurpose;r[@"planCipherHash"]=FSHash(pRaw);r[@"sourceSessionCipherHash"]=p[@"source"][@"sessionCipherHash"];NSMutableData *publicSyntheticKey=[NSMutableData dataWithLength:32];for(NSUInteger n=0;n<32;n++)((uint8_t *)publicSyntheticKey.mutableBytes)[n]=(uint8_t)n;NSData *tag=FCKP1Possession(r,publicSyntheticKey);
  NSMutableString *tagHex=[NSMutableString new];for(NSUInteger n=0;n<tag.length;n++)[tagHex appendFormat:@"%02x",((const uint8_t *)tag.bytes)[n]];r[@"possessionTag"]=tagHex;NSData *rRaw=files.sealBinding(r);FMCAtomic(Expected(@"c"),raw,FNCOuterLimit,nil);FMCAtomic(Expected(@"p"),pRaw,FSCE1IntentLimit,nil);FMCAtomic(Expected(@"r"),rRaw,FSCE1BindingLimit,nil);return @{@"cBytes":@(raw.length),@"pBytes":@(pRaw.length),@"rBytes":@(rRaw.length),@"sourceUnchanged":@YES,@"originalTxPreserved":@((p[@"source"][@"fullFloors"][@"sessionProtected"]==NSNull.null&&floor==nil)||(floor&&[p[@"source"][@"fullFloors"][@"sessionProtected"][@"transactionId"]isEqual:floor[@"transactionId"]])),@"peak":@(files.requiredPeak(raw))};}
  if([action isEqual:@"stage"]){files.stageComposite(ExpectedBytes(@"c",FNCOuterLimit));return @{};}

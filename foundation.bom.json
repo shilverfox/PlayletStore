@@ -1324,10 +1324,7 @@
           ],
           "name": "FoundationNativeDebug",
           "podspec": "packages/foundation-native-debug/FoundationNativeDebug.podspec",
-          "subspecs": [
-            "Scanner",
-            "Bridge"
-          ],
+          "subspecs": ["Scanner", "Bridge"],
           "version": "0.1.0-next.22",
           "versionSource": "npm-package.json"
         }
@@ -1947,11 +1944,7 @@
           ],
           "name": "FoundationNativeObservability",
           "podspec": "packages/foundation-native-observability/FoundationNativeObservability.podspec",
-          "subspecs": [
-            "Core",
-            "Bridge",
-            "PLCrashReporter"
-          ],
+          "subspecs": ["Core", "Bridge", "PLCrashReporter"],
           "version": "0.1.0-next.0",
           "versionSource": "npm-package.json"
         }
@@ -2028,11 +2021,7 @@
           ],
           "name": "FoundationNativePermissions",
           "podspec": "packages/foundation-native-permissions/FoundationNativePermissions.podspec",
-          "subspecs": [
-            "Production",
-            "HostVariants",
-            "Camera"
-          ],
+          "subspecs": ["Production", "HostVariants", "Camera"],
           "version": "0.1.0-next.1",
           "versionSource": "npm-package.json"
         }
@@ -2584,10 +2573,7 @@
   ],
   "platformProfiles": [
     {
-      "bundlers": [
-        "Metro",
-        "Re.Pack"
-      ],
+      "bundlers": ["Metro", "Re.Pack"],
       "compatibilityMeaning": "Reviewed declared dependency-tree combination; does not certify all packages, OS releases, ABIs, authentication, OTA or production operation. Consult scoped testing-report/support-and-patches evidence.",
       "nativeComponents": [
         {
@@ -2658,10 +2644,7 @@
       "source": "apps/mobile/package.json"
     },
     {
-      "bundlers": [
-        "Metro",
-        "Re.Pack"
-      ],
+      "bundlers": ["Metro", "Re.Pack"],
       "compatibilityMeaning": "Reviewed declared dependency-tree combination; does not certify all packages, OS releases, ABIs, authentication, OTA or production operation. Consult scoped testing-report/support-and-patches evidence.",
       "nativeComponents": [
         {
@@ -2732,9 +2715,7 @@
       "source": "apps/mobile/package.json"
     },
     {
-      "bundlers": [
-        "Metro-with-official-Harmony-CLI"
-      ],
+      "bundlers": ["Metro-with-official-Harmony-CLI"],
       "compatibilityMeaning": "Reviewed declared dependency-tree combination; does not certify all packages, OS releases, ABIs, authentication, OTA or production operation. Consult scoped testing-report/support-and-patches evidence.",
       "nativeComponents": [
         {

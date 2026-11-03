@@ -2,7 +2,6 @@ import {
   androidNativeSource,
   androidNativeCompileSources,
   androidNativeRelativeSource,
-  trustedOsBaseKotlin,
 } from "../../../packages/tooling/tests/android-native-sources.mjs";
 import { disabledCandidateGateKotlin } from "./test-tools/disabled-candidate-gate.mjs";
 import test, { after } from "node:test";
@@ -117,8 +116,8 @@ class StatFs(path:String){val availableBytes=java.io.File(path).usableSpace}`,
     "Keys.kt",
     String.raw`package android.security.keystore
 import java.security.spec.AlgorithmParameterSpec
-class KeyGenParameterSpec(val alias:String,val keySize:Int):AlgorithmParameterSpec {class Builder(val alias:String,val purposes:Int){private var bits=256;fun setKeySize(v:Int)=apply{bits=v};fun setBlockModes(vararg v:String)=this;fun setEncryptionPaddings(vararg v:String)=this;fun setRandomizedEncryptionRequired(v:Boolean)=this;fun setDigests(vararg v:String)=this;fun build()=KeyGenParameterSpec(alias,bits)}}
-object KeyProperties {const val KEY_ALGORITHM_AES="AES";const val KEY_ALGORITHM_HMAC_SHA256="HmacSHA256";const val PURPOSE_SIGN=1;const val PURPOSE_VERIFY=2;const val PURPOSE_ENCRYPT=4;const val PURPOSE_DECRYPT=8;const val BLOCK_MODE_GCM="GCM";const val ENCRYPTION_PADDING_NONE="NoPadding";const val DIGEST_SHA256="SHA-256"}`,
+class KeyGenParameterSpec(val alias:String,val keySize:Int):AlgorithmParameterSpec {class Builder(val alias:String,val purposes:Int){private var bits=256;fun setKeySize(v:Int)=apply{bits=v};fun setBlockModes(vararg v:String)=this;fun setEncryptionPaddings(vararg v:String)=this;fun setRandomizedEncryptionRequired(v:Boolean)=this;fun setDigests(vararg v:String)=this;fun setUserAuthenticationRequired(v:Boolean)=apply{check(!v){"Authentication model unavailable"}};fun build()=KeyGenParameterSpec(alias,bits)}}
+object KeyProperties {const val ORIGIN_GENERATED=1;const val KEY_ALGORITHM_AES="AES";const val KEY_ALGORITHM_HMAC_SHA256="HmacSHA256";const val PURPOSE_SIGN=1;const val PURPOSE_VERIFY=2;const val PURPOSE_ENCRYPT=4;const val PURPOSE_DECRYPT=8;const val BLOCK_MODE_GCM="GCM";const val ENCRYPTION_PADDING_NONE="NoPadding";const val DIGEST_SHA256="SHA-256"}`,
   );
   file(
     "Os.kt",
@@ -129,15 +128,17 @@ import java.nio.file.*
 import java.util.IdentityHashMap
 import org.foundation.session.ModelAndroidKeyStore
 class ErrnoException(val call:String,val errno:Int):Exception(call)
-class StructStat(val st_mode:Int,val st_size:Long=0,val st_dev:Long=1,val st_ino:Long=1,val st_uid:Int=0,val st_gid:Int=0)
-object OsConstants {const val ENOENT=2;const val O_RDONLY=1;const val O_RDWR=2;const val O_CREAT=4;const val O_NOFOLLOW=8;const val O_NONBLOCK=16;const val O_WRONLY=32;const val O_EXCL=64;fun S_ISLNK(mode:Int)=mode==10;fun S_ISREG(mode:Int)=mode==1;fun S_ISDIR(mode:Int)=mode==2}
+class StructStat(val st_mode:Int,val st_size:Long=0,val st_dev:Long=1,val st_ino:Long=1,val st_uid:Int=0,val st_gid:Int=0,val st_nlink:Long)
+object OsConstants {const val EEXIST=17;const val ENOENT=2;const val O_RDONLY=1;const val O_RDWR=2;const val O_CREAT=4;const val O_NOFOLLOW=8;const val O_NONBLOCK=16;const val O_WRONLY=32;const val O_EXCL=64;fun S_ISLNK(mode:Int)=mode==10;fun S_ISREG(mode:Int)=mode==1;fun S_ISDIR(mode:Int)=mode==2}
 object Os {
+ fun remove(path:String){Files.delete(File(path).toPath())}
+ fun mkdir(path:String,mode:Int){val p=File(path).toPath();try{Files.createDirectory(p)}catch(e:FileAlreadyExistsException){throw ErrnoException("mkdir",OsConstants.EEXIST)};Files.setAttribute(p,"unix:mode",mode)}
  fun getuid()=0
  fun getgid()=0
  private data class Held(val file:File,val channel:FileChannel?,val raf:RandomAccessFile?)
  private val held=IdentityHashMap<FileDescriptor,Held>()
- fun lstat(path:String):StructStat {val p=File(path).toPath();if(!Files.exists(p,LinkOption.NOFOLLOW_LINKS))throw ErrnoException("lstat",2);return StructStat(if(Files.isSymbolicLink(p))10 else if(File(path).isDirectory)2 else 1,File(path).length())}
- fun fstat(fd:FileDescriptor):StructStat {val h=held[fd]?:error("fd");return StructStat(if(h.file.isDirectory)2 else 1,h.file.length())}
+ fun lstat(path:String):StructStat {val p=File(path).toPath();if(!Files.exists(p,LinkOption.NOFOLLOW_LINKS))throw ErrnoException("lstat",2);return StructStat(if(Files.isSymbolicLink(p))10 else if(File(path).isDirectory)2 else 1,File(path).length(),st_nlink=(Files.getAttribute(p,"unix:nlink",LinkOption.NOFOLLOW_LINKS) as Number).toLong())}
+ fun fstat(fd:FileDescriptor):StructStat {val h=held[fd]?:error("fd");return StructStat(if(h.file.isDirectory)2 else 1,h.file.length(),st_nlink=(Files.getAttribute(h.file.toPath(),"unix:nlink",LinkOption.NOFOLLOW_LINKS) as Number).toLong())}
  fun open(path:String,flags:Int,mode:Int):FileDescriptor {val f=File(path);if(flags and OsConstants.O_NOFOLLOW!=0)check(!Files.isSymbolicLink(f.toPath()));return if(f.isDirectory){FileDescriptor().also{held[it]=Held(f,FileChannel.open(f.toPath(),StandardOpenOption.READ),null)}}else{if(flags and OsConstants.O_EXCL!=0)check(f.createNewFile());val raf=RandomAccessFile(f,"rw");raf.fd.also{held[it]=Held(f,null,raf)}}}
  fun fsync(fd:FileDescriptor){val h=held[fd]?:error("fd");h.channel?.force(true)?:fd.sync();if(h.file.isDirectory){val j=File(h.file,"commit.prepare");if(j.exists()){
   if(System.getProperty("model.corrupt")=="true"&&!File(System.getProperty("model.secure"),"used").exists()){val b=j.readBytes();b[b.size-1]=(b.last().toInt() xor 1).toByte();j.writeBytes(b);File(System.getProperty("model.secure"),"used").createNewFile()}
@@ -165,17 +166,16 @@ object Log {fun e(tag:String,message:String):Int=0;fun d(tag:String,message:Stri
     session.slice(
       session.indexOf("internal class FoundationSessionStore"),
       session.indexOf("/**\n * Boot -> Session OS lock"),
-    ) +
-    "\n" +
-    trustedOsBaseKotlin();
+    );
   const ledger = imageSource.slice(
-    imageSource.indexOf("private class FoundationImageIdentityLedger"),
+    imageSource.indexOf("internal class FoundationImageIdentityLedger"),
   );
   file(
     "ActualAdapters.kt",
     String.raw`package org.foundation.session
 import org.foundation.http.*
 import org.foundation.storage.*
+import org.foundation.image.*
 import org.foundation.image.InstallationProvider
 import org.foundation.image.ExistingSessionInstallationProvider
 import org.foundation.image.verifiedInstallation
@@ -242,7 +242,7 @@ fun main(args:Array<String>){
     "-no-stdlib",
     "-no-reflect",
     "-classpath",
-    cp,
+    cp + path.delimiter + path.join(process.env.ANDROID_HOME ?? path.join(homedir(), "Library/Android/sdk"), "platforms/android-36/android.jar"),
     "-d",
     classes,
     ...[

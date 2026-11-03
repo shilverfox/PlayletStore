@@ -1,8 +1,11 @@
+import { androidNativeSourceClosure } from "../../tooling/tests/android-native-closure.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawnSync as originalSpawnSync, spawn } from "node:child_process";
 import { root } from "./mobile-source-locations.mjs";
+import { sessionDebugPolicySource } from "./kotlin-declaration-source.mjs";
+import { iosSessionHarnessClosure } from "./ios-native-closure.mjs";
 export { spawn };
 /** Native harness compilation edges only. Production files are never rewritten.
  * Compiler includes resolve canonical library headers without requiring Pods or
@@ -33,15 +36,11 @@ export function spawnSync(program, args, options) {
         ) &&
         !texts.some((s) => s.includes("object SessionDebugPolicy {"))
       ) {
-        const start = services.indexOf("object SessionDebugPolicy {"),
-          end = services.indexOf("/** Native noBackup-directory", start);
-        if (start < 0 || end < start)
-          throw Error("Actual Session Debug facade boundary missing");
         const file = path.join(extra, "SessionDebugPolicy.kt");
         fs.writeFileSync(
           file,
           "package org.foundation.session\nimport org.json.JSONObject\n" +
-            services.slice(start, end),
+            sessionDebugPolicySource(services),
         );
         next.push(file);
       }
@@ -86,6 +85,10 @@ export function spawnSync(program, args, options) {
       if(next.some(source=>typeof source==="string" && source.endsWith("SessionHostConfiguration.kt"))) {
         const guard=path.join(root,"packages/foundation-native-files/android/src/main/java/org/foundation/files/FoundationReleaseModuleFilesGuardV3.kt");if(!next.includes(guard))next.push(guard);
       }
+      const sourceFiles = next.filter(value => typeof value === "string" && value.endsWith(".kt") && fs.existsSync(value));
+      for (const file of androidNativeSourceClosure(sourceFiles)) {
+        if (!sourceFiles.some(source => path.resolve(source) === file)) next.push(file);
+      }
       return originalSpawnSync(program, next, options);
     } finally {
       fs.rmSync(extra, { recursive: true, force: true });
@@ -123,12 +126,15 @@ export function spawnSync(program, args, options) {
       path.join(root, "packages/foundation-native-http/ios"),
     ];
     let needsConfig = false;
+    const closureSources = new Set();
     for (const file of args.filter(
       (a) => typeof a === "string" && a.endsWith(".mm") && fs.existsSync(a),
     )) {
       const full = path.resolve(file);
       if (full.startsWith(root + path.sep)) continue;
-      const source = fs.readFileSync(full, "utf8");
+      const closure = iosSessionHarnessClosure(fs.readFileSync(full, "utf8"));
+      const source = closure.source;
+      for (const dependency of closure.sources) closureSources.add(dependency);
       if (
         !source.includes("FoundationSessionRequiredHostConfiguration()") ||
         source.includes("SessionPortFixtureLoader")
@@ -165,6 +171,7 @@ export function spawnSync(program, args, options) {
         path.join(root,"packages/foundation-native-storage/ios/FoundationResourceJsonV3.mm"),
         path.join(root,"packages/foundation-native-storage/ios/ResourceSessionAuthorityV3.m"),
       );
+    if (!args.includes("-c")) next.push(...closureSources);
     return originalSpawnSync(program, next, options);
   } finally {
     fs.rmSync(include, { recursive: true, force: true });

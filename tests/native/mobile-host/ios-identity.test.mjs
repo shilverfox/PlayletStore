@@ -8,6 +8,7 @@ import {
   mkdirSync,
   existsSync,
   symlinkSync,
+  readdirSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -1126,6 +1127,9 @@ native(
         "apps/mobile/ios/Pods/Headers/Public",
         "-I",
         "apps/mobile/ios/Pods/Headers/Public/React-Core",
+        ...readdirSync("apps/mobile/ios/Pods/Headers/Public", { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .flatMap((entry) => ["-I", `apps/mobile/ios/Pods/Headers/Public/${entry.name}`]),
         "-F",
         "apps/mobile/ios/Pods/React-Core-prebuilt/React.xcframework/ios-arm64_x86_64-simulator",
         "-c",

@@ -147,7 +147,8 @@ test(
       const storage = library("storage", []);
       const boot = library("boot", [storage]);
       const http = library("http", [storage]);
-      const session = library("session", [storage, boot, http]);
+      const files = library("files", [storage]);
+      const session = library("session", [storage, boot, http, files]);
       const candidate = compile(
         "foundation_deeplink",
         [
@@ -212,6 +213,7 @@ fun probe() { FoundationDeepLinkInboxProcessOwnerV1.SharedOwner("x"); Foundation
             "storage",
             "boot",
             "http",
+            "files",
             "session",
             "deeplink",
             "external_consumer",

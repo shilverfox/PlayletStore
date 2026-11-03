@@ -194,6 +194,8 @@ object Log {val timings=mutableListOf<String>();var fail=false;fun e(tag:String,
   // This matrix preserves the old V2 consumer's refusal of Schema3. Its exact
   // historical Bridge body drives CURRENT native Store/Gate/Attach/WAL methods.
   // It does not claim the current V3 Bridge or Source2 async entry was exercised.
+  // Retained C without P first obtains a fresh real Source2 provider binding;
+  // the legacy Bridge still drives the subsequent native recovery/refusal.
   const captured = JSON.parse(
     readFileSync(
       path.join(
@@ -312,7 +314,7 @@ fun main(args:Array<String>){
   else->if(kind.isNotEmpty())error("unknown mutation")
  }}
  fun describe(v:JSONObject){out.put("schema",v.getInt("schema")).put("state",v.get("state"));if(v.getInt("schema")==3){val p=policy(v);val src=sourceState();out.put("publicPreserved",p.same(v.get("state"),src.get("state"))).put("secretPreserved",p.same(v.get("credentials"),src.get("credentials"))).put("receiptsPreserved",p.same(v.get("receipts"),src.get("receipts"))).put("heads",JSONObject().put("debug",v.getJSONObject("debugHead").get("revision")).put("network",v.getJSONObject("networkHead").get("revision")));saved.writeText(v.toString())}}
- val sourceAuthentication=if(x.getString("action")=="enroll-prepare") {
+ fun authorizeSource():FoundationSessionSource2Authentication.Binding {
   val capture=store.locked {val raw=store.attachV3Active();FoundationSessionSource2Authentication.Capture.read(context.packageName,raw,store.candidateEnrollmentSourcePayload(raw))}
   val trusted=object:SessionSource2AuthenticationProvider {
    override fun authenticate(request:SessionAuthenticationRequest,completion:SessionAuthenticationCompletion)=error("Ordinary auth is outside this source fixture")
@@ -322,8 +324,18 @@ fun main(args:Array<String>){
    }
   }
   val approval=FoundationSessionSource2Authentication.authorize(trusted,capture).get(5,java.util.concurrent.TimeUnit.SECONDS)
-  store.locked {val raw=store.attachV3Active();val current=FoundationSessionSource2Authentication.Capture.read(context.packageName,raw,store.candidateEnrollmentSourcePayload(raw));approval.claim(current).normalized(current)}
- }else null
+  return store.locked {val raw=store.attachV3Active();val current=FoundationSessionSource2Authentication.Capture.read(context.packageName,raw,store.candidateEnrollmentSourcePayload(raw));approval.claim(current).normalized(current)}
+ }
+ val sourceAuthentication=if(x.getString("action")=="enroll-prepare")authorizeSource()else null
+ // Mirror the current caller's required Source2 handshake, using real production
+ // authorization and publication APIs. A Ctemp is never itself authorization.
+ fun prepareRetainedSource2(boot:String){
+  val names=root.list()?.toSet()?:emptySet()
+  if(names.none{it in setOf("candidate-key-composite.enc",".candidate-key-composite.enc.part")} || names.any{it in setOf("candidate-key-intent.enc",".candidate-key-intent.enc.part")})return
+  val template=FoundationBootLedger.withSessionGate(context,boot){store.locked{publicationModel(context,store,base).retainedTemplateReadOnly()}}?:return
+  val authentication=authorizeSource()
+  FoundationBootLedger.withSessionGate(context,boot){store.locked{publicationModel(context,store,base).prepareFirst(template,authentication)}}
+ }
  fun dispatch(){when(x.getString("action")){
  "timing-observer"->{
   android.util.Log.timings.clear();android.os.Debug.calls=0;android.util.Log.fail=x.optBoolean("observerFailure")
@@ -370,7 +382,7 @@ fun main(args:Array<String>){
   if(!x.optBoolean("single")){call(module);call(ActualAttach(context,store))};if(x.optString("mode")=="new-boot"){currentBoot=FoundationBootLedger.beginHostBoot(context).getString("bootId");call(module);call(ActualAttach(context,store))}
   out.put("calls",requests).put("payload",store.attachV3Payload(store.attachV3Active())).put("floors",store.attachV3Floors())}
  "gate-boot"->out.put("boot",FoundationBootLedger.beginHostBoot(context))
- "gate-attach"->{val boot=FoundationBootLedger.beginHostBoot(context);out.put("boot",boot);if(boot.getBoolean("recoveryRequired"))error("Boot unavailable");val module=ActualAttach(context,store);val promise=Promise();module.attach(ReadableMap(JSONObject().put("protocolVersion",2).put("bootId",boot.getString("bootId")).put("environment","development")),promise);out.put("attached",module.attached()).put("bridgeCode",promise.code?:JSONObject.NULL).put("bridgeValue",promise.value?:JSONObject.NULL)}
+ "gate-attach"->{val boot=FoundationBootLedger.beginHostBoot(context);out.put("boot",boot);if(boot.getBoolean("recoveryRequired"))error("Boot unavailable");prepareRetainedSource2(boot.getString("bootId"));val module=ActualAttach(context,store);val promise=Promise();module.attach(ReadableMap(JSONObject().put("protocolVersion",2).put("bootId",boot.getString("bootId")).put("environment","development")),promise);out.put("attached",module.attached()).put("bridgeCode",promise.code?:JSONObject.NULL).put("bridgeValue",promise.value?:JSONObject.NULL)}
  "gate-attach-twice"->{val boot=FoundationBootLedger.beginHostBoot(context);check(!boot.getBoolean("recoveryRequired"));val module=ActualAttach(context,store);val raw=ReadableMap(JSONObject().put("protocolVersion",2).put("bootId",boot.getString("bootId")).put("environment","development"));val first=Promise();module.attach(raw,first);check(first.code==null);val before=hash(File(root,"state.enc").readBytes());val second=Promise();module.attach(raw,second);out.put("firstCode",first.code?:JSONObject.NULL).put("secondCode",second.code?:JSONObject.NULL).put("attached",module.attached()).put("sameCipher",before==hash(File(root,"state.enc").readBytes()))}
  "gate-old-read"->{val boot=FoundationBootLedger.beginHostBoot(context);check(!boot.getBoolean("recoveryRequired"));out.put("boot",boot);FoundationBootLedger.withSessionGate(context,boot.getString("bootId")){store.locked{store.read(boot.getString("bootId"),"gate-test","development")}}}
  "gate-old-persist"->store.persistedPayload()
