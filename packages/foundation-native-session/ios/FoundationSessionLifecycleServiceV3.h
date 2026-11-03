@@ -235,9 +235,9 @@ static BOOL FSLSV3NeedsSource2AttachRecovery(void) {
           .firstObject) stringByAppendingPathComponent:@"foundation-session-v2"];
   NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:nil];
   return ([names containsObject:@"candidate-key-composite.enc"] ||
-          [names containsObject:@".candidate-key-composite.enc.part"]) &&
+          FSCE1HasTempKind(names, @"c")) &&
          ![names containsObject:@"candidate-key-intent.enc"] &&
-         ![names containsObject:@".candidate-key-intent.enc.part"];
+         !FSCE1HasTempKind(names, @"p");
 }
 static void FSLSV3RecoverSourceBeforeAttach(NSString *boot, NSString *environment,
                                             BOOL (^cancelled)(void)) {

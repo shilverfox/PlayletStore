@@ -125,6 +125,7 @@ static id EOperation(NSString *action){FoundationSessionSource2Binding *authenti
  FMCRequire(NO);return @{};
  });}
 static id GOperation(NSString *action){
+ if([action isEqual:@"gate-needs-source2-recovery"])return @{@"needed":@(FSLSV3NeedsSource2AttachRecovery())};
  if([action isEqual:@"gate-double-discovery"]){FoundationCandidateEnrollmentPreBootCheck();setenv("GATE_SECITEM_ERROR","-34018",1);return [FoundationBootLedger beginHostBoot];}
  if([action isEqual:@"gate-hold-boot"]){NSDictionary *boot=[FoundationBootLedger beginHostBoot];FMCRequire(![boot[@"recoveryRequired"]boolValue]);return BootLocked(^id{NSData *ready=[@"ready" dataUsingEncoding:NSUTF8StringEncoding];FMCAtomic([TestBase()stringByAppendingPathComponent:@"hold-ready"],ready,32,nil);usleep(400000);return @{};});}
  if([action isEqual:@"gate-save"]){return FSLocked(^id(NSString *root){NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]);NSMutableDictionary *state=FSP3Clone(FCG1Plain(FSKeychainRead(FSHash(key)),key));FSSave(root,key,state,YES);return @{};});}
@@ -135,7 +136,7 @@ static id GOperation(NSString *action){
  if([action isEqual:@"gate-boot"])return [FoundationBootLedger beginHostBoot];
  if([action isEqual:@"gate-preflight"]){FoundationCandidateEnrollmentPreBootCheck();return @{};}
  if([action isEqual:@"gate-legacy"]){return FSLocked(^id(NSString *root){NSData *key=nil;FSLoad(root,&key);return @{};});}
- if([action isEqual:@"gate-attach"]){NSDictionary *boot=[FoundationBootLedger beginHostBoot];if([boot[@"recoveryRequired"]boolValue])return @{@"bootBlocked":@YES};__block id reply=nil;__block NSString *code=nil;FoundationSession *session=[FoundationSession new];[session attach:@{@"protocolVersion":@2,@"bootId":boot[@"bootId"],@"environment":@"development"}resolver:^(id value){reply=value;}rejecter:^(NSString *c,NSString *,NSError *){code=c;}];NSDictionary *result=@{@"bootBlocked":@NO,@"attached":@(reply!=nil),@"code":code?:@"none",@"reply":reply?:NSNull.null,@"bootId":boot[@"bootId"]};return result;}
+ if([action isEqual:@"gate-attach"]){NSDictionary *boot=[FoundationBootLedger beginHostBoot];if([boot[@"recoveryRequired"]boolValue])return @{@"bootBlocked":@YES};dispatch_semaphore_t attached=dispatch_semaphore_create(0);__block id reply=nil;__block NSString *code=nil;FoundationSession *session=[FoundationSession new];[session attach:@{@"protocolVersion":@2,@"bootId":boot[@"bootId"],@"environment":@"development"}resolver:^(id value){reply=value;dispatch_semaphore_signal(attached);}rejecter:^(NSString *c,NSString *,NSError *){code=c;dispatch_semaphore_signal(attached);}];if(dispatch_semaphore_wait(attached,dispatch_time(DISPATCH_TIME_NOW,10*NSEC_PER_SEC))!=0){fputs("HARNESS_TIMEOUT: attach callback\n",stderr);FMCRequire(NO);}NSDictionary *result=@{@"bootBlocked":@NO,@"attached":@(reply!=nil),@"code":code?:@"none",@"reply":reply?:NSNull.null,@"bootId":boot[@"bootId"]};return result;}
  if([action isEqual:@"gate-recover"]){return FSLocked(^id(NSString *root){FoundationCandidateEnrollmentLoadRoute route=FoundationCandidateEnrollmentRecoverBeforeAttach(root);return @{@"route":route==FoundationCandidateEnrollmentLegacyV2?@"legacy-v2":@"schema3-business-unavailable"};});}
  if([action isEqual:@"gate-source-public"]){return FSLocked(^id(NSString *root){NSData *key=FSRead([root stringByAppendingPathComponent:@"installation.secret"]);NSDictionary *state=FCG1Plain(FSKeychainRead(FSHash(key)),key);return @{@"formatVersion":state[@"formatVersion"],@"fence":state[@"fence"]};});}
  if([action isEqual:@"gate-key-orphan"]){NSMutableArray *rows=KRows();for(NSInteger n=(NSInteger)rows.count-1;n>=0;n--)if([rows[(NSUInteger)n][(__bridge id)kSecAttrService]containsString:@".enrollment."])[rows removeObjectAtIndex:(NSUInteger)n];KWrite(rows,@"orphan");return @{};}
@@ -186,3 +187,26 @@ native('actual attach kill before publication resumes enrollment then attaches t
 native('two real processes serialize Boot then Session then provider and recover without a reverse-lock timeout',async()=>{const f=stage('bound');const child=spawn(binary,['gate-hold-boot'],{env:{...process.env,METADATA_ROOT:f.dir,GATE_MODE:'enabled'},stdio:['ignore','pipe','pipe']});const done=new Promise((resolve,reject)=>{let err='';child.stderr.on('data',v=>err+=v);child.on('error',reject);child.on('close',code=>resolve({code,err}));});const until=performance.now()+3000;while(!existsSync(path.join(f.dir,'hold-ready'))&&performance.now()<until)await new Promise(r=>setTimeout(r,10));assert.equal(existsSync(path.join(f.dir,'hold-ready')),true);const started=performance.now(),result=ok(f.dir,'gate-attach');assert.ok(performance.now()-started>=200);checkSource3Attached(result);assert.deepEqual(result.reply.fence,ok(f.dir,'gate-source-public').fence);assert.deepEqual(await done,{code:0,err:''});assert.equal(ok(f.dir,'enroll-stage').stage,'FINAL');});
 
 native('actual bundle Info inputs are default disabled, explicit enabled or malformed with no runtime override',()=>{const info=path.join(path.dirname(path.dirname(binary)),'Info.plist'),old=readFileSync(info,'utf8');try{const absent=bare();assert.equal(ok(absent.dir,'gate-boot',{GATE_MODE:'bundle'}).recoveryRequired,false);const keys='<key>FoundationCandidateKeyProviderEnabled</key><true/><key>FoundationCandidateKeyAccessGroup</key><string>LOCALTEST.org.foundation.CandidateEnrollmentTest</string><key>FoundationCandidateKeyAppIdentifierPrefix</key><string>LOCALTEST</string><key>FoundationCandidateKeySigningPolicyHash</key><string>'+ '1'.repeat(64)+'</string>';writeFileSync(info,old.replace('</dict>',keys+'</dict>'));const configured=bare();assert.equal(ok(configured.dir,'gate-attach',{GATE_MODE:'bundle'}).attached,true);writeFileSync(info,old.replace('</dict>','<key>FoundationCandidateKeyProviderEnabled</key><true/></dict>'));const malformed=bare();assert.equal(ok(malformed.dir,'gate-boot',{GATE_MODE:'bundle'}).recoveryRequired,true);assertNoBootIdentity(malformed);}finally{writeFileSync(info,old);}});
+
+native('Source2 attach recovery recognizes exact iOS C and P names without reading temp contents',()=>{
+  const c='.foundation-candidate-enrollment-c-00000000-0000-4000-8000-000000000000.part';
+  const p=c.replace('-c-','-p-');
+  const cases=[
+    [[c],true],
+    [[c,p],false],
+    [['candidate-key-composite.enc'],true],
+    [['candidate-key-composite.enc','candidate-key-intent.enc'],false],
+    [[c,'candidate-key-intent.enc'],false],
+    [['candidate-key-composite.enc',p],false],
+    [['unrelated.part','.candidate-key-composite.enc.part',c+'extra',c.replace('-c-','-x-'),c.replace('000000000000','bad')],false],
+    [[c,p+'extra'],true],
+    [[],false],
+  ];
+  for(const [names,needed] of cases){
+    const f=bare();mkdirSync(f.root,{recursive:true});
+    for(const name of names)writeFileSync(path.join(f.root,name),'not authenticated content');
+    const before=inventory(f.dir);
+    assert.equal(ok(f.dir,'gate-needs-source2-recovery').needed,needed,JSON.stringify(names));
+    assert.deepEqual(inventory(f.dir),before);
+  }
+});

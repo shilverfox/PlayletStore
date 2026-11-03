@@ -11,6 +11,25 @@ static const uint64_t FSCE1PRReserve = 147456;
 static NSString *const FSCE1IntentPurpose = @"session-candidate-key-enrollment-v1";
 static NSString *const FSCE1BindingPurpose = @"session-candidate-key-binding-v1";
 static NSString *const FSCE1TempPrefix = @".foundation-candidate-enrollment-";
+// Read-only name recognition; content, duplicate-kind and filesystem validation
+// remain in temps() and the authenticated recovery path.
+static NSString *FSCE1TempKind(NSString *name) {
+  if (![name hasPrefix:FSCE1TempPrefix] || ![name hasSuffix:@".part"] ||
+      name.length != FSCE1TempPrefix.length + 38 + 5)
+    return nil;
+  NSString *middle = [name substringWithRange:NSMakeRange(FSCE1TempPrefix.length, 38)];
+  NSString *kind = [middle substringToIndex:1];
+  if (![@[ @"p", @"r", @"c" ] containsObject:kind] ||
+      [middle characterAtIndex:1] != '-' || !FSCK1UUID([middle substringFromIndex:2]))
+    return nil;
+  return kind;
+}
+static BOOL FSCE1HasTempKind(NSArray *names, NSString *kind) {
+  for (NSString *name in names)
+    if ([FSCE1TempKind(name) isEqual:kind])
+      return YES;
+  return NO;
+}
 static void FSCE1Require(BOOL ok) {
   if (!ok)
     @throw [NSException exceptionWithName:@"FoundationSessionCandidateKeyEnrollmentV1"
@@ -198,15 +217,8 @@ class FSCE1Sidecars {
     NSMutableSet *kinds = [NSMutableSet new];
     for (NSString *name in files)
       if ([name hasPrefix:FSCE1TempPrefix]) {
-        FSCE1Require([name hasSuffix:@".part"] && name.length > FSCE1TempPrefix.length + 6);
-        NSString *middle =
-            [name substringWithRange:NSMakeRange(FSCE1TempPrefix.length,
-                                                 name.length - FSCE1TempPrefix.length - 5)];
-        FSCE1Require(middle.length == 38 &&
-                     [@[ @"p", @"r", @"c" ] containsObject:[middle substringToIndex:1]] &&
-                     [middle characterAtIndex:1] == '-' &&
-                     FSCK1UUID([middle substringFromIndex:2]));
-        NSString *kind = [middle substringToIndex:1];
+        NSString *kind = FSCE1TempKind(name);
+        FSCE1Require(kind != nil);
         FSCE1Require(![kinds containsObject:kind]);
         [kinds addObject:kind];
         FNCRead(path(name), [kind isEqual:@"p"]   ? FSCE1IntentLimit
