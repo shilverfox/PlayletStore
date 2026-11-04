@@ -1313,6 +1313,20 @@
       ],
       "clearEnvironment": [],
       "notes": "Cross Android/iOS language preservation using actual JDK17/javac, SHA-pinned ktfmt0.64 and Xcode Clang/clang-format. Only language-tool assertions opt in; pure historical SHA/owner/static checks remain portable. Missing tools are not-run, never native PASS; no device or SDK runtime qualification."
+    },
+    {
+      "file": "tests/native/mobile-host/android-session-lite.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_SESSION_LITE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-36"]
+        }
+      ],
+      "notes": "Standalone Lite core on real JVM files/software AES-GCM; real SIGKILL recovery and five cold-JVM performance samples. Android Keystore adapter compilation is checked separately; not Android OS key/runtime qualification."
     }
   ]
 }
