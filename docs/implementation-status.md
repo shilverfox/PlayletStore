@@ -1,5 +1,10 @@
 # 基座实施记录
 
+当前已知缺口（2026-11-04，第十五批选择方案 C）：
+
+- [ ] iOS“仅 C temp → attach 前恢复 → revision +1”尚无端到端覆盖；gate #5 在 macOS 命令行 harness 下因缺少 module authorizer、认证配置及四个 domain owner 等完整宿主装配，返回 `E_LIFECYCLE_NOT_READY` 并失败，仍执行、仍计失败，原生专项因此不是全绿。已覆盖第十二批产品修复（`03a5fd5f`：按 iOS 实际临时文件名判断是否恢复）及判断函数回归，以及第十三批真实 ModuleStorage 接入（`6fa6e12c`）。当前暂不扩展宿主或迁移用例；后续可选 B：迁到 App 级模拟器验收，预计 2–4 人日，待批准。评估报告：[完整宿主成本评估](../artifacts/gate-full-host-estimate-20261104/estimate.md)（本地 ignored 文件），SHA256：`ca912467fb6668a6b9edc6a31a113603f21bf6dffc32eb23d022860de72053f5`。
+- [ ] iOS publication #7 的最大 12000-hash 凭据用例仍有超时缺口；既有定位中原生解析 `FNCParse` 约占 publish 耗时的 89%，原 15 秒时限未改，等待用户决定后续处理。
+
 最新整合验收（2026-10-21，CI r46）：
 
 - [x] [既有Journal完整604项主机回归](tasks/c05-ios-legacy-journal-host-root-validation.md)通过（279.28秒）：576恢复矩阵、4真实FD关闭、4自有子进程SIGKILL恢复、最大账本与容量差1边界；48源输入前后精确一致。修正测试目录realpath，未改生产代码；原180秒超时及Root修复前失败保留。
