@@ -94,3 +94,41 @@ typedef void (^RCTPromiseRejectBlock)(NSString *,NSString *,NSError *);
     }),
   };
 }
+
+/** Opt-in host ModuleStorage implementation, after the harness OS-path redirects.
+ * Only selects the actual adapter class, not App startup or owner configuration. */
+export function iosHostModuleStorageFixture(source) {
+  if (!source.includes("#define FOUNDATION_TEST_REAL_MODULE_STORAGE 1"))
+    return null;
+  if (
+    !source.includes(
+      "#define NSSearchPathForDirectoriesInDomains TestSearch",
+    ) ||
+    !source.includes('getenv("METADATA_ROOT")')
+  )
+    throw Error(
+      "Real ModuleStorage harness requires per-case TestSearch isolation",
+    );
+  const host = path.join(root, "apps/mobile/ios/Boilerplate");
+  const header = path.join(host, "FoundationDebugIdentityRegistry.h");
+  fs.accessSync(header);
+  const adapter = fs.readFileSync(
+    path.join(host, "FoundationSessionHostAdapter.mm"),
+    "utf8",
+  );
+  const implementation = between(
+    adapter,
+    "@interface FoundationExistingSessionModuleStorage",
+    "@implementation FoundationSessionHostAdapter",
+  );
+  return `
+#import "FoundationSessionHostInternal.h"
+#import "${header}"
+${implementation}
+@interface SessionPortFixtureLoader:NSObject
+@end
+@implementation SessionPortFixtureLoader
++(void)load { if(!FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc]initWithModuleStorage:[FoundationExistingSessionModuleStorage new]]))abort(); }
+@end
+`;
+}

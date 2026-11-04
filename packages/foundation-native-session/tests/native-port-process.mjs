@@ -5,7 +5,10 @@ import os from "node:os";
 import { spawnSync as originalSpawnSync, spawn } from "node:child_process";
 import { root } from "./mobile-source-locations.mjs";
 import { sessionDebugPolicySource } from "./kotlin-declaration-source.mjs";
-import { iosSessionHarnessClosure } from "./ios-native-closure.mjs";
+import {
+  iosSessionHarnessClosure,
+  iosHostModuleStorageFixture,
+} from "./ios-native-closure.mjs";
 export { spawn };
 /** Native harness compilation edges only. Production files are never rewritten.
  * Compiler includes resolve canonical library headers without requiring Pods or
@@ -154,7 +157,14 @@ export function spawnSync(program, args, options) {
 +(void)load { if(!FoundationSessionConfigureHost([[FoundationSessionHostConfiguration alloc]initWithModuleStorage:[SessionPortUnusedModuleStorage new]]))abort(); }
 @end
 `;
-      fs.writeFileSync(full, fixture + source);
+      const hostFixture = iosHostModuleStorageFixture(source);
+      // Append after TestSearch's macro; the real FDModuleRoot must not use HOME.
+      fs.writeFileSync(
+        full,
+        hostFixture
+          ? '#import "FoundationSessionHostInternal.h"\n' + source + hostFixture
+          : fixture + source,
+      );
       needsConfig = true;
     }
     if (needsConfig && !args.includes("-c"))
