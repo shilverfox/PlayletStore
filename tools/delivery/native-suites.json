@@ -1327,6 +1327,20 @@
         }
       ],
       "notes": "Standalone Lite core on real JVM files/software AES-GCM; real SIGKILL recovery and five cold-JVM performance samples. Android Keystore adapter compilation is checked separately; not Android OS key/runtime qualification."
+    },
+    {
+      "file": "tests/native/mobile-host/android-session-lite-p2.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_SESSION_LITE_P2_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-36"]
+        }
+      ],
+      "notes": "Actual Lite authority/runtime, encrypted storage and OkHttp text/transfer IO, real child-JVM SIGKILL; RN0.84 and Android36 compilation. No App/device/OS Keystore runtime claim."
     }
   ]
 }

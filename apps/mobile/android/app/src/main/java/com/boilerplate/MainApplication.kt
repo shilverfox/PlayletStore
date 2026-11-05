@@ -117,24 +117,29 @@ open class MainApplication : Application(), ReactApplication {
             PackageList(this).packages.apply {
               // Packages that cannot be autolinked yet can be added manually here, for example:
               // add(MyReactNativePackage())
-              add(FoundationFilesPackage(filesConfiguration))
-              add(FoundationNetworkPackage(httpConfiguration))
-              add(FoundationSecurityPackage())
-              add(FoundationDebugPackage())
+              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationFilesPackage(filesConfiguration))
+              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationNetworkPackage(httpConfiguration))
+              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationSecurityPackage())
+              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationDebugPackage())
               add(FoundationBootPackage())
-              add(FoundationImagePackage(imageConfiguration))
+              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationImagePackage(imageConfiguration))
               add(FoundationAppInfoPackage())
               add(FoundationLifecyclePackage())
-              add(FoundationSessionPackage())
-              add(FoundationConnectivityPackage())
+              if (BuildConfig.FOUNDATION_SESSION_LITE) add(org.foundation.session.lite.FoundationSessionLitePackage())
+              else add(FoundationSessionPackage())
+              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationConnectivityPackage())
               add(FoundationPermissionsPackage(permissionsConfiguration))
-              add(FoundationAppStorePackage())
+              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationAppStorePackage())
             },
     )
   }
 
   override fun onCreate() {
     super.onCreate()
+    if (BuildConfig.FOUNDATION_SESSION_LITE) {
+      startLiteHost()
+      return
+    }
     FoundationSessionHost.configure(sessionConfiguration(createNativeAuthenticationProvider()))
     org.foundation.storage.FoundationStorageLegacyBarrierV3.configureSourceGuard { context ->
       org.foundation.session.FoundationSessionDebugGateway.usesV3(context)
@@ -159,4 +164,23 @@ open class MainApplication : Application(), ReactApplication {
     bootSnapshot = FoundationBootLedger.beginHostBoot(this)
     loadReactNative(this)
   }
+  /** Only native composition can supply authentication; JS cannot install a provider or tokens. */
+  protected open fun createLiteAuthenticationProvider(): org.foundation.session.lite.LiteAuthenticationProvider? = null
+  protected open fun liteNetworkOrigin(): String = "https://localhost:9443"
+
+  private fun startLiteHost() {
+    check(BuildConfig.DEBUG && BuildConfig.FOUNDATION_INTERNAL_HOST)
+    org.foundation.session.lite.AndroidLiteHost.install(
+      org.foundation.session.lite.AndroidLiteHost.Configuration(this,createLiteAuthenticationProvider(),liteNetworkOrigin()))
+    FoundationBootHost.configure(BootHostConfiguration(
+      preflight = { check(org.foundation.session.lite.AndroidLiteHost.isInstalled()) },
+      binaryIdentity = bootConfiguration.binaryIdentity,
+      snapshotObserver = { snapshot -> bootSnapshot = snapshot }))
+    FoundationPermissionBroker.configure(permissionsConfiguration)
+    // Boot remains the existing independent ledger in P2; no Session preflight or V3 owners.
+    bootSnapshot = FoundationBootLedger.beginHostBoot(this)
+    android.util.Log.i("FoundationSessionLite","mode=internal-p2a oldSessionModules=absent")
+    loadReactNative(this)
+  }
+
 }

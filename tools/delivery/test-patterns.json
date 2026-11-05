@@ -196,7 +196,8 @@
     "packages/foundation-native-observability/android/tests/diagnostics.test.mjs",
     "packages/foundation-native-observability/harmony/src/test/diagnostics.test.mjs",
     "packages/foundation-native-http/tests/android-http.test.mjs",
-    "packages/foundation-native-http/tests/android-network-cleanup.test.mjs"
+    "packages/foundation-native-http/tests/android-network-cleanup.test.mjs",
+    "packages/foundation-session/lite.test.ts"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",

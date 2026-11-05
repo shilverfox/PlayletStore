@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (local Session Lite P2a)
+
+- Add explicitly selected Android protocol-4 Lite integration; existing default V3 exports and production selection remain unchanged. No release coordinate is published in P2.
+
 ## 0.1.0-next.20
 
 - Pin NativeNetwork6 / NativeSession17. JavaScript session behavior is unchanged; native cleanup runtime verification is pending.

@@ -15,6 +15,7 @@ const packages = [
       "/image-cleanup",
       "/storage-cleanup",
       "/host-v3",
+      "/lite",
     ],
   },
   {

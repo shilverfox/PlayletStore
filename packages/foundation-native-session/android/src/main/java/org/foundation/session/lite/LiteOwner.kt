@@ -39,10 +39,11 @@ class LiteOwner(
   private val domains: List<LiteCleanupDomain>,
   private val cut: LiteCut = LiteCut {},
 ) {
-  private var state: LiteState? = null
+  @Volatile private var state: LiteState? = null
   @Volatile private var view = LiteSnapshot(LiteStatus.LOADING, null, null, null, null)
   private val process = UUID.randomUUID().toString()
-  private var realm: LiteRealm? = null
+  @Volatile private var realm: LiteRealm? = null
+  private val observers = java.util.concurrent.CopyOnWriteArraySet<(LiteSnapshot) -> Unit>()
   private var busy = false
   private var uncertain = false
 
@@ -53,6 +54,30 @@ class LiteOwner(
   }
 
   fun snapshot(): LiteSnapshot = view
+
+  fun subscribe(observer: (LiteSnapshot) -> Unit): AutoCloseable {
+    observers.add(observer)
+    return AutoCloseable { observers.remove(observer) }
+  }
+
+  /** Lock-free completion check: cleanup may hold the owner monitor while draining workers. */
+  fun isCurrent(capture: LiteCapture): Boolean {
+    val snapshot = view
+    return snapshot.status == LiteStatus.READY &&
+      snapshot.identity == capture.identity &&
+      realm === capture.realm &&
+      capture.realm.processNonce == process
+  }
+
+  fun credentials(capture: LiteCapture): LiteCredentials {
+    // Never wait for the owner monitor from a worker whose lease cleanup is draining.
+    if (!isCurrent(capture)) throw LiteStale()
+    val value = state ?: throw LiteUnavailable()
+    if (value.identity != capture.identity) throw LiteStale()
+    val credentials = value.credentials ?: throw LiteStale()
+    if (!isCurrent(capture)) throw LiteStale()
+    return credentials
+  }
 
   private fun publish(status: LiteStatus, error: String? = null) {
     val s = state
@@ -65,6 +90,9 @@ class LiteOwner(
         if (status == LiteStatus.READY) s?.expiresAt else null,
         error,
       )
+    for (observer in observers) try {
+      observer(view)
+    } catch (_: Exception) {}
   }
 
   private fun blocked(e: Exception): LiteSnapshot {
@@ -161,6 +189,11 @@ class LiteOwner(
     return LiteCapture(state!!.identity, value)
   }
 
+  @Synchronized
+  fun revokeRealm() {
+    realm = null
+  }
+
   private fun ready() {
     if (busy || view.status != LiteStatus.READY) throw LiteUnavailable()
   }
@@ -178,7 +211,6 @@ class LiteOwner(
   private fun transition(next: LiteState): LiteSnapshot {
     LiteFormat.plain(next) // Reject malformed caller input before revoking current admission.
     busy = true
-    val previous = state
     realm = null
     publish(LiteStatus.CLEANING)
     try {
@@ -186,8 +218,6 @@ class LiteOwner(
       cut.at("identity-commit")
       finishCleanup()
     } catch (e: Exception) {
-      // Before rename, old state remains authoritative. A committed marker remains retryable.
-      if (e is LiteWriteFailure && !e.renamed && state == previous) state = previous
       if (view.error != "lite-write-uncertain") blocked(e)
     } finally {
       busy = false
@@ -250,6 +280,10 @@ class LiteOwner(
       persist(next)
       publish(LiteStatus.READY)
     } catch (e: Exception) {
+      if (e is LiteWriteFailure && !e.renamed) {
+        // No new state was published: refresh keeps old credentials and READY.
+        throw LiteUnavailable(e)
+      }
       if (view.error != "lite-write-uncertain") blocked(e)
     }
     return view

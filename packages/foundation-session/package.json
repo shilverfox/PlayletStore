@@ -36,6 +36,11 @@
       "types": "./dist/host-v3.d.ts",
       "import": "./dist/host-v3.js",
       "default": "./dist/host-v3.js"
+    },
+    "./lite": {
+      "types": "./dist/lite.d.ts",
+      "import": "./dist/lite.js",
+      "default": "./dist/lite.js"
     }
   },
   "files": [
@@ -54,7 +59,9 @@
     "dist/lifecycle-v3.js",
     "dist/lifecycle-v3.d.ts",
     "dist/host-v3.js",
-    "dist/host-v3.d.ts"
+    "dist/host-v3.d.ts",
+    "dist/lite.js",
+    "dist/lite.d.ts"
   ],
   "engines": {
     "node": ">=24"

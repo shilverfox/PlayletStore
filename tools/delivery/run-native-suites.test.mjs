@@ -53,10 +53,10 @@ test("native manifest retains original suites and every declared gate exists in 
     ),
   );
   // Original suites plus explicit component/policy/copy/progress/parser/HTTP and Lite regressions.
-  assert.equal(manifest.suites.length, 85);
+  assert.equal(manifest.suites.length, 86);
   assert.equal(
     manifest.suites.reduce((n, s) => n + s.runs.length, 0),
-    90,
+    91,
   );
   assert.equal(manifest.suites.filter((s) => s.kind === "host").length, 2);
 });

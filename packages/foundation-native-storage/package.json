@@ -46,7 +46,8 @@
     "ios/FoundationStorageProtectedSlotV3.h",
     "ios/FoundationStorageDomainHeadV3.h",
     "ios/FoundationStorageScopeV3.h",
-    "ios/FoundationStorageLegacyManifestV3.h"
+    "ios/FoundationStorageLegacyManifestV3.h",
+    "android/src/main/java/org/foundation/storage/lite/LiteStorageDomain.kt"
   ],
   "engines": {
     "node": ">=24"

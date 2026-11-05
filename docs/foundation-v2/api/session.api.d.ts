@@ -484,6 +484,148 @@ export declare class SessionLifecycleDriverV3 {
 }
 export {};
 
+// lite.d.ts
+export type LiteIdentity = Readonly<{
+    installation: string;
+    environment: "development" | "staging" | "production";
+    generation: number;
+}>;
+export type Realm = Readonly<{
+    processNonce: string;
+    realmId: string;
+}>;
+export type LiteSnapshot = Readonly<{
+    status: "loading" | "cleaning" | "ready" | "blocked";
+    installation: string | null;
+    environment: LiteIdentity["environment"] | null;
+    generation: number | null;
+    accountId: string | null;
+    expiresAt: number | null;
+}>;
+export type LiteNetworkResult = Readonly<{
+    status: number;
+    body: string | null;
+    handle: string | null;
+    bytes: number;
+}>;
+export interface NativeSessionLite {
+    getCapabilities(): Promise<unknown>;
+    open(input: {
+        environment: LiteIdentity["environment"];
+    }): Promise<unknown>;
+    createRealm(): Promise<unknown>;
+    getSnapshot(): Promise<unknown>;
+    closeRealm(input: {
+        realm: Realm;
+    }): Promise<unknown>;
+    login(input: {
+        realm: Realm;
+        accountIdHint: string | null;
+    }): Promise<unknown>;
+    logout(input: {
+        realm: Realm;
+    }): Promise<unknown>;
+    switchEnvironment(input: {
+        realm: Realm;
+        environment: LiteIdentity["environment"];
+    }): Promise<unknown>;
+    refresh(input: {
+        realm: Realm;
+    }): Promise<unknown>;
+    storageGet(input: {
+        realm: Realm;
+        key: string;
+    }): Promise<string | null>;
+    storageSet(input: {
+        realm: Realm;
+        key: string;
+        value: string | null;
+    }): Promise<boolean>;
+    networkRequest(input: {
+        realm: Realm;
+        url: string;
+        method: string;
+        body: string | null;
+        authenticated: boolean;
+        download: boolean;
+    }): Promise<LiteNetworkResult>;
+    subscribe?(listener: (snapshot: unknown) => void): () => void;
+}
+export declare function validateLiteSnapshot(raw: unknown): LiteSnapshot;
+export declare class LiteCoordinator {
+    private value;
+    private currentRealm;
+    private readonly listeners;
+    private unsubscribe;
+    private queue;
+    private disposed;
+    private readonly native;
+    private constructor();
+    static open(native: NativeSessionLite, environment: LiteIdentity["environment"]): Promise<LiteCoordinator>;
+    snapshot(): LiteSnapshot;
+    subscribe(listener: (snapshot: LiteSnapshot) => void): () => void;
+    private apply;
+    private activate;
+    private capture;
+    private serial;
+    private change;
+    login(accountIdHint?: string | null): Promise<Readonly<{
+        status: "loading" | "cleaning" | "ready" | "blocked";
+        installation: string | null;
+        environment: LiteIdentity["environment"] | null;
+        generation: number | null;
+        accountId: string | null;
+        expiresAt: number | null;
+    }>>;
+    logout(): Promise<Readonly<{
+        status: "loading" | "cleaning" | "ready" | "blocked";
+        installation: string | null;
+        environment: LiteIdentity["environment"] | null;
+        generation: number | null;
+        accountId: string | null;
+        expiresAt: number | null;
+    }>>;
+    switchEnvironment(environment: LiteIdentity["environment"]): Promise<Readonly<{
+        status: "loading" | "cleaning" | "ready" | "blocked";
+        installation: string | null;
+        environment: LiteIdentity["environment"] | null;
+        generation: number | null;
+        accountId: string | null;
+        expiresAt: number | null;
+    }>>;
+    refresh(): Promise<Readonly<{
+        status: "loading" | "cleaning" | "ready" | "blocked";
+        installation: string | null;
+        environment: LiteIdentity["environment"] | null;
+        generation: number | null;
+        accountId: string | null;
+        expiresAt: number | null;
+    }>>;
+    reload(): Promise<Readonly<{
+        status: "loading" | "cleaning" | "ready" | "blocked";
+        installation: string | null;
+        environment: LiteIdentity["environment"] | null;
+        generation: number | null;
+        accountId: string | null;
+        expiresAt: number | null;
+    }>>;
+    private resource;
+    storageGet(key: string): Promise<string | null>;
+    storageSet(key: string, value: string | null): Promise<boolean>;
+    request(url: string, input?: {
+        method?: string;
+        body?: string;
+        authenticated?: boolean;
+        download?: boolean;
+    }): Promise<Readonly<{
+        status: number;
+        body: string | null;
+        handle: string | null;
+        bytes: number;
+    }>>;
+    dispose(): Promise<void>;
+}
+
 // restoration.d.ts
 import { ModuleScope } from "@foundation/core";
 export type SessionIdentity = {

@@ -9294,3 +9294,843 @@ NS_ASSUME_NONNULL_BEGIN
                     completion:(FoundationSessionAuthenticationCompletion)completion;
 @end
 NS_ASSUME_NONNULL_END
+
+// android/src/main/java/org/foundation/session/lite/LiteOwner.kt
+package org.foundation.session.lite
+
+import java.util.UUID
+
+interface LiteCleanupDomain {
+  val name: String
+
+  /** Synchronous completion means fully drained. Repeating the same target must be safe. */
+  fun cleanup(targetIdentity: LiteIdentity)
+}
+
+enum class LiteStatus {
+  LOADING,
+  CLEANING,
+  READY,
+  BLOCKED,
+}
+
+data class LiteSnapshot(
+  val status: LiteStatus,
+  val identity: LiteIdentity?,
+  val accountId: String?,
+  val expiresAt: Long?,
+  val error: String?,
+)
+
+class LiteRealm internal constructor(val processNonce: String, val id: String)
+
+class LiteCapture internal constructor(val identity: LiteIdentity, val realm: LiteRealm)
+
+/**
+ * One owner per store/process, installed by its caller in P2. Not a multi-process store. The
+ * monitor serializes disk writes and cleanup, not authentication network IO. Reentrant cleanup may
+ * inspect status but may not start another identity operation.
+ */
+class LiteOwner(
+  private val store: LiteStore,
+  private val environment: String,
+  private val domains: List<LiteCleanupDomain>,
+  private val cut: LiteCut = LiteCut {},
+) {
+  @Volatile private var state: LiteState? = null
+  @Volatile private var view = LiteSnapshot(LiteStatus.LOADING, null, null, null, null)
+  private val process = UUID.randomUUID().toString()
+  @Volatile private var realm: LiteRealm? = null
+  private val observers = java.util.concurrent.CopyOnWriteArraySet<(LiteSnapshot) -> Unit>()
+  private var busy = false
+  private var uncertain = false
+
+  init {
+    LiteFormat.environment(environment)
+    require(domains.isNotEmpty() && domains.map { it.name }.all { it.isNotBlank() })
+    require(domains.map { it.name }.distinct().size == domains.size)
+  }
+
+  fun snapshot(): LiteSnapshot = view
+
+  fun subscribe(observer: (LiteSnapshot) -> Unit): AutoCloseable {
+    observers.add(observer)
+    return AutoCloseable { observers.remove(observer) }
+  }
+
+  /** Lock-free completion check: cleanup may hold the owner monitor while draining workers. */
+  fun isCurrent(capture: LiteCapture): Boolean {
+    val snapshot = view
+    return snapshot.status == LiteStatus.READY &&
+      snapshot.identity == capture.identity &&
+      realm === capture.realm &&
+      capture.realm.processNonce == process
+  }
+
+  fun credentials(capture: LiteCapture): LiteCredentials {
+    // Never wait for the owner monitor from a worker whose lease cleanup is draining.
+    if (!isCurrent(capture)) throw LiteStale()
+    val value = state ?: throw LiteUnavailable()
+    if (value.identity != capture.identity) throw LiteStale()
+    val credentials = value.credentials ?: throw LiteStale()
+    if (!isCurrent(capture)) throw LiteStale()
+    return credentials
+  }
+
+  private fun publish(status: LiteStatus, error: String? = null) {
+    val s = state
+    // A blocked/cleaning snapshot must not advertise an authenticated account.
+    view =
+      LiteSnapshot(
+        status,
+        s?.identity,
+        if (status == LiteStatus.READY) s?.accountId else null,
+        if (status == LiteStatus.READY) s?.expiresAt else null,
+        error,
+      )
+    for (observer in observers) try {
+      observer(view)
+    } catch (_: Exception) {}
+  }
+
+  private fun blocked(e: Exception): LiteSnapshot {
+    publish(
+      LiteStatus.BLOCKED,
+      if (e is LiteUnavailable) "lite-unavailable" else "lite-cleanup-or-write-failed",
+    )
+    return view
+  }
+
+  private fun persist(next: LiteState) {
+    try {
+      store.write(next)
+      state = next
+    } catch (e: LiteWriteFailure) {
+      if (e.renamed) {
+        uncertain = true
+        // Read back, but do not acknowledge uncertain durability or reopen admission.
+        try {
+          state = store.load()
+        } catch (_: Exception) {}
+        publish(LiteStatus.BLOCKED, "lite-write-uncertain")
+      }
+      throw e
+    }
+  }
+
+  private fun finishCleanup() {
+    val target = state ?: throw LiteUnavailable()
+    publish(LiteStatus.CLEANING)
+    cut.at("cleanup-start")
+    for (domain in domains) {
+      domain.cleanup(target.identity)
+      cut.at("cleanup-after:" + domain.name)
+    }
+    cut.at("before-cleanup-clear")
+    persist(target.copy(pendingCleanup = null))
+    publish(LiteStatus.READY)
+  }
+
+  @Synchronized
+  fun open(): LiteSnapshot {
+    if (busy) return view
+    if (view.status == LiteStatus.READY) return view
+    busy = true
+    try {
+      if (uncertain) {
+        state =
+          try {
+            store.load()
+          } catch (_: LiteCorrupt) {
+            null
+          }
+        store.confirmDurability()
+        uncertain = false
+      }
+      if (state == null) {
+        var fresh = false
+        val loaded =
+          try {
+            store.load()
+          } catch (_: LiteCorrupt) {
+            fresh = true
+            null
+          }
+        state = loaded
+        store.removeTemps()
+        if (loaded == null) {
+          fresh = true
+          val next = LiteFormat.fresh(environment)
+          persist(next)
+        }
+        if (fresh) cut.at("first-cleanup-commit")
+      }
+      if (state!!.pendingCleanup != null) finishCleanup() else publish(LiteStatus.READY)
+    } catch (e: Exception) {
+      blocked(e)
+    } finally {
+      busy = false
+    }
+    return view
+  }
+
+  @Synchronized
+  fun createRealm(): LiteRealm {
+    ready()
+    return LiteRealm(process, UUID.randomUUID().toString()).also { realm = it }
+  }
+
+  @Synchronized
+  fun capture(value: LiteRealm): LiteCapture {
+    ready()
+    if (value != realm || value.processNonce != process) throw LiteStale()
+    return LiteCapture(state!!.identity, value)
+  }
+
+  @Synchronized
+  fun revokeRealm() {
+    realm = null
+  }
+
+  private fun ready() {
+    if (busy || view.status != LiteStatus.READY) throw LiteUnavailable()
+  }
+
+  private fun current(capture: LiteCapture) {
+    ready()
+    if (
+      capture.identity != state!!.identity ||
+        capture.realm != realm ||
+        capture.realm.processNonce != process
+    )
+      throw LiteStale()
+  }
+
+  private fun transition(next: LiteState): LiteSnapshot {
+    LiteFormat.plain(next) // Reject malformed caller input before revoking current admission.
+    busy = true
+    realm = null
+    publish(LiteStatus.CLEANING)
+    try {
+      persist(next.copy(pendingCleanup = next.identity.generation))
+      cut.at("identity-commit")
+      finishCleanup()
+    } catch (e: Exception) {
+      if (view.error != "lite-write-uncertain") blocked(e)
+    } finally {
+      busy = false
+    }
+    return view
+  }
+
+  private fun nextIdentity(
+    env: String = state!!.identity.environment,
+    reset: Boolean = false,
+  ): LiteIdentity {
+    val old = state!!.identity
+    if (old.generation >= 9007199254740991L) throw LiteUnavailable()
+    return LiteIdentity(
+      if (reset) UUID.randomUUID().toString() else old.installation,
+      LiteFormat.environment(env),
+      old.generation + 1,
+    )
+  }
+
+  /** Called only after external/native authentication completes; no IO callback is held here. */
+  @Synchronized
+  fun login(
+    capture: LiteCapture,
+    accountId: String,
+    credentials: LiteCredentials,
+    expiresAt: Long,
+  ): LiteSnapshot {
+    current(capture)
+    return transition(LiteState(nextIdentity(), accountId, credentials, expiresAt))
+  }
+
+  @Synchronized
+  fun logout(): LiteSnapshot {
+    ready()
+    return transition(LiteState(nextIdentity()))
+  }
+
+  @Synchronized
+  fun switchEnvironment(value: String): LiteSnapshot {
+    ready()
+    if (value == state!!.identity.environment) return view
+    return transition(LiteState(nextIdentity(value)))
+  }
+
+  /** P1 instruction: reset increments generation and replaces installation. */
+  @Synchronized
+  fun installationReset(): LiteSnapshot {
+    ready()
+    return transition(LiteState(nextIdentity(reset = true)))
+  }
+
+  @Synchronized
+  fun refresh(capture: LiteCapture, credentials: LiteCredentials, expiresAt: Long): LiteSnapshot {
+    current(capture)
+    if (state!!.accountId == null) throw LiteStale()
+    val next = state!!.copy(credentials = credentials, expiresAt = expiresAt)
+    LiteFormat.plain(next)
+    try {
+      persist(next)
+      publish(LiteStatus.READY)
+    } catch (e: Exception) {
+      if (e is LiteWriteFailure && !e.renamed) {
+        // No new state was published: refresh keeps old credentials and READY.
+        throw LiteUnavailable(e)
+      }
+      if (view.error != "lite-write-uncertain") blocked(e)
+    }
+    return view
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/LiteIdentityAuthority.kt
+package org.foundation.session.lite
+
+/**
+ * In-memory leases only. Cancellation runs without the registry monitor. Completion checks never
+ * acquire the Session mutex, so cleanup can drain workers.
+ */
+class LiteIdentityAuthority(private val owner: LiteOwner) : LiteCleanupDomain {
+  override val name = "authority"
+  private val monitor = Object()
+  private val leases = LinkedHashMap<AutoCloseable, () -> Unit>()
+  private var revoking = false
+
+  fun capture(realm: LiteRealm): LiteCapture = owner.capture(realm)
+
+  fun assertCurrent(capture: LiteCapture) {
+    if (!owner.isCurrent(capture)) throw LiteStale()
+  }
+
+  fun enter(capture: LiteCapture, cancel: () -> Unit = {}): AutoCloseable {
+    synchronized(monitor) {
+      if (revoking) throw LiteStale()
+      assertCurrent(capture)
+      lateinit var lease: AutoCloseable
+      lease = AutoCloseable {
+        synchronized(monitor) {
+          leases.remove(lease)
+          monitor.notifyAll()
+        }
+      }
+      leases[lease] = cancel
+      return lease
+    }
+  }
+
+  fun <T> withCurrent(capture: LiteCapture, work: () -> T): T =
+    enter(capture).use {
+      assertCurrent(capture)
+      val result = work()
+      assertCurrent(capture)
+      result
+    }
+
+  fun credentials(capture: LiteCapture): LiteCredentials = owner.credentials(capture)
+
+  fun revokeAndDrain() {
+    owner.revokeRealm()
+    val pending =
+      synchronized(monitor) {
+        revoking = true
+        leases.values.toList()
+      }
+    try {
+      for (cancel in pending) cancel()
+      val end = System.nanoTime() + 30_000_000_000L
+      synchronized(monitor) {
+        while (leases.isNotEmpty()) {
+          if (System.nanoTime() >= end) throw LiteUnavailable()
+          monitor.wait(20)
+        }
+      }
+    } finally {
+      synchronized(monitor) { revoking = false }
+    }
+  }
+
+  override fun cleanup(targetIdentity: LiteIdentity) = revokeAndDrain()
+}
+
+// android/src/main/java/org/foundation/session/lite/LiteRuntime.kt
+package org.foundation.session.lite
+
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+class LiteAuthenticationResult(
+  val accountId: String,
+  val credentials: LiteCredentials,
+  val expiresAt: Long,
+) {
+  override fun toString() = "LiteAuthenticationResult(REDACTED)"
+}
+
+class LiteAuthenticationRequest(
+  val intent: String,
+  val identity: LiteIdentity,
+  val accountIdHint: String?,
+  /** Native-only: never serialize this request to RN or logs. */
+  val credentials: LiteCredentials?,
+) {
+  override fun toString() = "LiteAuthenticationRequest(REDACTED)"
+}
+
+fun interface LiteAuthenticationProvider {
+  fun authenticate(
+    request: LiteAuthenticationRequest,
+    complete: (LiteAuthenticationResult?) -> Unit,
+  )
+}
+
+/**
+ * All store/open/transition/cleanup work goes through this dedicated IO executor. Provider IO and
+ * user interaction never run on that executor or under the owner lock.
+ */
+class LiteRuntime(
+  private val factory: () -> LiteOwner,
+  private val provider: LiteAuthenticationProvider?,
+  private val io: ExecutorService = Executors.newSingleThreadExecutor {
+    Thread(it, "FoundationSessionLite-IO").apply { isDaemon = true }
+  },
+) {
+  private val authentication = Executors.newCachedThreadPool {
+    Thread(it, "FoundationSessionLite-Auth").apply { isDaemon = true }
+  }
+  private val deadlines = Executors.newSingleThreadScheduledExecutor {
+    Thread(it, "FoundationSessionLite-Timeout").apply { isDaemon = true }
+  }
+  private var installed: LiteOwner? = null
+  private val authenticationSlots = java.util.concurrent.Semaphore(8)
+  val owner: LiteOwner
+    get() = installed ?: error("Lite owner not opened")
+
+  fun <T> submit(work: () -> T): CompletableFuture<T> {
+    val result = CompletableFuture<T>()
+    io.execute {
+      try {
+        result.complete(work())
+      } catch (e: Throwable) {
+        result.completeExceptionally(e)
+      }
+    }
+    return result
+  }
+
+  fun open(): CompletableFuture<LiteSnapshot> = submit {
+    val value = installed ?: factory().also { installed = it }
+    value.open()
+  }
+
+  fun authenticate(
+    capture: LiteCapture,
+    intent: String,
+    accountHint: String? = null,
+  ): CompletableFuture<LiteSnapshot> {
+    val result = CompletableFuture<LiteSnapshot>()
+    require(intent in setOf("login", "refresh"))
+    submit {
+      if (!owner.isCurrent(capture)) throw LiteStale()
+      val p = provider ?: error("E_AUTHENTICATION_PROVIDER_REQUIRED")
+      if (!authenticationSlots.tryAcquire()) error("E_AUTHENTICATION_BUSY")
+      result.whenComplete { _, _ -> authenticationSlots.release() }
+      val existing = if (intent == "refresh") owner.credentials(capture) else null
+      val request = LiteAuthenticationRequest(intent, capture.identity, accountHint, existing)
+      val once = AtomicBoolean()
+      val timeout =
+        deadlines.schedule(
+          {
+            if (once.compareAndSet(false, true)) result.completeExceptionally(LiteUnavailable())
+          },
+          30,
+          java.util.concurrent.TimeUnit.SECONDS,
+        )
+      authentication.execute {
+        try {
+          p.authenticate(request) { verified ->
+            if (once.compareAndSet(false, true)) {
+              timeout.cancel(false)
+              submit {
+                if (verified == null || verified.expiresAt <= System.currentTimeMillis())
+                  error("E_AUTHENTICATION_REJECTED")
+                if (intent == "refresh") {
+                  if (owner.snapshot().accountId != verified.accountId) throw LiteStale()
+                  owner.refresh(capture, verified.credentials, verified.expiresAt)
+                } else
+                  owner.login(capture, verified.accountId, verified.credentials, verified.expiresAt)
+              }
+                .whenComplete { value, error ->
+                  if (error != null) result.completeExceptionally(error) else result.complete(value)
+                }
+            }
+          }
+        } catch (e: Throwable) {
+          if (once.compareAndSet(false, true)) {
+            timeout.cancel(false)
+            result.completeExceptionally(e)
+          }
+        }
+      }
+    }
+      .whenComplete { _, error -> if (error != null) result.completeExceptionally(error) }
+    return result
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt
+package org.foundation.session.lite
+
+import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.*
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.facebook.react.uimanager.ViewManager
+import java.util.concurrent.CompletableFuture
+
+class FoundationSessionLitePackage : ReactPackage {
+  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
+    listOf(FoundationSessionLiteModule(context))
+
+  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
+    emptyList()
+}
+
+class FoundationSessionLiteModule(private val context: ReactApplicationContext) :
+  ReactContextBaseJavaModule(context) {
+  override fun getName() = "FoundationSessionLite"
+
+  override fun getConstants(): Map<String, Any> = mapOf("enabled" to true, "protocol" to 4)
+
+  @Volatile private var closed = false
+  private var host: AndroidLiteHost.Services? = null
+  private var realm: LiteRealm? = null
+  private var subscription: AutoCloseable? = null
+
+  private fun services(): AndroidLiteHost.Services {
+    check(!closed) { "E_LITE_CLOSED" }
+    return host ?: error("E_LITE_NOT_OPEN")
+  }
+
+  private fun exact(input: ReadableMap, vararg names: String) {
+    val actual = mutableSetOf<String>()
+    val iterator = input.keySetIterator()
+    while (iterator.hasNextKey()) actual.add(iterator.nextKey())
+    require(actual == names.toSet()) { "E_LITE_REQUEST" }
+  }
+
+  private fun snapshot(s: LiteSnapshot): WritableMap =
+    Arguments.createMap().apply {
+      putString("status", s.status.name.lowercase())
+      putString("installation", s.identity?.installation)
+      putString("environment", s.identity?.environment)
+      s.identity?.let { putDouble("generation", it.generation.toDouble()) } ?: putNull("generation")
+      putString("accountId", s.accountId)
+      s.expiresAt?.let { putDouble("expiresAt", it.toDouble()) } ?: putNull("expiresAt")
+    }
+
+  private fun capture(input: ReadableMap): LiteCapture {
+    val raw = input.getMap("realm") ?: error("E_LITE_REALM")
+    exact(raw, "processNonce", "realmId")
+    val current = realm ?: throw LiteStale()
+    if (
+      raw.getString("processNonce") != current.processNonce ||
+        raw.getString("realmId") != current.id
+    )
+      throw LiteStale()
+    return services().authority.capture(current)
+  }
+
+  private fun reject(p: Promise, error: Throwable) {
+    val cause = error.cause ?: error
+    val code =
+      when {
+        cause is LiteStale -> "E_LITE_STALE"
+        cause.message == "E_AUTHENTICATION_PROVIDER_REQUIRED" ->
+          "E_AUTHENTICATION_PROVIDER_REQUIRED"
+        cause.message == "E_AUTHENTICATION_REJECTED" -> "E_AUTHENTICATION_REJECTED"
+        else -> "E_LITE_UNAVAILABLE"
+      }
+    p.reject(code, "Session Lite request failed")
+  }
+
+  private fun <T> finish(future: CompletableFuture<T>, p: Promise, convert: (T) -> Any?) {
+    future.whenComplete { value, error ->
+      if (error != null) reject(p, error)
+      else
+        try {
+          p.resolve(convert(value))
+        } catch (e: Throwable) {
+          reject(p, e)
+        }
+    }
+  }
+
+  private fun operation(p: Promise, work: () -> LiteSnapshot) {
+    try {
+      finish(services().runtime.submit(work), p, ::snapshot)
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun getCapabilities(p: Promise) {
+    p.resolve(
+      Arguments.createMap().apply {
+        putInt("protocol", 4)
+        putString("platform", "android")
+        putInt("storeSchema", 4)
+        putBoolean("singleProcess", true)
+      }
+    )
+  }
+
+  @ReactMethod
+  fun open(input: ReadableMap, p: Promise) {
+    try {
+      check(!closed) { "E_LITE_CLOSED" }
+      exact(input, "environment")
+      val h = AndroidLiteHost.services(input.getString("environment") ?: error("E_LITE_REQUEST"))
+      host = h
+      val start = System.nanoTime()
+      finish(
+        h.runtime.open().thenApply { value ->
+          if (!closed && subscription == null)
+            subscription =
+              h.runtime.owner.subscribe { changed ->
+                if (!closed && context.hasActiveReactInstance())
+                  context
+                    .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                    .emit("FoundationSessionLiteChanged", snapshot(changed))
+              }
+          android.util.Log.i(
+            "FoundationSessionLite",
+            "openMs=" +
+              ((System.nanoTime() - start) / 1_000_000) +
+              " status=" +
+              value.status +
+              " admissionFacts=0 cleanupFacts=0",
+          )
+          value
+        },
+        p,
+        ::snapshot,
+      )
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod fun getSnapshot(p: Promise) = operation(p) { services().runtime.owner.snapshot() }
+
+  @ReactMethod
+  fun createRealm(p: Promise) {
+    try {
+      finish(
+        services().runtime.submit {
+          services().runtime.owner.revokeRealm()
+          services().authority.revokeAndDrain()
+          services().runtime.owner.createRealm().also { realm = it }
+        },
+        p,
+      ) { value ->
+        Arguments.createMap().apply {
+          putString("processNonce", value.processNonce)
+          putString("realmId", value.id)
+        }
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun closeRealm(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+        services().runtime.submit {
+          exact(input, "realm")
+          try {
+            capture(input)
+          } catch (_: LiteStale) {
+            return@submit true
+          }
+          services().runtime.owner.revokeRealm()
+          services().authority.revokeAndDrain()
+          realm = null
+          true
+        },
+        p,
+      ) {
+        it
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun login(input: ReadableMap, p: Promise) {
+    try {
+      exact(input, "realm", "accountIdHint")
+      finish(
+        services()
+          .runtime
+          .submit { capture(input) }
+          .thenCompose { c ->
+            services().runtime.authenticate(c, "login", input.getString("accountIdHint"))
+          },
+        p,
+        ::snapshot,
+      )
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun refresh(input: ReadableMap, p: Promise) {
+    try {
+      exact(input, "realm")
+      finish(
+        services()
+          .runtime
+          .submit { capture(input) }
+          .thenCompose { services().runtime.authenticate(it, "refresh") },
+        p,
+        ::snapshot,
+      )
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun logout(input: ReadableMap, p: Promise) =
+    operation(p) {
+      exact(input, "realm")
+      capture(input)
+      services().runtime.owner.logout()
+    }
+
+  @ReactMethod
+  fun switchEnvironment(input: ReadableMap, p: Promise) =
+    operation(p) {
+      exact(input, "realm", "environment")
+      capture(input)
+      services().runtime.owner.switchEnvironment(input.getString("environment")!!)
+    }
+
+  @ReactMethod
+  fun storageGet(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+        services().runtime.submit {
+          exact(input, "realm", "key")
+          val c = capture(input)
+          services().storage.get(services().access(c), input.getString("key")!!)
+        },
+        p,
+      ) {
+        it
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun storageSet(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+        services().runtime.submit {
+          exact(input, "realm", "key", "value")
+          val c = capture(input)
+          services()
+            .storage
+            .set(services().access(c), input.getString("key")!!, input.getString("value"))
+          true
+        },
+        p,
+      ) {
+        it
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun networkRequest(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+        services()
+          .runtime
+          .submit {
+            exact(input, "realm", "url", "method", "body", "authenticated", "download")
+            val c = capture(input)
+            Pair(
+              c,
+              services()
+                .network
+                .execute(
+                  services().http(c, input.getBoolean("authenticated")),
+                  input.getString("url")!!,
+                  input.getString("method")!!,
+                  input.getString("body"),
+                  input.getBoolean("download"),
+                ),
+            )
+          }
+          .thenCompose { (c, job) ->
+            job.thenCompose { value ->
+              services().runtime.submit {
+                services().authority.assertCurrent(c)
+                value
+              }
+            }
+          },
+        p,
+      ) { value ->
+        Arguments.createMap().apply {
+          putInt("status", value.status)
+          putString("body", value.body)
+          putString("handle", value.handle)
+          putDouble("bytes", value.bytes.toDouble())
+        }
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod fun addListener(name: String) {}
+
+  @ReactMethod fun removeListeners(count: Double) {}
+
+  override fun invalidate() {
+    closed = true
+    subscription?.close()
+    subscription = null
+    val previous = realm
+    realm = null
+    // Delayed invalidation of an old RN module must not revoke a replacement realm.
+    host?.let { h ->
+      h.runtime.submit {
+        if (previous != null)
+          try {
+            h.authority.capture(previous)
+            h.runtime.owner.revokeRealm()
+            h.authority.revokeAndDrain()
+          } catch (_: LiteStale) {}
+      }
+    }
+    super.invalidate()
+  }
+}

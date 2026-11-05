@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (local Session Lite P2a)
+
+- Add explicitly selected Android protocol-4 Lite integration; existing default V3 exports and production selection remain unchanged. No release coordinate is published in P2.
+
 ## 0.1.0-next.5
 
 - Android Network cleanup stages the fixed completed head after actual flight drain, deletion and fsync, then uses the existing native cleanup confirmation once. Require fresh closed/status checks, exact full-head CAS, one scope callback and actual postcommit readback. Existing request kinds, formats and budgets remain unchanged. Device verification is pending.

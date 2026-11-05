@@ -85,6 +85,15 @@ def productionRequested = gradle.startParameter.taskNames.any { it.toLowerCase()
 def internalHostInput = project.findProperty("foundationInternalHost")?.toString() ?: "false"
 if (!(internalHostInput in ["true", "false"])) throw new GradleException("Invalid internal host build input")
 if (productionRequested && internalHostInput != "false") throw new GradleException("Production cannot enable the internal host")
+// Lite is an explicitly selected local Debug experiment, never an application launch prop.
+def liteInput = project.findProperty("foundationSessionLite")?.toString() ?: "false"
+if (!(liteInput in ["true", "false"])) throw new GradleException("Invalid Lite flag")
+def liteEnabled = liteInput == "true"
+if (liteEnabled && (internalHostInput != "true" || candidateEnabledText != "false" ||
+    gradle.startParameter.taskNames.isEmpty() ||
+    gradle.startParameter.taskNames.any { !it.toLowerCase().contains("debug") })) {
+    throw new GradleException("Lite requires explicit internal Debug tasks; Production/Release forbidden")
+}
 // Qualification is an explicit internal-only build input. It never changes the
 // default app identity or trust resources and is rejected for distribution builds.
 def qualificationAppId = project.findProperty("foundationQualificationAppId")?.toString()
@@ -149,6 +158,7 @@ android {
 
     namespace "com.boilerplate"
     defaultConfig {
+        buildConfigField "boolean", "FOUNDATION_SESSION_LITE", liteEnabled.toString()
         buildConfigField "boolean", "FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED", candidateEnabledText
         buildConfigField "String", "FOUNDATION_CANDIDATE_KEY_SIGNING_POLICY_HASH", "\"${candidatePolicyHash}\""
         buildConfigField "boolean", "FOUNDATION_INTERNAL_HOST", (project.findProperty("foundationInternalHost") == "true" ? "true" : "false")
@@ -179,6 +189,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
+            buildConfigField "boolean", "FOUNDATION_SESSION_LITE", "false"
             // Legacy internal acceptance target only. Distribution uses production.
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
@@ -186,6 +197,7 @@ android {
         }
         production {
             initWith release
+            buildConfigField "boolean", "FOUNDATION_SESSION_LITE", "false"
             // Dependency fallback selects library release variants, never the app's internal sources.
             matchingFallbacks = ["release"]
             signingConfig = null

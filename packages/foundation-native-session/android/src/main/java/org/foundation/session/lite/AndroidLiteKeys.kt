@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /** Android APIs are confined to this adapter; never exports key material. */
-class AndroidLiteKeys : LiteKeySource {
+class AndroidLiteKeys(private val alias: String = ALIAS) : LiteKeySource {
   companion object {
     const val ALIAS = "foundation.session.lite.aes.v1"
   }
@@ -20,12 +20,12 @@ class AndroidLiteKeys : LiteKeySource {
   override fun key(): SecretKey {
     try {
       val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-      if (store.containsAlias(ALIAS)) return store.getKey(ALIAS, null) as SecretKey
+      if (store.containsAlias(alias)) return store.getKey(alias, null) as SecretKey
       return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         .apply {
           init(
             KeyGenParameterSpec.Builder(
-                ALIAS,
+                alias,
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
               )
               .setKeySize(256)

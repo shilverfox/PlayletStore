@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (local Session Lite P2a)
+
+- Add explicitly selected Android protocol-4 Lite integration; existing default V3 exports and production selection remain unchanged. No release coordinate is published in P2.
+
 ## 0.1.0-next.17
 
 - Android Debug cleanup keeps physical verification and fresh protected full-head CAS, runs the original clear/finish rules and capacity checks, then publishes one final head through the existing cleanup fact. Preserve escrow, canFinish, old pending recovery and actual postcommit readback. No new format or timeout change; device verification is pending.

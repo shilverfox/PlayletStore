@@ -116,7 +116,15 @@
     "ios/FoundationSessionReleaseV3Internal.h",
     "ios/FoundationSessionSource2Authentication.h",
     "ios/FoundationSessionSource2Authentication.m",
-    "ios/FoundationSessionSource2AuthenticationInternal.h"
+    "ios/FoundationSessionSource2AuthenticationInternal.h",
+    "android/src/main/java/org/foundation/session/lite/LiteOwner.kt",
+    "android/src/main/java/org/foundation/session/lite/LiteRuntime.kt",
+    "android/src/main/java/org/foundation/session/lite/LiteStore.kt",
+    "android/src/main/java/org/foundation/session/lite/LiteIdentityAuthority.kt",
+    "android/src/main/java/org/foundation/session/lite/AndroidLiteKeys.kt",
+    "android/src/main/java/org/foundation/session/lite/LiteFormat.kt",
+    "android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt",
+    "android/src/main/java/org/foundation/session/lite/android/AndroidLiteHost.kt"
   ],
   "dependencies": {
     "@foundation/native-boot": "0.1.0-next.4",

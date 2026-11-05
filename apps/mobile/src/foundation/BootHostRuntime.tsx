@@ -1,3 +1,4 @@
+import LiteHostRuntime from './LiteHostRuntime';
 import type { NativeAppInfoBinding } from '@foundation/app-info';
 import type { NativeAppStoreBinding } from '@foundation/app-upgrade/native';
 import type { NativeBootBinding } from '@foundation/boot';
@@ -72,7 +73,7 @@ const publicErrors = new Set([
 ]);
 /** Native Session + Debug registry admission precedes every opaque secure writer.
  * A raw diagnostic profile is explicit and never claims a formal business session. */
-export default function BootHost({
+function LegacyBootHost({
   acceptance = undefined,
   children,
   pollConfiguration = true,
@@ -558,4 +559,11 @@ export default function BootHost({
       ) : undefined}
     </View>
   );
+}
+
+/** Internal compiled native selection; the entire legacy hook tree is unchanged when off. */
+export default function BootHost(props: Parameters<typeof LegacyBootHost>[0]) {
+  return NativeModules.FoundationSessionLite?.enabled === true
+    ? <LiteHostRuntime />
+    : <LegacyBootHost {...props} />;
 }

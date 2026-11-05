@@ -1,0 +1,271 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  LiteCoordinator,
+  validateLiteSnapshot,
+  type NativeSessionLite,
+  type LiteSnapshot,
+  type Realm,
+} from "./src/lite.ts";
+import { FencedSessionCoordinator } from "./src/fenced-v2.ts";
+
+function fixture() {
+  let state: LiteSnapshot = {
+    status: "ready",
+    installation: "installation",
+    environment: "development",
+    generation: 0,
+    accountId: null,
+    expiresAt: null,
+  };
+  let serial = 0,
+    writes = 0,
+    cleanups = 0;
+  const listeners = new Set<(value: unknown) => void>();
+  const emit = () => {
+    for (const listener of listeners) listener(state);
+  };
+  let current: Realm | undefined;
+  const check = (realm: Realm) => assert.deepEqual(realm, current);
+  const change = async (
+    input: { realm: Realm },
+    accountId: string | null,
+    environment = state.environment,
+  ) => {
+    check(input.realm);
+    state = { ...state, status: "cleaning" };
+    emit();
+    writes += 2;
+    cleanups++;
+    state = {
+      ...state,
+      status: "ready",
+      accountId,
+      environment,
+      generation: state.generation! + 1,
+      expiresAt: accountId ? 9000000000000 : null,
+    };
+    current = undefined;
+    emit();
+    return state;
+  };
+  const binding: NativeSessionLite = {
+    async getCapabilities() {
+      return {
+        protocol: 4,
+        platform: "android",
+        storeSchema: 4,
+        singleProcess: true,
+      };
+    },
+    async open() {
+      return state;
+    },
+    async createRealm() {
+      current = { processNonce: "process", realmId: String(++serial) };
+      return current;
+    },
+    async getSnapshot() {
+      return state;
+    },
+    async closeRealm({ realm }) {
+      if (current?.realmId === realm.realmId) current = undefined;
+    },
+    async login(input) {
+      return change(input, input.accountIdHint ?? "native-account");
+    },
+    async logout(input) {
+      return change(input, null);
+    },
+    async switchEnvironment(input) {
+      return change(input, null, input.environment);
+    },
+    async refresh({ realm }) {
+      check(realm);
+      writes++;
+      return state;
+    },
+    async storageGet({ realm }) {
+      check(realm);
+      return "value";
+    },
+    async storageSet({ realm }) {
+      check(realm);
+      return true;
+    },
+    async networkRequest({ realm }) {
+      check(realm);
+      return { status: 200, body: "ok", handle: null, bytes: 2 };
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return {
+    binding,
+    stats: () => ({ writes, cleanups }),
+    emit: (raw: unknown) => {
+      for (const l of listeners) l(raw);
+    },
+  };
+}
+test("Lite coordinator creates/reloads realms without identity writes, and preserves serial identity actions", async () => {
+  const f = fixture(),
+    o = await LiteCoordinator.open(f.binding, "development");
+  await o.reload();
+  assert.deepEqual(f.stats(), { writes: 0, cleanups: 0 });
+  await o.login();
+  await o.refresh();
+  assert.equal(o.snapshot().generation, 1);
+  await Promise.all([o.logout(), o.login("second")]);
+  assert.equal(o.snapshot().generation, 3);
+  assert.equal(o.snapshot().accountId, "second");
+  f.emit({
+    status: "ready",
+    installation: "installation",
+    environment: "development",
+    generation: 0,
+    accountId: null,
+    expiresAt: null,
+  });
+  assert.equal(o.snapshot().generation, 3);
+  assert.equal(o.snapshot().accountId, "second");
+  assert.deepEqual(await o.request("https://example.test"), {
+    status: 200,
+    body: "ok",
+    handle: null,
+    bytes: 2,
+  });
+  assert.equal(await o.storageGet("key"), "value");
+  assert.equal(await o.storageSet("key", "data"), true);
+  await o.dispose();
+  await assert.rejects(o.storageGet("key"), /not-ready/);
+});
+test("Lite JS rejects V2/V3 native rather than falling back", async () => {
+  const f = fixture();
+  f.binding.getCapabilities = async () => ({
+    protocolVersion: 2,
+    atomicFence: true,
+    secureTombstone: true,
+    operationReceipts: true,
+  });
+  await assert.rejects(
+    LiteCoordinator.open(f.binding, "development"),
+    /session-lite-(protocol|native-protocol)/,
+  );
+});
+test("existing V2 JS rejects a protocol-4-only bridge", async () => {
+  const f = fixture();
+  await assert.rejects(
+    FencedSessionCoordinator.create({
+      bootId: "boot",
+      environment: "development",
+      native: f.binding as never,
+      cleanup: Object.fromEntries(
+        ["network", "query", "images", "debug", "storage"].map((x) => [
+          x,
+          async () => {},
+        ]),
+      ) as never,
+    }),
+    /unsupported/,
+  );
+});
+test("Lite public snapshot rejects credential fields and inconsistent anonymous state", () => {
+  const state = {
+    status: "ready",
+    installation: "i",
+    environment: "production",
+    generation: 0,
+    accountId: null,
+    expiresAt: null,
+  };
+  assert.throws(
+    () =>
+      validateLiteSnapshot({
+        ...state,
+        credentials: { accessToken: "secret" },
+      }),
+    /protocol/,
+  );
+  assert.throws(
+    () => validateLiteSnapshot({ ...state, accountId: "a" }),
+    /protocol/,
+  );
+  assert.throws(
+    () => validateLiteSnapshot({ ...state, generation: NaN }),
+    /protocol/,
+  );
+});
+test("Lite late resource results reject after reload and subscriptions stop on disposal", async () => {
+  const f = fixture(),
+    o = await LiteCoordinator.open(f.binding, "development");
+  let finish!: (s: string | null) => void;
+  f.binding.storageGet = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  const pending = o.storageGet("key");
+  await o.reload();
+  finish("old");
+  await assert.rejects(pending, /stale/);
+  let observed = 0;
+  const remove = o.subscribe(() => observed++);
+  await o.login();
+  assert.ok(observed > 0);
+  remove();
+  const count = observed;
+  await o.logout();
+  assert.equal(observed, count);
+  await o.dispose();
+});
+
+test("Lite host selection is compiled Debug-only and leaves the legacy startup branch available", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const root = path.resolve(import.meta.dirname, "../..");
+  const gradle = fs.readFileSync(
+    path.join(root, "apps/mobile/android/app/build.gradle"),
+    "utf8",
+  );
+  assert.match(gradle, /foundationSessionLite.*"false"/);
+  assert.match(gradle, /internalHostInput != "true"/);
+  assert.match(
+    gradle,
+    /taskNames\.any \{ !it\.toLowerCase\(\)\.contains\("debug"\)/,
+  );
+  assert.equal(
+    (
+      gradle.match(
+        /buildConfigField "boolean", "FOUNDATION_SESSION_LITE", "false"/g,
+      ) ?? []
+    ).length,
+    2,
+  );
+  const application = fs.readFileSync(
+    path.join(
+      root,
+      "apps/mobile/android/app/src/main/java/com/boilerplate/MainApplication.kt",
+    ),
+    "utf8",
+  );
+  assert.match(
+    application,
+    /if \(BuildConfig.FOUNDATION_SESSION_LITE\) \{\s+startLiteHost\(\)\s+return\s+\}/,
+  );
+  assert.match(application, /FoundationSessionLitePackage/);
+  const old = application.slice(
+    application.indexOf("FoundationSessionHost.configure(sessionConfiguration"),
+  );
+  assert.match(old, /FoundationSessionHost.initializeResourceOwners\(this\)/);
+  const bridge = fs.readFileSync(
+    path.join(
+      root,
+      "packages/foundation-native-session/android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt",
+    ),
+    "utf8",
+  );
+  assert.match(bridge, /exact\(input, "realm", "accountIdHint"\)/);
+  assert.equal(bridge.includes('putString("accessToken"'), false);
+});

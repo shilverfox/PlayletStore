@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (local Session Lite P2a)
+
+- Add explicitly selected Android protocol-4 Lite integration; existing default V3 exports and production selection remain unchanged. No release coordinate is published in P2.
+
 ## 0.1.0-next.3
 
 - Optimize Android recoverable-commit canonical Base64 pure parsing while retaining exact accepted/rejected input semantics, budgets, fresh crypto/key access and recovery checks. Differential17072095 inputs and42 recovery cases cover the source fix; no public signature or iOS/Harmony implementation change is claimed.
