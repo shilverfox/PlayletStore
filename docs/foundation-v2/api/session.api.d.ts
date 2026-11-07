@@ -485,6 +485,7 @@ export declare class SessionLifecycleDriverV3 {
 export {};
 
 // lite.d.ts
+import type { Json } from "@foundation/scoped-storage";
 export type LiteIdentity = Readonly<{
     installation: string;
     environment: "development" | "staging" | "production";
@@ -548,7 +549,25 @@ export interface NativeSessionLite {
         body: string | null;
         authenticated: boolean;
         download: boolean;
+        requestId?: string;
     }): Promise<LiteNetworkResult>;
+    cancelNetworkRequest?(input: {
+        realm: Realm;
+        requestId: string;
+    }): Promise<boolean>;
+    readScoped?(input: {
+        realm: Realm;
+        moduleId: string;
+    }): Promise<{
+        version: number;
+        data: string | null;
+    }>;
+    compareAndSetScoped?(input: {
+        realm: Realm;
+        moduleId: string;
+        version: number;
+        data: string;
+    }): Promise<boolean>;
     subscribe?(listener: (snapshot: unknown) => void): () => void;
 }
 export declare function validateLiteSnapshot(raw: unknown): LiteSnapshot;
@@ -559,6 +578,8 @@ export declare class LiteCoordinator {
     private unsubscribe;
     private queue;
     private disposed;
+    private requestSequence;
+    private readonly resourceControllers;
     private readonly native;
     private constructor();
     static open(native: NativeSessionLite, environment: LiteIdentity["environment"]): Promise<LiteCoordinator>;
@@ -566,7 +587,9 @@ export declare class LiteCoordinator {
     subscribe(listener: (snapshot: LiteSnapshot) => void): () => void;
     private apply;
     private activate;
-    private capture;
+    private captureRealm;
+    capture(): IdentityTicket;
+    assertCurrent(ticket: IdentityTicket): void;
     private serial;
     private change;
     login(accountIdHint?: string | null): Promise<Readonly<{
@@ -617,14 +640,59 @@ export declare class LiteCoordinator {
         body?: string;
         authenticated?: boolean;
         download?: boolean;
+        requestId?: string;
     }): Promise<Readonly<{
         status: number;
         body: string | null;
         handle: string | null;
         bytes: number;
     }>>;
+    resources<Q>(query: Q): HostResources<{
+        url: string;
+        authenticated?: boolean;
+    }, LiteNetworkResult, {
+        url: string;
+        signal?: AbortSignal;
+    }, LiteNetworkResult, Q>;
     dispose(): Promise<void>;
 }
+/** The portable resource contract deliberately makes no durable Session claims. */
+export type IdentityTicket = Readonly<{
+    identity: LiteIdentity;
+    realm: Realm;
+}>;
+export type HostTransferInput = Readonly<{
+    url: string;
+    expectedSize: number;
+    signal: AbortSignal;
+    authentication?: "native-session" | "none";
+    headers?: Readonly<Record<string, string>>;
+}>;
+export type HostStorage<T extends Record<string, Json>> = Readonly<{
+    read(): Promise<Readonly<{
+        version: number;
+        data: T;
+    }>>;
+    compareAndSet(version: number, data: T): Promise<boolean>;
+    dispose(): void;
+}>;
+export type HostResources<TRequest, TResponse, TDownload, TTransfer, TQuery> = Readonly<{
+    resourceProtocol: "lite-1";
+    identity: LiteIdentity;
+    identityKey: string;
+    signal: AbortSignal;
+    query: TQuery;
+    capture(): IdentityTicket;
+    assertCurrent(ticket: IdentityTicket): void;
+    request(input: TRequest, signal?: AbortSignal): Promise<TResponse>;
+    transfer(input: TDownload): Promise<TTransfer>;
+    openStorage<T extends Record<string, Json>>(moduleId: string, validate: (data: unknown) => T): Promise<HostStorage<T>>;
+    ownDisposable(resource: {
+        dispose(): void | Promise<void>;
+    }): Readonly<{
+        dispose(): Promise<void>;
+    }>;
+}>;
 
 // restoration.d.ts
 import { ModuleScope } from "@foundation/core";

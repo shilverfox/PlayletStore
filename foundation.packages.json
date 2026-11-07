@@ -1053,7 +1053,9 @@
         "android/src/main/java/org/foundation/session/lite/AndroidLiteKeys.kt",
         "android/src/main/java/org/foundation/session/lite/LiteFormat.kt",
         "android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt",
-        "android/src/main/java/org/foundation/session/lite/android/AndroidLiteHost.kt"
+        "android/src/main/java/org/foundation/session/lite/android/AndroidLiteHost.kt",
+        "android/src/main/java/org/foundation/session/lite/LiteIdentityPort.kt",
+        "android/src/main/java/org/foundation/session/lite/android/LiteResourceModules.kt"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
@@ -1090,7 +1092,9 @@
         "android/src/main/java/org/foundation/session/lite/LiteOwner.kt",
         "android/src/main/java/org/foundation/session/lite/LiteIdentityAuthority.kt",
         "android/src/main/java/org/foundation/session/lite/LiteRuntime.kt",
-        "android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt"
+        "android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt",
+        "android/src/main/java/org/foundation/session/lite/LiteIdentityPort.kt",
+        "android/src/main/java/org/foundation/session/lite/android/LiteResourceModules.kt"
       ],
       "version": "0.1.0-next.17",
       "nativeTypeExports": {

@@ -117,9 +117,9 @@ open class MainApplication : Application(), ReactApplication {
             PackageList(this).packages.apply {
               // Packages that cannot be autolinked yet can be added manually here, for example:
               // add(MyReactNativePackage())
-              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationFilesPackage(filesConfiguration))
-              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationNetworkPackage(httpConfiguration))
-              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationSecurityPackage())
+              add(FoundationFilesPackage(filesConfiguration))
+              add(FoundationNetworkPackage(httpConfiguration))
+              add(FoundationSecurityPackage())
               if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationDebugPackage())
               add(FoundationBootPackage())
               if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationImagePackage(imageConfiguration))
@@ -127,9 +127,9 @@ open class MainApplication : Application(), ReactApplication {
               add(FoundationLifecyclePackage())
               if (BuildConfig.FOUNDATION_SESSION_LITE) add(org.foundation.session.lite.FoundationSessionLitePackage())
               else add(FoundationSessionPackage())
-              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationConnectivityPackage())
+              add(FoundationConnectivityPackage())
               add(FoundationPermissionsPackage(permissionsConfiguration))
-              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationAppStorePackage())
+              add(FoundationAppStorePackage())
             },
     )
   }
@@ -176,10 +176,12 @@ open class MainApplication : Application(), ReactApplication {
       preflight = { check(org.foundation.session.lite.AndroidLiteHost.isInstalled()) },
       binaryIdentity = bootConfiguration.binaryIdentity,
       snapshotObserver = { snapshot -> bootSnapshot = snapshot }))
+    filesConfiguration = FilesHostConfiguration(moduleFactory = { org.foundation.session.lite.LiteFilesModule(it) })
+    httpConfiguration = HttpHostConfiguration(moduleFactory = { org.foundation.session.lite.LiteNetworkModule(it) })
     FoundationPermissionBroker.configure(permissionsConfiguration)
     // Boot remains the existing independent ledger in P2; no Session preflight or V3 owners.
     bootSnapshot = FoundationBootLedger.beginHostBoot(this)
-    android.util.Log.i("FoundationSessionLite","mode=internal-p2a oldSessionModules=absent")
+    android.util.Log.i("FoundationSessionLite","mode=internal-p2a oldSessionModules=absent independentPackages=security,connectivity,appstore")
     loadReactNative(this)
   }
 

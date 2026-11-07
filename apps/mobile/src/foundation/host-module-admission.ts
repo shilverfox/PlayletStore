@@ -91,7 +91,7 @@ export function createHostModuleAdmission(
     )
   )
     reject('host-module-session-required');
-  const initial = session.resources(),
+  const initial = session.legacyResources(),
     initialState = validatePublicSessionV2(session.snapshot().session);
   const network = initial.network,
     query = initial.query,
@@ -108,7 +108,7 @@ export function createHostModuleAdmission(
       reject('host-module-session-stale');
     const snapshot = session.snapshot(),
       state = validatePublicSessionV2(snapshot.session);
-    const resource = session.resources();
+    const resource = session.legacyResources();
     const live = record(resource);
     if (
       snapshot.status !== 'ready' ||

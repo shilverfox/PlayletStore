@@ -10,6 +10,8 @@ class LiteIdentityAuthority(private val owner: LiteOwner) : LiteCleanupDomain {
   private val leases = LinkedHashMap<AutoCloseable, () -> Unit>()
   private var revoking = false
 
+  fun register(domain: LiteCleanupDomain) = owner.register(domain)
+
   fun capture(realm: LiteRealm): LiteCapture = owner.capture(realm)
 
   fun assertCurrent(capture: LiteCapture) {

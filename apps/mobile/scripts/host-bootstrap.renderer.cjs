@@ -179,6 +179,7 @@ function makeSession(initial) {
     const controller = new AbortController(),
       client = new QueryClient();
     resource = {
+      identity: { installation: state.fence.installation, environment: state.fence.environment, generation: state.fence.generation },
       identityKey: JSON.stringify([state.accountId, state.fence.generation]),
       query: client,
       signal: controller.signal,
@@ -190,6 +191,7 @@ function makeSession(initial) {
   return {
     snapshot: () => snapshot,
     resources: () => resource,
+    legacyResources: () => resource, // removed in P3c; fixture for legacy producers
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

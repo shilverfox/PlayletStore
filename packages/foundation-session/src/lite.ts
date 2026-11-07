@@ -1,3 +1,4 @@
+import type { Json } from "@foundation/scoped-storage";
 export type LiteIdentity = Readonly<{
   installation: string;
   environment: "development" | "staging" | "production";
@@ -47,7 +48,22 @@ export interface NativeSessionLite {
     body: string | null;
     authenticated: boolean;
     download: boolean;
+    requestId?: string;
   }): Promise<LiteNetworkResult>;
+  cancelNetworkRequest?(input: {
+    realm: Realm;
+    requestId: string;
+  }): Promise<boolean>;
+  readScoped?(input: {
+    realm: Realm;
+    moduleId: string;
+  }): Promise<{ version: number; data: string | null }>;
+  compareAndSetScoped?(input: {
+    realm: Realm;
+    moduleId: string;
+    version: number;
+    data: string;
+  }): Promise<boolean>;
   subscribe?(listener: (snapshot: unknown) => void): () => void;
 }
 const fail = (code: string): never => {
@@ -132,6 +148,8 @@ export class LiteCoordinator {
   private unsubscribe: (() => void) | undefined;
   private queue: Promise<unknown> = Promise.resolve();
   private disposed = false;
+  private requestSequence = 0;
+  private readonly resourceControllers = new Set<AbortController>();
   private readonly native: NativeSessionLite;
   private constructor(native: NativeSessionLite) {
     this.native = native;
@@ -214,6 +232,8 @@ export class LiteCoordinator {
     for (const listener of this.listeners) listener(next);
   }
   private async activate() {
+    for (const controller of this.resourceControllers) controller.abort();
+    this.resourceControllers.clear();
     if (this.value.status !== "ready") fail("not-ready");
     const before = identity(this.value);
     const nextRealm = realm(await this.native.createRealm());
@@ -222,10 +242,31 @@ export class LiteCoordinator {
       fail("stale");
     this.currentRealm = nextRealm;
   }
-  private capture(): Realm {
+  private captureRealm(): Realm {
     if (this.disposed || this.value.status !== "ready" || !this.currentRealm)
       fail("not-ready");
     return this.currentRealm ?? fail("not-ready");
+  }
+  capture(): IdentityTicket {
+    const realm = this.captureRealm();
+    const { installation, environment, generation } = this.value;
+    if (installation === null || environment === null || generation === null)
+      return fail("not-ready");
+    return Object.freeze({
+      identity: Object.freeze({ installation, environment, generation }),
+      realm,
+    });
+  }
+  assertCurrent(ticket: IdentityTicket): void {
+    const current = this.capture();
+    if (
+      ticket.identity.installation !== current.identity.installation ||
+      ticket.identity.environment !== current.identity.environment ||
+      ticket.identity.generation !== current.identity.generation ||
+      ticket.realm.processNonce !== current.realm.processNonce ||
+      ticket.realm.realmId !== current.realm.realmId
+    )
+      fail("stale");
   }
   private serial<T>(work: () => Promise<T>): Promise<T> {
     const job = this.queue.then(() => {
@@ -239,7 +280,7 @@ export class LiteCoordinator {
     work: (realm: Realm) => Promise<unknown>,
   ): Promise<LiteSnapshot> {
     return this.serial(async () => {
-      const result = await work(this.capture());
+      const result = await work(this.captureRealm());
       this.apply(result);
       await this.activate();
       return this.value;
@@ -258,10 +299,10 @@ export class LiteCoordinator {
   }
   refresh() {
     return this.serial(async () => {
-      const before = this.capture();
+      const before = this.captureRealm();
       const raw = await this.native.refresh({ realm: before });
       this.apply(raw);
-      this.capture();
+      this.captureRealm();
       return this.value;
     });
   }
@@ -272,7 +313,7 @@ export class LiteCoordinator {
     });
   }
   private async resource<T>(work: (realm: Realm) => Promise<T>): Promise<T> {
-    const captured = this.capture(),
+    const captured = this.captureRealm(),
       key = identity(this.value);
     const result = await work(captured);
     if (
@@ -298,6 +339,7 @@ export class LiteCoordinator {
       body?: string;
       authenticated?: boolean;
       download?: boolean;
+      requestId?: string;
     } = {},
   ) {
     return this.resource((realm) =>
@@ -308,16 +350,199 @@ export class LiteCoordinator {
         body: input.body ?? null,
         authenticated: input.authenticated ?? true,
         download: input.download ?? false,
+        ...(input.requestId ? { requestId: input.requestId } : {}),
       }),
     );
   }
+  resources<Q>(
+    query: Q,
+  ): HostResources<
+    { url: string; authenticated?: boolean },
+    LiteNetworkResult,
+    { url: string; signal?: AbortSignal },
+    LiteNetworkResult,
+    Q
+  > {
+    const ticket = this.capture();
+    const controller = new AbortController();
+    this.resourceControllers.add(controller);
+    controller.signal.addEventListener(
+      "abort",
+      () => this.resourceControllers.delete(controller),
+      { once: true },
+    );
+    const unsubscribe = this.subscribe(() => {
+      try {
+        this.assertCurrent(ticket);
+      } catch {
+        controller.abort();
+      }
+    });
+    controller.signal.addEventListener("abort", unsubscribe, { once: true });
+    const check = () => {
+      this.assertCurrent(ticket);
+      if (controller.signal.aborted) fail("stale");
+    };
+    const run = async <T>(
+      signal: AbortSignal | undefined,
+      work: (requestId: string) => Promise<T>,
+    ) => {
+      check();
+      let drain: Promise<unknown> = Promise.resolve();
+      const id = String(++this.requestSequence) + "-" + ticket.realm.realmId;
+      const cancelNative = this.native.cancelNetworkRequest;
+      if (!cancelNative) return fail("network-cancel-port-required");
+      const cancel = () => {
+        drain = cancelNative({ realm: ticket.realm, requestId: id });
+        void drain.catch(() => undefined);
+      };
+      if (signal?.aborted) {
+        cancel();
+        await drain;
+        return fail("cancelled");
+      }
+      signal?.addEventListener("abort", cancel, { once: true });
+      try {
+        const value = await work(id);
+        check();
+        if (signal?.aborted) fail("cancelled");
+        return value;
+      } finally {
+        signal?.removeEventListener("abort", cancel);
+        await drain;
+      }
+    };
+    return {
+      resourceProtocol: "lite-1",
+      identity: ticket.identity,
+      identityKey: identity(this.value),
+      signal: controller.signal,
+      query,
+      capture: () => {
+        check();
+        return this.capture();
+      },
+      assertCurrent: (value) => {
+        check();
+        this.assertCurrent(value);
+      },
+      request: (input, signal) =>
+        run(signal, (requestId) =>
+          this.request(input.url, {
+            authenticated: input.authenticated ?? false,
+            requestId,
+          }),
+        ),
+      transfer: (input) =>
+        run(input.signal, (requestId) =>
+          this.request(input.url, {
+            download: true,
+            authenticated: false,
+            requestId,
+          }),
+        ),
+      openStorage: async <T extends Record<string, Json>>(
+        moduleId: string,
+        validate: (data: unknown) => T,
+      ) => {
+        check();
+        const read = this.native.readScoped,
+          write = this.native.compareAndSetScoped;
+        if (!read || !write) return fail("storage-port-required");
+        let closed = false;
+        const current = () => {
+          check();
+          if (closed) fail("storage-closed");
+        };
+        return {
+          read: async () => {
+            current();
+            const value = await read({ realm: ticket.realm, moduleId });
+            current();
+            if (!Number.isSafeInteger(value.version) || value.version < 0)
+              fail("protocol");
+            return {
+              version: value.version,
+              data: validate(value.data === null ? {} : JSON.parse(value.data)),
+            };
+          },
+          compareAndSet: async (version, data) => {
+            current();
+            const encoded = JSON.stringify(validate(data));
+            const value = await write({
+              realm: ticket.realm,
+              moduleId,
+              version,
+              data: encoded,
+            });
+            current();
+            return value;
+          },
+          dispose() {
+            closed = true;
+          },
+        };
+      },
+      ownDisposable: (resource) => {
+        check();
+        let pending: Promise<void> | undefined;
+        const dispose = () =>
+          (pending ??= Promise.resolve().then(() => resource.dispose()));
+        controller.signal.addEventListener(
+          "abort",
+          () => {
+            void dispose().catch(() => undefined);
+          },
+          { once: true },
+        );
+        return { dispose };
+      },
+    };
+  }
+
   async dispose(): Promise<void> {
     if (this.disposed) return;
     const realm = this.currentRealm;
     this.disposed = true;
+    for (const controller of this.resourceControllers) controller.abort();
+    this.resourceControllers.clear();
     this.currentRealm = undefined;
     this.unsubscribe?.();
     this.listeners.clear();
     if (realm) await this.native.closeRealm({ realm });
   }
 }
+
+/** The portable resource contract deliberately makes no durable Session claims. */
+export type IdentityTicket = Readonly<{ identity: LiteIdentity; realm: Realm }>;
+export type HostTransferInput = Readonly<{
+  url: string;
+  expectedSize: number;
+  signal: AbortSignal;
+  authentication?: "native-session" | "none";
+  headers?: Readonly<Record<string, string>>;
+}>;
+export type HostStorage<T extends Record<string, Json>> = Readonly<{
+  read(): Promise<Readonly<{ version: number; data: T }>>;
+  compareAndSet(version: number, data: T): Promise<boolean>;
+  dispose(): void;
+}>;
+export type HostResources<TRequest, TResponse, TDownload, TTransfer, TQuery> =
+  Readonly<{
+    resourceProtocol: "lite-1";
+    identity: LiteIdentity;
+    identityKey: string;
+    signal: AbortSignal;
+    query: TQuery;
+    capture(): IdentityTicket;
+    assertCurrent(ticket: IdentityTicket): void;
+    request(input: TRequest, signal?: AbortSignal): Promise<TResponse>;
+    transfer(input: TDownload): Promise<TTransfer>;
+    openStorage<T extends Record<string, Json>>(
+      moduleId: string,
+      validate: (data: unknown) => T,
+    ): Promise<HostStorage<T>>;
+    ownDisposable(resource: {
+      dispose(): void | Promise<void>;
+    }): Readonly<{ dispose(): Promise<void> }>;
+  }>;

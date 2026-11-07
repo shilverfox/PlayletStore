@@ -762,7 +762,7 @@ test('platform factory composes strict providers, real Query/identity FS and ref
   t.after(() => host.dispose());
   assert.equal(host.snapshot().status, 'ready');
   await host.switchAccount('account-a', credentials());
-  const a = host.resources();
+  const a = host.legacyResources();
   a.query.setQueryData(['private'], 'a');
   await a.network.request({ path: 'profile' }).promise;
   const revision = f.requests.at(-1)!.fence.revision;
@@ -771,7 +771,7 @@ test('platform factory composes strict providers, real Query/identity FS and ref
   assert.ok(f.requests.at(-1)!.fence.revision > revision);
   await host.switchAccount('account-b', credentials());
   assert.equal(a.query.getQueryData(['private']), undefined);
-  assert.notEqual(host.resources().query, a.query);
+  assert.notEqual(host.legacyResources().query, a.query);
   assert.equal(f.requests[0].authentication, 'native-session');
 });
 test('platform factory rejects legacy Network/Debug and external HTTP before native attach', async (t) => {
@@ -941,7 +941,7 @@ test('production runtime restores and switches identities without a debug contro
   t.after(() => host.dispose());
   assert.equal(host.snapshot().status, 'ready');
   await host.switchAccount('account-a', credentials());
-  const first = host.resources();
+  const first = host.legacyResources();
   first.query.setQueryData(['private'], 'account-a-only');
   await first.network.request({ path: 'profile' }).promise;
   const revision = f.requests.at(-1)!.fence.revision;
@@ -989,7 +989,7 @@ test('production runtime restores and switches identities without a debug contro
   assert.deepEqual(f.trace, before);
   await host.switchAccount('account-b', credentials());
   assert.equal(first.query.getQueryData(['private']), undefined);
-  assert.notEqual(host.resources().query, first.query);
+  assert.notEqual(host.legacyResources().query, first.query);
   assert.equal(f.requests[0].authentication, 'native-session');
   await host.logout();
   assert.equal(host.snapshot().session.accountId, null);

@@ -158,6 +158,82 @@ fun main(args: Array<String>) {
   val root = File(args[1])
   root.mkdirs()
   when (mode) {
+    "scoped" -> {
+      val f = Fixture(root)
+      f.open()
+      f.login()
+      val c = f.capture()
+      val access = f.access(c)
+      check(f.storage.readDocument(access, "module").version == 0L)
+      val wins = AtomicInteger()
+      val threads =
+        (0 until 12).map {
+          Thread {
+            if (f.storage.compareAndSet(access, "module", 0, "{\"value\":1}"))
+              wins.incrementAndGet()
+          }
+        }
+      threads.forEach { it.start() }
+      threads.forEach { it.join() }
+      check(wins.get() == 1)
+      check(f.storage.readDocument(access, "module").version == 1L)
+      rejects { f.storage.set(access, "scope_module", "bypass") }
+      f.storage.set(access, "file", "authenticated stream")
+      val stream = f.storage.openRead(access, "file") { cancel -> f.authority.enter(c, cancel) }
+      check(stream.read() >= 0)
+      f.logout()
+      rejects { stream.read() }
+      rejects { f.storage.compareAndSet(access, "module", 1, "old") }
+      val next = f.capture()
+      check(f.storage.readDocument(f.access(next), "module").version == 0L)
+      check(f.storage.compareAndSet(f.access(next), "module", 0, "new"))
+      rejects { f.storage.compareAndSet(access, "module", 1, "late") }
+      f.storage.cleanup(ns(next.identity))
+      f.storage.cleanup(ns(next.identity))
+      check(f.storage.readDocument(f.access(next), "module").data == "new")
+    }
+    "port" -> {
+      var cleanups = 0
+      val store = LiteStore(File(root, "port"), "org.foundation.test", { key }, ::sync)
+      val owner =
+        LiteOwner(
+          store,
+          "development",
+          listOf(
+            object : LiteCleanupDomain {
+              override val name = "seed"
+
+              override fun cleanup(targetIdentity: LiteIdentity) {}
+            }
+          ),
+        )
+      val authority = LiteIdentityAuthority(owner)
+      authority.register(
+        object : LiteCleanupDomain {
+          override val name = "registered"
+
+          override fun cleanup(targetIdentity: LiteIdentity) {
+            cleanups++
+          }
+        }
+      )
+      check(owner.open().status == LiteStatus.READY && cleanups == 1)
+      rejects {
+        authority.register(
+          object : LiteCleanupDomain {
+            override val name = "late"
+
+            override fun cleanup(targetIdentity: LiteIdentity) {}
+          }
+        )
+      }
+      val port = authority.forRealm(owner.createRealm())
+      val ticket = port.capture()
+      check(port.withCurrent(ticket) { 42 } == 42)
+      owner.createRealm()
+      rejects { port.assertCurrent(ticket) }
+      rejects { port.capture() }
+    }
     "authority" -> {
       val f = Fixture(root)
       f.open()
@@ -252,11 +328,13 @@ fun main(args: Array<String>) {
     }
     "domains" -> {
       val latch = CountDownLatch(1)
+      val cancelLatch = CountDownLatch(1)
       val client =
         OkHttpClient.Builder()
           .addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())
             if (chain.request().url.encodedPath == "/slow") latch.countDown()
+            if (chain.request().url.encodedPath == "/cancel") cancelLatch.countDown()
             response
           }
           .build()
@@ -284,6 +362,11 @@ fun main(args: Array<String>) {
       rejects { f.network.execute(f.scope(c), "http://example.com/text").get() }
       val download = f.network.execute(f.scope(c), args[2] + "/download", download = true).get()
       check(download.handle != null && download.bytes > 0)
+      val cancelled = f.network.execute(f.scope(c), args[2] + "/cancel", download = true)
+      check(cancelLatch.await(5,TimeUnit.SECONDS))
+      check(cancelled.cancel(true))
+      cancelled.drained.get(5,TimeUnit.SECONDS)
+      check(f.owner.isCurrent(c)) // per-request cancel does not revoke the realm
       val transfer = f.network.execute(f.scope(c), args[2] + "/slow", download = true)
       check(latch.await(5, TimeUnit.SECONDS))
       val old = c
@@ -295,6 +378,7 @@ fun main(args: Array<String>) {
       f.login("second")
       c = f.capture()
       check(f.storage.get(f.access(c), "private") == null)
+      check(f.storage.readDocument(f.access(c), "module").version == 0L)
       f.storage.set(f.access(c), "private", "second-value")
       f.runtime.submit { f.owner.switchEnvironment("staging") }.get()
       check(!File(root, "storage/" + ns(c.identity)).exists())
@@ -322,6 +406,7 @@ fun main(args: Array<String>) {
       f.login()
       val c = f.capture()
       f.storage.set(f.access(c), "private", "old-user")
+      check(f.storage.compareAndSet(f.access(c), "module", 0, "old-document"))
     }
     "change" -> {
       val f = Fixture(root)
@@ -335,6 +420,7 @@ fun main(args: Array<String>) {
       check(f.cleanupCalls == 2)
       val c = f.capture()
       check(f.storage.get(f.access(c), "private") == null)
+      check(f.storage.readDocument(f.access(c), "module").version == 0L)
     }
   }
   println("PASS:" + mode)

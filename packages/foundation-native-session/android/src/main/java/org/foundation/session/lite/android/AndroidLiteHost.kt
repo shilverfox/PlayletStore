@@ -71,17 +71,32 @@ object AndroidLiteHost {
                 override val name = "network"
 
                 override fun cleanup(targetIdentity: LiteIdentity) =
-                  network.cleanup(namespace(targetIdentity))
+                  network.cleanup(namespace(targetIdentity)).also {
+                    android.util.Log.i(
+                      "FoundationSessionLite",
+                      "domain=network cleanup=complete generation=" + targetIdentity.generation,
+                    )
+                  }
               },
               object : LiteCleanupDomain {
                 override val name = "storage"
 
                 override fun cleanup(targetIdentity: LiteIdentity) =
-                  storage.cleanup(namespace(targetIdentity))
+                  storage.cleanup(namespace(targetIdentity)).also {
+                    android.util.Log.i(
+                      "FoundationSessionLite",
+                      "domain=storage(files,kv,scoped) cleanup=complete generation=" +
+                        targetIdentity.generation,
+                    )
+                  }
               },
             )
           LiteOwner(AndroidLiteStore.create(c.context), environment, domains).also {
             authority = LiteIdentityAuthority(it)
+            android.util.Log.i(
+              "FoundationSessionLite",
+              "registered=authority,network,storage(files,kv,scoped)",
+            )
           }
         },
         c.provider,

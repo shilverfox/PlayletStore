@@ -269,3 +269,57 @@ test("Lite host selection is compiled Debug-only and leaves the legacy startup b
   assert.match(bridge, /exact\(input, "realm", "accountIdHint"\)/);
   assert.equal(bridge.includes('putString("accessToken"'), false);
 });
+
+test("Lite portable identity tickets reject reload and identity replacement", async () => {
+  const f = fixture();
+  const owner = await LiteCoordinator.open(f.binding, "development");
+  const before = owner.capture();
+  owner.assertCurrent(before);
+  await owner.reload();
+  assert.throws(() => owner.assertCurrent(before), /stale/);
+  const next = owner.capture();
+  await owner.login();
+  assert.throws(() => owner.assertCurrent(next), /stale/);
+  assert.deepEqual(Object.keys(owner.capture().identity).sort(), [
+    "environment",
+    "generation",
+    "installation",
+  ]);
+  await owner.dispose();
+  assert.throws(() => owner.capture(), /not-ready/);
+});
+
+test("portable Lite resources use scoped native CAS and revoke on reload", async () => {
+  const f = fixture();
+  const documents = new Map<string, { version: number; data: string | null }>();
+  f.binding.cancelNetworkRequest = async () => true;
+  f.binding.readScoped = async ({ moduleId }) =>
+    documents.get(moduleId) ?? { version: 0, data: null };
+  f.binding.compareAndSetScoped = async ({ moduleId, version, data }) => {
+    const old = documents.get(moduleId) ?? { version: 0, data: null };
+    if (old.version !== version) return false;
+    documents.set(moduleId, { version: version + 1, data });
+    return true;
+  };
+  const owner = await LiteCoordinator.open(f.binding, "development");
+  const resource = owner.resources(undefined);
+  const store = await resource.openStorage("module", (raw) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+      throw Error("invalid");
+    return Object.fromEntries(
+      Object.entries(raw).map(([key, value]) => [key, String(value)]),
+    );
+  });
+  assert.deepEqual(await store.read(), { version: 0, data: {} });
+  assert.equal(await store.compareAndSet(0, { value: "one" }), true);
+  assert.equal(await store.compareAndSet(0, { value: "lost" }), false);
+  assert.deepEqual(await store.read(), { version: 1, data: { value: "one" } });
+  assert.equal(
+    (await resource.request({ url: "https://example.test" })).status,
+    200,
+  );
+  await owner.reload();
+  assert.equal(resource.signal.aborted, true);
+  await assert.rejects(store.read(), /stale/);
+  await owner.dispose();
+});

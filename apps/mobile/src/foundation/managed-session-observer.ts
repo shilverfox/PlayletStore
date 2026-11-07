@@ -120,7 +120,7 @@ export async function createManagedSessionObserver(options: {
       queryBound: false,
     };
     if (admitted) {
-      const resource = session.resources();
+      const resource = session.legacyResources();
       resources.live = !resource.signal.aborted;
       resources.queryBound = typeof resource.query.getQueryCache === 'function';
       resources.networkBound = typeof resource.network.request === 'function';

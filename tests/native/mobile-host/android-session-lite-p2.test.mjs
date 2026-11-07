@@ -156,7 +156,7 @@ after(() => {
   if (work) fs.rmSync(work, { recursive: true, force: true });
 });
 
-for (const mode of ["authority", "refresh", "runtime", "authentication"]) {
+for (const mode of ["scoped", "port", "authority", "refresh", "runtime", "authentication"]) {
   test("Lite P2 real core " + mode, { skip: !enabled }, () =>
     assert.match(ok(mode, directory()), /PASS:/),
   );
@@ -169,7 +169,7 @@ test(
     const http = await import("node:http");
     const server = http.createServer((req, res) => {
       res.writeHead(200, { "content-type": "text/plain" });
-      if (req.url === "/slow") {
+      if (req.url === "/slow" || req.url === "/cancel") {
         res.write("first");
         const timer = setTimeout(() => res.end("last"), 15000);
         res.on("close", () => clearTimeout(timer));

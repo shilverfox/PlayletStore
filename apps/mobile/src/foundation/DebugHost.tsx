@@ -167,10 +167,10 @@ export default function DebugHost({
       return;
     }
     let resources:
-      | ReturnType<NonNullable<typeof managedSession>['resources']>
+      | ReturnType<NonNullable<typeof managedSession>['legacyResources']>
       | undefined;
     try {
-      resources = managed ? managedSession?.resources() : undefined;
+      resources = managed ? managedSession?.legacyResources() : undefined;
     } catch {
       setStatus('blocked · host-session-unavailable');
       return;

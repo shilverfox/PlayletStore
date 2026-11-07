@@ -10,4 +10,5 @@ class FilesHostConfiguration
 constructor(
     val allowDebugNamespaceCleanup: Boolean = false,
     val storageV3: org.foundation.storage.FoundationStorageLifecycleOwnerV3? = null,
+    val moduleFactory: ((com.facebook.react.bridge.ReactApplicationContext) -> com.facebook.react.bridge.ReactContextBaseJavaModule)? = null,
 )

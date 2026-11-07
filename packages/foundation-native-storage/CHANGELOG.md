@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Session Lite P3a)
+
+- Use the same encrypted identity root and atomic writer for Lite KV and scoped CAS, with authority-owned stream drain.
+
 ## Unreleased (local Session Lite P2a)
 
 - Add explicitly selected Android protocol-4 Lite integration; existing default V3 exports and production selection remain unchanged. No release coordinate is published in P2.

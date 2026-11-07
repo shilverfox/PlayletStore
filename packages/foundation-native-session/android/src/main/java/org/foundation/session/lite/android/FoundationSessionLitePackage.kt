@@ -14,6 +14,7 @@ class FoundationSessionLitePackage : ReactPackage {
     emptyList()
 }
 
+@com.facebook.react.module.annotations.ReactModule(name = "FoundationSessionLite")
 class FoundationSessionLiteModule(private val context: ReactApplicationContext) :
   ReactContextBaseJavaModule(context) {
   override fun getName() = "FoundationSessionLite"
@@ -23,6 +24,8 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   @Volatile private var closed = false
   private var host: AndroidLiteHost.Services? = null
   private var realm: LiteRealm? = null
+  private val requests =
+    java.util.concurrent.ConcurrentHashMap<String, org.foundation.http.lite.LiteHttpFuture>()
   private var subscription: AutoCloseable? = null
 
   private fun services(): AndroidLiteHost.Services {
@@ -280,14 +283,68 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   }
 
   @ReactMethod
+  fun readScoped(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+        services().runtime.submit {
+          exact(input, "realm", "moduleId")
+          val c = capture(input)
+          services().storage.readDocument(services().access(c), input.getString("moduleId")!!)
+        },
+        p,
+      ) { value ->
+        Arguments.createMap().apply {
+          putDouble("version", value.version.toDouble())
+          putString("data", value.data)
+        }
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun compareAndSetScoped(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+        services().runtime.submit {
+          exact(input, "realm", "moduleId", "version", "data")
+          val c = capture(input)
+          val n = input.getDouble("version")
+          require(n.isFinite() && n == n.toLong().toDouble())
+          services()
+            .storage
+            .compareAndSet(
+              services().access(c),
+              input.getString("moduleId")!!,
+              n.toLong(),
+              input.getString("data")!!,
+            )
+        },
+        p,
+      ) {
+        it
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
   fun networkRequest(input: ReadableMap, p: Promise) {
     try {
       finish(
         services()
           .runtime
           .submit {
-            exact(input, "realm", "url", "method", "body", "authenticated", "download")
+            val requestId = if (input.hasKey("requestId")) input.getString("requestId") else null
+            val keys = arrayOf("realm", "url", "method", "body", "authenticated", "download")
+            if (requestId != null) {
+              require(requestId.matches(Regex("[A-Za-z0-9-]{1,128}")))
+              exact(input, *keys, "requestId")
+            } else exact(input, *keys)
             val c = capture(input)
+            if (requestId != null) check(!requests.containsKey(requestId))
             Pair(
               c,
               services()
@@ -298,7 +355,15 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
                   input.getString("method")!!,
                   input.getString("body"),
                   input.getBoolean("download"),
-                ),
+                )
+                .also { job ->
+                  if (requestId != null) {
+                    check(requests.putIfAbsent(requestId, job) == null)
+                    job.drained.whenComplete { _, _ ->
+                      requests.remove(requestId, job)
+                    }
+                  }
+                },
             )
           }
           .thenCompose { (c, job) ->
@@ -317,6 +382,32 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
           putString("handle", value.handle)
           putDouble("bytes", value.bytes.toDouble())
         }
+      }
+    } catch (e: Throwable) {
+      reject(p, e)
+    }
+  }
+
+  @ReactMethod
+  fun cancelNetworkRequest(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+        services().runtime.submit {
+          exact(input, "realm", "requestId")
+          capture(input)
+          val job = requests[input.getString("requestId")]
+          if (job == null) false
+          else {
+            val cancelled = job.cancel(true)
+            (job as org.foundation.http.lite.LiteHttpFuture)
+              .drained
+              .get(30, java.util.concurrent.TimeUnit.SECONDS)
+            cancelled
+          }
+        },
+        p,
+      ) {
+        it
       }
     } catch (e: Throwable) {
       reject(p, e)

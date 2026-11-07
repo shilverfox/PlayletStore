@@ -18,6 +18,10 @@ class LiteHttpScope(
 
 data class LiteHttpResult(val status: Int, val body: String?, val handle: String?, val bytes: Long)
 
+class LiteHttpFuture : CompletableFuture<LiteHttpResult>() {
+  val drained = CompletableFuture<Unit>()
+}
+
 class LiteNetworkDomain(
   private val root: File,
   private val origin: String,
@@ -53,8 +57,8 @@ class LiteNetworkDomain(
     method: String = "GET",
     body: String? = null,
     download: Boolean = false,
-  ): CompletableFuture<LiteHttpResult> {
-    val result = CompletableFuture<LiteHttpResult>()
+  ): LiteHttpFuture {
+    val result = LiteHttpFuture()
     try {
       scope.check()
       require(scope.namespace.matches(Regex("[a-f0-9]{64}")))
@@ -86,6 +90,7 @@ class LiteNetworkDomain(
           }
           .build()
       val call = client.newCall(request)
+      result.whenComplete { _, _ -> if (result.isCancelled) call.cancel() }
       val lease = scope.enter { call.cancel() }
       try {
         workers.execute {
@@ -143,6 +148,7 @@ class LiteNetworkDomain(
           } finally {
             temp?.delete()
             lease.close()
+            result.drained.complete(Unit)
           }
         }
       } catch (e: Throwable) {
@@ -152,6 +158,7 @@ class LiteNetworkDomain(
       }
     } catch (e: Throwable) {
       result.completeExceptionally(e)
+      result.drained.complete(Unit)
     }
     return result
   }

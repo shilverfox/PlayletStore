@@ -158,7 +158,10 @@ function LegacyBootHost({
         if (alive) setStatus('blocked · session not ready');
         return;
       }
-      const resources = session?.resources();
+      const resources =
+        session?.resourceProtocol === 2
+          ? session.legacyResources()
+          : session?.resources();
       const identityKey = resources?.identityKey ?? 'non-business-' + profile;
       if (
         boundIdentity === identityKey &&
@@ -205,11 +208,11 @@ function LegacyBootHost({
                 | NativeAppStoreBinding
                 | undefined,
               files: NativeModules.FoundationFiles as NativeConfigFiles,
-              generation: snapshot?.session.fence.generation ?? 0,
+              generation: resources?.identity.generation ?? 0,
               internalHost,
               network: NativeModules.FoundationNetwork as NativeNetworkBinding,
               controlNetwork:
-                session?.resourceProtocol === 3
+                session && 'controlNetwork' in session
                   ? session.controlNetwork
                   : undefined,
               profile,
@@ -563,7 +566,9 @@ function LegacyBootHost({
 
 /** Internal compiled native selection; the entire legacy hook tree is unchanged when off. */
 export default function BootHost(props: Parameters<typeof LegacyBootHost>[0]) {
-  return NativeModules.FoundationSessionLite?.enabled === true
-    ? <LiteHostRuntime />
-    : <LegacyBootHost {...props} />;
+  return NativeModules.FoundationSessionLite?.enabled === true ? (
+    <LiteHostRuntime />
+  ) : (
+    <LegacyBootHost {...props} />
+  );
 }

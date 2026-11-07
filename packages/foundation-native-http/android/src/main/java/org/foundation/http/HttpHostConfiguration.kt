@@ -8,6 +8,7 @@ class HttpHostConfiguration(
     val transportPolicy: HttpTransportPolicy = HttpsOnlyHttpTransportPolicy,
     val sessionV3: NativeHttpSessionServiceV3? = null,
     val controlAuthorizationPolicy: HttpControlAuthorizationPolicy = DenyControlAuthorizationPolicy,
+    val moduleFactory: ((com.facebook.react.bridge.ReactApplicationContext) -> com.facebook.react.bridge.ReactContextBaseJavaModule)? = null,
 )
 
 fun interface HttpTransportPolicy {

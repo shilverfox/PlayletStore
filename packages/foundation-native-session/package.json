@@ -124,7 +124,9 @@
     "android/src/main/java/org/foundation/session/lite/AndroidLiteKeys.kt",
     "android/src/main/java/org/foundation/session/lite/LiteFormat.kt",
     "android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt",
-    "android/src/main/java/org/foundation/session/lite/android/AndroidLiteHost.kt"
+    "android/src/main/java/org/foundation/session/lite/android/AndroidLiteHost.kt",
+    "android/src/main/java/org/foundation/session/lite/LiteIdentityPort.kt",
+    "android/src/main/java/org/foundation/session/lite/android/LiteResourceModules.kt"
   ],
   "dependencies": {
     "@foundation/native-boot": "0.1.0-next.4",

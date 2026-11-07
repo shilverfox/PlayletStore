@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Session Lite P3a foundation)
+
+- Add portable HostResources and identity ticket types for the staged Session Lite replacement; no durable Session receipt or fence guarantee.
+
 ## Unreleased (local Session Lite P2a)
 
 - Add explicitly selected Android protocol-4 Lite integration; existing default V3 exports and production selection remain unchanged. No release coordinate is published in P2.

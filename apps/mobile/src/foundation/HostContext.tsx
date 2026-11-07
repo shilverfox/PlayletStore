@@ -10,6 +10,8 @@ import type { HostUpgrade } from './host-upgrade';
 
 import { createContext, useContext } from 'react';
 
+/** Portable access is the default; legacyResources is only for P3b producers. */
+export type HostResourceAccess = ReturnType<NativeHostSession['resources']>;
 export type HostServices = Readonly<{
   appInfo: AppInfo;
   configuration?: HostConfiguration;

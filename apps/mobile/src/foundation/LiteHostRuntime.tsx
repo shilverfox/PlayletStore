@@ -1,6 +1,12 @@
 import { createNativeBoot, type NativeBootBinding } from '@foundation/boot';
 import { useEffect, useState } from 'react';
-import { NativeEventEmitter, NativeModules, Text, View } from 'react-native';
+import {
+  NativeEventEmitter,
+  NativeModules,
+  Button,
+  Text,
+  View,
+} from 'react-native';
 import {
   LiteCoordinator,
   type LiteSnapshot,
@@ -10,6 +16,8 @@ import {
 /** Deliberately isolated P2a consumer. Legacy image/files/debug/release UI is not mounted. */
 export default function LiteHostRuntime() {
   const [snapshot, setSnapshot] = useState<LiteSnapshot>();
+  const [resource, setResource] =
+    useState<ReturnType<LiteCoordinator['resources']>>();
   const [message, setMessage] = useState('initializing');
   useEffect(() => {
     let alive = true;
@@ -27,9 +35,14 @@ export default function LiteHostRuntime() {
       logout: (input) => raw.logout(input),
       switchEnvironment: (input) => raw.switchEnvironment(input),
       refresh: (input) => raw.refresh(input),
-      storageGet: (input) => raw.storageGet(input),
-      storageSet: (input) => raw.storageSet(input),
-      networkRequest: (input) => raw.networkRequest(input),
+      cancelNetworkRequest: (input) =>
+        NativeModules.FoundationNetwork.cancel(input),
+      readScoped: (input) => NativeModules.FoundationFiles.readScoped(input),
+      compareAndSetScoped: (input) =>
+        NativeModules.FoundationFiles.compareAndSetScoped(input),
+      storageGet: (input) => NativeModules.FoundationFiles.storageGet(input),
+      storageSet: (input) => NativeModules.FoundationFiles.storageSet(input),
+      networkRequest: (input) => NativeModules.FoundationNetwork.request(input),
       subscribe(listener) {
         const subscription = emitter.addListener(
           'FoundationSessionLiteChanged',
@@ -60,6 +73,7 @@ export default function LiteHostRuntime() {
           await value.dispose();
           return;
         }
+        setResource(value.resources(undefined));
         setSnapshot(value.snapshot());
         remove = value.subscribe(setSnapshot);
         setMessage('ready · session-lite · http/storage');
@@ -77,7 +91,40 @@ export default function LiteHostRuntime() {
   }, []);
   return (
     <View testID="foundation-session-lite">
-      <Text>Session Lite P2a</Text>
+      <Text>Session Lite P3a</Text>
+      <Button
+        title="Run files/network smoke"
+        onPress={() => {
+          void (async () => {
+            if (!resource) throw Error('not-ready');
+            const store = await resource.openStorage('host-smoke', (raw) => {
+              if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+                throw Error('invalid-data');
+              return Object.fromEntries(
+                Object.entries(raw).map(([k, v]) => [k, String(v)]),
+              );
+            });
+            const before = await store.read();
+            const ok = await store.compareAndSet(before.version, {
+              smoke: 'persisted',
+            });
+            if (!ok || (await store.read()).data.smoke !== 'persisted')
+              throw Error('storage-smoke-failed');
+            console.info(
+              'FoundationSessionLite FILES_SMOKE_OK namespace=identity',
+            );
+            store.dispose();
+            const response = await resource.request({
+              url: 'https://localhost:9443/health',
+              authenticated: false,
+            });
+            setMessage('files OK · network status ' + response.status);
+            console.info(
+              'FoundationSessionLite NETWORK_SMOKE status=' + response.status,
+            );
+          })().catch(() => setMessage('smoke failed · inspect HTTPS/identity'));
+        }}
+      />
       <Text>{message}</Text>
       <Text>
         {snapshot ? JSON.stringify(snapshot) : 'First frame · session loading'}

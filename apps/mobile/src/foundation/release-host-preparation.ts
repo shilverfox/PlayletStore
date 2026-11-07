@@ -129,7 +129,7 @@ export function createReleaseHostPreparation(
     const digest = createNativeDigest(security);
     const scopeKey = await digest(canonicalJson(compiled.scope));
     guard();
-    const resource = host.session?.resources();
+    const resource = host.session?.legacyResources();
     let compatibility: HostCompatibility;
     let io: ReleaseNativeIO;
     if (resource?.resourceProtocol === 3) {

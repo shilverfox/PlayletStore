@@ -1340,7 +1340,7 @@
           "requirements": ["jdk", "kotlin", "android-36"]
         }
       ],
-      "notes": "Actual Lite authority/runtime, encrypted storage and OkHttp text/transfer IO, real child-JVM SIGKILL; RN0.84 and Android36 compilation. No App/device/OS Keystore runtime claim."
+      "notes": "Actual Lite authority/runtime, identity-scoped encrypted KV and CAS, real file descriptor drain, OkHttp per-request cancellation/drain, child-JVM SIGKILL cleanup; real RN0.84/Android36 facade compilation. Extended in P3a within the same gate/file; no device/OS Keystore runtime claim."
     }
   ]
 }

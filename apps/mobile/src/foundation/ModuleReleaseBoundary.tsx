@@ -65,7 +65,7 @@ export default function ModuleReleaseBoundary({
     };
     let owned: { dispose(): Promise<void> } | undefined;
     try {
-      const resources = host.session?.resources();
+      const resources = host.session?.legacyResources();
       if (resources?.resourceProtocol === 3)
         owned = resources.ownDisposable({ dispose });
     } catch {

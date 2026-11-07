@@ -703,7 +703,7 @@ class FoundationFilesPackage(
     private val configuration: FilesHostConfiguration = FilesHostConfiguration()
 ) : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-      listOf(FoundationFilesModule(context, configuration))
+      listOf(configuration.moduleFactory?.invoke(context) ?: FoundationFilesModule(context, configuration))
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
       emptyList()

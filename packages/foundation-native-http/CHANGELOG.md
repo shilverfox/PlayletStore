@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Session Lite P3a)
+
+- Allow native composition to select the Lite RN facade over the shared Lite HTTP backend; default transport policy unchanged.
+
 ## Unreleased (local Session Lite P2a)
 
 - Add explicitly selected Android protocol-4 Lite integration; existing default V3 exports and production selection remain unchanged. No release coordinate is published in P2.

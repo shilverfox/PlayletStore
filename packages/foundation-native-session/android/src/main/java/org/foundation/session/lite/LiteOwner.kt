@@ -36,9 +36,10 @@ class LiteCapture internal constructor(val identity: LiteIdentity, val realm: Li
 class LiteOwner(
   private val store: LiteStore,
   private val environment: String,
-  private val domains: List<LiteCleanupDomain>,
+  domains: List<LiteCleanupDomain>,
   private val cut: LiteCut = LiteCut {},
 ) {
+  private val domains = domains.toMutableList()
   @Volatile private var state: LiteState? = null
   @Volatile private var view = LiteSnapshot(LiteStatus.LOADING, null, null, null, null)
   private val process = UUID.randomUUID().toString()
@@ -51,6 +52,16 @@ class LiteOwner(
     LiteFormat.environment(environment)
     require(domains.isNotEmpty() && domains.map { it.name }.all { it.isNotBlank() })
     require(domains.map { it.name }.distinct().size == domains.size)
+  }
+
+  /** Registration is closed permanently at first open, including failed first opens. */
+  @Synchronized
+  fun register(domain: LiteCleanupDomain) {
+    check(state == null && view.status == LiteStatus.LOADING && !busy) {
+      "E_LITE_REGISTRATION_CLOSED"
+    }
+    require(domain.name.isNotBlank() && domains.none { it.name == domain.name })
+    domains.add(domain)
   }
 
   fun snapshot(): LiteSnapshot = view

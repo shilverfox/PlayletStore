@@ -1,3 +1,4 @@
+import { narrowV3Resources } from './host-resources-v3.ts';
 import type {
   NativeSessionV2,
   NativeSessionLifecycleV3,
@@ -164,6 +165,8 @@ export async function createNativeHostSession(
     });
     return {
       ...session,
+      legacyResources: () => session.resources(), // removed in P3c
+      resources: () => narrowV3Resources(session.resources()),
       debugRuntime: debug,
       controlNetwork: createHostControlNetwork({
         binding: options.native.network as unknown as NativeNetworkBindingV3,
@@ -224,5 +227,12 @@ export async function createNativeHostSession(
     }),
   });
   // One provider instance owns both controller registration and cleanup barriers.
-  return { ...session, debugRuntime: debug };
+  return {
+    ...session,
+    debugRuntime: debug,
+    legacyResources: () => session.resources(), // removed in P3c
+    resources: (): ReturnType<typeof narrowV3Resources<QueryClient>> => {
+      throw new Error('portable-host-requires-v3-or-lite');
+    },
+  };
 }
