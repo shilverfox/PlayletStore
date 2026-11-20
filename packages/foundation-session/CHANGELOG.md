@@ -2,6 +2,7 @@
 
 ## Unreleased (Session Lite P3b)
 
+- Unlock tri-platform (`android`, `ios`, `harmony`) Session Lite protocol 4 capability admission in `LiteCoordinator.open`, while continuing to reject unknown/empty platforms, non-4 protocol/storeSchema, or `singleProcess !== true`.
 - Add the portable host Session snapshot/realm lifecycle and preserve the old exports. Lite requests expose only actual response headers; realm activation notifies subscribers after native completion.
 
 ## Unreleased (Session Lite P3a foundation)
@@ -23,7 +24,6 @@
 ## 0.1.0-next.18
 
 - Pair the exact NativeSession .next.15 pure-envelope transformation optimization; preserve public protocol and native deadlines.
-
 
 ## 0.1.0-next.17
 

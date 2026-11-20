@@ -323,3 +323,48 @@ test("portable Lite resources use scoped native CAS and revoke on reload", async
   await assert.rejects(store.read(), /stale/);
   await owner.dispose();
 });
+
+test("LiteCoordinator.open accepts android, ios, and harmony protocol 4 capabilities", async () => {
+  for (const platform of ["android", "ios", "harmony"] as const) {
+    const f = fixture();
+    f.binding.getCapabilities = async () => ({
+      protocol: 4,
+      platform,
+      storeSchema: 4,
+      singleProcess: true,
+    });
+    const coordinator = await LiteCoordinator.open(f.binding, "development");
+    assert.equal(coordinator.snapshot().status, "ready");
+    assert.equal(coordinator.snapshot().environment, "development");
+    assert.equal(await coordinator.storageGet("key"), "value");
+    await coordinator.dispose();
+  }
+});
+
+test("LiteCoordinator.open rejects invalid platforms and mismatched protocol 4 capabilities", async () => {
+  for (const platform of ["web", "", null, undefined, "macos", 42]) {
+    const f = fixture();
+    f.binding.getCapabilities = async () => ({
+      protocol: 4,
+      platform,
+      storeSchema: 4,
+      singleProcess: true,
+    });
+    await assert.rejects(
+      LiteCoordinator.open(f.binding, "development"),
+      /session-lite-native-protocol/,
+    );
+  }
+  for (const invalid of [
+    { protocol: 3, platform: "ios", storeSchema: 4, singleProcess: true },
+    { protocol: 4, platform: "harmony", storeSchema: 3, singleProcess: true },
+    { protocol: 4, platform: "android", storeSchema: 4, singleProcess: false },
+  ]) {
+    const f = fixture();
+    f.binding.getCapabilities = async () => invalid;
+    await assert.rejects(
+      LiteCoordinator.open(f.binding, "development"),
+      /session-lite-native-protocol/,
+    );
+  }
+});

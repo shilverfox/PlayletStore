@@ -188,7 +188,7 @@ export class LiteCoordinator {
     ]);
     if (
       cap.protocol !== 4 ||
-      cap.platform !== "android" ||
+      !["android", "ios", "harmony"].includes(cap.platform as string) ||
       cap.storeSchema !== 4 ||
       cap.singleProcess !== true
     )
@@ -372,9 +372,7 @@ export class LiteCoordinator {
       }),
     );
   }
-  resources<Q>(
-    query: Q,
-  ): HostResources<
+  resources<Q>(query: Q): HostResources<
     {
       url: string;
       method?: string;
