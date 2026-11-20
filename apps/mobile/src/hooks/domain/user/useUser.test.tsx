@@ -14,6 +14,7 @@ import { Text } from 'react-native';
 import { HostContext } from '@/foundation/HostContext';
 import { createBusinessKyClient } from '@/services/foundation-ky';
 
+import { UserServices } from './userService';
 import { useUser } from './useUser';
 
 const HTTP_OK = 200;
@@ -475,5 +476,11 @@ describe('useUser', () => {
       expect(screen.getByTestId('user-success')).toHaveTextContent('3:Dana');
     });
     expect(harnessD.requests).toHaveLength(1);
+  });
+
+  test('UserServices.fetchOne fails closed with host-session-required when called without a BusinessKyClient', async () => {
+    await expect(UserServices.fetchOne(1)).rejects.toThrow(
+      'host-session-required',
+    );
   });
 });

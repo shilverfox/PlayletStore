@@ -1,12 +1,15 @@
-import type { NativeLiteControlBinding } from './host-control-network-lite';
 import type { PortableDebugBinding } from './host-debug-port';
 import type { HostProfile } from './host-site';
+import type {
+  NativeSessionLiteFilesFallback,
+  NativeSessionLiteNetworkFallback,
+  NativeSessionLiteRaw,
+} from './lite-native-adapter';
 import type { PortableImageBinding } from './portable-image';
 import type { NativeAppInfoBinding } from '@foundation/app-info';
 import type { NativeBootBinding } from '@foundation/boot';
 import type { NativeLifecycleBinding } from '@foundation/lifecycle';
 import type { NativePermissions } from '@foundation/permissions';
-import type { NativeSessionLite } from '@foundation/session/lite';
 import type { ReactNode } from 'react';
 import type { NativeModule } from 'react-native';
 
@@ -40,6 +43,11 @@ import { HostContext, type HostServices } from './HostContext';
 import HostQueryProvider from './HostQueryProvider';
 import { useHostSite } from './HostSiteContext';
 import {
+  composeNativeSessionLite,
+  resolveLiteControlBinding,
+  resolveLiteNetworkOrigin,
+} from './lite-native-adapter';
+import {
   createLiteReleaseIOFactory,
   type NativeReleaseLiteBinding,
 } from './release-native-io-lite';
@@ -57,35 +65,16 @@ type NativeHostModules = {
     getCapabilities(): Promise<{ internalHost?: boolean }>;
   } & PortableDebugBinding;
   FoundationFiles: ControlRuntimeInputs['files'] &
-    Pick<
-      Required<NativeSessionLite>,
-      'compareAndSetScoped' | 'readScoped' | 'storageGet' | 'storageSet'
-    >;
+    NativeSessionLiteFilesFallback;
   FoundationImage?: PortableImageBinding;
   FoundationLifecycle: NativeLifecycleBinding & NativeModule;
-  FoundationNetwork: {
-    cancel(input: { realm: unknown; requestId: string }): Promise<boolean>;
-    request: NativeSessionLite['networkRequest'];
-  } & ControlRuntimeInputs['network'];
+  FoundationNetwork: ControlRuntimeInputs['network'] &
+    NativeSessionLiteNetworkFallback;
   FoundationPermissions: NativePermissions;
-  FoundationReleaseLite: NativeReleaseLiteBinding;
+  FoundationReleaseLite?: NativeReleaseLiteBinding;
   FoundationSecurity: ControlRuntimeInputs['security'];
-  FoundationSessionLite: NativeSessionLiteRaw;
+  FoundationSessionLite?: NativeModule & NativeSessionLiteRaw;
 };
-type NativeSessionLiteRaw = {
-  controlRequest: NativeLiteControlBinding['controlRequest'];
-  networkOrigin: unknown;
-} & NativeModule &
-  Omit<
-    NativeSessionLite,
-    | 'cancelNetworkRequest'
-    | 'compareAndSetScoped'
-    | 'networkRequest'
-    | 'readScoped'
-    | 'storageGet'
-    | 'storageSet'
-    | 'subscribe'
-  >;
 
 const DEFAULT_CAPABILITIES = Object.freeze([
   'files.v1',
@@ -130,35 +119,6 @@ export default function LiteHostRuntime({
       controlKey: string | undefined,
       controlOwner: AbortController | undefined;
     const modules = NativeModules as unknown as NativeHostModules;
-    const raw = modules.FoundationSessionLite;
-    const emitter = new NativeEventEmitter(raw);
-    const native: NativeSessionLite = {
-      cancelNetworkRequest: (input) => modules.FoundationNetwork.cancel(input),
-      closeRealm: (input) => raw.closeRealm(input),
-      compareAndSetScoped: (input) =>
-        modules.FoundationFiles.compareAndSetScoped(input),
-      createRealm: () => raw.createRealm(),
-      getCapabilities: () => raw.getCapabilities(),
-      getSnapshot: () => raw.getSnapshot(),
-      login: (input) => raw.login(input),
-      logout: (input) => raw.logout(input),
-      networkRequest: (input) => modules.FoundationNetwork.request(input),
-      open: (input) => raw.open(input),
-      readScoped: (input) => modules.FoundationFiles.readScoped(input),
-      refresh: (input) => raw.refresh(input),
-      storageGet: (input) => modules.FoundationFiles.storageGet(input),
-      storageSet: (input) => modules.FoundationFiles.storageSet(input),
-      subscribe(listener) {
-        const sub = emitter.addListener(
-          'FoundationSessionLiteChanged',
-          listener,
-        );
-        return () => {
-          sub.remove();
-        };
-      },
-      switchEnvironment: (input) => raw.switchEnvironment(input),
-    };
     void (async () => {
       const capability = await modules.FoundationDebug.getCapabilities();
       if (!capability.internalHost)
@@ -199,6 +159,24 @@ export default function LiteHostRuntime({
         connectivity.start(),
         permissions.getStatus(),
       ]);
+      const raw = modules.FoundationSessionLite;
+      const emitter = raw ? new NativeEventEmitter(raw) : undefined;
+      const native = composeNativeSessionLite({
+        files: modules.FoundationFiles,
+        network: modules.FoundationNetwork,
+        raw,
+        subscribe: emitter
+          ? (listener) => {
+              const subscription = emitter.addListener(
+                'FoundationSessionLiteChanged',
+                listener,
+              );
+              return () => {
+                subscription.remove();
+              };
+            }
+          : undefined,
+      });
       coordinator = await LiteCoordinator.open(
         native,
         site?.environment ?? 'development',
@@ -207,18 +185,14 @@ export default function LiteHostRuntime({
         await coordinator.dispose();
         return;
       }
-      const nativeOrigin = new URL(String(raw.networkOrigin));
-      if (
-        nativeOrigin.protocol !== 'https:' ||
-        nativeOrigin.username ||
-        nativeOrigin.password ||
-        nativeOrigin.pathname !== '/' ||
-        nativeOrigin.search ||
-        nativeOrigin.hash
-      )
-        throw new Error('lite-native-origin-configuration');
-      if (site && new URL(site.baseUrl).origin !== nativeOrigin.origin)
-        throw new Error('lite-native-origin-configuration-mismatch');
+      const { baseUrl } = resolveLiteNetworkOrigin(
+        raw?.networkOrigin,
+        site?.baseUrl,
+      );
+      const controlBinding = resolveLiteControlBinding(
+        raw,
+        modules.FoundationNetwork,
+      );
       session = createLiteHostSession(
         coordinator,
         new QueryClient({
@@ -227,15 +201,9 @@ export default function LiteHostRuntime({
             queries: { retry: false },
           },
         }),
-        site?.baseUrl ?? nativeOrigin.toString(),
+        baseUrl,
         modules.FoundationDebug,
-        {
-          cancelNetworkRequest: (input: {
-            realm: unknown;
-            requestId: string;
-          }) => modules.FoundationNetwork.cancel(input),
-          controlRequest: (input) => raw.controlRequest(input),
-        },
+        controlBinding,
         modules.FoundationImage,
       );
       const bind = async () => {
@@ -318,10 +286,14 @@ export default function LiteHostRuntime({
           moduleAcceptance: acceptance,
           permissions,
           profile,
-          releaseIO: createLiteReleaseIOFactory(
-            modules.FoundationReleaseLite,
-            ScriptManager.shared,
-          ),
+          ...(modules.FoundationReleaseLite
+            ? {
+                releaseIO: createLiteReleaseIOFactory(
+                  modules.FoundationReleaseLite,
+                  ScriptManager.shared,
+                ),
+              }
+            : {}),
           session,
           sessionIdentityKey: snapshot.identityKey,
           sessionRequired: true,

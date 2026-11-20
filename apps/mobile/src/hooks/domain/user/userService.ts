@@ -1,8 +1,8 @@
 import type { BusinessKyClient } from '@/services/foundation-ky';
 
-import { instance } from '@/services/instance';
-
 import { type User, userSchema } from './schema';
+
+const NO_SESSION_ERROR = 'host-session-required';
 
 export type UserRequestOptions = Readonly<{
   signal?: AbortSignal;
@@ -30,19 +30,14 @@ export function createUserServices(client: BusinessKyClient): UserServicesApi {
 }
 
 export const UserServices = {
-  fetchOne: async (
+  fetchOne: (
     id: number,
     client?: BusinessKyClient,
     requestOptions?: UserRequestOptions,
   ): Promise<User> => {
-    if (client) {
-      return createUserServices(client).fetchOne(id, requestOptions);
+    if (!client) {
+      return Promise.reject(new Error(NO_SESSION_ERROR));
     }
-    const response = await (
-      requestOptions
-        ? instance.get(`users/${id}`, requestOptions)
-        : instance.get(`users/${id}`)
-    ).json();
-    return userSchema.parse(response);
+    return createUserServices(client).fetchOne(id, requestOptions);
   },
 };
