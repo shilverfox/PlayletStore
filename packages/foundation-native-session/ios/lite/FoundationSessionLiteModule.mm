@@ -66,15 +66,11 @@ RCT_EXPORT_MODULE(FoundationSessionLite)
 }
 
 - (NSDictionary *)constantsToExport {
-  NSMutableDictionary *constants = [@{
-    @"enabled" : @(FSLHost.isInstalled),
+  return @{
+    @"enabled" : @([FSLHost isInstalled]),
     @"protocol" : @4,
-  } mutableCopy];
-  NSString *origin = [FSLHost networkOrigin];
-  if (origin != nil) {
-    constants[@"networkOrigin"] = origin;
-  }
-  return [constants copy];
+    @"networkOrigin" : [FSLHost networkOrigin] ?: [NSNull null],
+  };
 }
 
 - (NSArray<NSString *> *)supportedEvents {

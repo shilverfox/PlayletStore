@@ -57,7 +57,10 @@ static NSInteger FSLEffectivePortForURL(NSURL *url) {
   return -1;
 }
 
-static BOOL FSLURLMatchesOrigin(NSURL *url, NSString *origin) {
+static BOOL FSLURLMatchesOrigin(NSURL *url, NSString *_Nullable origin) {
+  if (origin == nil || origin.length == 0) {
+    return NO;
+  }
   NSURL *expected = [NSURL URLWithString:origin];
   if (expected == nil || expected.scheme.length == 0 || expected.host.length == 0) {
     return NO;
@@ -65,6 +68,96 @@ static BOOL FSLURLMatchesOrigin(NSURL *url, NSString *origin) {
   return [url.scheme.lowercaseString isEqualToString:expected.scheme.lowercaseString] &&
          [url.host.lowercaseString isEqualToString:expected.host.lowercaseString] &&
          FSLEffectivePortForURL(url) == FSLEffectivePortForURL(expected);
+}
+
+static NSString *_Nullable FSLCanonicalizeNetworkOrigin(NSString *_Nullable rawOrigin) {
+  if (![rawOrigin isKindOfClass:NSString.class] || rawOrigin.length == 0) {
+    return nil;
+  }
+  for (NSUInteger i = 0; i < rawOrigin.length; i++) {
+    unichar c = [rawOrigin characterAtIndex:i];
+    if (c <= 0x20 || c == 0x7F || c == '\\' || c == '@' || c == '?' || c == '#' || c == '%') {
+      return nil;
+    }
+  }
+  if (![rawOrigin.lowercaseString hasPrefix:@"https://"]) {
+    return nil;
+  }
+  NSURLComponents *components = [NSURLComponents componentsWithString:rawOrigin];
+  if (components == nil || ![components.scheme.lowercaseString isEqualToString:@"https"]) {
+    return nil;
+  }
+  if (components.user != nil || components.password != nil ||
+      components.rangeOfUser.location != NSNotFound ||
+      components.rangeOfPassword.location != NSNotFound || components.query != nil ||
+      components.rangeOfQuery.location != NSNotFound || components.fragment != nil ||
+      components.rangeOfFragment.location != NSNotFound) {
+    return nil;
+  }
+  NSString *path = components.path;
+  if (path != nil && path.length > 0 && ![path isEqualToString:@"/"]) {
+    return nil;
+  }
+  NSString *encodedPath = components.percentEncodedPath;
+  if (encodedPath != nil && encodedPath.length > 0 && ![encodedPath isEqualToString:@"/"]) {
+    return nil;
+  }
+  NSString *host = components.host;
+  if (host == nil || host.length == 0) {
+    return nil;
+  }
+  NSString *lowerHost = host.lowercaseString;
+  if ([lowerHost hasPrefix:@"."] || [lowerHost hasSuffix:@"."] ||
+      [lowerHost containsString:@".."]) {
+    return nil;
+  }
+  for (NSUInteger i = 0; i < lowerHost.length; i++) {
+    unichar c = [lowerHost characterAtIndex:i];
+    BOOL ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' ||
+              c == ':' || c == '[' || c == ']';
+    if (!ok) {
+      return nil;
+    }
+  }
+  NSString *authority = [rawOrigin substringFromIndex:8];
+  if ([authority hasSuffix:@"/"]) {
+    authority = [authority substringToIndex:authority.length - 1];
+  }
+  if (authority.length == 0 || [authority containsString:@"/"] || [authority hasSuffix:@":"]) {
+    return nil;
+  }
+  NSString *formattedHost = ([lowerHost containsString:@":"] && ![lowerHost hasPrefix:@"["])
+                                ? [NSString stringWithFormat:@"[%@]", lowerHost]
+                                : lowerHost;
+  NSString *canonical = nil;
+  NSNumber *port = components.port;
+  if (port != nil) {
+    NSInteger portVal = port.integerValue;
+    if (portVal <= 0 || portVal > 65535) {
+      return nil;
+    }
+    NSString *expectedAuthority =
+        [NSString stringWithFormat:@"%@:%ld", formattedHost, (long)portVal];
+    if (![authority.lowercaseString isEqualToString:expectedAuthority]) {
+      return nil;
+    }
+    if (portVal == 443) {
+      canonical = [NSString stringWithFormat:@"https://%@/", formattedHost];
+    } else {
+      canonical = [NSString stringWithFormat:@"https://%@:%ld/", formattedHost, (long)portVal];
+    }
+  } else {
+    if (![authority.lowercaseString isEqualToString:formattedHost]) {
+      return nil;
+    }
+    canonical = [NSString stringWithFormat:@"https://%@/", formattedHost];
+  }
+  NSURL *verified = [NSURL URLWithString:canonical];
+  if (verified == nil || ![verified.scheme.lowercaseString isEqualToString:@"https"] ||
+      verified.host.length == 0) {
+    return nil;
+  }
+  return canonical;
 }
 
 #pragma mark - FSLScopedStorageDomain
@@ -635,7 +728,7 @@ static BOOL FSLURLMatchesOrigin(NSURL *url, NSString *origin) {
 @implementation FSLHostConfiguration
 
 - (instancetype)initWithRootDirectory:(NSString *)rootDirectory
-                               origin:(NSString *)origin
+                               origin:(nullable NSString *)origin
                authenticationProvider:(nullable id<FSLAuthenticationProvider>)provider
                       networkExecutor:(nullable id<FSLNetworkExecutor>)networkExecutor
                       transportPolicy:(nullable FSLTransportPolicyBlock)transportPolicy
@@ -645,6 +738,7 @@ static BOOL FSLURLMatchesOrigin(NSURL *url, NSString *origin) {
   if (self != nil) {
     _rootDirectory = [rootDirectory copy];
     _origin = [origin copy];
+    _networkOrigin = [origin copy];
     _authenticationProvider = provider;
     _networkExecutor = networkExecutor;
     _transportPolicy = [transportPolicy copy];
@@ -652,6 +746,11 @@ static BOOL FSLURLMatchesOrigin(NSURL *url, NSString *origin) {
         additionalCleanupDomains != nil ? [additionalCleanupDomains copy] : @[];
   }
   return self;
+}
+
+- (void)setNetworkOrigin:(nullable NSString *)networkOrigin {
+  _networkOrigin = [networkOrigin copy];
+  _origin = [networkOrigin copy];
 }
 
 @end
@@ -1026,7 +1125,8 @@ struct FSLActiveRequest {
 
   // Must precede enterCapture: so a worker draining under cleanup never waits for credentials.
   if (authenticated) {
-    if (_configuration.origin.length > 0 && !FSLURLMatchesOrigin(url, _configuration.origin)) {
+    NSString *configuredOrigin = _configuration.origin;
+    if (configuredOrigin.length > 0 && !FSLURLMatchesOrigin(url, configuredOrigin)) {
       NSError *originErr = FSLMakeError(FSLErrorProtocol, @"Authenticated request origin mismatch");
       completion(nil, originErr);
       return;
@@ -1241,6 +1341,17 @@ FSLServices *gFSLHostServices = nil;
     }
     return NO;
   }
+  NSString *rawOrigin = configuration.networkOrigin;
+  NSString *canonicalOrigin = nil;
+  if (rawOrigin != nil) {
+    canonicalOrigin = FSLCanonicalizeNetworkOrigin(rawOrigin);
+    if (canonicalOrigin == nil) {
+      if (error != NULL) {
+        *error = FSLMakeError(FSLErrorProtocol, @"Invalid host networkOrigin");
+      }
+      return NO;
+    }
+  }
   std::lock_guard<std::mutex> lock(gFSLHostMutex);
   if (gFSLHostConfig != nil) {
     if (error != NULL) {
@@ -1248,7 +1359,13 @@ FSLServices *gFSLHostServices = nil;
     }
     return NO;
   }
-  gFSLHostConfig = configuration;
+  gFSLHostConfig =
+      [[FSLHostConfiguration alloc] initWithRootDirectory:configuration.rootDirectory
+                                                   origin:canonicalOrigin
+                                   authenticationProvider:configuration.authenticationProvider
+                                          networkExecutor:configuration.networkExecutor
+                                          transportPolicy:configuration.transportPolicy
+                                 additionalCleanupDomains:configuration.additionalCleanupDomains];
   return YES;
 }
 
@@ -1259,7 +1376,13 @@ FSLServices *gFSLHostServices = nil;
 
 + (nullable NSString *)networkOrigin {
   std::lock_guard<std::mutex> lock(gFSLHostMutex);
-  return gFSLHostConfig.origin;
+  return gFSLHostConfig.networkOrigin;
+}
+
++ (void)resetForTesting {
+  std::lock_guard<std::mutex> lock(gFSLHostMutex);
+  gFSLHostConfig = nil;
+  gFSLHostServices = nil;
 }
 
 + (nullable FSLServices *)servicesForEnvironment:(NSString *)environment

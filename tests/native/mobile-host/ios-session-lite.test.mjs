@@ -693,6 +693,134 @@ static NSDictionary *RunServicesEndToEndTest(NSString *baseDir) {
   };
 }
 
+static NSDictionary *RunHostInstallTests(NSString *baseDir) {
+  NSString *hostDir = [baseDir stringByAppendingPathComponent:@"host-install"];
+  [FSLHost resetForTesting];
+  Require(![FSLHost isInstalled], @"FSLHost must not be installed before install");
+  Require([FSLHost networkOrigin] == nil, @"FSLHost networkOrigin must be nil before install");
+
+  // Invalid networkOrigin values must fail-closed with FSLErrorProtocol without installing.
+  NSArray<NSString *> *invalidOrigins = @[
+    @"",
+    @"   ",
+    @"not-a-url",
+    @"http://api.example.com",
+    @"http://api.example.com/",
+    @"https://",
+    @"https:///",
+    @"https://user:pass@api.example.com",
+    @"https://user@api.example.com/",
+    @"https://@api.example.com/",
+    @"https://api.example.com/v1",
+    @"https://api.example.com/v1/",
+    @"https://api.example.com//",
+    @"https://api.example.com?foo=bar",
+    @"https://api.example.com/?",
+    @"https://api.example.com#frag",
+    @"https://api.example.com/#",
+    @"https://api.example.com:",
+    @"https://api.example.com:0",
+    @"https://api.example.com:70000",
+    @"https://api.example.com\\@evil.example.com/",
+    @"https://api.example.com%2f/",
+  ];
+
+  for (NSString *badOrigin in invalidOrigins) {
+    FSLHostConfiguration *badCfg =
+        [[FSLHostConfiguration alloc] initWithRootDirectory:hostDir
+                                                     origin:nil
+                                     authenticationProvider:nil
+                                            networkExecutor:nil
+                                            transportPolicy:nil
+                                   additionalCleanupDomains:nil];
+    badCfg.networkOrigin = badOrigin;
+    NSError *err = nil;
+    BOOL ok = [FSLHost installWithConfiguration:badCfg error:&err];
+    Require(!ok, [NSString stringWithFormat:@"Invalid origin must be rejected: %@", badOrigin]);
+    Require(err != nil && [err.domain isEqualToString:FSLErrorDomain] &&
+                err.code == FSLErrorProtocol,
+            [NSString stringWithFormat:@"Invalid origin must fail with FSLErrorProtocol: %@",
+                                       badOrigin]);
+    Require(![FSLHost isInstalled],
+            [NSString stringWithFormat:@"Host must remain uninstalled after invalid origin: %@",
+                                       badOrigin]);
+    Require([FSLHost networkOrigin] == nil,
+            @"networkOrigin must remain nil after rejected install");
+  }
+
+  // Optional nil networkOrigin installs cleanly with nil origin and resets cleanly.
+  FSLHostConfiguration *nilOriginCfg =
+      [[FSLHostConfiguration alloc] initWithRootDirectory:hostDir
+                                                   origin:nil
+                                   authenticationProvider:nil
+                                          networkExecutor:nil
+                                          transportPolicy:nil
+                                 additionalCleanupDomains:nil];
+  NSError *err = nil;
+  Require([FSLHost installWithConfiguration:nilOriginCfg error:&err] && err == nil,
+          @"Install with nil networkOrigin must succeed");
+  Require([FSLHost isInstalled], @"FSLHost isInstalled must be YES after install");
+  Require([FSLHost networkOrigin] == nil,
+          @"FSLHost networkOrigin must be nil when installed without origin");
+
+  // Second install while installed must fail with FSLErrorUnavailable.
+  err = nil;
+  Require(![FSLHost installWithConfiguration:nilOriginCfg error:&err] &&
+              err.code == FSLErrorUnavailable,
+          @"Second install must fail while already installed");
+
+  [FSLHost resetForTesting];
+  Require(![FSLHost isInstalled], @"FSLHost isInstalled must be NO after resetForTesting");
+  Require([FSLHost networkOrigin] == nil,
+          @"FSLHost networkOrigin must be nil after resetForTesting");
+
+  // Valid HTTPS origins canonicalize to lowercase scheme + host (+ optional non-443 port) + "/".
+  NSArray<NSArray<NSString *> *> *validCases = @[
+    @[ @"https://api.example.com", @"https://api.example.com/" ],
+    @[ @"https://api.example.com/", @"https://api.example.com/" ],
+    @[ @"HTTPS://API.Example.COM", @"https://api.example.com/" ],
+    @[ @"https://api.example.com:8443", @"https://api.example.com:8443/" ],
+    @[ @"https://api.example.com:8443/", @"https://api.example.com:8443/" ],
+    @[ @"https://api.example.com:443/", @"https://api.example.com/" ],
+  ];
+
+  NSMutableArray<NSString *> *canonicalResults = [NSMutableArray array];
+  for (NSArray<NSString *> *pair in validCases) {
+    NSString *inputOrigin = pair[0];
+    NSString *expectedOrigin = pair[1];
+    FSLHostConfiguration *cfg =
+        [[FSLHostConfiguration alloc] initWithRootDirectory:hostDir
+                                                     origin:nil
+                                     authenticationProvider:nil
+                                            networkExecutor:nil
+                                            transportPolicy:nil
+                                   additionalCleanupDomains:nil];
+    cfg.networkOrigin = inputOrigin;
+    err = nil;
+    Require([FSLHost installWithConfiguration:cfg error:&err] && err == nil,
+            [NSString stringWithFormat:@"Valid origin must install: %@", inputOrigin]);
+    Require([FSLHost isInstalled], @"FSLHost isInstalled must be YES");
+    NSString *actualOrigin = [FSLHost networkOrigin];
+    Require([actualOrigin isEqualToString:expectedOrigin],
+            [NSString stringWithFormat:@"Expected %@ for %@, got %@", expectedOrigin, inputOrigin,
+                                       actualOrigin]);
+    // Mutating caller configuration after install must not mutate installed host origin.
+    cfg.networkOrigin = @"http://evil.example.com";
+    Require([[FSLHost networkOrigin] isEqualToString:expectedOrigin],
+            @"Post-install config mutation must not affect installed FSLHost networkOrigin");
+    [canonicalResults addObject:actualOrigin];
+    [FSLHost resetForTesting];
+    Require(![FSLHost isInstalled] && [FSLHost networkOrigin] == nil,
+            @"resetForTesting must clear installed state and networkOrigin");
+  }
+
+  return @{
+    @"ok" : @YES,
+    @"rejectedCount" : @(invalidOrigins.count),
+    @"canonicalResults" : canonicalResults,
+  };
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     if (argc < 2) {
@@ -705,6 +833,7 @@ int main(int argc, char **argv) {
         @"owner" : RunOwnerTests(baseDir),
         @"authority" : RunAuthorityDrainTest(baseDir),
         @"services" : RunServicesEndToEndTest(baseDir),
+        @"host" : RunHostInstallTests(baseDir),
       };
       NSError *jsonErr = nil;
       NSData *out = [NSJSONSerialization dataWithJSONObject:report
@@ -836,6 +965,24 @@ test(
   },
 );
 
+test(
+  "iOS Session Lite: FSLHost install state, resetForTesting & strict HTTPS networkOrigin validation",
+  { skip: !isDarwin },
+  () => {
+    const report = compileAndRunNativeSuite();
+    assert.equal(report.host.ok, true);
+    assert.ok(report.host.rejectedCount >= 20);
+    assert.deepEqual(report.host.canonicalResults, [
+      "https://api.example.com/",
+      "https://api.example.com/",
+      "https://api.example.com/",
+      "https://api.example.com:8443/",
+      "https://api.example.com:8443/",
+      "https://api.example.com/",
+    ]);
+  },
+);
+
 test("iOS Session Lite: FoundationSessionLiteModule RN bridge contract & protocol 4 exports", () => {
   const headerSource = readFileSync(MODULE_H, "utf8");
   const moduleSource = readFileSync(MODULE_MM, "utf8");
@@ -875,7 +1022,22 @@ test("iOS Session Lite: FoundationSessionLiteModule RN bridge contract & protoco
     "switchEnvironment",
   ]);
 
-  assert.match(moduleSource, /constantsToExport/);
+  const constantsMatch = moduleSource.match(
+    /-\s*\(NSDictionary\s*\*\)\s*constantsToExport\s*\{([\s\S]*?)\n\}/,
+  );
+  assert.ok(constantsMatch, "constantsToExport implementation must exist");
+  assert.match(
+    constantsMatch[1],
+    /@"enabled"\s*:\s*@\s*\(\s*\[FSLHost\s+isInstalled\]\s*\)/,
+  );
+  assert.match(
+    constantsMatch[1],
+    /@"networkOrigin"\s*:\s*\[FSLHost\s+networkOrigin\]\s*\?:\s*\[NSNull\s+null\]/,
+  );
+  assert.match(
+    moduleSource,
+    /\+\s*\(BOOL\)\s*requiresMainQueueSetup\s*\{\s*return\s+NO;\s*\}/,
+  );
   assert.match(moduleSource, /@"protocol"\s*:\s*@4/);
   assert.match(moduleSource, /@"platform"\s*:\s*@"ios"/);
   assert.match(moduleSource, /@"storeSchema"\s*:\s*@4/);

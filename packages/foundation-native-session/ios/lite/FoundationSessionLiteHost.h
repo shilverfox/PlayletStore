@@ -42,7 +42,8 @@ typedef BOOL (^FSLTransportPolicyBlock)(NSURL *url);
 
 @interface FSLHostConfiguration : NSObject
 @property(nonatomic, copy, readonly) NSString *rootDirectory;
-@property(nonatomic, copy, readonly) NSString *origin;
+@property(nonatomic, copy, readonly, nullable) NSString *origin;
+@property(nonatomic, copy, nullable) NSString *networkOrigin;
 @property(nonatomic, strong, readonly, nullable) id<FSLAuthenticationProvider>
     authenticationProvider;
 @property(nonatomic, strong, readonly, nullable) id<FSLNetworkExecutor> networkExecutor;
@@ -51,7 +52,7 @@ typedef BOOL (^FSLTransportPolicyBlock)(NSURL *url);
 
 - (instancetype)init NS_UNAVAILABLE;
 - (instancetype)initWithRootDirectory:(NSString *)rootDirectory
-                               origin:(NSString *)origin
+                               origin:(nullable NSString *)origin
                authenticationProvider:(nullable id<FSLAuthenticationProvider>)provider
                       networkExecutor:(nullable id<FSLNetworkExecutor>)networkExecutor
                       transportPolicy:(nullable FSLTransportPolicyBlock)transportPolicy
@@ -138,6 +139,7 @@ typedef BOOL (^FSLTransportPolicyBlock)(NSURL *url);
                            error:(NSError *_Nullable *_Nullable)error;
 + (BOOL)isInstalled;
 + (nullable NSString *)networkOrigin;
++ (void)resetForTesting;
 + (nullable FSLServices *)servicesForEnvironment:(NSString *)environment
                                            error:(NSError *_Nullable *_Nullable)error;
 @end
