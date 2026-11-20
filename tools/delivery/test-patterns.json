@@ -123,6 +123,7 @@
     "apps/harmony/tooling/credential-store.test.cjs",
     "apps/harmony/tooling/debug-fixture.test.cjs",
     "apps/harmony/tooling/files-lock.test.cjs",
+    "apps/harmony/tooling/host-business-bridge.test.cjs",
     "apps/harmony/tooling/host-services.test.cjs",
     "apps/harmony/tooling/native-app-info-library.test.cjs",
     "apps/harmony/tooling/native-files-library.test.cjs",
@@ -199,7 +200,14 @@
     "packages/foundation-native-http/tests/android-network-cleanup.test.mjs",
     "packages/foundation-session/lite.test.ts",
     "apps/mobile/scripts/lite-independent-packages.test.mjs",
-    "apps/mobile/scripts/host-resources-narrow.test.ts"
+    "apps/mobile/scripts/host-resources-narrow.test.ts",
+    "apps/mobile/scripts/host-debug-port.test.ts",
+    "apps/mobile/scripts/host-session-lite.test.ts",
+    "apps/mobile/scripts/portable-image.test.ts",
+    "apps/mobile/scripts/release-lite-io.test.ts",
+    "tests/native/mobile-host/android-session-lite-release.test.mjs",
+    "apps/mobile/scripts/host-control-network-lite.test.ts",
+    "tests/native/mobile-host/android-session-lite-debug.test.mjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",
