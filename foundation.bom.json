@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "a0d73932ddde317a77a326ab3cfa275c06ddf63619143e8d8075e296ab1dffa2"
+        "sha256": "cc3144785abd24d9d7dd1d19f3439ca5927efc702ebd1dfdf752789d2d3aa3a4"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -172,7 +172,7 @@
       },
       {
         "path": "packages/foundation-native-files/package.json",
-        "sha256": "e3be8da2425c9e9a1b1cc72bb2de6f525550e9b085e067e2d8bf90195af39bd2"
+        "sha256": "9a1a7885e7ae756195f3f27b9c483c775398a2b8f523da916ddf60437c55ac04"
       },
       {
         "path": "packages/foundation-native-http/android/build.gradle",
@@ -308,7 +308,7 @@
       },
       {
         "path": "packages/foundation-native-session/package.json",
-        "sha256": "151c265a946ffc421783dbbe2fa9c273f1a3511e7bdb6b7f341eab4491cb6ae2"
+        "sha256": "68b8608aa301ca1c670a82e8fc9c4169353fbd76f3bf6a30b0f0fa4654f726ca"
       },
       {
         "path": "packages/foundation-native-storage/android/build.gradle",
@@ -364,7 +364,7 @@
       },
       {
         "path": "packages/foundation-ui/package.json",
-        "sha256": "4c804394e5ba2a6a15a964eafc586fa21f110dc067254527bf9f65501e9b7a1f"
+        "sha256": "2fa82d103fcae0004426ef400f8284b139a1901ef7a0895279939e18b25d5629"
       },
       {
         "path": "packages/module-contracts/package.json",
@@ -2565,7 +2565,14 @@
           "react": "19.2.3",
           "react-native": "0.84.0 || 0.84.1"
         },
-        "peerDependenciesMeta": {}
+        "peerDependenciesMeta": {
+          "react": {
+            "optional": true
+          },
+          "react-native": {
+            "optional": true
+          }
+        }
       },
       "peerPairs": [],
       "version": "0.1.0-next.0"

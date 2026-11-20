@@ -62,6 +62,40 @@ def clang_tokens(clang, data):
     return tokens
 
 
+def scope_relative_parts(file, root=ROOT, tool_fixtures=TOOL_FIXTURES):
+    resolved = file.resolve()
+    for scope_root in (root / "packages", tool_fixtures):
+        resolved_root = scope_root.resolve()
+        if resolved.is_relative_to(resolved_root):
+            return resolved.relative_to(resolved_root).parts
+    return None
+
+
+def collect_long_files(root=ROOT, tool_fixtures=TOOL_FIXTURES):
+    return [
+        str(p.relative_to(root))
+        for scan_root in (root / "packages", tool_fixtures)
+        for p in scan_root.rglob("*")
+        if p.is_file()
+        and p.suffix in SUFFIXES
+        and not EXCLUDED.intersection(p.relative_to(scan_root).parts)
+        and max(map(len, p.read_text().splitlines()), default=0) > 400
+    ]
+
+
+def validate_files(files, root=ROOT, tool_fixtures=TOOL_FIXTURES):
+    for file in files:
+        relative_parts = scope_relative_parts(
+            file, root=root, tool_fixtures=tool_fixtures
+        )
+        if not file.is_file() or file.is_symlink() or relative_parts is None:
+            raise ValueError(
+                f"Only real package production/native test-fixture source files allowed: {file}"
+            )
+        if file.suffix not in SUFFIXES or EXCLUDED.intersection(relative_parts):
+            raise ValueError(f"Unsupported source scope: {file}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -74,32 +108,9 @@ def main():
         files = [ROOT / file for file in args.files]
     else:
         registered = json.loads((HERE / "files.json").read_text())
-        long = [
-            str(p.relative_to(ROOT))
-            for scan_root in [ROOT / "packages", TOOL_FIXTURES]
-            for p in scan_root.rglob("*")
-            if p.is_file()
-            and p.suffix in SUFFIXES
-            and not EXCLUDED.intersection(p.parts)
-            and max(map(len, p.read_text().splitlines()), default=0) > 400
-        ]
+        long = collect_long_files()
         files = [ROOT / file for file in sorted(set(registered + long))]
-    for file in files:
-        if (
-            not file.is_file()
-            or file.is_symlink()
-            or not (
-                file.resolve().is_relative_to(ROOT / "packages")
-                or file.resolve().is_relative_to(TOOL_FIXTURES)
-            )
-        ):
-            raise ValueError(
-                f"Only real package production/native test-fixture source files allowed: {file}"
-            )
-        if file.suffix not in SUFFIXES or EXCLUDED.intersection(
-            file.relative_to(ROOT).parts
-        ):
-            raise ValueError(f"Unsupported source scope: {file}")
+    validate_files(files)
     xcode = Path(
         os.environ.get(
             "NATIVE_FORMAT_XCODE_BIN",

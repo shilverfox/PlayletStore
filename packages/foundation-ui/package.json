@@ -57,5 +57,13 @@
   "peerDependencies": {
     "react": "19.2.3",
     "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
   }
 }
