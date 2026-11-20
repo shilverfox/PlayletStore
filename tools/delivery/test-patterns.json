@@ -207,7 +207,9 @@
     "apps/mobile/scripts/release-lite-io.test.ts",
     "tests/native/mobile-host/android-session-lite-release.test.mjs",
     "apps/mobile/scripts/host-control-network-lite.test.ts",
-    "tests/native/mobile-host/android-session-lite-debug.test.mjs"
+    "tests/native/mobile-host/android-session-lite-debug.test.mjs",
+    "apps/harmony/tooling/native-session-lite.test.cjs",
+    "tests/native/mobile-host/ios-session-lite.test.mjs"
   ],
   "pythonPatterns": [
     "tools/release-boundary/test_inventory.py",

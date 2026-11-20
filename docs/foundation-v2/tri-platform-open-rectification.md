@@ -81,11 +81,16 @@ Grounded in `docs/foundation-v2/maintenance-inventory.md`, replacement requires 
    - `apps/harmony/HostServices.js` (`createHarmonyHostServices().toBusinessHost`) projects HarmonyOS host services into the matching `BusinessHostView` (`metro-js`, secret-free identity, session/signal/realm-fenced API client, module loader, fail-closed missing/disposed guards), registered in `tools/delivery/test-patterns.json` and verified by `apps/harmony/tooling/host-business-bridge.test.cjs` (6/6 pass via `node --test`).
 3. **Bundler protocol vectors & backend evaluation (Open)**: Unify shared protocol test vectors between Re.Pack (`native-script-router.ts` / `release-native-io-v3.ts`) and Harmony Metro (`HarmonyAdapters.ts` / `HarmonyReleaseExecution.ts`), and evaluate `services/release-api` storage/auth plug-in seams via `service.test.mjs` parity.
 
-### P3: Legacy Host Retirement & V2/V3 Projection Cleanup (`P3c`)
+### P3: Tri-Platform `Session Lite` Protocol 4 Core & Legacy Host Retirement (`P3c`)
 
-1. Complete production OTA and out-of-repo consumer qualification gates on Android, iOS, and HarmonyOS (`native-host-retirement.md`).
-2. Remove temporary `narrowV3Resources` and `narrowV2Resources` (`apps/mobile/src/foundation/host-resources-v3.ts`, marked `removed in P3c`) once all host consumers natively expose `lite-1` / V3 contracts.
-3. Lock final BOM (`node tools/delivery/bom.mjs --check`) and retire legacy unauthenticated `instance` export once zero domain callers remain.
+1. **Tri-platform Session Lite Protocol 4 core & native bridges (Software Layer Landed)**:
+   - **JS admission (`@foundation/session/lite`)**: `packages/foundation-session/src/lite.ts` admits `"android"`, `"ios"`, and `"harmony"` protocol-4 capabilities while rejecting unknown platforms (`packages/foundation-session/*.test.ts` 82/82 pass).
+   - **HarmonyOS (`@foundation/native-session/harmony`)**: `SessionLite.ets`, `FoundationSessionLite.ets` (`UITurboModule`), and standalone `FoundationSessionLitePackage.ets` (`RNOHPackage`, keeping `FoundationSessionPackage.ets` V2 intact) implement Protocol 4 owner/authority/scoped-storage/network fencing with strict ArkTS typing (`apps/harmony/tooling/native-session-lite.test.cjs` + `native-session-library.test.cjs` 25/25 pass, including end-to-end `LiteCoordinator` integration).
+   - **iOS (`@foundation/native-session/ios/lite`)**: `FoundationSessionLite{Types,Owner,Host,Module}.{h,mm}` implement Protocol 4 Objective-C++ owner/authority/CommonCrypto-namespaced scoped storage/URLSession host and `RCTEventEmitter` module (`FoundationSessionLite`), registered in `FoundationNativeSession.podspec`, `foundation.packages.json`, `docs/foundation-v2/api/native-bridges.contract.json`, `docs/foundation-v2/api/native-session.native-api.txt`, `foundation.bom.json`, and `tools/delivery/test-patterns.json` (`tests/native/mobile-host/ios-session-lite.test.mjs` compiles and executes the actual ObjC++ core via `clang++` with 0 warnings and verifies `extractObjCBridges` contract).
+2. **Legacy Host Retirement (`P3c`, Open)**:
+   - Complete production OTA and out-of-repo consumer qualification gates on Android, iOS, and HarmonyOS (`native-host-retirement.md`).
+   - Wire iOS & HarmonyOS thin hosts directly onto `Session Lite` Protocol 4 and remove temporary `narrowV3Resources` and `narrowV2Resources` (`apps/mobile/src/foundation/host-resources-v3.ts`, marked `removed in P3c`) once all host consumers natively expose `lite-1` / V3 contracts.
+   - Lock final BOM (`node tools/delivery/bom.mjs --check`) and retire legacy unauthenticated `instance` export once zero domain callers remain.
 
 ---
 

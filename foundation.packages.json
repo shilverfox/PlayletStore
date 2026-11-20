@@ -1069,7 +1069,17 @@
         "android/src/main/java/org/foundation/session/lite/release/FoundationReleaseLiteModule.kt",
         "android/src/main/java/org/foundation/session/lite/release/LiteReleaseDomain.kt",
         "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFiles.kt",
-        "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFlights.kt"
+        "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFlights.kt",
+        "harmony/src/main/ets/SessionLite.ets",
+        "harmony/src/main/ets/FoundationSessionLite.ets",
+        "harmony/src/main/ets/FoundationSessionLitePackage.ets",
+        "ios/lite/FoundationSessionLiteTypes.h",
+        "ios/lite/FoundationSessionLiteOwner.h",
+        "ios/lite/FoundationSessionLiteOwner.mm",
+        "ios/lite/FoundationSessionLiteHost.h",
+        "ios/lite/FoundationSessionLiteHost.mm",
+        "ios/lite/FoundationSessionLiteModule.h",
+        "ios/lite/FoundationSessionLiteModule.mm"
       ],
       "nativeApiFiles": [
         "android/src/main/java/org/foundation/session/SessionHostConfiguration.kt",
@@ -1124,7 +1134,15 @@
         "android/src/main/java/org/foundation/session/lite/release/FoundationReleaseLiteModule.kt",
         "android/src/main/java/org/foundation/session/lite/release/LiteReleaseDomain.kt",
         "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFiles.kt",
-        "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFlights.kt"
+        "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFlights.kt",
+        "harmony/src/main/ets/SessionLite.ets",
+        "harmony/src/main/ets/FoundationSessionLite.ets",
+        "harmony/src/main/ets/FoundationSessionLitePackage.ets",
+        "ios/lite/FoundationSessionLiteTypes.h",
+        "ios/lite/FoundationSessionLiteOwner.h",
+        "ios/lite/FoundationSessionLiteHost.h",
+        "ios/lite/FoundationSessionLiteModule.h",
+        "ios/lite/FoundationSessionLiteModule.mm"
       ],
       "version": "0.1.0-next.17",
       "nativeTypeExports": {

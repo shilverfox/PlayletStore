@@ -12,7 +12,7 @@
       },
       {
         "path": "foundation.packages.json",
-        "sha256": "cc3144785abd24d9d7dd1d19f3439ca5927efc702ebd1dfdf752789d2d3aa3a4"
+        "sha256": "f90f8024b64a5710fea216e02af1d25b46b0b8a9d775aaa07642b54c57e4c318"
       },
       {
         "path": "packages/foundation-app-info/package.json",
@@ -300,7 +300,7 @@
       },
       {
         "path": "packages/foundation-native-session/FoundationNativeSession.podspec",
-        "sha256": "d4ce6c5939f1db2183b9dc2a282f69301c2d8b231d7a980454eead4aa2d7802c"
+        "sha256": "130f8e99443d96565117032d0cea8def82be17fce6ab3b3bde7bb43ffa42b5e4"
       },
       {
         "path": "packages/foundation-native-session/harmony/oh-package.json5",
@@ -308,7 +308,7 @@
       },
       {
         "path": "packages/foundation-native-session/package.json",
-        "sha256": "68b8608aa301ca1c670a82e8fc9c4169353fbd76f3bf6a30b0f0fa4654f726ca"
+        "sha256": "9608eae335668be2326bffb05b9917cf57c9b84a5c0fe21677b3f9672dd45923"
       },
       {
         "path": "packages/foundation-native-storage/android/build.gradle",

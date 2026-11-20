@@ -2876,6 +2876,284 @@
           "module": "FoundationSession"
         }
       ]
+    },
+    {
+      "package": "@foundation/native-session",
+      "source": "packages/foundation-native-session/ios/lite/FoundationSessionLiteModule.mm",
+      "implementations": [
+        {
+          "implementation": "FoundationSessionLiteModule",
+          "declarations": [
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "cancelNetworkRequest",
+              "selector": "cancelNetworkRequest:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "closeRealm",
+              "selector": "closeRealm:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "compareAndSetScoped",
+              "selector": "compareAndSetScoped:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "createRealm",
+              "selector": "createRealm:reject:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getCapabilities",
+              "selector": "getCapabilities:reject:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "getSnapshot",
+              "selector": "getSnapshot:reject:",
+              "parameters": [
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "login",
+              "selector": "login:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "logout",
+              "selector": "logout:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "networkRequest",
+              "selector": "networkRequest:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "open",
+              "selector": "open:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "readScoped",
+              "selector": "readScoped:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "refresh",
+              "selector": "refresh:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "storageGet",
+              "selector": "storageGet:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "storageSet",
+              "selector": "storageSet:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "method",
+              "macro": "RCT_EXPORT_METHOD",
+              "jsName": "switchEnvironment",
+              "selector": "switchEnvironment:resolve:reject:",
+              "parameters": [
+                {
+                  "type": "NSDictionary *"
+                },
+                {
+                  "type": "RCTPromiseResolveBlock"
+                },
+                {
+                  "type": "RCTPromiseRejectBlock"
+                }
+              ],
+              "synchronous": false
+            },
+            {
+              "kind": "module",
+              "macro": "RCT_EXPORT_MODULE",
+              "name": "FoundationSessionLite"
+            }
+          ],
+          "module": "FoundationSessionLite"
+        }
+      ]
     }
   ]
 }

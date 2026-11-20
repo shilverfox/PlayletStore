@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (Session Lite Tri-Platform Protocol 4)
+
+- Add HarmonyOS Protocol 4 Session Lite owner, authority, scoped storage/network host (`SessionLite.ets`), UITurboModule (`FoundationSessionLite.ets`), and standalone RNOH package (`FoundationSessionLitePackage.ets`), preserving `FoundationSessionPackage.ets` V2 compatibility.
+- Add iOS Protocol 4 Session Lite Objective-C++ owner, authority, CommonCrypto-namespaced scoped storage/URLSession host, and `RCTEventEmitter` bridge module (`ios/lite/FoundationSessionLite*.{h,mm}`), compiled and exercised via macOS ObjC++ contract tests. Xcode iOS simulator/device and DevEco Harmony HAR builds remain tracked separately.
+
 ## Unreleased (Session Lite P3b)
 
 - Wire portable Image/Debug/Release cleanup and real native IO to the Lite authority; V3 projection is temporary and removed in P3c. Independent Image keys, cancellation and physical drain do not create Session business facts.
