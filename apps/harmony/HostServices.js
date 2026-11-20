@@ -3,6 +3,7 @@ import { LifecycleCoordinator } from "@foundation/lifecycle";
 import { PermissionProvider } from "@foundation/permissions";
 import { createAppInfoProvider } from "@foundation/app-info";
 import { startHarmonySession, harmonySession } from "./BootHost";
+import { createHarmonyLiteSession } from "./LiteSessionHost.js";
 
 const FORBIDDEN_HEADER_KEYS = new Set([
   "__proto__",
@@ -144,7 +145,7 @@ function createLinkedAbortSignal(sessionSignal, requestSignal) {
   };
 }
 
-function deriveHarmonyIdentity(session, options) {
+function deriveHarmonyIdentity(session, options, isHostDisposed) {
   if (!session || typeof session.snapshot !== "function") {
     return Object.freeze({
       authenticated: false,
@@ -179,6 +180,7 @@ function deriveHarmonyIdentity(session, options) {
   const accountId =
     snap.accountId !== undefined ? snap.accountId : (state?.accountId ?? null);
   const authenticated =
+    !isHostDisposed?.() &&
     snap.status === "ready" &&
     typeof accountId === "string" &&
     accountId.length > 0;
@@ -203,7 +205,8 @@ function fencesEqual(left, right) {
   );
 }
 
-function requireActiveHarmonySession(getSession) {
+function requireActiveHarmonySession(getSession, isHostDisposed) {
+  if (isHostDisposed?.()) throw Error("host-session-disposed");
   const activeSession = getSession();
   if (!activeSession) throw Error("host-session-required");
   const snap =
@@ -211,13 +214,13 @@ function requireActiveHarmonySession(getSession) {
       ? activeSession.snapshot()
       : undefined;
   if (snap?.status === "disposed") throw Error("host-session-disposed");
+  if (snap?.status !== undefined && snap.status !== "ready") {
+    throw Error("host-session-admission-closed");
+  }
   const resources =
     typeof activeSession.resources === "function"
       ? activeSession.resources()
       : undefined;
-  if (!resources && snap?.status !== undefined && snap.status !== "ready") {
-    throw Error("host-session-admission-closed");
-  }
   const sessionSignal = resources?.signal ?? activeSession.signal;
   if (sessionSignal?.aborted) throw Error("host-session-cancelled");
   return { activeSession, resources, sessionSignal };
@@ -228,9 +231,10 @@ async function executeFencedHarmonyRequest(
   injectedRequest,
   networkRequest,
   requestSignal,
+  isHostDisposed,
 ) {
   const { activeSession, resources, sessionSignal } =
-    requireActiveHarmonySession(getSession);
+    requireActiveHarmonySession(getSession, isHostDisposed);
   const ticket =
     typeof resources?.capture === "function" ? resources.capture() : undefined;
   const initialFence =
@@ -259,6 +263,7 @@ async function executeFencedHarmonyRequest(
       throw Error("host-session-network-unavailable");
     }
 
+    if (isHostDisposed?.()) throw Error("host-session-disposed");
     if (sessionSignal?.aborted) throw Error("host-session-cancelled");
     const currentSession = getSession();
     if (
@@ -295,6 +300,7 @@ function createHarmonyBusinessClient(
   getSession,
   injectedRequest,
   defaultOptions = {},
+  isHostDisposed,
 ) {
   const send = (path, requestOptions) => {
     let responseTypeOverride;
@@ -316,6 +322,7 @@ function createHarmonyBusinessClient(
         injectedRequest,
         networkRequest,
         requestOptions?.signal,
+        isHostDisposed,
       );
     });
     const resolveWithMode = (mode) => {
@@ -341,13 +348,21 @@ function createHarmonyBusinessClient(
   return Object.assign(send, {
     delete: createMethodShortcut("DELETE"),
     extend: (overrides = {}) =>
-      createHarmonyBusinessClient(getSession, injectedRequest, {
-        auth: overrides.auth ?? defaultOptions.auth,
-        headers: mergeRequestHeaders(defaultOptions.headers, overrides.headers),
-        prefixPath: overrides.prefixPath ?? defaultOptions.prefixPath,
-        responseType: overrides.responseType ?? defaultOptions.responseType,
-        retry: overrides.retry ?? defaultOptions.retry,
-      }),
+      createHarmonyBusinessClient(
+        getSession,
+        injectedRequest,
+        {
+          auth: overrides.auth ?? defaultOptions.auth,
+          headers: mergeRequestHeaders(
+            defaultOptions.headers,
+            overrides.headers,
+          ),
+          prefixPath: overrides.prefixPath ?? defaultOptions.prefixPath,
+          responseType: overrides.responseType ?? defaultOptions.responseType,
+          retry: overrides.retry ?? defaultOptions.retry,
+        },
+        isHostDisposed,
+      ),
     get: createMethodShortcut("GET"),
     head: createMethodShortcut("HEAD"),
     patch: createMethodShortcut("PATCH"),
@@ -379,10 +394,14 @@ function normalizeLoadedModule(moduleId, loaded) {
   });
 }
 
-function createHarmonyModuleLoader(getSession, options) {
+function createHarmonyModuleLoader(getSession, options, isHostDisposed) {
   return async (moduleId) => {
-    const { activeSession, sessionSignal } =
-      requireActiveHarmonySession(getSession);
+    const { activeSession, resources, sessionSignal } =
+      requireActiveHarmonySession(getSession, isHostDisposed);
+    const ticket =
+      typeof resources?.capture === "function"
+        ? resources.capture()
+        : undefined;
     if (
       typeof moduleId !== "string" ||
       !MODULE_ID_PATTERN.test(moduleId) ||
@@ -408,12 +427,21 @@ function createHarmonyModuleLoader(getSession, options) {
     } else {
       throw Error(`host-module-unknown:${moduleId}`);
     }
+    if (isHostDisposed?.()) {
+      throw Error("host-session-disposed");
+    }
     if (
       sessionSignal?.aborted ||
       getSession() !== activeSession ||
       activeSession.snapshot?.()?.status === "disposed"
     ) {
       throw Error("host-session-stale-resource");
+    }
+    if (
+      ticket !== undefined &&
+      typeof resources?.assertCurrent === "function"
+    ) {
+      resources.assertCurrent(ticket);
     }
     return normalizeLoadedModule(moduleId, loaded);
   };
@@ -435,24 +463,56 @@ export function createHarmonyHostServices(trusted, observe) {
   const permissions = new PermissionProvider(
     getNative("FoundationPermissions"),
   );
+  let activeLiteSession;
+  let liteSessionFlight;
+  let hostDisposed = false;
+  const isHostDisposed = () => hostDisposed;
   return {
     lifecycle,
     appInfo,
     permissions,
     get session() {
-      return harmonySession();
+      return activeLiteSession ?? harmonySession();
     },
     startSession: () => startHarmonySession(getNative),
+    async startLiteSession(configuration, options = {}) {
+      if (hostDisposed) throw Error("host-session-disposed");
+      const previous = activeLiteSession;
+      const pending = createHarmonyLiteSession({
+        configuration,
+        getNative,
+        createEmitter: (m) => new NativeEventEmitter(m),
+        ...options,
+      });
+      liteSessionFlight = pending;
+      const created = await pending;
+      if (hostDisposed || liteSessionFlight !== pending) {
+        await created.dispose().catch(() => {});
+        throw Error("host-session-disposed");
+      }
+      activeLiteSession = created;
+      if (previous && previous !== created) {
+        await previous.dispose().catch(() => {});
+      }
+      return created;
+    },
     start: () => lifecycle.start(),
     toBusinessHost(options = {}) {
       const getSession = () =>
-        options && "session" in options ? options.session : harmonySession();
+        options && "session" in options
+          ? options.session
+          : (activeLiteSession ?? harmonySession());
       const api = createHarmonyBusinessClient(
         getSession,
         options.request,
         options.apiOptions,
+        isHostDisposed,
       );
-      const loadModule = createHarmonyModuleLoader(getSession, options);
+      const loadModule = createHarmonyModuleLoader(
+        getSession,
+        options,
+        isHostDisposed,
+      );
       return Object.freeze({
         platform: "harmony",
         bundler: "metro-js",
@@ -461,16 +521,22 @@ export function createHarmonyHostServices(trusted, observe) {
         permissions,
         connectivity: options.connectivity,
         get identity() {
-          return deriveHarmonyIdentity(getSession(), options);
+          return deriveHarmonyIdentity(getSession(), options, isHostDisposed);
         },
         api,
         loadModule,
       });
     },
     dispose: () => {
+      hostDisposed = true;
+      liteSessionFlight = undefined;
       permissions.dispose();
       unsubscribe();
       lifecycle.dispose();
+      const toDispose = activeLiteSession;
+      if (toDispose) {
+        return toDispose.dispose();
+      }
     },
   };
 }
