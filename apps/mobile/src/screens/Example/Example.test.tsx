@@ -1,3 +1,11 @@
+import type {
+  PortableHostResources,
+  PortableHostSession,
+} from '@/foundation/host-session-port';
+import type { HostServices } from '@/foundation/HostContext';
+import type { AppInfo } from '@foundation/environment';
+import type { IdentityTicket, LiteIdentity } from '@foundation/session/lite';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { I18nextProvider } from 'react-i18next';
@@ -8,7 +16,93 @@ import { SupportedLanguages } from '@/hooks/language/schema';
 import { ThemeProvider } from '@/theme';
 import i18n from '@/translations';
 
+import { HostContext } from '@/foundation/HostContext';
+
 import Example from './Example';
+
+const HTTP_OK = 200;
+const noopUnsubscribe = () => {};
+
+function createMockHostServices(queryClient: QueryClient): HostServices {
+  const controller = new AbortController();
+  const identity: LiteIdentity = Object.freeze({
+    environment: 'development',
+    generation: 1,
+    installation: 'install-example',
+  });
+  const ticket: IdentityTicket = Object.freeze({
+    identity,
+    realm: Object.freeze({
+      processNonce: 'boot-example',
+      realmId: 'realm-example-1',
+    }),
+  });
+  const identityKey = '["install-example","development",1]';
+
+  const resources: PortableHostResources = {
+    assertCurrent(currentTicket) {
+      if (
+        controller.signal.aborted ||
+        currentTicket.identity.generation !== identity.generation
+      ) {
+        throw new Error('session-lite-stale');
+      }
+    },
+    capture() {
+      return ticket;
+    },
+    identity,
+    identityKey,
+    openStorage: () => Promise.reject(new Error('unused-in-test')),
+    ownDisposable: (resource) => ({
+      dispose: async () => {
+        await resource.dispose();
+      },
+    }),
+    query: queryClient,
+    request: (input) =>
+      Promise.resolve({
+        attempts: 1,
+        data: { id: 1, name: `mock-${input.path}` },
+        headers: {},
+        requestId: 'example-req-1',
+        status: HTTP_OK,
+      }),
+    resourceProtocol: 'lite-1',
+    signal: controller.signal,
+    transfer: () => Promise.reject(new Error('unused-in-test')),
+  };
+
+  const session: PortableHostSession = {
+    dispose: () => Promise.resolve(),
+    logout: () => Promise.resolve(),
+    refresh: () => Promise.resolve(),
+    resources: () => resources,
+    snapshot: () => ({
+      accountId: 'example-account',
+      environment: identity.environment,
+      expiresAt: 0,
+      generation: identity.generation,
+      identityKey,
+      installation: identity.installation,
+      status: 'ready',
+    }),
+    subscribe: () => noopUnsubscribe,
+  };
+
+  return {
+    appInfo: {} as AppInfo,
+    connectivity: {} as HostServices['connectivity'],
+    installationId: identity.installation,
+    lifecycle: {} as HostServices['lifecycle'],
+    permissions: {} as HostServices['permissions'],
+    profile: 'development' as HostServices['profile'],
+    session,
+    sessionIdentityKey: identityKey,
+    sessionRequired: true,
+    upgradeRequired: false,
+  };
+}
 
 describe('Example screen should render correctly', () => {
   let storage: MMKV;
@@ -23,6 +117,7 @@ describe('Example screen should render correctly', () => {
       },
     },
   });
+  const hostServices = createMockHostServices(queryClient);
 
   beforeAll(() => {
     storage = createMMKV();
@@ -33,9 +128,11 @@ describe('Example screen should render correctly', () => {
       <SafeAreaProvider>
         <ThemeProvider storage={storage}>
           <I18nextProvider i18n={i18n}>
-            <QueryClientProvider client={queryClient}>
-              <Example />
-            </QueryClientProvider>
+            <HostContext.Provider value={hostServices}>
+              <QueryClientProvider client={queryClient}>
+                <Example />
+              </QueryClientProvider>
+            </HostContext.Provider>
           </I18nextProvider>
         </ThemeProvider>
       </SafeAreaProvider>
@@ -57,9 +154,11 @@ describe('Example screen should render correctly', () => {
       <SafeAreaProvider>
         <ThemeProvider storage={storage}>
           <I18nextProvider i18n={i18n}>
-            <QueryClientProvider client={queryClient}>
-              <Example />
-            </QueryClientProvider>
+            <HostContext.Provider value={hostServices}>
+              <QueryClientProvider client={queryClient}>
+                <Example />
+              </QueryClientProvider>
+            </HostContext.Provider>
           </I18nextProvider>
         </ThemeProvider>
       </SafeAreaProvider>

@@ -1,1 +1,1 @@
-export { useUser } from './user/useUser';
+export { useUser, type UseUserOptions } from './user/useUser';
