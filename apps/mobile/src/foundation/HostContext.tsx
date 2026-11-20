@@ -1,17 +1,18 @@
+import type { CompiledHostAcceptance } from './host-acceptance';
+import type { HostConfiguration } from './host-configuration';
+import type { PortableHostSession } from './host-session-port';
+import type { HostProfile } from './host-site';
+import type { HostUpgrade } from './host-upgrade';
+import type { PortableReleaseIOFactory } from './release-native-io-v3';
 import type { ConnectivityObserver } from '@foundation/connectivity';
 import type { AppInfo } from '@foundation/environment';
 import type { LifecycleCoordinator } from '@foundation/lifecycle';
 import type { PermissionProvider } from '@foundation/permissions';
-import type { CompiledHostAcceptance } from './host-acceptance';
-import type { HostConfiguration } from './host-configuration';
-import type { NativeHostSession } from './host-session-platform';
-import type { HostProfile } from './host-site';
-import type { HostUpgrade } from './host-upgrade';
 
 import { createContext, useContext } from 'react';
 
-/** Portable access is the default; legacyResources is only for P3b producers. */
-export type HostResourceAccess = ReturnType<NativeHostSession['resources']>;
+/** Business consumers receive only identity and revocable portable resources. */
+export type HostResourceAccess = ReturnType<PortableHostSession['resources']>;
 export type HostServices = Readonly<{
   appInfo: AppInfo;
   configuration?: HostConfiguration;
@@ -22,7 +23,8 @@ export type HostServices = Readonly<{
   moduleAcceptance?: CompiledHostAcceptance;
   permissions: PermissionProvider;
   profile: HostProfile;
-  session?: NativeHostSession;
+  releaseIO?: PortableReleaseIOFactory;
+  session?: PortableHostSession;
   sessionIdentityKey?: string;
   sessionRequired: boolean;
   upgrade?: HostUpgrade;

@@ -28,6 +28,10 @@ for (const name of ['BootHost', 'UpgradeBoundary', 'DebugHost', 'ReleaseHost'])
     default: ({ children }) =>
       React.createElement('Wrapper', { kind: name }, children),
   }));
+jest.mock('../src/foundation/FoundationUIEntry', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 const probes = [
   'ConfigDiagnostics',
   'ConnectivityDiagnostics',
@@ -69,7 +73,11 @@ async function render(props = {}) {
 }
 it('managed internal-tools mounts module consumers without raw account/storage/image probes', async () => {
   profile = 'internal-tools';
-  expect(await render()).toEqual(['ManagedSessionDiagnostics', 'StaticModuleHost']);
+  expect(await render()).toEqual([
+    'ImageDiagnostics',
+    'ManagedSessionDiagnostics',
+    'StaticModuleHost',
+  ]);
 });
 it('business has only signed release fallback, with no unsigned static or installation probes', async () => {
   profile = 'business';

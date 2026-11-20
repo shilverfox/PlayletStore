@@ -1,4 +1,5 @@
-import LiteHostRuntime from './LiteHostRuntime';
+import type { NativeHostSession } from './host-session-platform-runtime';
+import type { HostProfile } from './host-site';
 import type { NativeAppInfoBinding } from '@foundation/app-info';
 import type { NativeAppStoreBinding } from '@foundation/app-upgrade/native';
 import type { NativeBootBinding } from '@foundation/boot';
@@ -11,11 +12,19 @@ import type {
   NativeIntegrityBinding,
   NativeSecurityBinding,
 } from '@foundation/security';
-import type { NativeHostSession } from './host-session-platform-runtime';
-import type { HostProfile } from './host-site';
 import type { ReactNode } from 'react';
 import type { NativeModule } from 'react-native';
 
+import { ScriptManager } from '@callstack/repack/client';
+import {
+  createAppInfoProvider,
+  readNativeRuntimeCompatibility,
+} from '@foundation/app-info';
+import { createNativeBoot } from '@foundation/boot';
+import { ConnectivityObserver } from '@foundation/connectivity';
+import { initialize, ModuleScope } from '@foundation/core';
+import { LifecycleCoordinator } from '@foundation/lifecycle';
+import { PermissionProvider } from '@foundation/permissions';
 import { useEffect, useState } from 'react';
 import {
   NativeEventEmitter,
@@ -26,28 +35,21 @@ import {
 } from 'react-native';
 
 import {
-  createAppInfoProvider,
-  readNativeRuntimeCompatibility,
-} from '@foundation/app-info';
-import { createNativeBoot } from '@foundation/boot';
-import { ConnectivityObserver } from '@foundation/connectivity';
-import { initialize, ModuleScope } from '@foundation/core';
-import { LifecycleCoordinator } from '@foundation/lifecycle';
-import { PermissionProvider } from '@foundation/permissions';
+  bootstrapFailureDiagnostic,
+  type BootstrapFailureDiagnostic,
+} from './bootstrap-diagnostics';
 import {
   assertCompiledHostAcceptance,
   type CompiledHostAcceptance,
 } from './host-acceptance';
 import { createHostControlRuntime } from './host-control-runtime';
 import { bootstrapHostSession } from './host-session-bootstrap-runtime';
+import { hostNativeStartupPolicy } from './host-session-platform-runtime';
 import { HostContext, type HostServices } from './HostContext';
 import HostQueryProvider from './HostQueryProvider';
 import { useHostSite } from './HostSiteContext';
 import { initializationLifetime } from './initialization-lifetime';
-import {
-  bootstrapFailureDiagnostic,
-  type BootstrapFailureDiagnostic,
-} from './bootstrap-diagnostics';
+import LiteHostRuntime from './LiteHostRuntime';
 
 const BASE_CAPABILITIES = Object.freeze([
   'files.v1',
@@ -62,6 +64,7 @@ const IDENTITY_CONTROLS_TIMEOUT_MS = 25_000;
 type NativeSessionProviders = Parameters<
   typeof bootstrapHostSession
 >[0]['native'];
+type ReleaseBindings = NonNullable<NativeSessionProviders['releaseBindings']>;
 const publicErrors = new Set([
   'host-acceptance-context-rejected',
   'host-acceptance-scope-rejected',
@@ -75,26 +78,26 @@ const publicErrors = new Set([
  * A raw diagnostic profile is explicit and never claims a formal business session. */
 function LegacyBootHost({
   acceptance = undefined,
+  bootstrapSession = bootstrapHostSession,
   children,
+  createControls = createHostControlRuntime,
+  onBootstrapFailure = undefined,
   pollConfiguration = true,
   profile: selectedProfile = undefined,
-  runtimeId,
   runtimeCapabilities = BASE_CAPABILITIES,
-  createControls = createHostControlRuntime,
-  bootstrapSession = bootstrapHostSession,
-  onBootstrapFailure,
+  runtimeId,
 }: {
   readonly acceptance?: CompiledHostAcceptance;
-  readonly children: ReactNode;
-  readonly pollConfiguration?: boolean;
-  readonly profile?: HostProfile;
-  readonly runtimeId: string;
-  readonly runtimeCapabilities?: readonly string[];
-  readonly createControls?: typeof createHostControlRuntime;
   readonly bootstrapSession?: typeof bootstrapHostSession;
+  readonly children: ReactNode;
+  readonly createControls?: typeof createHostControlRuntime;
   readonly onBootstrapFailure?: (
     diagnostic: BootstrapFailureDiagnostic,
   ) => void;
+  readonly pollConfiguration?: boolean;
+  readonly profile?: HostProfile;
+  readonly runtimeCapabilities?: readonly string[];
+  readonly runtimeId: string;
 }) {
   const siteContext = useHostSite();
   const profile = selectedProfile ?? siteContext.profile,
@@ -158,10 +161,7 @@ function LegacyBootHost({
         if (alive) setStatus('blocked · session not ready');
         return;
       }
-      const resources =
-        session?.resourceProtocol === 2
-          ? session.legacyResources()
-          : session?.resources();
+      const resources = session?.resources();
       const identityKey = resources?.identityKey ?? 'non-business-' + profile;
       if (
         boundIdentity === identityKey &&
@@ -207,14 +207,14 @@ function LegacyBootHost({
               appStore: NativeModules.FoundationAppStore as
                 | NativeAppStoreBinding
                 | undefined,
-              files: NativeModules.FoundationFiles as NativeConfigFiles,
-              generation: resources?.identity.generation ?? 0,
-              internalHost,
-              network: NativeModules.FoundationNetwork as NativeNetworkBinding,
               controlNetwork:
                 session && 'controlNetwork' in session
                   ? session.controlNetwork
                   : undefined,
+              files: NativeModules.FoundationFiles as NativeConfigFiles,
+              generation: resources?.identity.generation ?? 0,
+              internalHost,
+              network: NativeModules.FoundationNetwork as NativeNetworkBinding,
               profile,
               security:
                 NativeModules.FoundationSecurity as NativeIntegrityBinding &
@@ -241,6 +241,7 @@ function LegacyBootHost({
         ...selected,
         moduleAcceptance: acceptance,
         profile,
+        releaseIO: session?.releaseIO,
         session,
         sessionIdentityKey: snapshot?.identityKey,
         sessionRequired,
@@ -249,7 +250,8 @@ function LegacyBootHost({
         'ready · ' +
           profile +
           (session
-            ? ' · session:' + (snapshot?.session.phase ?? 'unavailable')
+            ? ' · session:' +
+              (snapshot?.accountId ? 'authenticated' : 'anonymous')
             : ' · no business session'),
       );
       const poll = async (kind: 'config' | 'upgrade') => {
@@ -273,14 +275,12 @@ function LegacyBootHost({
     const run = async () => {
       // Source3 app-info/Boot preflight can recover the same protected native
       // state before Session attach. It needs the bounded startup budget too.
-      const protectedStartupBudget =
-        (
-          NativeModules.FoundationSession as
-            | { resourceProtocol?: unknown }
-            | undefined
-        )?.resourceProtocol === 3
-          ? 60_000
-          : 2000;
+      const startupPolicy = hostNativeStartupPolicy(
+        NativeModules.FoundationSession as
+          | { resourceProtocol?: unknown }
+          | undefined,
+      );
+      const protectedStartupBudget = startupPolicy.startupTimeoutMs;
       const boot = createNativeBoot(
         NativeModules.FoundationBoot as NativeBootBinding,
       );
@@ -340,18 +340,12 @@ function LegacyBootHost({
                 }
               ).getCapabilities();
               internalHost = capability.internalHost;
-              const resourceProtocol = (
-                NativeModules.FoundationSession as
-                  | { resourceProtocol?: unknown }
-                  | undefined
-              )?.resourceProtocol;
-              const installed =
-                resourceProtocol === 3
-                  ? await readNativeRuntimeCompatibility(
-                      NativeModules.FoundationAppInfo,
-                      Platform.OS === 'android' ? 'android' : 'ios',
-                    )
-                  : undefined;
+              const installed = startupPolicy.installedRuntime
+                ? await readNativeRuntimeCompatibility(
+                    NativeModules.FoundationAppInfo as NativeAppInfoBinding,
+                    Platform.OS === 'android' ? 'android' : 'ios',
+                  )
+                : undefined;
               if (acceptance)
                 assertCompiledHostAcceptance(acceptance, {
                   internalHost,
@@ -460,6 +454,15 @@ function LegacyBootHost({
                     NativeModules.FoundationImage as NativeSessionProviders['images'],
                   network:
                     NativeModules.FoundationNetwork as NativeSessionProviders['network'],
+                  releaseBindings: {
+                    locks:
+                      NativeModules.FoundationFiles as ReleaseBindings['locks'],
+                    native:
+                      NativeModules.FoundationSession as ReleaseBindings['native'],
+                    network:
+                      NativeModules.FoundationNetwork as ReleaseBindings['network'],
+                    scriptManager: ScriptManager.shared,
+                  },
                   security:
                     NativeModules.FoundationSecurity as NativeSessionProviders['security'],
                   session:
@@ -477,14 +480,7 @@ function LegacyBootHost({
               session = selected.session;
               sessionRequired = selected.sessionRequired;
             },
-            timeoutMs:
-              (
-                NativeModules.FoundationSession as
-                  | { resourceProtocol?: unknown }
-                  | undefined
-              )?.resourceProtocol === 3
-                ? 180_000
-                : 35_000,
+            timeoutMs: startupPolicy.sessionTimeoutMs,
           },
         ],
         scope,
@@ -566,8 +562,10 @@ function LegacyBootHost({
 
 /** Internal compiled native selection; the entire legacy hook tree is unchanged when off. */
 export default function BootHost(props: Parameters<typeof LegacyBootHost>[0]) {
-  return NativeModules.FoundationSessionLite?.enabled === true ? (
-    <LiteHostRuntime />
+  return (
+    NativeModules.FoundationSessionLite as { enabled?: boolean } | undefined
+  )?.enabled === true ? (
+    <LiteHostRuntime {...props} />
   ) : (
     <LegacyBootHost {...props} />
   );

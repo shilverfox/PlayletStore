@@ -4,10 +4,7 @@ import { useEffect, useState } from 'react';
 import { NativeModules, Text } from 'react-native';
 
 import { createNativeNetworkTransport } from '@foundation/native-network';
-import {
-  createNetworkClient,
-  NetworkError,
-} from '@foundation/network';
+import { createNetworkClient, NetworkError } from '@foundation/network';
 const TIMEOUT_MS = 200;
 const REQUEST_MS = 3000;
 export default function NativeNetworkDiagnostics() {

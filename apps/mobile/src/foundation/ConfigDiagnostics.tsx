@@ -61,16 +61,17 @@ export default function ConfigDiagnostics({
         recoveryCompleted,
         rows: { ...rows },
         scopeKey: client?.scopeKey ?? 'unavailable',
-        snapshot: snapshot && client
-          ? {
-              aEnabled: client.isModuleEnabled('demo_a'),
-              bEnabled: client.isModuleEnabled('demo_b'),
-              expiresAt: snapshot.expiresAt,
-              recoveryEnabled: client.isModuleEnabled('host-recovery'),
-              revision: snapshot.revision,
-              status: snapshot.status,
-            }
-          : undefined,
+        snapshot:
+          snapshot && client
+            ? {
+                aEnabled: client.isModuleEnabled('demo_a'),
+                bEnabled: client.isModuleEnabled('demo_b'),
+                expiresAt: snapshot.expiresAt,
+                recoveryEnabled: client.isModuleEnabled('host-recovery'),
+                revision: snapshot.revision,
+                status: snapshot.status,
+              }
+            : undefined,
       });
       writer = writer
         .then(() => files.writeTextAtomic(REPORT, document))
@@ -88,7 +89,8 @@ export default function ConfigDiagnostics({
         : 'CONFIG_DIAGNOSTIC_FAILED';
     };
     const refresh = async () => {
-      if (!alive || !configuration || recovering || attempts >= MAX_REFRESHES) return;
+      if (!alive || !configuration || recovering || attempts >= MAX_REFRESHES)
+        return;
       attempts++;
       try {
         await configuration.refresh();
@@ -154,8 +156,7 @@ export default function ConfigDiagnostics({
       rows.nativeCacheReadable = initial !== 'storage-error';
       remove = client.subscribe((snapshot) => {
         rows.nativeCacheReadable = snapshot.status !== 'storage-error';
-        rows.protectedRecoveryEnabled =
-          client.isModuleEnabled('host-recovery');
+        rows.protectedRecoveryEnabled = client.isModuleEnabled('host-recovery');
         rows.latestPolicyAccepted =
           snapshot.status === 'fresh' || snapshot.status === 'cached';
         report();

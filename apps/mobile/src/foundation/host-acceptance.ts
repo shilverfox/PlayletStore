@@ -1,10 +1,10 @@
 import type { AppInfo } from '@foundation/environment';
-import type { HostCompatibility } from "@foundation/module-runtime";
+import type { HostCompatibility } from '@foundation/module-runtime';
 import type { HostProfile } from './host-site';
 
 import { canonical } from '@foundation/config/schema';
-import { validateHostAcceptance } from "@foundation/module-runtime/host-acceptance";
-import { validateHostModuleDeclarations } from "@foundation/module-runtime/host-declarations";
+import { validateHostAcceptance } from '@foundation/module-runtime/host-acceptance';
+import { validateHostModuleDeclarations } from '@foundation/module-runtime/host-declarations';
 import declarations from '../../host-modules.json';
 import compiledInput from '../../module-host-acceptance.json';
 

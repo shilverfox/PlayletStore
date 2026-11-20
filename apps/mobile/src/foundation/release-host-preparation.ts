@@ -1,41 +1,36 @@
+import type {
+  PrepareReleaseHost,
+  ReleaseRemoteComponent,
+} from './ModuleReleaseBoundary';
+import type {
+  ReleaseNativeFiles,
+  ReleaseNativeIO,
+} from './release-native-io-v3';
+import type { NativeAppInfoBinding } from '@foundation/app-info';
 import type { NativeBootBinding } from '@foundation/boot';
 import type { HostCompatibility } from '@foundation/module-runtime';
 import type {
   NativeDownloadBinding,
   NativeNetworkBinding,
 } from '@foundation/native-network';
+import type { Scope } from '@foundation/release-runtime';
+import type {
+  ReleaseHostControllerOptions,
+  ReleaseHostObservers,
+} from '@foundation/release-runtime/host-controller';
 import type {
   NativeIntegrityBinding,
   NativeReleaseRealmBinding,
   NativeSecurityBinding,
 } from '@foundation/security';
-import type {
-  ReleaseHostObservers,
-  ReleaseHostControllerOptions,
-} from '@foundation/release-runtime/host-controller';
-import type {
-  ReleaseNativeIO,
-  ReleaseNativeFiles,
-} from './release-native-io-v3';
-import type {
-  PrepareReleaseHost,
-  ReleaseRemoteComponent,
-} from './ModuleReleaseBoundary';
-import type { Scope } from '@foundation/release-runtime';
 
-import { NativeModules, Platform } from 'react-native';
 import { ScriptManager } from '@callstack/repack/client';
-import {
-  loadRemote,
-  registerPlugins,
-  registerRemotes,
-} from '@module-federation/enhanced/runtime';
 import { readNativeRuntimeCompatibility } from '@foundation/app-info';
 import { createNativeBoot } from '@foundation/boot';
 import { canonicalJson } from '@foundation/module-runtime';
+import { validateHostModuleDeclarations } from '@foundation/module-runtime/host-declarations';
 import { NativeModuleStorage } from '@foundation/module-runtime/native-storage';
 import { RepackLocalRuntime } from '@foundation/module-runtime/repack-local';
-import { validateHostModuleDeclarations } from '@foundation/module-runtime/host-declarations';
 import {
   createNativeDownloader,
   createNativeNetworkTransport,
@@ -47,40 +42,48 @@ import {
   createNativeSignatureVerifier,
   createSecureStore,
 } from '@foundation/security';
-import { createHostModuleAdmission } from './host-module-admission';
-import { createReleaseNativeIOV3 } from './release-native-io-v3';
-import declarationInput from '../../host-modules.json';
-const declarations = validateHostModuleDeclarations(declarationInput);
+import {
+  loadRemote,
+  registerPlugins,
+  registerRemotes,
+} from '@module-federation/enhanced/runtime';
+import { NativeModules, Platform } from 'react-native';
 
-export type NativeReleaseConfiguration = Readonly<{
-  enabled: boolean;
-  scope: Scope;
-  origin: string;
-  artifactPublicKeys: Readonly<Record<string, string>>;
-  releasePublicKeys: Readonly<Record<string, string>>;
-  expectedIdentities: Readonly<Record<string, string>>;
-  /** Consumer-owned real control-plane credentials; never a Session bearer. */
-  credentials(
-    signal: AbortSignal,
-    get: (url: string, signal: AbortSignal) => Promise<unknown>,
-  ): Promise<{ token: string; expiresAt: number }>;
-}>;
+import declarationInput from '../../host-modules.json';
+import { createHostModuleAdmission } from './host-module-admission';
+import { createPortableReleaseIO } from './release-native-io';
+const declarations = validateHostModuleDeclarations(declarationInput);
+const HTTP_OK = 200;
+
 export type InternalReleasePreparation = Readonly<{
   /** Only the explicit internal Source2 compatibility branch consumes this. */
-  legacyHost?: HostCompatibility;
   allowHttp?: boolean;
+  legacyHost?: HostCompatibility;
+  observers?(context: {
+    boot: ReturnType<typeof createNativeBoot>;
+    files: ReleaseNativeFiles;
+    internalHost: boolean;
+    platform: 'android' | 'ios';
+    scopeKey: string;
+    signal: AbortSignal;
+  }): ReleaseHostObservers;
   validate?(context: {
     internalHost: boolean;
     platform: 'android' | 'ios';
   }): void;
-  observers?(context: {
-    internalHost: boolean;
-    platform: 'android' | 'ios';
-    signal: AbortSignal;
-    files: ReleaseNativeFiles;
-    boot: ReturnType<typeof createNativeBoot>;
-    scopeKey: string;
-  }): ReleaseHostObservers;
+}>;
+export type NativeReleaseConfiguration = Readonly<{
+  artifactPublicKeys: Readonly<Record<string, string>>;
+  enabled: boolean;
+  expectedIdentities: Readonly<Record<string, string>>;
+  origin: string;
+  releasePublicKeys: Readonly<Record<string, string>>;
+  scope: Scope;
+  /** Consumer-owned real control-plane credentials; never a Session bearer. */
+  credentials(
+    signal: AbortSignal,
+    get: (url: string, signal: AbortSignal) => Promise<unknown>,
+  ): Promise<{ expiresAt: number; token: string }>;
 }>;
 
 /** Build-owned production adapter. Neither launch props nor remote manifests
@@ -91,7 +94,7 @@ export function createReleaseHostPreparation(
 ): PrepareReleaseHost {
   // Keep executable credentials separate from the immutable serializable policy.
   const { credentials, ...input } = configuration;
-  const compiled = JSON.parse(JSON.stringify(input)) as typeof input;
+  const compiled = structuredClone(input);
   return async (
     host,
     signal,
@@ -122,21 +125,23 @@ export function createReleaseHostPreparation(
     if (!host.configuration) throw new Error('release-configuration-required');
     if (host.upgradeRequired && !host.upgrade)
       throw new Error('release-upgrade-policy-required');
+    const hostConfiguration = host.configuration;
+    const hostUpgrade = host.upgrade;
     const security =
       NativeModules.FoundationSecurity as NativeIntegrityBinding &
-        NativeSecurityBinding &
-        NativeReleaseRealmBinding;
+        NativeReleaseRealmBinding &
+        NativeSecurityBinding;
     const digest = createNativeDigest(security);
     const scopeKey = await digest(canonicalJson(compiled.scope));
     guard();
-    const resource = host.session?.legacyResources();
+    const resource = host.session?.resources();
     let compatibility: HostCompatibility;
     let io: ReleaseNativeIO;
-    if (resource?.resourceProtocol === 3) {
+    if (resource) {
       if (resource.identity.environment !== compiled.scope.environment)
         throw new Error('release-environment-mismatch');
       const installed = await readNativeRuntimeCompatibility(
-        NativeModules.FoundationAppInfo,
+        NativeModules.FoundationAppInfo as NativeAppInfoBinding,
         platform,
       );
       guard();
@@ -144,29 +149,31 @@ export function createReleaseHostPreparation(
         platform === 'android' ? Number(host.appInfo.apiVersion) : undefined;
       if (
         osApi !== undefined &&
-        (!/^[1-9][0-9]*$/.test(host.appInfo.apiVersion) ||
+        (!/^[1-9]\d*$/.test(host.appInfo.apiVersion) ||
           !Number.isSafeInteger(osApi))
       )
         throw new Error('release-native-api-unavailable');
       compatibility = {
-        platform: installed.platform,
-        engineId: installed.engineId,
+        basePackageFingerprint: installed.basePackageFingerprint,
         bundleFormat:
           installed.bundleFormat as HostCompatibility['bundleFormat'],
+        engineId: installed.engineId,
+        modules: {},
+        platform: installed.platform,
         runtimeId: installed.runtimeId,
         runtimeScope: installed.runtimeScope,
-        basePackageFingerprint: installed.basePackageFingerprint,
-        sdkVersion: '1.0.0',
         sdkCapabilities: [...host.appInfo.capabilities],
-        modules: {},
+        sdkVersion: '1.0.0',
         ...(osApi === undefined ? {} : { osApi }),
       };
-      io = await createReleaseNativeIOV3({
-        resources: resource,
+      if (!host.releaseIO) throw new Error('release-native-backend-required');
+      io = await createPortableReleaseIO({
         digest,
-        scopeKey,
-        origin: compiled.origin,
+        factory: host.releaseIO,
         internalHost,
+        origin: compiled.origin,
+        resources: resource,
+        scopeKey,
         signal,
       });
     } else {
@@ -178,59 +185,59 @@ export function createReleaseHostPreparation(
       const files: ReleaseNativeFiles = {
         acquireModuleLock: (name, timeout) =>
           nativeFiles.acquireModuleLock(name, timeout),
-        releaseModuleLock: (token) => nativeFiles.releaseModuleLock(token),
+        fileUrl: (path) => nativeFiles.fileUrl(path),
+        inspectFile: (path) => inspector.inspectFile(path),
         listChildren: (path) => nativeFiles.listChildren(path),
         mkdir: (path) => nativeFiles.mkdir(path),
-        removeTree: (path) => nativeFiles.removeTree(path),
         moveDirectory: (source, target) =>
           nativeFiles.moveDirectory(source, target),
         readText: (path) => nativeFiles.readText(path),
+        releaseModuleLock: (token) => nativeFiles.releaseModuleLock(token),
+        removeTree: (path) => nativeFiles.removeTree(path),
         writeTextAtomic: (path, text) =>
           nativeFiles.writeTextAtomic(path, text),
-        inspectFile: (path) => inspector.inspectFile(path),
-        fileUrl: (path) => nativeFiles.fileUrl(path),
       };
       let count = 0;
       const sessionId = `release-host-${Date.now()}`;
       io = {
-        protocolVersion: 2,
-        files,
-        network: createNativeNetworkTransport(
-          NativeModules.FoundationNetwork as NativeNetworkBinding,
-          {
-            owner: () => ({ moduleId: 'release-host', sessionId }),
-            maxResponseBytes: 1_048_576,
-          },
-        ),
         createDownloader: ({ grant }) =>
           createNativeDownloader(
             NativeModules.FoundationNetwork as NativeDownloadBinding,
             {
-              owner: () => ({ moduleId: 'release-host', sessionId }),
               headers: () => grant.headers,
+              owner: () => ({ moduleId: 'release-host', sessionId }),
             },
           ),
-        stageId: () => `release-stage-${Date.now()}-${++count}`,
         executionFiles: (_launch, context) => ({
-          async readText(path) {
-            context.checkpoint();
-            return files.readText(path);
-          },
           async fileUrl(path) {
             context.checkpoint();
             return files.fileUrl(path);
           },
+          async readText(path) {
+            context.checkpoint();
+            return files.readText(path);
+          },
         }),
+        files,
+        network: createNativeNetworkTransport(
+          NativeModules.FoundationNetwork as NativeNetworkBinding,
+          {
+            maxResponseBytes: 1_048_576,
+            owner: () => ({ moduleId: 'release-host', sessionId }),
+          },
+        ),
+        protocolVersion: 2,
+        stageId: () => `release-stage-${Date.now()}-${++count}`,
       };
     }
     // Keep physical IO registered even if later preparation or validation fails.
     const closeIO = io.network.dispose.bind(io.network);
-    const owner =
-      resource?.resourceProtocol === 3
-        ? resource.ownDisposable({ dispose: closeIO })
-        : { dispose: closeIO };
+    const owner = resource
+      ? resource.ownDisposable({ dispose: closeIO })
+      : { dispose: closeIO };
     const transport = Object.assign(
-      (...args: Parameters<typeof io.network>) => io.network(...args),
+      (...requestArguments: Parameters<typeof io.network>) =>
+        io.network(...requestArguments),
       { dispose: () => owner.dispose() },
     );
     try {
@@ -256,61 +263,62 @@ export function createReleaseHostPreparation(
       const get = async (url: string, requestSignal: AbortSignal) => {
         guard();
         const response = await transport(
-          { url, method: 'GET', headers: {}, requestId: id() },
+          { headers: {}, method: 'GET', requestId: id(), url },
           requestSignal,
         );
         guard();
-        if (response.status !== 200) throw new Error('release-credential-http');
+        if (response.status !== HTTP_OK)
+          throw new Error('release-credential-http');
         return JSON.parse(response.bodyText) as unknown;
       };
       return {
         configuration: {
-          enabled: compiled.enabled,
-          scope: compiled.scope,
-          origin: compiled.origin,
-          host: compatibility,
           declarations,
+          enabled: compiled.enabled,
           expectedIdentities: compiled.expectedIdentities,
+          host: compatibility,
+          origin: compiled.origin,
+          scope: compiled.scope,
           ...(internal?.allowHttp ? { allowHttp: true } : {}),
         },
         ports: {
-          protocolVersion: io.protocolVersion,
-          internalHost,
           admission,
           configuration: {
-            scope: () => host.configuration!.client.snapshot().scope,
-            refresh: () => host.configuration!.refresh(),
             isModuleEnabled: (moduleId) =>
-              host.configuration!.client.isModuleEnabled(moduleId),
-            policy: host.configuration.policy,
+              hostConfiguration.client.isModuleEnabled(moduleId),
+            policy: hostConfiguration.policy,
+            refresh: () => hostConfiguration.refresh(),
+            scope: () => hostConfiguration.client.snapshot().scope,
           },
-          ...(host.upgrade
+          internalHost,
+          protocolVersion: io.protocolVersion,
+          ...(hostUpgrade
             ? {
                 upgrade: {
-                  canEnterModules: () => host.upgrade!.client.canEnterModules(),
+                  canEnterModules: () => hostUpgrade.client.canEnterModules(),
                   subscribe: (listener) =>
-                    host.upgrade!.client.subscribe(listener),
+                    hostUpgrade.client.subscribe(listener),
                 },
               }
             : {}),
-          network: transport,
-          credentials: (requestSignal) => credentials(requestSignal, get),
-          installationId,
-          id,
-          digest,
-          integrity: createNativeIntegrity(security, scopeKey),
           artifactVerifier: createNativeSignatureVerifier(
             security,
             compiled.artifactPublicKeys,
           ),
+          boot,
+          comboFiles: io.files,
+          createDownloader: io.createDownloader,
+          credentials: (requestSignal) => credentials(requestSignal, get),
+          digest,
+          id,
+          installationId,
+          integrity: createNativeIntegrity(security, scopeKey),
+          moduleStorage: storage,
+          network: transport,
           releaseVerifier: createNativeSignatureVerifier(
             security,
             compiled.releasePublicKeys,
           ),
-          moduleStorage: storage,
-          comboFiles: io.files,
-          createDownloader: io.createDownloader,
-          boot,
           ...(io.protocolVersion === 3
             ? { failureCommit: boot.failureAuthority(scopeKey) }
             : {}),
@@ -328,10 +336,10 @@ export function createReleaseHostPreparation(
             context.checkpoint();
             const local = new RepackLocalRuntime({
               federation: { registerPlugins, registerRemotes },
-              scriptManager: ScriptManager.shared,
               files: io.executionFiles(launch, context),
               hasExecutedRemote: (moduleId) =>
                 Boolean((globalThis as Record<string, unknown>)[moduleId]),
+              scriptManager: ScriptManager.shared,
             });
             return {
               async bind(manifest, handle) {
@@ -354,12 +362,12 @@ export function createReleaseHostPreparation(
         ...(internal?.observers
           ? {
               observers: internal.observers({
+                boot,
+                files: io.files,
                 internalHost,
                 platform,
-                signal,
-                files: io.files,
-                boot,
                 scopeKey,
+                signal,
               }),
             }
           : {}),

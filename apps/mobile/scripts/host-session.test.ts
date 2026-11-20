@@ -18,8 +18,8 @@ import type {
   SessionV2Reply,
 } from '@foundation/session/fenced-v2';
 import { SessionV2Error } from '@foundation/session/fenced-v2';
-import { createNativeHostSession } from '../src/foundation/host-session-platform.ts';
-import { createNativeHostSession as createRuntimeHostSession } from '../src/foundation/host-session-platform-runtime.ts';
+import { createLegacyNativeHostSession as createNativeHostSession } from '../src/foundation/host-session-platform.ts';
+import { createLegacyNativeHostSession as createRuntimeHostSession } from '../src/foundation/host-session-platform-runtime.ts';
 import { ModuleScope } from '../../../packages/foundation-core/src/index.ts';
 import type { NativeDebugIdentityBinding } from '../src/foundation/host-session-debug.ts';
 import type { NativeFencedNetworkBinding } from '../src/foundation/host-session-network.ts';

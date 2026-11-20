@@ -1,35 +1,37 @@
-import type { NetworkTransport } from '@foundation/network';
 import type {
   NativeNetworkBindingV3,
   NetworkRuntimeV3,
 } from '@foundation/native-network/v3';
+import type { NetworkTransport } from '@foundation/network';
 import type {
   HostQueryClientV3,
   HostResourcesV3,
 } from '@foundation/session/host-v3';
+
 import { createFencedNativeSessionNetworkProviderV3 } from '@foundation/native-network/v3';
 
-export type HostControlTransport = NetworkTransport & {
-  dispose(): Promise<void>;
-};
+const MAX_CONTROL_ORIGINS = 8;
+
 export type HostControlNetwork = {
-  readonly resourceProtocol: 3;
   create(
     moduleId: 'host-configuration' | 'host-upgrade',
     maxResponseBytes: number,
   ): HostControlTransport;
+  readonly installedRuntime: true;
 };
+export type HostControlTransport = {
+  dispose(): Promise<void>;
+} & NetworkTransport;
 
 /** External audience credentials remain separate from native Session credentials.
  * Native compiled module/origin/path policy authorizes every actual send. */
 export function createHostControlNetwork<Q extends HostQueryClientV3>(options: {
   binding: NativeNetworkBindingV3;
-  resources(): HostResourcesV3<Q>;
   digest(value: string): Promise<string>;
   internalHost: boolean;
+  resources(): HostResourcesV3<Q>;
 }): HostControlNetwork {
   return {
-    resourceProtocol: 3,
     create(moduleId, maxResponseBytes) {
       const owned = options.resources();
       const runtimes = new Map<string, Promise<NetworkRuntimeV3>>();
@@ -52,7 +54,7 @@ export function createHostControlNetwork<Q extends HostQueryClientV3>(options: {
           const loopback =
             options.internalHost &&
             url.protocol === 'http:' &&
-            ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+            ['[::1]', '127.0.0.1', 'localhost'].includes(url.hostname);
           if (
             url.username ||
             url.password ||
@@ -62,20 +64,20 @@ export function createHostControlNetwork<Q extends HostQueryClientV3>(options: {
             throw new Error('host-control-network-origin');
           let pending = runtimes.get(url.origin);
           if (!pending) {
-            if (runtimes.size >= 8)
+            if (runtimes.size >= MAX_CONTROL_ORIGINS)
               throw new Error('host-control-network-origin-limit');
             pending = (async () => {
               const provider = await createFencedNativeSessionNetworkProviderV3(
                 options.binding,
                 {
+                  allowInsecureHttp: loopback,
                   appId: owned.identity.appId,
-                  environment: owned.identity.environment,
-                  moduleId,
                   baseUrl: url.origin + '/',
                   credentialMode: 'host-control',
-                  allowInsecureHttp: loopback,
-                  digest: options.digest,
+                  digest: (value) => options.digest(value),
+                  environment: owned.identity.environment,
                   maxResponseBytes,
+                  moduleId,
                 },
               );
               guard();
@@ -92,21 +94,21 @@ export function createHostControlNetwork<Q extends HostQueryClientV3>(options: {
           guard();
           const result = await runtime.client.request<string>(
             {
-              path: url.pathname + url.search,
-              method: request.method,
               headers: request.headers,
+              method: request.method,
+              path: url.pathname + url.search,
               ...(request.body === undefined ? {} : { body: request.body }),
               auth: false,
               responseType: 'text',
-              retry: { maxRetries: 0, baseDelayMs: 1 },
+              retry: { baseDelayMs: 1, maxRetries: 0 },
             },
             { signal },
           ).promise;
           guard();
           return {
-            status: result.status,
-            headers: result.headers,
             bodyText: result.data,
+            headers: result.headers,
+            status: result.status,
           };
         },
         {
@@ -130,5 +132,6 @@ export function createHostControlNetwork<Q extends HostQueryClientV3>(options: {
       );
       return send;
     },
+    installedRuntime: true,
   };
 }

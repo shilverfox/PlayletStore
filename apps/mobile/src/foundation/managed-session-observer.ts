@@ -1,8 +1,8 @@
-import type { PublicSessionV2 } from '@foundation/session/fenced-v2';
+import type { PortableHostSnapshot } from './host-session-port';
 import type { HostServices } from './HostContext';
 
-import { canonicalJson } from "@foundation/module-runtime";
-import { validatePublicSessionV2 } from '@foundation/session/fenced-v2';
+import { canonicalJson } from '@foundation/module-runtime';
+
 import { createHostModuleAdmission } from './host-module-admission';
 
 const SNAPSHOT_LIMIT = 64;
@@ -19,25 +19,21 @@ export type ManagedSessionObservation = Readonly<{
   checks: { id: string; passed: boolean }[];
   completed: boolean;
   observedAt: number;
-  observerScope: { bootId: string; realmId: string };
+  observerScope: { processNonce: string; realmId: string };
   phase: 'blocked' | 'completed';
   platform: 'android' | 'ios';
   profile: 'internal-tools';
   protocol: 'managed-session-readonly-v1';
   resources: {
-    fenceCurrent: boolean;
     identityMatches: boolean;
     live: boolean;
     networkBound: boolean;
     queryBound: boolean;
+    ticketCurrent: boolean;
   };
   schemaVersion: 1;
   sequence: number;
-  snapshot: {
-    identityKey: string;
-    session: PublicSessionV2;
-    status: string;
-  } | null;
+  snapshot: null | PortableHostSnapshot;
 }>;
 function nextSequence() {
   const previous = globalSequence.__foundationManagedObservationSequence ?? 0;
@@ -70,13 +66,13 @@ export async function createManagedSessionObserver(options: {
     internalNativeHost,
     kind: 'debug',
   });
-  const initialFence = admission.captureFence();
+  const initialFence = admission.captureTicket();
   if (admission.mode !== 'managed' || !initialFence || !host.session)
     throw new Error('managed-observation-session-required');
   const session = host.session;
   const observerScope = {
-    bootId: initialFence.bootId,
-    realmId: initialFence.realmId,
+    processNonce: initialFence.realm.processNonce,
+    realmId: initialFence.realm.realmId,
   };
   const domain = await options.digest(canonicalJson(observerScope));
   if (!/^[\da-f]{64}$/.test(domain))
@@ -105,30 +101,34 @@ export async function createManagedSessionObserver(options: {
         )
       )
         snapshot = {
+          accountId: source.accountId,
+          environment: source.environment,
+          expiresAt: source.expiresAt,
+          generation: source.generation,
           identityKey: source.identityKey,
-          session: validatePublicSessionV2(source.session),
+          installation: source.installation,
           status: source.status,
         };
     } catch {
       /* Never serialize provider errors or unknown/private fields. */
     }
     const resources = {
-      fenceCurrent: false,
       identityMatches: false,
       live: false,
       networkBound: false,
       queryBound: false,
+      ticketCurrent: false,
     };
     if (admitted) {
-      const resource = session.legacyResources();
+      const resource = session.resources();
       resources.live = !resource.signal.aborted;
       resources.queryBound = typeof resource.query.getQueryCache === 'function';
-      resources.networkBound = typeof resource.network.request === 'function';
+      resources.networkBound = typeof resource.request === 'function';
       resources.identityMatches =
         resource.identityKey === host.sessionIdentityKey;
-      resources.fenceCurrent =
-        canonicalJson(admission.captureFence()) ===
-        canonicalJson(snapshot?.session.fence);
+      resources.ticketCurrent =
+        canonicalJson(admission.captureTicket()) ===
+        canonicalJson(initialFence);
     }
     const completed =
       admitted &&

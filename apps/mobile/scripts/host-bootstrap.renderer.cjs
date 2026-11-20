@@ -1,3 +1,6 @@
+jest.mock('@callstack/repack/client', () => ({
+  ScriptManager: { shared: {} },
+}));
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 const { QueryClient, useQueryClient } = require('@tanstack/react-query');
@@ -172,14 +175,26 @@ function makeSession(initial) {
     snapshot;
   const listeners = new Set();
   const publish = () => {
-    snapshot = { status, session: state, identityKey: resource.identityKey };
+    snapshot = {
+      status,
+      installation: state.fence.installation,
+      environment: state.fence.environment,
+      generation: state.fence.generation,
+      accountId: state.accountId,
+      expiresAt: state.expiresAt,
+      identityKey: resource.identityKey,
+    };
     for (const listener of listeners) listener();
   };
   const replace = () => {
     const controller = new AbortController(),
       client = new QueryClient();
     resource = {
-      identity: { installation: state.fence.installation, environment: state.fence.environment, generation: state.fence.generation },
+      identity: {
+        installation: state.fence.installation,
+        environment: state.fence.environment,
+        generation: state.fence.generation,
+      },
       identityKey: JSON.stringify([state.accountId, state.fence.generation]),
       query: client,
       signal: controller.signal,
@@ -191,7 +206,6 @@ function makeSession(initial) {
   return {
     snapshot: () => snapshot,
     resources: () => resource,
-    legacyResources: () => resource, // removed in P3c; fixture for legacy producers
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

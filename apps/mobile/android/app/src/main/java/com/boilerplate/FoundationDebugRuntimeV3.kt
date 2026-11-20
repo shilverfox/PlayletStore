@@ -81,11 +81,12 @@ internal class FoundationDebugRuntimeV3(
     fun owner(
         context: Context,
         authority: FoundationSessionResourceAuthorityV3,
-        networkOwner: FoundationNetworkLifecycleOwnerV3
+        networkOwner: FoundationNetworkLifecycleOwnerV3,
+        portableCleanup: ((org.foundation.storage.ResourceIdentityV3, org.foundation.storage.ResourceFenceV3) -> Unit)? = null,
     ): FoundationSessionDebugDomainV3 {
       configureManagedFilesGuard(context)
       return FoundationSessionDebugDomainV3(
-          context, authority, FoundationDebugRuntimeV3(context.applicationContext, networkOwner))
+          context, authority, FoundationDebugRuntimeV3(context.applicationContext, networkOwner), portableCleanup)
     }
   }
 }

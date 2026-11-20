@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, Platform, Text } from 'react-native';
 
-import {
-  initialize,
-  ModuleScope,
-} from '@foundation/core';
+import { initialize, ModuleScope } from '@foundation/core';
 import { FoundationClient } from '@foundation/sdk';
 
 export default function CoreDiagnostics() {

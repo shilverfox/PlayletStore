@@ -25,6 +25,11 @@ import org.foundation.image.FoundationImagePackage
 import org.foundation.image.ImageHostConfiguration
 import org.foundation.image.ExistingSessionInstallationProvider
 
+import org.foundation.session.lite.*
+import org.foundation.session.lite.image.*
+import org.foundation.session.lite.debug.*
+import com.facebook.react.bridge.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import android.app.Application
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
@@ -74,6 +79,42 @@ open class MainApplication : Application(), ReactApplication {
             imageConfiguration =
                 ImageHostConfiguration(
                     ExistingSessionInstallationProvider, FoundationHostTransportPolicy, authority)
+            val imageRegistry=V3ImagePortRegistry()
+            val debugRegistry=V3DebugPortRegistry()
+            val portableDebug=LiteDebugDomain(this, BuildConfig.FOUNDATION_INTERNAL_HOST)
+            if (BuildConfig.FOUNDATION_INTERNAL_HOST) PortableDebugHost.configure(PortableDebugHost.Configuration(portableDebug) { V3DebugIdentityPort(authority,debugRegistry) })
+            val portableImage by lazy { AndroidPortableImages.create(this,FoundationHostTransportPolicy::allows,
+              { ticket,url ->
+                val origin=liteNetworkOrigin().toHttpUrl()
+                check(url.scheme==origin.scheme && url.host==origin.host && url.port==origin.port) { "E_IMAGE_AUTH_ORIGIN" }
+                imageRegistry.authorization(authority,ticket)
+              }, { ticket -> imageRegistry.assertCurrent(ticket,authority) }) }
+            val legacyImageConfiguration=imageConfiguration
+            imageConfiguration=ImageHostConfiguration(moduleFactory={ caller ->
+              val legacy=org.foundation.image.FoundationImageModule(caller,legacyImageConfiguration)
+              PortableImageModule(caller, object: PortableImageHost {
+                private val io=java.util.concurrent.Executors.newFixedThreadPool(4)
+                override val domain get()=portableImage
+                override fun port(input: ReadableMap): LiteIdentityPort {
+                  val port=V3ImageIdentityPort(authority,checkNotNull(input.getString("moduleId")),imageRegistry)
+                  checkImageTicket(checkNotNull(input.getMap("ticket")),port.capture())
+                  return port
+                }
+                override fun <T> submit(work:()->T)=java.util.concurrent.CompletableFuture.supplyAsync(work,io)
+                override fun lifecycle(operation:String,input:ReadableMap,promise:Promise) {
+                  when(operation) {
+                    "capabilities" -> legacy.getLifecycleCapabilitiesV3(input,promise)
+                    "admit" -> legacy.admitIdentityV3(input,promise)
+                    "begin" -> legacy.beginIdentityCleanupV3(input,promise)
+                    "complete" -> legacy.completeIdentityCleanupV3(input,promise)
+                    "inspect" -> legacy.inspectRetiredIdentityV3(input,promise)
+                    "compact" -> legacy.compactIdentityMetadataV3(input,promise)
+                    else -> error("E_IMAGE_PROTOCOL")
+                  }
+                }
+                override fun close() { legacy.invalidate(); io.shutdown() }
+              })
+            },viewManagerFactory={PortableImageViewManager()})
             val storage = org.foundation.storage.FoundationStorageLifecycleOwnerV3(this, authority)
             filesConfiguration =
                 FilesHostConfiguration(BuildConfig.FOUNDATION_INTERNAL_HOST, storage)
@@ -89,8 +130,14 @@ open class MainApplication : Application(), ReactApplication {
               evaluate()
             }
             listOf(
-                FoundationDebugRuntimeV3.owner(this, authority, network),
-                org.foundation.image.FoundationImageLifecycleOwnerV3(this, imageConfiguration),
+                FoundationDebugRuntimeV3.owner(this, authority, network) { previous, fence ->
+                  if (BuildConfig.FOUNDATION_INTERNAL_HOST) {
+                    debugRegistry.retire(previous); portableDebug.cleanup(LiteIdentity(fence.installation,fence.environment,fence.generation))
+                  }
+                },
+                portableOwner(org.foundation.image.FoundationImageLifecycleOwnerV3(this, legacyImageConfiguration)) { previous, target ->
+                  imageRegistry.retire(previous); portableImage.cleanup(target)
+                },
                 network,
                 storage)
           },
@@ -110,6 +157,24 @@ open class MainApplication : Application(), ReactApplication {
           else CameraAvailability.UNAVAILABLE)
   lateinit var bootSnapshot: org.json.JSONObject
 
+  // removed in P3c: real V3 owner still confirms its head; ephemeral work drains first.
+  private fun portableOwner(
+    owner: org.foundation.storage.ResourceDomainOwnerV3,
+    cleanup: (org.foundation.storage.ResourceIdentityV3, LiteIdentity) -> Unit,
+  ) = object: org.foundation.storage.ResourceDomainOwnerV3 by owner {
+    override fun closeAndConfirm(previousIdentity: org.foundation.storage.ResourceIdentityV3,
+      currentFence: org.foundation.storage.ResourceFenceV3, cleanupTicket: String) {
+      cleanup(previousIdentity,LiteIdentity(currentFence.installation,currentFence.environment,currentFence.generation))
+      owner.closeAndConfirm(previousIdentity,currentFence,cleanupTicket)
+    }
+  }
+  private fun checkImageTicket(input:ReadableMap,current:IdentityTicket) {
+    check(input.toHashMap().keys==setOf("identity","realm"))
+    val identity=checkNotNull(input.getMap("identity"));val realm=checkNotNull(input.getMap("realm"))
+    check(identity.toHashMap().keys==setOf("installation","environment","generation") && realm.toHashMap().keys==setOf("processNonce","realmId"))
+    check(identity.getString("installation")==current.identity.installation && identity.getString("environment")==current.identity.environment && identity.getDouble("generation")==current.identity.generation.toDouble() && realm.getString("processNonce")==current.realm.processNonce && realm.getString("realmId")==current.realm.id) { "E_IMAGE_STALE" }
+  }
+
   override val reactHost: ReactHost by lazy {
     getDefaultReactHost(
         context = applicationContext,
@@ -120,9 +185,9 @@ open class MainApplication : Application(), ReactApplication {
               add(FoundationFilesPackage(filesConfiguration))
               add(FoundationNetworkPackage(httpConfiguration))
               add(FoundationSecurityPackage())
-              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationDebugPackage())
+              add(FoundationDebugPackage())
               add(FoundationBootPackage())
-              if (!BuildConfig.FOUNDATION_SESSION_LITE) add(FoundationImagePackage(imageConfiguration))
+              add(FoundationImagePackage(imageConfiguration))
               add(FoundationAppInfoPackage())
               add(FoundationLifecyclePackage())
               if (BuildConfig.FOUNDATION_SESSION_LITE) add(org.foundation.session.lite.FoundationSessionLitePackage())
@@ -171,17 +236,39 @@ open class MainApplication : Application(), ReactApplication {
   private fun startLiteHost() {
     check(BuildConfig.DEBUG && BuildConfig.FOUNDATION_INTERNAL_HOST)
     org.foundation.session.lite.AndroidLiteHost.install(
-      org.foundation.session.lite.AndroidLiteHost.Configuration(this,createLiteAuthenticationProvider(),liteNetworkOrigin()))
+      org.foundation.session.lite.AndroidLiteHost.Configuration(this,createLiteAuthenticationProvider(),liteNetworkOrigin(),
+        internalHost=BuildConfig.FOUNDATION_INTERNAL_HOST,
+        release=LiteReleaseHostConfiguration({ installedModulePolicy }) { caller,bytes,source ->
+          @OptIn(com.facebook.react.common.annotations.FrameworkAPI::class)
+          fun evaluate(): Boolean {
+            check((caller.javaScriptContextHolder?.get() ?: 0L)!=0L) { "E_RELEASE_CALLER_REALM" }
+            com.callstack.repack.NativeScriptLoader(caller).evaluate(bytes,source)
+            return true
+          }
+          evaluate()
+        }, imageTransport=FoundationHostTransportPolicy::allows))
     FoundationBootHost.configure(BootHostConfiguration(
       preflight = { check(org.foundation.session.lite.AndroidLiteHost.isInstalled()) },
       binaryIdentity = bootConfiguration.binaryIdentity,
       snapshotObserver = { snapshot -> bootSnapshot = snapshot }))
     filesConfiguration = FilesHostConfiguration(moduleFactory = { org.foundation.session.lite.LiteFilesModule(it) })
     httpConfiguration = HttpHostConfiguration(moduleFactory = { org.foundation.session.lite.LiteNetworkModule(it) })
+    imageConfiguration=ImageHostConfiguration(moduleFactory={ caller ->
+      PortableImageModule(caller,object:PortableImageHost {
+        private fun session()=checkNotNull(caller.getNativeModule(FoundationSessionLiteModule::class.java))
+        override val domain get()=session().portableImageDomain()
+        override fun port(input:ReadableMap):LiteIdentityPort {
+          session().authorizePortableModule(checkNotNull(input.getString("moduleId")))
+          return session().portableIdentityPort(checkNotNull(input.getMap("ticket")))
+        }
+        override fun <T> submit(work:()->T)=session().submitPortable(work)
+      })
+    },viewManagerFactory={PortableImageViewManager()})
+    FoundationAppStoreHostAdapter.configure()
     FoundationPermissionBroker.configure(permissionsConfiguration)
     // Boot remains the existing independent ledger in P2; no Session preflight or V3 owners.
     bootSnapshot = FoundationBootLedger.beginHostBoot(this)
-    android.util.Log.i("FoundationSessionLite","mode=internal-p2a oldSessionModules=absent independentPackages=security,connectivity,appstore")
+    android.util.Log.i("FoundationSessionLite","mode=internal-p3b oldSessionModules=absent packages=files,network,security,debug,boot,image,appinfo,lifecycle,session-lite,connectivity,permissions,appstore")
     loadReactNative(this)
   }
 

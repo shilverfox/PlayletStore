@@ -1,12 +1,10 @@
-import type { SessionFence } from '@foundation/session/fenced-v2';
 import type { HostServices } from './HostContext';
+import type { IdentityTicket } from '@foundation/session/lite';
 
-import { canonicalJson } from "@foundation/module-runtime";
-import { validatePublicSessionV2 } from '@foundation/session/fenced-v2';
-import { hostSessionIdentityKey } from './host-session';
+import { canonicalJson } from '@foundation/module-runtime';
 
 export type HostModuleAdmission = Readonly<{
-  captureFence(): SessionFence | undefined;
+  captureTicket(): IdentityTicket | undefined;
   checkpoint(): void;
   identityKey?: string;
   mode: 'diagnostic-services' | 'managed';
@@ -59,7 +57,7 @@ export function createHostModuleAdmission(
     };
     checkpoint();
     return Object.freeze({
-      captureFence: () => {
+      captureTicket: () => {
         checkpoint();
         return undefined;
       },
@@ -91,14 +89,12 @@ export function createHostModuleAdmission(
     )
   )
     reject('host-module-session-required');
-  const initial = session.legacyResources(),
-    initialState = validatePublicSessionV2(session.snapshot().session);
-  const network = initial.network,
-    query = initial.query,
+  const initial = session.resources();
+  const query = initial.query,
     signal = initial.signal;
-  const initialFence = initialState.fence;
-  let revision = initialFence.revision;
-  const checkpointFence = (): SessionFence => {
+  const initialTicket = initial.capture();
+  const initialAccountId = session.snapshot().accountId;
+  const checkpointTicket = (): IdentityTicket => {
     if (
       host.profile !== profile ||
       !host.sessionRequired ||
@@ -106,60 +102,48 @@ export function createHostModuleAdmission(
       host.sessionIdentityKey !== identityKey
     )
       reject('host-module-session-stale');
-    const snapshot = session.snapshot(),
-      state = validatePublicSessionV2(snapshot.session);
-    const resource = session.legacyResources();
-    const live = record(resource);
+    const resource = session.resources(),
+      snapshot = session.snapshot();
+    const identityKeys = Object.keys(resource.identity);
     if (
+      identityKeys.length !== 3 ||
+      !identityKeys.includes('environment') ||
+      !identityKeys.includes('generation') ||
+      !identityKeys.includes('installation') ||
       snapshot.status !== 'ready' ||
-      state.cleanupPending ||
-      !['anonymous', 'authenticated'].includes(state.phase) ||
-      state.fence.generation < 1 ||
-      state.fence.revision < revision ||
-      (state.expiresAt !== null && state.expiresAt <= Date.now()) ||
+      snapshot.accountId !== initialAccountId ||
       snapshot.identityKey !== identityKey ||
       resource.identityKey !== identityKey ||
-      hostSessionIdentityKey(resource.identity) !== identityKey ||
-      resource.identity.appId !== host.appInfo.appId ||
-      resource.identity.installation !== state.fence.installation ||
-      resource.identity.environment !== state.fence.environment ||
-      resource.identity.generation !== state.fence.generation ||
-      resource.identity.accountId !== state.accountId ||
       resource.signal.aborted ||
       resource.signal !== signal ||
       resource.query !== query ||
-      resource.network !== network ||
-      typeof live.captureFence !== 'function' ||
-      typeof record(live.query).getQueryCache !== 'function' ||
-      typeof record(live.network).request !== 'function' ||
-      ['bootId', 'realmId', 'installation', 'environment', 'generation'].some(
-        (key) =>
-          state.fence[key as keyof SessionFence] !==
-          initialFence[key as keyof SessionFence],
-      )
+      snapshot.installation !== resource.identity.installation ||
+      snapshot.environment !== resource.identity.environment ||
+      snapshot.generation !== resource.identity.generation ||
+      (snapshot.expiresAt !== null && snapshot.expiresAt <= Date.now()) ||
+      (profile === 'business' && snapshot.accountId === null) ||
+      typeof record(resource.query).getQueryCache !== 'function' ||
+      typeof resource.request !== 'function'
     )
       reject('host-module-session-stale');
-    const captured = resource.captureFence();
-    // Refresh can change revision. Compare with the latest coordinated public
-    // fence, never the revision captured when this consumer was first admitted.
-    const latest = session.snapshot();
-    const latestState = validatePublicSessionV2(latest.session);
-    if (
-      latest.status !== 'ready' ||
-      latest.identityKey !== identityKey ||
-      canonicalJson(captured) !== canonicalJson(state.fence) ||
-      canonicalJson(captured) !== canonicalJson(latestState.fence) ||
-      canonicalJson(state) !== canonicalJson(latestState)
-    )
+    try {
+      resource.assertCurrent(initialTicket);
+    } catch {
       reject('host-module-fence-stale');
-    revision = state.fence.revision;
-    return Object.freeze({ ...captured });
+    }
+    const captured = resource.capture();
+    if (canonicalJson(captured) !== canonicalJson(initialTicket))
+      reject('host-module-fence-stale');
+    const latest = session.snapshot();
+    if (canonicalJson(latest) !== canonicalJson(snapshot))
+      reject('host-module-fence-stale');
+    return captured;
   };
-  checkpointFence();
+  checkpointTicket();
   return Object.freeze({
-    captureFence: checkpointFence,
+    captureTicket: checkpointTicket,
     checkpoint: () => {
-      checkpointFence();
+      checkpointTicket();
     },
     identityKey,
     mode: 'managed',
@@ -177,7 +161,7 @@ export function createHostModuleAdmission(
       };
       const inspect = () => {
         try {
-          checkpointFence();
+          checkpointTicket();
         } catch {
           invalidate();
         }

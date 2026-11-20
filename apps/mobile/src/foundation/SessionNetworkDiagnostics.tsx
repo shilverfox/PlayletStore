@@ -1,6 +1,6 @@
 /* Explicit native session protocol encodes anonymous credentials/account as null. */
 /* eslint-disable unicorn/no-null */
-import type { NativeBootBinding } from "@foundation/boot";
+import type { NativeBootBinding } from '@foundation/boot';
 import type { NativeNetworkBinding } from '@foundation/native-network';
 import type {
   NativeSessionV2,
@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Text } from 'react-native';
 import { z } from 'zod';
 
-import { createNativeBoot } from "@foundation/boot";
+import { createNativeBoot } from '@foundation/boot';
 import {
   CLEANUP_DOMAINS,
   validatePublicSessionV2,

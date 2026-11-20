@@ -34,6 +34,43 @@ class FoundationDebugModule(context: ReactApplicationContext) :
     private val identityInstances = mutableListOf<WeakReference<FoundationDebugModule>>()
   }
 
+  private interface DebugTask {
+    fun start(work: () -> Unit)
+    fun publish(work: () -> Unit)
+    fun cancel()
+  }
+  private fun liteSession() = reactApplicationContext.getNativeModule(org.foundation.session.lite.FoundationSessionLiteModule::class.java)
+  private fun requirePortableHost(): org.foundation.session.lite.debug.PortableDebugHost.Configuration {
+    check(!BuildConfig.FOUNDATION_SESSION_LITE) { "E_DEBUG_UNAVAILABLE" }
+    check(BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED || FoundationSessionDebugIdentity.usesV3(reactApplicationContext)) {
+      "E_DEBUG_UNAVAILABLE"
+    }
+    return org.foundation.session.lite.debug.PortableDebugHost.required()
+  }
+  private fun callerPort(): org.foundation.session.lite.LiteIdentityPort {
+    FoundationInstalledModulePolicyV3.forContext(reactApplicationContext).authorizeInstalledModule("debug-host")
+    liteSession()?.let { return it.portableCallerIdentityPort() }
+    return requirePortableHost().port()
+  }
+  private fun admitTask(moduleId: String,sessionId: String,cancelAndDrain: () -> Unit): DebugTask? {
+    check(BuildConfig.FOUNDATION_INTERNAL_HOST) { "E_NOT_INTERNAL" }
+    check(moduleId == "debug-host" && sessionId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}"))) { "E_DEBUG_OWNER" }
+    if (!BuildConfig.FOUNDATION_SESSION_LITE && !FoundationSessionDebugIdentity.usesV3(reactApplicationContext)) {
+      check(!BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED) { "E_LIFECYCLE_NOT_READY" }
+      return null
+    }
+    val port=callerPort(); val ticket=port.capture(); val state=java.util.concurrent.atomic.AtomicInteger(0)
+    val holder=java.util.concurrent.atomic.AtomicReference<AutoCloseable?>()
+    val lease=port.enter(ticket) { try {state.set(3);cancelAndDrain()} finally {holder.get()?.close()} }
+    holder.set(lease)
+    if(state.get()==3) lease.close()
+    return object : DebugTask {
+      override fun start(work: () -> Unit) {port.assertCurrent(ticket);check(state.compareAndSet(0,1));work();port.assertCurrent(ticket)}
+      override fun publish(work: () -> Unit) {try {port.assertCurrent(ticket);check(state.compareAndSet(1,2));work()} finally {lease.close()} }
+      override fun cancel() {if(state.getAndSet(3) != 2) {try {cancelAndDrain()} finally {lease.close()}}}
+    }
+  }
+
   private data class ScanTask(
       val requestId: String,
       val moduleId: String,
@@ -42,7 +79,7 @@ class FoundationDebugModule(context: ReactApplicationContext) :
       val promise: Promise
   ) {
     val nativeId = java.util.UUID.randomUUID().toString()
-    var nativeTask: FoundationSessionDebugTaskV3? = null
+    var nativeTask: DebugTask? = null
   }
 
   private data class ReloadTask(
@@ -51,7 +88,7 @@ class FoundationDebugModule(context: ReactApplicationContext) :
       val sessionId: String,
       val action: Runnable
   ) {
-    var nativeTask: FoundationSessionDebugTaskV3? = null
+    var nativeTask: DebugTask? = null
   }
 
   private val main = Handler(Looper.getMainLooper())
@@ -216,8 +253,7 @@ class FoundationDebugModule(context: ReactApplicationContext) :
         activityCode = if (activityCode >= 60000) 41000 else activityCode + 1
         val task = ScanTask(id, moduleId, sessionId, activityCode, promise)
         task.nativeTask =
-            FoundationSessionDebugIdentity.admitHostTask(
-                reactApplicationContext, moduleId, sessionId) {
+            admitTask(moduleId, sessionId) {
                   FoundationInternalDebugAdapter.cancelAndDrain(task.nativeId)
                 }
         scanning = task
@@ -230,8 +266,9 @@ class FoundationDebugModule(context: ReactApplicationContext) :
           FoundationInternalDebugAdapter.cancel(task.nativeId)
           finishScan(task, "E_UNAVAILABLE")
         }
-      } catch (_: Exception) {
-        promise.reject("E_INVALID_REQUEST", "Invalid debug scan request")
+      } catch (error: Exception) {
+        val code = error.message?.takeIf { it.startsWith("E_") } ?: "E_INVALID_REQUEST"
+        promise.reject(code, "Invalid debug scan request")
       }
     }
   }
@@ -396,8 +433,7 @@ class FoundationDebugModule(context: ReactApplicationContext) :
         }
         job = ReloadTask(id, moduleId, sessionId, action)
         job.nativeTask =
-            FoundationSessionDebugIdentity.admitHostTask(
-                reactApplicationContext, moduleId, sessionId) {
+            admitTask(moduleId, sessionId) {
                   drainNativeMain {
                     if (reloads[id] === job) {
                       main.removeCallbacks(action)
@@ -409,8 +445,9 @@ class FoundationDebugModule(context: ReactApplicationContext) :
         reloads[id] = job
         promise.resolve(Arguments.createMap().apply { putBoolean("accepted", true) })
         main.postDelayed(action, 100)
-      } catch (_: Exception) {
-        promise.reject("E_INVALID_REQUEST", "Invalid RN reload request")
+      } catch (error: Exception) {
+        val code = error.message?.takeIf { it.startsWith("E_") } ?: "E_INVALID_REQUEST"
+        promise.reject(code, "Invalid RN reload request")
       }
     }
   }
@@ -761,6 +798,46 @@ class FoundationDebugModule(context: ReactApplicationContext) :
   @ReactMethod
   fun consumeIdentityHandoff(raw: ReadableMap, promise: Promise) =
       identityOperation("consume", raw, promise)
+
+  private fun portable(raw: ReadableMap): Pair<org.foundation.session.lite.debug.LiteDebugDomain, org.foundation.session.lite.LiteIdentityPort> {
+    check(BuildConfig.FOUNDATION_INTERNAL_HOST && !closed.get()) { "E_NOT_INTERNAL" }
+    FoundationInstalledModulePolicyV3.forContext(reactApplicationContext).authorizeInstalledModule("debug-host")
+    val ticket=checkNotNull(raw.getMap("ticket")) { "E_DEBUG_CALLER_REALM" }
+    val session=liteSession()
+    if(session != null) return session.portableDebugDomain() to session.portableIdentityPort(ticket)
+    val host=requirePortableHost();val port=host.port();val current=port.capture()
+    val identity=checkNotNull(ticket.getMap("identity"));val realm=checkNotNull(ticket.getMap("realm"))
+    check(ticket.toHashMap().keys==setOf("identity","realm") && identity.toHashMap().keys==setOf("installation","environment","generation") && realm.toHashMap().keys==setOf("processNonce","realmId") && identity.getString("installation")==current.identity.installation && identity.getString("environment")==current.identity.environment && identity.getDouble("generation")==current.identity.generation.toDouble() && realm.getString("processNonce")==current.realm.processNonce && realm.getString("realmId")==current.realm.id) { "E_DEBUG_CALLER_REALM" }
+    return host.domain to port
+  }
+  private fun portableAsync(raw: ReadableMap,promise: Promise,work: (org.foundation.session.lite.debug.LiteDebugDomain,org.foundation.session.lite.LiteIdentityPort,JSONObject)->Any?) {
+    val input=try {captureV3(raw)} catch(e: Exception) {promise.reject("E_INVALID_REQUEST","Invalid Debug request");return}
+    observer.execute {try {val (domain,port)=portable(raw);val result=encodeIdentity(work(domain,port,input));promise.resolve(when(result) {is Map<*,*> -> Arguments.makeNativeMap(result as Map<String,Any?>);is List<*> -> Arguments.makeNativeArray(result);else->result})} catch(e: Exception) {promise.reject(e.message?.takeIf {it.startsWith("E_")} ?: "E_DEBUG_UNAVAILABLE","Portable Debug operation rejected")} }
+  }
+  @ReactMethod fun commandLite(operation: String,raw: ReadableMap,promise: Promise) = portableAsync(raw,promise) {domain,port,input -> domain.command(port,operation,input)}
+  @ReactMethod fun fileLite(raw: ReadableMap,promise: Promise) = portableAsync(raw,promise) {domain,port,input -> domain.file(port,input)}
+  @ReactMethod fun requestLite(raw: ReadableMap,promise: Promise) = portableAsync(raw,promise) {domain,port,input -> domain.request(port,input,false)}
+  @ReactMethod fun downloadLite(raw: ReadableMap,promise: Promise) = portableAsync(raw,promise) {domain,port,input -> domain.request(port,input,true)}
+  @ReactMethod fun cancelLite(requestId: String,promise: Promise) {
+    try {check(BuildConfig.FOUNDATION_INTERNAL_HOST && !closed.get());(liteSession()?.portableDebugDomain() ?: requirePortableHost().domain).cancel(requestId);promise.resolve(null)} catch(e: Exception) {promise.reject("E_DEBUG_UNAVAILABLE","Debug cancellation rejected")}
+  }
+  @OptIn(com.facebook.react.common.annotations.FrameworkAPI::class)
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun evaluateLite(raw: ReadableMap): Boolean {
+    val (domain,port)=portable(raw);val request=captureV3(raw)
+    val runtime=reactApplicationContext.javaScriptContextHolder?.get() ?: 0L
+    check(runtime!=0L) {"E_DEBUG_CALLER_REALM"}
+    return domain.execute(port,request) {bytes ->
+      val hash=java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {"%02x".format(it)}
+      val manifest=FoundationInstalledModulePolicyV3.forContext(reactApplicationContext).assertArtifactFile(request.getString("namespace"),request.getString("moduleId"),request.getString("artifactId"),request.getString("relativePath"),bytes.size.toLong(),hash)
+      check(manifest.getString("bundleFormat")=="repack-federation-js") {"E_DEBUG_SCRIPT_FORMAT"}
+      val text=Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+      check(!text.contains('\u0000')) {"E_DEBUG_SCRIPT_FORMAT"}
+      check(reactApplicationContext.javaScriptContextHolder?.get()==runtime) {"E_DEBUG_CALLER_REALM"}
+      com.callstack.repack.NativeScriptLoader(reactApplicationContext).evaluate(bytes,"foundation-debug-lite://"+request.getString("moduleId")+"/"+request.getString("artifactId")+"/"+request.getString("relativePath"))
+      true
+    }
+  }
 
   override fun invalidate() {
     closed.set(true)

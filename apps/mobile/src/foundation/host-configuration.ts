@@ -1,3 +1,5 @@
+import type { CompiledHostAcceptance } from './host-acceptance';
+import type { HostControlNetwork } from './host-control-network';
 import type { NativeConfigFiles } from '@foundation/config/native-storage';
 import type { NativeConfigStore } from '@foundation/config/native-storage';
 import type { NativeNetworkBinding } from '@foundation/native-network';
@@ -5,16 +7,15 @@ import type {
   NativeIntegrityBinding,
   NativeSecurityBinding,
 } from '@foundation/security';
-import type { CompiledHostAcceptance } from './host-acceptance';
-import type { HostControlNetwork } from './host-control-network';
-
-import { z } from 'zod';
 
 import { createConfigClient } from '@foundation/config';
 import { declaration as validateDeclaration } from '@foundation/config/schema';
 import { createModulePolicyGate } from '@foundation/module-policy';
 import { createNativeNetworkTransport } from '@foundation/native-network';
 import { createNativeSignatureVerifier } from '@foundation/security';
+import { z } from 'zod';
+
+import { selectControlRuntimeId } from './control-runtime-identity';
 import {
   assertAcceptanceConfigOrigin,
   assertAcceptanceConfiguration,
@@ -22,7 +23,6 @@ import {
 } from './host-acceptance';
 import { createHostCredentialCache } from './host-credential-cache';
 import { createNativePolicyPersistence } from './native-policy-store';
-import { selectControlRuntimeId } from './control-runtime-identity';
 
 const TOKEN_LIMIT = 16_384;
 const HTTP_OK = 200;
@@ -57,6 +57,7 @@ export type HostConfigurationInput = Readonly<{
 export async function createNativeHostConfiguration(options: {
   acceptance?: CompiledHostAcceptance;
   configuration: HostConfigurationInput;
+  controlNetwork?: HostControlNetwork;
   credentials: (
     signal: AbortSignal,
     get: (url: string, signal: AbortSignal) => Promise<unknown>,
@@ -66,7 +67,6 @@ export async function createNativeHostConfiguration(options: {
   installationId: string;
   internalHost: boolean;
   network: NativeNetworkBinding;
-  controlNetwork?: HostControlNetwork;
   platform: 'android' | 'ios';
   runtimeId: string;
   security: NativeIntegrityBinding & NativeSecurityBinding;
@@ -75,6 +75,7 @@ export async function createNativeHostConfiguration(options: {
   const {
     acceptance,
     configuration,
+    controlNetwork,
     files,
     generation,
     installationId,
@@ -86,9 +87,9 @@ export async function createNativeHostConfiguration(options: {
   } = options;
   if (!configuration.enabled) throw new Error('host-config-not-configured');
   const selectedRuntimeId = selectControlRuntimeId({
+    installedRuntime: controlNetwork?.installedRuntime,
     platform,
     runtimeId,
-    resourceProtocol: options.controlNetwork?.resourceProtocol,
     runtimeIds: configuration.runtimeIds,
   });
   if (acceptance) {
@@ -115,7 +116,7 @@ export async function createNativeHostConfiguration(options: {
     sessionId: `configuration-${Date.now()}`,
   };
   const network =
-    options.controlNetwork?.create('host-configuration', RESPONSE_LIMIT) ??
+    controlNetwork?.create('host-configuration', RESPONSE_LIMIT) ??
     createNativeNetworkTransport(options.network, {
       maxResponseBytes: RESPONSE_LIMIT,
       owner: () => owner,

@@ -1,4 +1,4 @@
-import type { NativeHostSession } from './host-session-platform-runtime';
+import type { PortableHostSession } from './host-session-port';
 import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ export default function HostQueryProvider({
   session = undefined,
 }: {
   readonly children: ReactNode;
-  readonly session?: NativeHostSession;
+  readonly session?: PortableHostSession;
 }) {
   const diagnosticQuery = useMemo(
     () =>
@@ -30,10 +30,7 @@ export default function HostQueryProvider({
     },
     [diagnosticQuery],
   );
-  const resource =
-    session?.resourceProtocol === 2
-      ? session.legacyResources()
-      : session?.resources();
+  const resource = session?.resources();
   return (
     <QueryClientProvider client={resource?.query ?? diagnosticQuery}>
       {children}

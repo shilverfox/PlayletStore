@@ -282,6 +282,7 @@ async function services({
     abort = new AbortController(),
     listeners = new Set();
   mockConsumed = handoff;
+  if(required) mockSessionDocument.runtimeId='android:sha256:'+'f'.repeat(64);
   const receipt = (input, status) => ({
     protocolVersion: 2,
     identity: input.identity,
@@ -372,6 +373,7 @@ async function services({
     beforeRepair = jest.spyOn(runtime, 'beforeCreateRepair');
   let snapshot = {
     status: 'ready',
+    installation: identity.installation,environment: identity.environment,generation: identity.generation,accountId:'A',expiresAt:Date.now()+600000,
     identityKey: JSON.stringify([
       identity.installation,
       identity.appId,
@@ -405,9 +407,63 @@ async function services({
       return fence;
     },
   };
+  // Portable presentation port; retained V3 mechanism assertions below still exercise
+  // their real durable adapter, rather than exposing those fields to DebugHost.
+  resources.capture = () => {
+    resources.captureFence();
+    return {identity:{installation:identity.installation,environment:identity.environment,generation:identity.generation},realm:{processNonce:fence.bootId,realmId:fence.realmId}};
+  };
+  resources.assertCurrent = () => resources.captureFence();
+  let networkOwner, retainedDownloader, retainedTransport;
+  const networks = new Map();
+  const networkFor = async url => {
+    const origin=new URL(url).origin;
+    if(!networks.has(origin)) {
+      const {createFencedNativeSessionNetworkProviderV3}=require('@foundation/native-network/v3');
+      networks.set(origin,createFencedNativeSessionNetworkProviderV3(NativeModules.FoundationNetwork,{appId:identity.appId,environment:identity.environment,baseUrl:origin,moduleId:networkOwner.moduleId,sessionId:networkOwner.sessionId,digest:security.createNativeDigest(NativeModules.FoundationSecurity),allowInsecureHttp:true,maxResponseBytes:1048576}).then(provider=>resources.ownNetwork(provider)));
+    }
+    return networks.get(origin);
+  };
+  resources.debug = {
+    bindOwner(owner) {networkOwner=owner; if(resources.resourceProtocol !== 3) {retainedDownloader=require('@foundation/native-network').createNativeDownloader(NativeModules.FoundationNetwork,{owner:()=>networkOwner});retainedTransport=createNativeNetworkTransport(NativeModules.FoundationNetwork,{maxResponseBytes:1048576,owner:()=>networkOwner});}},
+    file(operation,input) {
+      return resources.resourceProtocol === 3
+        ? mockNative.moduleFileV3({protocolVersion:3,...resources.captureCurrent(),operation,...input})
+        : operation === 'inspectFile' ? security.createNativeFileInspector().inspectFile(input.path)
+        : operation === 'moveDirectory' ? NativeModules.FoundationFiles.moveDirectory(input.source,input.target)
+        : operation === 'writeTextAtomic' ? NativeModules.FoundationFiles.writeTextAtomic(input.path,input.text)
+        : NativeModules.FoundationFiles[operation](input.path);
+    },
+    evaluate(input) { return mockNative.evaluateScriptV3({protocolVersion:3,...resources.captureCurrent(),...input}); },
+    async request(input,signal) {
+      if(resources.resourceProtocol !== 3) return retainedTransport(input,signal);
+      const value=await networkFor(input.url);
+      const response=await value.client.request({path:input.url,method:input.method,headers:input.headers,responseType:'text',auth:false},{signal}).promise;
+      return {status:response.status,headers:response.headers,bodyText:response.data};
+    },
+    async download(input,selected,lock) {
+      if(resources.resourceProtocol !== 3) return retainedDownloader.download(input);
+      const value=await networkFor(input.url), transfer=await value.downloader.downloadWithResult({url:input.url,expectedSize:input.expectedSize,signal:input.signal,authentication:'none'});
+      try {
+        resources.captureFence();
+        const match=/^(staging\/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*)\/(.+)$/.exec(input.destinationHandle);
+        const receipt=await mockNative.receiveTransferV3({protocolVersion:3,...resources.captureCurrent(),debugSessionId:selected.sessionId,moduleId:selected.moduleId,namespace:`debug/${selected.sessionId}/${selected.moduleId}`,stage:match[1],relativePath:match[2],transferHandle:transfer.handle,moduleLockToken:lock});
+        if(receipt.protocolVersion!==3 || receipt.path!==input.destinationHandle || receipt.size!==transfer.size || receipt.sha256!==transfer.sha256) throw Error('debug-transfer-reply');
+      } finally { await value.releaseTransfer(transfer.handle); }
+    },
+    beforeCreateRepair:()=>runtime.beforeCreateRepair(identity,resources.captureFence),
+    beforeCreateStage:()=>runtime.beforeCreateStage(identity,resources.captureFence),
+    prepareIdentity:signal=>runtime.prepareIdentity(identity,resources.captureFence(),signal),
+    registerHandoff:(owner,handoff,signal)=>runtime.registerHandoff(identity,resources.captureFence,owner,handoff,signal),
+    clearHandoff:(owner,handoff,signal)=>runtime.clearHandoff(identity,resources.captureFence,owner,handoff,signal),
+    consumeHandoff:(owner,signal)=>runtime.consumeHandoff(identity,resources.captureFence,owner,signal),
+    createController(options) {networkOwner=options.owner.identity;return runtime.createController(identity,resources.captureFence,options);},
+    async dispose() {await retainedDownloader?.dispose();await retainedTransport?.dispose();await Promise.all([...networks.values()].map(async p=>(await p).dispose()));},
+  };
+  const portableResources = {...resources, identity:{installation:identity.installation,environment:identity.environment,generation:identity.generation}, request:resources.network.request};
   const session = {
     debugRuntime: runtime,
-    resources: () => resources,
+    resources: () => portableResources,
     snapshot: () => snapshot,
     subscribe: (listener) => {
       listeners.add(listener);
@@ -910,7 +966,7 @@ test('managed V3 downloads only opaque transfers, borrows the real module token 
   const raw = jest.fn();
   await expect(
     mockLoadHook({ script: { locator: { url: staleURL } }, loadScript: raw }),
-  ).rejects.toThrow('debug-native-script-unregistered');
+  ).rejects.toThrow('E_NATIVE_SCRIPT_UNREGISTERED');
   expect(raw).not.toHaveBeenCalled();
 });
 test('managed V3 identity retirement rejects a late transfer before the controlled copy endpoint', async () => {

@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { NativeEventEmitter, NativeModules, Platform, Text } from 'react-native';
+import {
+  NativeEventEmitter,
+  NativeModules,
+  Platform,
+  Text,
+} from 'react-native';
 
 import {
   createNativeDownloader,
@@ -17,8 +22,18 @@ const HASH_LENGTH = 64;
 const REDIRECT_STATUS = 302;
 const CANCEL_TIMEOUT = 3000;
 const LATE_EVENT_WINDOW = 350;
-type Binding = {addListener(name:string):void;cancelScope(owner:{moduleId:string;sessionId:string}):Promise<number>;removeListeners(count:number):void;} & NativeDownloadBinding & NativeUploadBinding;
-type Files = { listChildren(path:string):Promise<{name:string}[]>; mkdir(path:string):Promise<void>; removeTree(path:string):Promise<void>;writeTextAtomic(path:string,text:string):Promise<void>; };
+type Binding = {
+  addListener(name: string): void;
+  cancelScope(owner: { moduleId: string; sessionId: string }): Promise<number>;
+  removeListeners(count: number): void;
+} & NativeDownloadBinding &
+  NativeUploadBinding;
+type Files = {
+  listChildren(path: string): Promise<{ name: string }[]>;
+  mkdir(path: string): Promise<void>;
+  removeTree(path: string): Promise<void>;
+  writeTextAtomic(path: string, text: string): Promise<void>;
+};
 export default function TransferDiagnostics() {
   const [status, setStatus] = useState('pending');
   useEffect(() => {
@@ -26,8 +41,12 @@ export default function TransferDiagnostics() {
     const controller = new AbortController();
     const binding = NativeModules.FoundationNetwork as Binding,
       files = NativeModules.FoundationFiles as Files,
-      security = NativeModules.FoundationSecurity as {inspectFile(path:string):Promise<{sha256:string;size:number;}>};
-    const debug = NativeModules.FoundationDebug as {getCapabilities():Promise<{internalHost:boolean}>};
+      security = NativeModules.FoundationSecurity as {
+        inspectFile(path: string): Promise<{ sha256: string; size: number }>;
+      };
+    const debug = NativeModules.FoundationDebug as {
+      getCapabilities(): Promise<{ internalHost: boolean }>;
+    };
     const run = `transfer-${Date.now()}`;
     const owner = { moduleId: 'host-transfer-diagnostics', sessionId: run };
     const stage = `staging/${run}`;
@@ -38,7 +57,10 @@ export default function TransferDiagnostics() {
     const observation = emitter.addListener(
       'FoundationNetworkProgress',
       (event: TransferProgress) => {
-        if (event.moduleId !== owner.moduleId || event.sessionId !== owner.sessionId)
+        if (
+          event.moduleId !== owner.moduleId ||
+          event.sessionId !== owner.sessionId
+        )
           return;
         if (terminal.has(event.requestId)) late++;
         rawEvents.push(event);
@@ -46,13 +68,16 @@ export default function TransferDiagnostics() {
     );
     const subscribe = (function_: (event: TransferProgress) => void) => {
       const s = emitter.addListener('FoundationNetworkProgress', function_);
-      return () => { s.remove(); };
+      return () => {
+        s.remove();
+      };
     };
     const down = createNativeDownloader(binding, {
       owner: () => owner,
       subscribeProgress: (function_) =>
         subscribe((event) => {
-          if (event.direction === 'download') function_(event as DownloadProgress);
+          if (event.direction === 'download')
+            function_(event as DownloadProgress);
         }),
     });
     const up = createNativeUploader(binding, {
@@ -62,16 +87,16 @@ export default function TransferDiagnostics() {
     });
     const url = (route: string) =>
       `${BASE}${route}${route.includes('?') ? '&' : '?'}run=${run}`;
-    const rows:Record<string,boolean>={};
-    let failureCode:string|undefined;
+    const rows: Record<string, boolean> = {};
+    let failureCode: string | undefined;
     const check = (ok: unknown, message: string) => {
-      rows[message]=Boolean(ok);
+      rows[message] = Boolean(ok);
       if (!ok) throw new Error(message);
     };
     const json = async (route: string) => {
       const response = await fetch(url(route), { signal: controller.signal });
       check(response.ok, 'service-response');
-      const value:unknown=await response.json();
+      const value: unknown = await response.json();
       return value;
     };
     let sequence = 0;
@@ -89,16 +114,16 @@ export default function TransferDiagnostics() {
         controller.signal.addEventListener('abort', abort, { once: true });
         if (controller.signal.aborted) abort();
       });
-    let negativeSequence=0;
+    let negativeSequence = 0;
     const failed = async (job: Promise<unknown>) => {
-      const name=`expected-rejection-${++negativeSequence}`;
+      const name = `expected-rejection-${++negativeSequence}`;
       try {
         await job;
       } catch {
-        rows[name]=true;
+        rows[name] = true;
         return;
       }
-      rows[name]=false;
+      rows[name] = false;
       throw new Error('expected-rejection');
     };
     const probe = async () => {
@@ -125,7 +150,8 @@ export default function TransferDiagnostics() {
         'native-inspection',
       );
       check(
-        rawEvents.filter((event) => event.requestId === download.requestId).length >= MIN_PROGRESS,
+        rawEvents.filter((event) => event.requestId === download.requestId)
+          .length >= MIN_PROGRESS,
         'download-progress',
       );
       const input = {
@@ -142,9 +168,13 @@ export default function TransferDiagnostics() {
       });
       terminal.add(raw.requestId);
       const rawReceipt = receipt(JSON.parse(raw.bodyText) as unknown);
-      check(rawReceipt.size === size && rawReceipt.sha256 === digest, 'raw-receipt');
       check(
-        rawEvents.filter((event) => event.requestId === raw.requestId).length >= MIN_PROGRESS,
+        rawReceipt.size === size && rawReceipt.sha256 === digest,
+        'raw-receipt',
+      );
+      check(
+        rawEvents.filter((event) => event.requestId === raw.requestId).length >=
+          MIN_PROGRESS,
         'upload-progress',
       );
       phase = 'multipart';
@@ -160,7 +190,9 @@ export default function TransferDiagnostics() {
         url: url('/upload/multipart'),
       });
       terminal.add(multipart.requestId);
-      const multipartReceipt = receipt(JSON.parse(multipart.bodyText) as unknown);
+      const multipartReceipt = receipt(
+        JSON.parse(multipart.bodyText) as unknown,
+      );
       check(
         multipartReceipt.multipart &&
           multipartReceipt.size === size &&
@@ -189,8 +221,7 @@ export default function TransferDiagnostics() {
       );
       const after = counts(await json('/counts'));
       check(
-        (before['/upload/raw'] ?? 0) ===
-          (after['/upload/raw'] ?? 0),
+        (before['/upload/raw'] ?? 0) === (after['/upload/raw'] ?? 0),
         'mismatch-reached-http',
       );
       const redirect = await up.upload({
@@ -240,7 +271,9 @@ export default function TransferDiagnostics() {
             }
           },
         );
-        const timer = setTimeout(() => { cancel.abort(); }, CANCEL_TIMEOUT);
+        const timer = setTimeout(() => {
+          cancel.abort();
+        }, CANCEL_TIMEOUT);
         try {
           const job =
             direction === 'download'
@@ -313,7 +346,10 @@ export default function TransferDiagnostics() {
     };
     void probe()
       .catch((error: unknown) => {
-        failureCode=error instanceof Error && /^[a-z-]+$/.test(error.message) ? error.message : "native-or-service";
+        failureCode =
+          error instanceof Error && /^[a-z-]+$/.test(error.message)
+            ? error.message
+            : 'native-or-service';
         if (alive)
           setStatus(
             `failed(${phase}): ${error instanceof Error && /^[a-z-]+$/.test(error.message) ? error.message : 'native-or-service'}`,
@@ -321,7 +357,23 @@ export default function TransferDiagnostics() {
       })
       .finally(async () => {
         observation.remove();
-        try {await files.writeTextAtomic('staging/transfer-diagnostic-report.json',JSON.stringify({completed:true,completedAt:Date.now(),errorCode:failureCode,passed:failureCode===undefined,phase,platform:Platform.OS,rows,schemaVersion:1}));}catch {if(alive)setStatus('failed: diagnostic-report-write');}
+        try {
+          await files.writeTextAtomic(
+            'staging/transfer-diagnostic-report.json',
+            JSON.stringify({
+              completed: true,
+              completedAt: Date.now(),
+              errorCode: failureCode,
+              passed: failureCode === undefined,
+              phase,
+              platform: Platform.OS,
+              rows,
+              schemaVersion: 1,
+            }),
+          );
+        } catch {
+          if (alive) setStatus('failed: diagnostic-report-write');
+        }
         await Promise.allSettled([up.dispose(), down.dispose()]);
         try {
           await files.removeTree(stage);
@@ -342,8 +394,47 @@ export default function TransferDiagnostics() {
   }, []);
   return <Text testID="transfer-diagnostics">Transfer: {status}</Text>;
 }
-function counts(value:unknown){const data=record(record(value).requests);const result:Record<string,number>={};for(const [key,count] of Object.entries(data)){if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new Error('invalid-counts');result[key]=count;}return result;}
-function metadata(value:unknown){const data=record(value);const hashes=record(data.hashes);const digest=hashes[String(FILE_SIZE)];if(typeof digest!=='string'||! /^[\da-f]{64}$/.test(digest)||typeof data.tlsEnabled!=='boolean')throw new Error('invalid-metadata');return {digest,tlsEnabled:data.tlsEnabled};}
-function receipt(value:unknown){const data=record(value);if(typeof data.size!=='number'||typeof data.sha256!=='string'||typeof data.multipart!=='boolean')throw new Error('invalid-receipt');return {fields:record(data.fields),fileName:data.fileName,multipart:data.multipart,sha256:data.sha256,size:data.size};}
+function counts(value: unknown) {
+  const data = record(record(value).requests);
+  const result: Record<string, number> = {};
+  for (const [key, count] of Object.entries(data)) {
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
+      throw new Error('invalid-counts');
+    result[key] = count;
+  }
+  return result;
+}
+function metadata(value: unknown) {
+  const data = record(value);
+  const hashes = record(data.hashes);
+  const digest = hashes[String(FILE_SIZE)];
+  if (
+    typeof digest !== 'string' ||
+    !/^[\da-f]{64}$/.test(digest) ||
+    typeof data.tlsEnabled !== 'boolean'
+  )
+    throw new Error('invalid-metadata');
+  return { digest, tlsEnabled: data.tlsEnabled };
+}
+function receipt(value: unknown) {
+  const data = record(value);
+  if (
+    typeof data.size !== 'number' ||
+    typeof data.sha256 !== 'string' ||
+    typeof data.multipart !== 'boolean'
+  )
+    throw new Error('invalid-receipt');
+  return {
+    fields: record(data.fields),
+    fileName: data.fileName,
+    multipart: data.multipart,
+    sha256: data.sha256,
+    size: data.size,
+  };
+}
 
-function record(value:unknown):Record<string,unknown>{if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('invalid-fixture');return value as Record<string,unknown>;}
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('invalid-fixture');
+  return value as Record<string, unknown>;
+}

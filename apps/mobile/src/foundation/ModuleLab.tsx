@@ -164,6 +164,7 @@ function HostModuleEntries() {
   return (
     <>
       <FoundationUIEntry />
+      {host.profile === 'internal-tools' ? <ImageDiagnostics /> : undefined}
       {host.profile === 'internal-tools' ? (
         <ManagedSessionDiagnostics />
       ) : undefined}

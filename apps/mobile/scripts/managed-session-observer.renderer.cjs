@@ -47,9 +47,9 @@ function fixture() {
       generation: 1,
       revision: 4,
     },
-    phase: 'anonymous',
-    accountId: null,
-    expiresAt: null,
+    phase: 'authenticated',
+    accountId: 'account',
+    expiresAt: Date.now() + 600000,
     cleanupPending: false,
   };
   let status = 'ready';
@@ -58,7 +58,11 @@ function fixture() {
   const query = new QueryClient();
   query.setQueryData(['private-cache'], 'private-query-data-not-for-report');
   const resource = {
-    identity,
+    identity: {
+      installation: identity.installation,
+      environment: identity.environment,
+      generation: identity.generation,
+    },
     identityKey: hostSessionIdentityKey(identity),
     signal: controller.signal,
     query,
@@ -68,13 +72,34 @@ function fixture() {
         throw Error('unexpected-http');
       },
     }),
-    captureFence: () => publicState.fence,
+    request: async () => {
+      throw Error('unexpected-http');
+    },
+    capture: () => ({
+      identity: {
+        installation: publicState.fence.installation,
+        environment: publicState.fence.environment,
+        generation: publicState.fence.generation,
+      },
+      realm: {
+        processNonce: publicState.fence.bootId,
+        realmId: publicState.fence.realmId,
+      },
+    }),
+    assertCurrent(ticket) {
+      if (JSON.stringify(ticket) !== JSON.stringify(this.capture()))
+        throw Error('stale');
+    },
   };
   const session = {
     snapshot: () => ({
       status,
       identityKey: resource.identityKey,
-      session: publicState,
+      installation: publicState.fence.installation,
+      environment: publicState.fence.environment,
+      generation: publicState.fence.generation,
+      accountId: publicState.accountId,
+      expiresAt: publicState.expiresAt,
       credentials: { accessToken: 'private-token-not-for-report' },
     }),
     resources: () => resource,
@@ -104,6 +129,7 @@ function fixture() {
     refreshRevision() {
       publicState = {
         ...publicState,
+        expiresAt: 12345678900000,
         fence: {
           ...publicState.fence,
           revision: publicState.fence.revision + 1,
@@ -141,7 +167,7 @@ test('managed report reads only public snapshots and never performs Session/Quer
   });
   await observer.settled();
   expect(writes[0].report.completed).toBe(true);
-  expect(writes[0].report.snapshot.session.fence.revision).toBe(4);
+  expect(writes[0].report.snapshot.generation).toBe(1);
   expect(writes[0].report.boundaries.nativeCAS).toBe(false);
   expect(JSON.stringify(writes)).not.toContain('private-token-not-for-report');
   expect(JSON.stringify(writes)).not.toContain(
@@ -152,7 +178,7 @@ test('managed report reads only public snapshots and never performs Session/Quer
   );
   f.refreshRevision();
   await observer.settled();
-  expect(writes[1].report.snapshot.session.fence.revision).toBe(5);
+  expect(writes[1].report.snapshot.expiresAt).toBe(12345678900000);
   expect(writes[1].path).not.toBe(writes[0].path);
   expect(writes[1].report.sequence).toBeGreaterThan(writes[0].report.sequence);
   await observer.dispose();

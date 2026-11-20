@@ -49,11 +49,6 @@ import { RepackLocalRuntime } from '@foundation/module-runtime/repack-local';
 import { createNativeDebug } from '@foundation/native-debug';
 import { NativeDebugError } from '@foundation/native-debug';
 import { createNativeDownloader } from '@foundation/native-network';
-import {
-  createFencedNativeSessionNetworkProviderV3,
-  type NativeNetworkBindingV3,
-  type NetworkRuntimeV3,
-} from '@foundation/native-network/v3';
 import { createNativeNetworkTransport } from '@foundation/native-network';
 import {
   createNativeDigest,
@@ -167,15 +162,15 @@ export default function DebugHost({
       return;
     }
     let resources:
-      | ReturnType<NonNullable<typeof managedSession>['legacyResources']>
+      | ReturnType<NonNullable<typeof managedSession>['resources']>
       | undefined;
     try {
-      resources = managed ? managedSession?.legacyResources() : undefined;
+      resources = managed ? managedSession?.resources() : undefined;
     } catch {
       setStatus('blocked · host-session-unavailable');
       return;
     }
-    const runtime = managed ? managedSession?.debugRuntime : undefined;
+    const runtime = resources?.debug;
     if (managed && (!resources || !runtime)) {
       setStatus('blocked · debug-runtime-unavailable');
       return;
@@ -214,6 +209,7 @@ export default function DebugHost({
       moduleId: 'debug-host',
       sessionId: `host-${Date.now()}-${++debugHostSequence}`,
     });
+    runtime?.bindOwner(owner.identity);
     const ownerEnded = () => owner.signal.aborted;
     const debug = createNativeDebug(
       NativeModules.FoundationDebug as NativeDebugBinding,
@@ -231,59 +227,17 @@ export default function DebugHost({
     const digestKey = `${gate?.scopeKey ?? 'unavailable'}-last-link-digest`;
     const digest = createNativeDigest(security);
     let activeModuleLock: string | undefined;
-    const networkRuntimes = new Map<string, Promise<NetworkRuntimeV3>>();
-    const networkV3 = async (url: string) => {
-      if (resources?.resourceProtocol !== 3)
-        throw new Error('debug-v3-required');
-      const currentResources = resources;
-      const origin = new URL(url).origin;
-      if (![...SESSION_ORIGINS, ...ARTIFACT_ORIGINS].includes(origin))
-        throw new Error('untrusted-origin');
-      let pending = networkRuntimes.get(origin);
-      if (!pending) {
-        pending = createFencedNativeSessionNetworkProviderV3(
-          NativeModules.FoundationNetwork as NativeNetworkBindingV3,
-          {
-            appId: currentResources.identity.appId,
-            environment: currentResources.identity.environment,
-            baseUrl: origin,
-            moduleId: owner.identity.moduleId,
-            sessionId: owner.identity.sessionId,
-            digest,
-            allowInsecureHttp: true,
-            maxResponseBytes: MAX_JSON_BYTES,
-          },
-        ).then((provider) => currentResources.ownNetwork(provider));
-        networkRuntimes.set(origin, pending);
-      }
-      const value = await pending;
-      if (!isAlive() || ownerEnded()) {
-        await value.dispose();
-        throw new Error('debug-owner-ended');
-      }
-      return value;
-    };
     const scriptLoadOwner = {};
-    const nativeDebug3 = NativeModules.FoundationDebug as {
-      evaluateScriptV3(input: Record<string, unknown>): boolean;
-      moduleFileV3(input: Record<string, unknown>): Promise<unknown>;
-      receiveTransferV3(input: Record<string, unknown>): Promise<unknown>;
-    };
     const moduleFile = <T,>(
       operation: string,
       input: Record<string, unknown>,
     ): Promise<T> => {
-      if (resources?.resourceProtocol !== 3)
-        return Promise.reject(new Error('debug-v3-required'));
-      const current = resources.captureCurrent();
-      return nativeDebug3.moduleFileV3({
-        protocolVersion: 3,
-        identity: current.identity,
-        fence: current.fence,
+      if (!runtime)
+        return Promise.reject(new Error('debug-runtime-unavailable'));
+      return runtime.file<T>(operation, {
         moduleLockToken: activeModuleLock ?? null,
-        operation,
         ...input,
-      }) as Promise<T>;
+      });
     };
     const files = {
       acquireModuleLock: async (name: string, timeout: number) => {
@@ -304,40 +258,40 @@ export default function DebugHost({
       clearDebugNamespace: (namespace: string) =>
         nativeFiles.clearDebugNamespace(namespace),
       inspectFile: (path: string) =>
-        resources?.resourceProtocol === 3
+        resources
           ? moduleFile<{ size: number; sha256: string }>('inspectFile', {
               path,
             })
           : createNativeFileInspector(security).inspectFile(path),
       listChildren: (path: string) =>
-        resources?.resourceProtocol === 3
+        resources
           ? moduleFile<{ name: string; isDirectory: boolean }[]>(
               'listChildren',
               { path },
             )
           : nativeFiles.listChildren(path),
       mkdir: (path: string) =>
-        resources?.resourceProtocol === 3
+        resources
           ? moduleFile<void>('mkdir', { path })
           : nativeFiles.mkdir(path),
       moveDirectory: (source: string, target: string) =>
-        resources?.resourceProtocol === 3
+        resources
           ? moduleFile<void>('moveDirectory', { source, target })
           : nativeFiles.moveDirectory(source, target),
       readText: (path: string) =>
-        resources?.resourceProtocol === 3
+        resources
           ? moduleFile<string | null>('readText', { path })
           : nativeFiles.readText(path),
       writeTextAtomic: (path: string, text: string) =>
-        resources?.resourceProtocol === 3
+        resources
           ? moduleFile<void>('writeTextAtomic', { path, text })
           : nativeFiles.writeTextAtomic(path, text),
       removeTree: (path: string) =>
-        resources?.resourceProtocol === 3
+        resources
           ? moduleFile<void>('removeTree', { path })
           : nativeFiles.removeTree(path),
       fileUrl: async (path: string) => {
-        if (resources?.resourceProtocol !== 3) return nativeFiles.fileUrl(path);
+        if (!resources) return nativeFiles.fileUrl(path);
         const url = await moduleFile<string>('fileUrl', { path });
         const match =
           /^installed\/(debug\/([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9][A-Za-z0-9._-]*))\/([a-f0-9]{64})\/(.+)$/.exec(
@@ -359,11 +313,8 @@ export default function DebugHost({
           owner: scriptLoadOwner,
           run: () => {
             check(entry);
-            const current = currentResources.captureCurrent();
-            const accepted = nativeDebug3.evaluateScriptV3({
-              protocolVersion: 3,
-              identity: current.identity,
-              fence: current.fence,
+            currentResources.capture();
+            const accepted = runtime!.evaluate({
               namespace: match[1],
               debugSessionId: match[2],
               moduleId: match[3],
@@ -377,13 +328,12 @@ export default function DebugHost({
         return url;
       },
     };
-    const oldDownloads =
-      resources?.resourceProtocol === 3
-        ? undefined
-        : createNativeDownloader(
-            NativeModules.FoundationNetwork as NativeDownloadBinding,
-            { owner: () => owner.identity },
-          );
+    const oldDownloads = resources
+      ? undefined
+      : createNativeDownloader(
+          NativeModules.FoundationNetwork as NativeDownloadBinding,
+          { owner: () => owner.identity },
+        );
     const downloads = {
       async download(input: {
         url: string;
@@ -397,72 +347,22 @@ export default function DebugHost({
             /^(staging\/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*)\/(.+)$/.exec(
               input.destinationHandle,
             );
-          if (
-            resources?.resourceProtocol !== 3 ||
-            !session ||
-            !match ||
-            !activeModuleLock
-          )
+          if (!resources || !session || !match || !activeModuleLock)
             throw new Error('debug-transfer-owner');
-          const value = await networkV3(input.url);
-          const transfer = await value.downloader.downloadWithResult({
-            url: input.url,
-            expectedSize: input.expectedSize,
-            signal: input.signal,
-            authentication: 'none',
-          });
-          try {
-            if (input.signal.aborted) throw new Error('debug-entry-cancelled');
-            const current = resources.captureCurrent();
-            const received = (await nativeDebug3.receiveTransferV3({
-              protocolVersion: 3,
-              identity: current.identity,
-              fence: current.fence,
-              debugSessionId: session.sessionId,
-              moduleId: session.moduleId,
-              namespace: `debug/${session.sessionId}/${session.moduleId}`,
-              stage: match[1],
-              relativePath: match[2],
-              transferHandle: transfer.handle,
-              moduleLockToken: activeModuleLock,
-            })) as {
-              protocolVersion?: number;
-              path?: string;
-              size?: number;
-              sha256?: string;
-            };
-            if (
-              received.protocolVersion !== 3 ||
-              received.path !== input.destinationHandle ||
-              received.size !== transfer.size ||
-              received.sha256 !== transfer.sha256
-            )
-              throw new Error('debug-transfer-reply');
-          } finally {
-            await value.releaseTransfer(transfer.handle);
-          }
+          await runtime!.download(input, session, activeModuleLock);
         } else await oldDownloads.download(input);
       },
       async dispose() {
         await oldDownloads?.dispose();
-        await Promise.all(
-          [...networkRuntimes.values()].map(async (pending) => {
-            try {
-              await (await pending).dispose();
-            } catch {
-              /* The failed admission has no live runtime. */
-            }
-          }),
-        );
+        await runtime?.dispose();
       },
     };
-    const oldTransport =
-      resources?.resourceProtocol === 3
-        ? undefined
-        : createNativeNetworkTransport(
-            NativeModules.FoundationNetwork as NativeNetworkBinding,
-            { maxResponseBytes: MAX_JSON_BYTES, owner: () => owner.identity },
-          );
+    const oldTransport = resources
+      ? undefined
+      : createNativeNetworkTransport(
+          NativeModules.FoundationNetwork as NativeNetworkBinding,
+          { maxResponseBytes: MAX_JSON_BYTES, owner: () => owner.identity },
+        );
     const transport = Object.assign(
       async (
         request: {
@@ -474,22 +374,8 @@ export default function DebugHost({
         signal: AbortSignal,
       ) => {
         if (oldTransport) return oldTransport(request, signal);
-        const value = await networkV3(request.url);
-        const response = await value.client.request<string>(
-          {
-            path: request.url,
-            method: request.method,
-            headers: request.headers,
-            responseType: 'text',
-            auth: false,
-          },
-          { signal },
-        ).promise;
-        return {
-          status: response.status,
-          headers: response.headers,
-          bodyText: response.data,
-        };
+        if (!runtime) throw new Error('debug-runtime-unavailable');
+        return runtime.request(request, signal);
       },
       {
         dispose: async () => {
@@ -503,12 +389,8 @@ export default function DebugHost({
       appId: hostServices.appInfo.appId,
       enabled: false,
       platform: Platform.OS,
-      runtimeId:
-        resources?.resourceProtocol === 3 ? '' : configuration.host.runtimeId,
-      sdkVersion:
-        resources?.resourceProtocol === 3
-          ? HOST_SDK_VERSION
-          : configuration.host.sdkVersion,
+      runtimeId: resources ? '' : configuration.host.runtimeId,
+      sdkVersion: resources ? HOST_SDK_VERSION : configuration.host.sdkVersion,
     };
     const storage = new NativeModuleStorage(
       {
@@ -526,21 +408,15 @@ export default function DebugHost({
       () => `${managed ? 'debug-v2' : 'debug'}-${Date.now()}-${++sequence}`,
       resources && runtime
         ? {
-            beforeCreateRepair: runtime.beforeCreateRepair(
-              resources.identity,
-              resources.captureFence,
-            ),
-            beforeCreateStage: runtime.beforeCreateStage(
-              resources.identity,
-              resources.captureFence,
-            ),
+            beforeCreateRepair: runtime.beforeCreateRepair(),
+            beforeCreateStage: runtime.beforeCreateStage(),
           }
         : {},
     );
     let installer: ModuleInstaller;
     const initializeInstaller = async () => {
       let compatibility: HostCompatibility;
-      if (resources?.resourceProtocol === 3) {
+      if (resources) {
         if (Platform.OS !== 'android' && Platform.OS !== 'ios')
           throw new Error('debug-platform-unsupported');
         const descriptor = await readNativeRuntimeCompatibility(
@@ -599,7 +475,7 @@ export default function DebugHost({
       admission.checkpoint();
       if (liveHost.current !== hostServices)
         throw new Error('host-context-stale');
-      resources?.captureFence();
+      resources?.capture();
       if (
         !isAlive() ||
         leaving ||
@@ -660,8 +536,6 @@ export default function DebugHost({
     const clearPendingHandoff = async () => {
       if (!pendingHandoff || !resources || !runtime) return;
       await runtime.clearHandoff(
-        resources.identity,
-        resources.captureFence,
         owner.identity,
         pendingHandoff,
         resources.signal,
@@ -795,13 +669,7 @@ export default function DebugHost({
         pendingHandoff = handoff;
         setHandoffPending(true);
         await step(entry, () =>
-          runtime.registerHandoff(
-            resources.identity,
-            resources.captureFence,
-            owner.identity,
-            handoff,
-            resources.signal,
-          ),
+          runtime.registerHandoff(owner.identity, handoff, resources.signal),
         );
         try {
           await step(entry, () => debug.reload());
@@ -1042,11 +910,7 @@ export default function DebugHost({
         trustedSessionOrigins: SESSION_ORIGINS,
       };
       return resources && runtime
-        ? runtime.createController(
-            resources.identity,
-            resources.captureFence,
-            options,
-          )
+        ? runtime.createController(options)
         : new DebugSessionController(options);
     };
     const open = async (value: string, expected?: DebugIdentityHandoff) => {
@@ -1073,11 +937,7 @@ export default function DebugHost({
       const previous = executing;
       try {
         if (resources && runtime)
-          await runtime.prepareIdentity(
-            resources.identity,
-            resources.captureFence(),
-            resources.signal,
-          );
+          await runtime.prepareIdentity(resources.signal);
         const validated = await validateLink(entry, value);
         if (
           expected &&
@@ -1180,8 +1040,6 @@ export default function DebugHost({
       }
       if (resources && runtime) {
         const handoff = await runtime.consumeHandoff(
-          resources.identity,
-          resources.captureFence,
           owner.identity,
           resources.signal,
         );

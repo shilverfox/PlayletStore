@@ -2,12 +2,12 @@
  * fixture runtimeIds are only a Source2 configuration field, not a new hash
  * embedded in the source inputs from which that same hash is computed. */
 export function selectControlRuntimeId(input: {
+  installedRuntime?: boolean;
   platform: 'android' | 'ios';
   runtimeId: string;
-  resourceProtocol?: 3;
   runtimeIds?: Readonly<Record<'android' | 'ios', string>>;
 }): string {
-  if (input.resourceProtocol === 3) {
+  if (input.installedRuntime === true) {
     if (
       !new RegExp(`^${input.platform}:sha256:[a-f0-9]{64}$`).test(
         input.runtimeId,

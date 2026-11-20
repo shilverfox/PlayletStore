@@ -1,3 +1,5 @@
+import type { HostControlNetwork } from './host-control-network';
+import type fixture from './upgradeFixture.json';
 import type { NativeAppStoreBinding } from '@foundation/app-upgrade/native';
 import type { NativeConfigFiles } from '@foundation/config/native-storage';
 import type { AppInfo } from '@foundation/environment';
@@ -6,10 +8,6 @@ import type {
   NativeIntegrityBinding,
   NativeSecurityBinding,
 } from '@foundation/security';
-import type fixture from './upgradeFixture.json';
-import type { HostControlNetwork } from './host-control-network';
-
-import { z } from 'zod';
 
 import { createAppUpgradeClient } from '@foundation/app-upgrade';
 import { createNativeAppStoreOpener } from '@foundation/app-upgrade/native';
@@ -17,10 +15,12 @@ import { catalog as parseCatalog } from '@foundation/app-upgrade/schema';
 import { createUpgradeTransport } from '@foundation/app-upgrade/transport';
 import { createNativeNetworkTransport } from '@foundation/native-network';
 import { createNativeSignatureVerifier } from '@foundation/security';
+import { z } from 'zod';
+
+import { selectControlRuntimeId } from './control-runtime-identity';
 import { createHostCredentialCache } from './host-credential-cache';
 import { createNativePolicyPersistence } from './native-policy-store';
 import { createUpgradeAdmission } from './upgrade-admission';
-import { selectControlRuntimeId } from './control-runtime-identity';
 
 const RESPONSE_LIMIT = 131_072;
 const HTTP_OK = 200;
@@ -37,9 +37,10 @@ export type HostUpgrade = Awaited<ReturnType<typeof createNativeHostUpgrade>>;
 export async function createNativeHostUpgrade(options: {
   appInfo: AppInfo;
   appStore?: NativeAppStoreBinding;
-  configuration: Omit<typeof fixture, 'runtimeIds'> & {
+  configuration: {
     runtimeIds?: Readonly<Record<'android' | 'ios', string>>;
-  };
+  } & Omit<typeof fixture, 'runtimeIds'>;
+  controlNetwork?: HostControlNetwork;
   credentials: (
     signal: AbortSignal,
     get: (url: string, signal: AbortSignal) => Promise<unknown>,
@@ -48,7 +49,6 @@ export async function createNativeHostUpgrade(options: {
   installationId: string;
   internalHost: boolean;
   network: NativeNetworkBinding;
-  controlNetwork?: HostControlNetwork;
   platform: 'android' | 'ios';
   security: NativeIntegrityBinding & NativeSecurityBinding;
   signal: AbortSignal;
@@ -57,9 +57,9 @@ export async function createNativeHostUpgrade(options: {
   const isAborted = () => options.signal.aborted;
   if (!configuration.enabled) throw new Error('host-upgrade-not-configured');
   selectControlRuntimeId({
+    installedRuntime: options.controlNetwork?.installedRuntime,
     platform: options.platform,
     runtimeId: options.appInfo.runtimeId,
-    resourceProtocol: options.controlNetwork?.resourceProtocol,
     runtimeIds: configuration.runtimeIds,
   });
   if (isAborted()) throw new Error('host-upgrade-cancelled');

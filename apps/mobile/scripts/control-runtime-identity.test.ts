@@ -6,14 +6,14 @@ test('Source3 control uses the installed descriptor without embedding its own fu
   for (const platform of ['android', 'ios'] as const) {
     const runtimeId = `${platform}:sha256:${'a'.repeat(64)}`;
     assert.equal(
-      selectControlRuntimeId({ platform, runtimeId, resourceProtocol: 3 }),
+      selectControlRuntimeId({ platform, runtimeId, installedRuntime: true }),
       runtimeId,
     );
     assert.equal(
       selectControlRuntimeId({
         platform,
         runtimeId,
-        resourceProtocol: 3,
+        installedRuntime: true,
         runtimeIds: { android: 'old-fixture', ios: 'old-fixture' },
       }),
       runtimeId,
@@ -23,7 +23,7 @@ test('Source3 control uses the installed descriptor without embedding its own fu
         selectControlRuntimeId({
           platform,
           runtimeId: 'fixture-runtime',
-          resourceProtocol: 3,
+          installedRuntime: true,
         }),
       /installed-runtime-required/,
     );
@@ -33,7 +33,7 @@ test('Source3 control uses the installed descriptor without embedding its own fu
         selectControlRuntimeId({
           platform,
           runtimeId: `${other}:sha256:${'a'.repeat(64)}`,
-          resourceProtocol: 3,
+          installedRuntime: true,
         }),
       /installed-runtime-required/,
     );

@@ -1,7 +1,4 @@
-import type {
-  AuthProvider,
-  AuthSnapshot,
-} from '@foundation/network';
+import type { AuthProvider, AuthSnapshot } from '@foundation/network';
 import type { SessionManager } from '@foundation/session';
 
 export function createSessionAuthProvider(

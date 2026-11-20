@@ -71,7 +71,11 @@ function fixture(profile = 'business') {
   };
   const key = hostSessionIdentityKey(identity);
   const resource = {
-    identity,
+    identity: {
+      installation: identity.installation,
+      environment: identity.environment,
+      generation: identity.generation,
+    },
     identityKey: key,
     signal: controller.signal,
     query: new QueryClient(),
@@ -81,7 +85,21 @@ function fixture(profile = 'business') {
         throw Error('no-test-io');
       },
     }),
-    captureFence: () => state.fence,
+    request: async () => {
+      throw Error('unexpected-network');
+    },
+    capture: () => ({
+      identity: {
+        installation: state.fence.installation,
+        environment: state.fence.environment,
+        generation: state.fence.generation,
+      },
+      realm: { processNonce: state.fence.bootId, realmId: state.fence.realmId },
+    }),
+    assertCurrent(ticket) {
+      if (JSON.stringify(ticket) !== JSON.stringify(this.capture()))
+        throw Error('stale');
+    },
   };
   const session = {
     snapshot: () => ({
@@ -91,7 +109,11 @@ function fixture(profile = 'business') {
         generation: state.fence.generation,
       }),
       status,
-      session: state,
+      installation: state.fence.installation,
+      environment: state.fence.environment,
+      generation: state.fence.generation,
+      accountId: state.accountId,
+      expiresAt: state.expiresAt,
     }),
     resources: () => resource,
     subscribe: (listener) => {
@@ -193,7 +215,7 @@ test('managed admission requires explicit context fields and complete live resou
       createHostModuleAdmission(f.host, options('release')),
     ).toThrow();
   }
-  for (const field of ['network', 'query', 'captureFence']) {
+  for (const field of ['request', 'query', 'capture']) {
     const f = fixture();
     f.resource[field] = undefined;
     expect(() =>
@@ -226,7 +248,7 @@ test('only explicit native-internal diagnostic-services can use legacy consumers
   const host = diagnostic();
   const admitted = createHostModuleAdmission(host, options('static'));
   expect(admitted.mode).toBe('diagnostic-services');
-  expect(admitted.captureFence()).toBeUndefined();
+  expect(admitted.captureTicket()).toBeUndefined();
   for (const patch of [
     { sessionRequired: undefined },
     { sessionRequired: true },
@@ -250,20 +272,17 @@ test('only explicit native-internal diagnostic-services can use legacy consumers
     ),
   ).toThrow();
 });
-test('refresh uses the new complete fence without invalidating admission; revision regressions or stale fence captures reject', () => {
+test('refresh keeps identity and realm; stale realm capture rejects', () => {
   const f = fixture(),
     admission = createHostModuleAdmission(f.host, options('release')),
     invalidated = jest.fn();
   const remove = admission.subscribe(invalidated),
-    old = admission.captureFence();
+    old = admission.captureTicket();
   f.refresh();
-  expect(admission.captureFence().revision).toBe(old.revision + 1);
+  expect(admission.captureTicket()).toEqual(old);
   expect(invalidated).not.toHaveBeenCalled();
-  f.resource.captureFence = () => old;
+  f.patch({ fence: { ...f.state().fence, realmId: 'retired' } });
   expect(() => admission.checkpoint()).toThrow('host-module-fence-stale');
-  f.resource.captureFence = () => f.state().fence;
-  f.patch({ fence: { ...f.state().fence, revision: 1 } });
-  expect(() => admission.checkpoint()).toThrow('host-module-session-stale');
   remove();
 });
 test.each(['accountId', 'appId', 'environment', 'generation', 'installation'])(
@@ -317,12 +336,22 @@ test('transition, pending cleanup, expiry and abort deny late work; subscribers 
     expect(f.listeners.size).toBe(0);
   }
 });
-test('captureFence cannot publish readiness changed during a synchronous capture', () => {
+test('captureTicket cannot publish readiness changed during a synchronous capture', () => {
   const f = fixture(),
     admission = createHostModuleAdmission(f.host, options('release'));
-  f.resource.captureFence = () => {
+  f.resource.capture = () => {
     f.patch({ phase: 'anonymous', accountId: null, expiresAt: null });
-    return f.state().fence;
+    return {
+      identity: {
+        installation: f.state().fence.installation,
+        environment: f.state().fence.environment,
+        generation: f.state().fence.generation,
+      },
+      realm: {
+        processNonce: f.state().fence.bootId,
+        realmId: f.state().fence.realmId,
+      },
+    };
   };
   expect(() => admission.checkpoint()).toThrow('host-module-fence-stale');
 });

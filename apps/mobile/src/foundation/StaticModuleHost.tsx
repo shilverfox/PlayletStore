@@ -1,7 +1,4 @@
-import type {
-  EntryPermit,
-  MountLease,
-} from '@foundation/module-policy';
+import type { EntryPermit, MountLease } from '@foundation/module-policy';
 import type { HostModuleAdmission } from './host-module-admission';
 import type { HostServices } from './HostContext';
 import type { ComponentType } from 'react';

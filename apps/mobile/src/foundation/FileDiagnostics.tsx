@@ -30,7 +30,7 @@ export default function FileDiagnostics() {
       await files.writeAtomic(
         ns,
         'probe.bin',
-        Uint8Array.from('FILE', letter => letter.codePointAt(0) ?? 0),
+        Uint8Array.from('FILE', (letter) => letter.codePointAt(0) ?? 0),
         controller.signal,
       );
       const read = await files.read(ns, 'probe.bin');

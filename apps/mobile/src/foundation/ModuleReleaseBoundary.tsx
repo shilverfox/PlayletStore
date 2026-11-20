@@ -1,26 +1,27 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { HostServices } from './HostContext';
 import type {
   ReleaseHostController,
   ReleaseHostControllerOptions,
   ReleaseHostSnapshot,
 } from '@foundation/release-runtime/host-controller';
-import type { HostServices } from './HostContext';
+import type { ComponentType, ReactNode } from 'react';
 
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { ErrorBoundary } from 'react-error-boundary';
 import { createReleaseHostController } from '@foundation/release-runtime/host-controller';
+import { useEffect, useState } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
+import { Text, View } from 'react-native';
+
 import { useHostServices } from './HostContext';
 import PolicyRemoteFrame from './PolicyRemoteFrame';
 
-export type ReleaseRemoteProps = {
-  onFoundationReady?: (identity: string) => void;
-};
-export type ReleaseRemoteComponent = ComponentType<ReleaseRemoteProps>;
 export type PrepareReleaseHost = (
   host: HostServices,
   signal: AbortSignal,
 ) => Promise<ReleaseHostControllerOptions<ReleaseRemoteComponent>>;
+export type ReleaseRemoteComponent = ComponentType<ReleaseRemoteProps>;
+export type ReleaseRemoteProps = {
+  onFoundationReady?: (identity: string) => void;
+};
 
 type Consumer = {
   controller: ReleaseHostController<ReleaseRemoteComponent>;
@@ -32,12 +33,12 @@ type Consumer = {
  * Its owning identity also owns pending preparation and physical disposal. */
 export default function ModuleReleaseBoundary({
   children,
-  prepare,
   diagnostics = false,
+  prepare,
 }: {
   readonly children: ReactNode;
-  readonly prepare: PrepareReleaseHost;
   readonly diagnostics?: boolean;
+  readonly prepare: PrepareReleaseHost;
 }) {
   const host = useHostServices();
   const [consumer, setConsumer] = useState<Consumer>();
@@ -65,9 +66,8 @@ export default function ModuleReleaseBoundary({
     };
     let owned: { dispose(): Promise<void> } | undefined;
     try {
-      const resources = host.session?.legacyResources();
-      if (resources?.resourceProtocol === 3)
-        owned = resources.ownDisposable({ dispose });
+      const resources = host.session?.resources();
+      if (resources) owned = resources.ownDisposable({ dispose });
     } catch {
       alive = false;
       setConsumer(undefined);
@@ -78,6 +78,7 @@ export default function ModuleReleaseBoundary({
     setConsumer(undefined);
     setFailed(false);
     void (async () => {
+      const isAlive = () => alive && !abort.signal.aborted;
       try {
         prepared = await prepare(host, abort.signal);
         if (abort.signal.aborted) return;
@@ -85,17 +86,17 @@ export default function ModuleReleaseBoundary({
         const activeController = controller;
         const options = prepared;
         const publish = (snapshot: Consumer['snapshot']) => {
-          if (alive && !abort.signal.aborted)
+          if (isAlive())
             setConsumer({ controller: activeController, options, snapshot });
         };
         remove = controller.subscribe(publish);
         publish(controller.snapshot());
         // start owns its pending IO; don't make construction await a remote load.
         void controller.start().catch(() => {
-          if (alive && !abort.signal.aborted) setFailed(true);
+          if (isAlive()) setFailed(true);
         });
       } catch {
-        if (alive && !abort.signal.aborted) setFailed(true);
+        if (isAlive()) setFailed(true);
         // A constructed port must be physically drained even if validation fails.
         void dispose().catch(() => {});
       } finally {
@@ -113,9 +114,10 @@ export default function ModuleReleaseBoundary({
 
   if (consumer?.snapshot.status === 'disabled') return children;
   const state = consumer?.snapshot;
+  const lease = state?.lease;
   if (
     consumer &&
-    state?.lease &&
+    lease &&
     state.views.length > 0 &&
     consumer.controller.canRender()
   ) {
@@ -125,11 +127,11 @@ export default function ModuleReleaseBoundary({
     };
     return (
       <View>
-        {diagnostics ? <Text>{state.message}</Text> : null}
-        {state.views.map(({ moduleId, Component, handleReady }) => (
+        {diagnostics ? <Text>{state.message}</Text> : undefined}
+        {state.views.map(({ Component, handleReady, moduleId }) => (
           <ErrorBoundary
-            key={moduleId}
             fallback={<Text accessibilityRole="alert">Module unavailable</Text>}
+            key={moduleId}
             onError={(error) => {
               void current.controller.fail(error).catch(() => {});
             }}
@@ -137,7 +139,7 @@ export default function ModuleReleaseBoundary({
             <PolicyRemoteFrame
               Component={Component}
               gate={current.options.ports.configuration.policy}
-              lease={state.lease!}
+              lease={lease}
               onFoundationReady={(identity) => {
                 void handleReady(identity).catch(() => {});
               }}

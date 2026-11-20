@@ -1,4 +1,4 @@
-import type { NativeBootBinding } from "@foundation/boot";
+import type { NativeBootBinding } from '@foundation/boot';
 import type {
   PublicSessionV2,
   SessionV2Request,
@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { NativeModules, Platform, Text } from 'react-native';
 import { z } from 'zod';
 
-import { createNativeBoot } from "@foundation/boot";
+import { createNativeBoot } from '@foundation/boot';
 import {
   CLEANUP_DOMAINS,
   validatePublicSessionV2,

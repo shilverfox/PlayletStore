@@ -67,11 +67,9 @@ export default function ReleaseHost({
         },
         {
           allowHttp: true,
-          legacyHost: (
-            Platform.OS === 'android'
-              ? fixture.hosts.android
-              : fixture.hosts.ios
-          ) as HostCompatibility,
+          legacyHost: (Platform.OS === 'android'
+            ? fixture.hosts.android
+            : fixture.hosts.ios) as HostCompatibility,
           validate({ internalHost, platform }) {
             if (cancellationProbe && healthProbe)
               throw new Error('diagnostic-probe-conflict');
@@ -92,9 +90,11 @@ export default function ReleaseHost({
             const write = (path: string, text: string) => {
               if (signal.aborted)
                 return Promise.reject(new Error('release-probe-cancelled'));
-              return (NativeModules.FoundationFiles as {
-                writeTextAtomic(path: string, text: string): Promise<void>;
-              }).writeTextAtomic(path, text);
+              return (
+                NativeModules.FoundationFiles as {
+                  writeTextAtomic(path: string, text: string): Promise<void>;
+                }
+              ).writeTextAtomic(path, text);
             };
             const cancellation = cancellationProbe
               ? createReleaseCancellationProbe({

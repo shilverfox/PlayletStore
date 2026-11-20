@@ -5,11 +5,7 @@ import { Paths } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 import { useTheme } from '@/theme';
 
-import {
-  FoundationUIProvider,
-  tokensFromTCM,
-  UIButton,
-} from '@foundation/ui';
+import { FoundationUIProvider, tokensFromTCM, UIButton } from '@foundation/ui';
 import { useHostServices } from './HostContext';
 import { useFoundationUIStrings } from './ui-localization';
 

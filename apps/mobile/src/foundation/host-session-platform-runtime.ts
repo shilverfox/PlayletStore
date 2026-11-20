@@ -1,44 +1,52 @@
-import { narrowV3Resources } from './host-resources-v3.ts';
-import type {
-  NativeSessionV2,
-  NativeSessionLifecycleV3,
-  NativeDomainLifecycleV3,
-} from '@foundation/session/fenced-v2';
-import type { NativeNetworkBindingV3 } from '@foundation/native-network/v3';
-import type { NativeStorageBindingV3 } from '@foundation/scoped-storage/v3';
-import type { SessionAuthProvider } from '@foundation/session/restoration';
-import type { NativeStorageBinding } from '@foundation/scoped-storage';
 import type {
   DebugControllerFactory,
   NativeDebugIdentityBinding,
 } from './host-session-identity.ts';
 import type { NativeFencedNetworkBinding } from './host-session-network.ts';
 import type { HostSessionOptions } from './host-session.ts';
+import type { NativeNetworkBindingV3 } from '@foundation/native-network/v3';
+import type { NativeStorageBinding } from '@foundation/scoped-storage';
+import type { NativeStorageBindingV3 } from '@foundation/scoped-storage/v3';
+import type {
+  NativeDomainLifecycleV3,
+  NativeSessionLifecycleV3,
+  NativeSessionV2,
+} from '@foundation/session/fenced-v2';
+import type { SessionAuthProvider } from '@foundation/session/restoration';
 
-import { z } from 'zod';
-import { QueryClient } from '@tanstack/react-query';
-import { createHostSessionV3 } from '@foundation/session/host-v3';
 import { createFencedNativeSessionNetworkProviderV3 } from '@foundation/native-network/v3';
+import { createHostSessionV3 } from '@foundation/session/host-v3';
+import { QueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 
+import { createHostControlNetwork } from './host-control-network.ts';
+import { createV3HostDebugPort } from './host-debug-v3.ts';
+import {
+  createPortableHostImagePort,
+  type HostImagePort,
+} from './host-image-port.ts';
+import { createV3HostImagePort } from './host-image-v3.ts';
+import { narrowV2Resources, narrowV3Resources } from './host-resources-v3.ts';
 import { createDurableHostSessionDebugProvider } from './host-session-identity.ts';
 import { createFencedNativeSessionNetworkProvider } from './host-session-network.ts';
 import { createHostSession } from './host-session.ts';
-import { createHostControlNetwork } from './host-control-network.ts';
+import {
+  createV3ReleaseIOFactory,
+  type ReleaseV3Bindings,
+} from './release-v3-adapter.ts';
 
 const EMPTY_ANCHOR = z.object({}).strict();
 
 /** Site supplies authentication and a trusted endpoint. Every cleanup provider is
  * real native v2; missing capabilities reject rather than installing a no-op. */
-export type NativeHostSession = Awaited<
-  ReturnType<typeof createNativeHostSession>
->;
+export type { PortableHostSession as NativeHostSession } from './host-session-port';
 export type NativeHostSessionOptions = {
-  controllerFactory?: DebugControllerFactory;
   appId: string;
   authProvider: SessionAuthProvider;
   baseUrl: string;
   beforeRestore?: HostSessionOptions['beforeRestore'];
   bootId: string;
+  controllerFactory?: DebugControllerFactory;
   environment: HostSessionOptions['environment'];
   internalHost: boolean;
   native: {
@@ -46,13 +54,14 @@ export type NativeHostSessionOptions = {
     files: NativeStorageBinding;
     images: HostSessionOptions['images'];
     network: NativeFencedNetworkBinding;
+    releaseBindings?: ReleaseV3Bindings;
     security: { sha256(value: string): Promise<string> };
     session: NativeSessionV2;
   };
   operationId(): string;
   signal: AbortSignal;
 };
-export async function createNativeHostSession(
+export async function createLegacyNativeHostSession(
   options: NativeHostSessionOptions,
 ) {
   const origin = new URL(options.baseUrl);
@@ -91,20 +100,20 @@ export async function createNativeHostSession(
       options.native.debug,
       {
         appId: options.appId,
-        environment: options.environment,
         controllerFactory: options.controllerFactory,
+        environment: options.environment,
       },
     );
     check();
     const network = await createFencedNativeSessionNetworkProviderV3(
       options.native.network as unknown as NativeNetworkBindingV3,
       {
-        appId: options.appId,
-        environment: options.environment,
-        baseUrl: options.baseUrl,
-        moduleId: 'host-session',
         allowInsecureHttp: loopback,
+        appId: options.appId,
+        baseUrl: options.baseUrl,
         digest,
+        environment: options.environment,
+        moduleId: 'host-session',
       },
     );
     check();
@@ -134,46 +143,73 @@ export async function createNativeHostSession(
     }
     const session = await createHostSessionV3({
       appId: options.appId,
-      native: options.native.session as NativeSessionV2 &
-        NativeSessionLifecycleV3,
       authProvider: options.authProvider,
       bootId: options.bootId,
       environment: options.environment,
+      native: options.native.session as NativeSessionLifecycleV3 &
+        NativeSessionV2,
       operationId: () => options.operationId(),
       signal: options.signal,
       ...(options.beforeRestore
         ? { beforeRestore: options.beforeRestore }
         : {}),
-      digest,
-      storage: files,
-      network,
-      domains: {
-        debug: required(options.native.debug),
-        image: required(options.native.images),
-        storage: required(options.native.files),
-        network: required(options.native.network),
-      },
       createQuery: () =>
         new QueryClient({
           defaultOptions: {
-            queries: { retry: false },
             mutations: { retry: false },
+            queries: { retry: false },
           },
         }),
+      digest,
+      domains: {
+        debug: required(options.native.debug),
+        image: required(options.native.images),
+        network: required(options.native.network),
+        storage: required(options.native.files),
+      },
+      network,
       settleDebug: (identity, signal) =>
         debug.settleControllers(identity, signal),
+      storage: files,
     });
+    let portable:
+      | ({
+          debug: ReturnType<typeof createV3HostDebugPort>;
+          image: HostImagePort;
+        } & ReturnType<typeof narrowV3Resources<QueryClient>>)
+      | undefined;
     return {
       ...session,
-      legacyResources: () => session.resources(), // removed in P3c
-      resources: () => narrowV3Resources(session.resources()),
-      debugRuntime: debug,
       controlNetwork: createHostControlNetwork({
         binding: options.native.network as unknown as NativeNetworkBindingV3,
-        resources: () => session.resources(),
         digest,
         internalHost: options.internalHost,
+        resources: () => session.resources(),
       }),
+      debugRuntime: debug,
+      legacyResources: () => session.resources(), // removed in P3c
+      releaseIO: options.native.releaseBindings
+        ? createV3ReleaseIOFactory(
+            () => session.resources(),
+            options.native.releaseBindings,
+          )
+        : undefined,
+      resources: () => {
+        const source = session.resources();
+        if (portable?.signal === source.signal) return portable;
+        return (portable = Object.assign(narrowV3Resources(source), {
+          debug: createV3HostDebugPort(source, debug, {
+            debug: options.native.debug as never,
+            network: options.native.network as never,
+            security: options.native.security as never,
+          }),
+          image:
+            'portableImage' in options.native.images &&
+            options.native.images.portableImage === 1
+              ? createPortableHostImagePort(options.native.images as never)
+              : createV3HostImagePort(source, options.native.images as never),
+        }));
+      },
     };
   }
   const network = await createFencedNativeSessionNetworkProvider(
@@ -191,8 +227,8 @@ export async function createNativeHostSession(
     options.native.debug,
     {
       appId: options.appId,
-      environment: options.environment,
       controllerFactory: options.controllerFactory,
+      environment: options.environment,
     },
   );
   const session = await createHostSession({
@@ -226,13 +262,71 @@ export async function createNativeHostSession(
       },
     }),
   });
+  let portableV2: ReturnType<typeof narrowV2Resources<QueryClient>> | undefined;
   // One provider instance owns both controller registration and cleanup barriers.
   return {
     ...session,
     debugRuntime: debug,
     legacyResources: () => session.resources(), // removed in P3c
-    resources: (): ReturnType<typeof narrowV3Resources<QueryClient>> => {
-      throw new Error('portable-host-requires-v3-or-lite');
+    resources: () => {
+      const source = session.resources();
+      if (portableV2?.signal === source.signal) return portableV2;
+      return (portableV2 = narrowV2Resources(source));
     },
+  };
+}
+
+const V3_STARTUP_TIMEOUT_MS = 60_000;
+const V2_STARTUP_TIMEOUT_MS = 2000;
+const V3_SESSION_TIMEOUT_MS = 180_000;
+const V2_SESSION_TIMEOUT_MS = 35_000;
+
+/** removed in P3c: project an existing native coordinator into the narrow host contract. */
+export async function createNativeHostSession(
+  options: NativeHostSessionOptions,
+) {
+  const source = await createLegacyNativeHostSession(options);
+  // useSyncExternalStore requires a stable snapshot while nothing changed.
+  let cachedSource: ReturnType<typeof source.snapshot> | undefined;
+  let cachedView: ReturnType<typeof project> | undefined;
+  const project = (value: ReturnType<typeof source.snapshot>) =>
+    Object.freeze({
+      accountId: value.session.accountId,
+      environment: options.environment,
+      expiresAt: value.session.expiresAt,
+      generation: value.session.fence.generation,
+      identityKey: value.identityKey,
+      installation: value.session.fence.installation,
+      status: value.status,
+    });
+  return {
+    controlNetwork:
+      'controlNetwork' in source ? source.controlNetwork : undefined,
+    dispose: source.dispose,
+    logout: () => source.logout(),
+    refresh: () => source.refresh(),
+    releaseIO: 'releaseIO' in source ? source.releaseIO : undefined,
+    resources: () => source.resources(),
+    snapshot() {
+      const value = source.snapshot();
+      if (cachedView === undefined || cachedSource !== value) {
+        cachedSource = value;
+        cachedView = project(value);
+      }
+      return cachedView;
+    },
+    subscribe: (listener: () => void) => source.subscribe(listener),
+  };
+}
+
+/** Discovery stays at the native boundary, outside business components. */
+export function hostNativeStartupPolicy(
+  native: { resourceProtocol?: unknown } | undefined,
+) {
+  const durable = native?.resourceProtocol === 3;
+  return {
+    installedRuntime: durable,
+    sessionTimeoutMs: durable ? V3_SESSION_TIMEOUT_MS : V2_SESSION_TIMEOUT_MS,
+    startupTimeoutMs: durable ? V3_STARTUP_TIMEOUT_MS : V2_STARTUP_TIMEOUT_MS,
   };
 }

@@ -1,9 +1,6 @@
-import type {
-  EntryPermit,
-  MountLease,
-} from '@foundation/module-policy';
-import type { HostCompatibility } from "@foundation/module-runtime";
-import type { NativeModuleFileBinding } from "@foundation/module-runtime/native-storage";
+import type { EntryPermit, MountLease } from '@foundation/module-policy';
+import type { HostCompatibility } from '@foundation/module-runtime';
+import type { NativeModuleFileBinding } from '@foundation/module-runtime/native-storage';
 import type { NativeDebugBinding } from '@foundation/native-debug';
 import type { NativeDownloadBinding } from '@foundation/native-network';
 import type { NativeSecurityBinding } from '@foundation/security';
@@ -24,10 +21,10 @@ import {
   canonicalJson,
   ModuleInstaller,
   moduleNamespace,
-} from "@foundation/module-runtime";
-import { NativeModuleStorage } from "@foundation/module-runtime/native-storage";
-import { createPortableManifestValidator } from "@foundation/module-runtime/portable-validator";
-import { RepackLocalRuntime } from "@foundation/module-runtime/repack-local";
+} from '@foundation/module-runtime';
+import { NativeModuleStorage } from '@foundation/module-runtime/native-storage';
+import { createPortableManifestValidator } from '@foundation/module-runtime/portable-validator';
+import { RepackLocalRuntime } from '@foundation/module-runtime/repack-local';
 import { createNativeDownloader } from '@foundation/native-network';
 import {
   createNativeDigest,

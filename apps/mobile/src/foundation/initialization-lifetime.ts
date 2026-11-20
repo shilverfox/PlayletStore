@@ -6,7 +6,9 @@ export function initializationLifetime(
   task: AbortSignal,
 ): AbortSignal {
   const controller = new AbortController();
-  const abort = () => { controller.abort(); };
+  const abort = () => {
+    controller.abort();
+  };
   scope.signal.addEventListener('abort', abort, { once: true });
   task.addEventListener('abort', abort, { once: true });
   scope.add(() => {

@@ -1,6 +1,6 @@
 /* Session/native protocols encode anonymous account and credentials as explicit null. */
 /* eslint-disable unicorn/no-null */
-import type { NativeBootBinding } from "@foundation/boot";
+import type { NativeBootBinding } from '@foundation/boot';
 import type {
   ImageBinding,
   ImageRequest,
@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NativeModules, Platform, Text, View } from 'react-native';
 import { z } from 'zod';
 
-import { createNativeBoot } from "@foundation/boot";
+import { createNativeBoot } from '@foundation/boot';
 import { ModuleScope } from '@foundation/core';
 import { FoundationImageTokenView } from '@foundation/image/FoundationImage';
 import {
@@ -240,8 +240,10 @@ export default function ImageIdentityDiagnostics() {
       activeTicket = undefined;
     };
     const load = async (account: 'a' | 'b', cacheOnly = false) => {
-      const token = await imageLoader().load(imageRequest(account, cacheOnly), scope)
-        .promise;
+      const token = await imageLoader().load(
+        imageRequest(account, cacheOnly),
+        scope,
+      ).promise;
       guard();
       leases.push(token.token);
       return token;
@@ -328,10 +330,18 @@ export default function ImageIdentityDiagnostics() {
       const saved = await files.readText(CHECKPOINT);
       if (!saved) throw new Error('missing-image-checkpoint');
       checkpoint = validateImageIdentityCheckpoint(JSON.parse(saved));
-      validateImageIdentityColdStart(checkpoint, state(), appInfo.appId, Platform.OS);
+      validateImageIdentityColdStart(
+        checkpoint,
+        state(),
+        appInfo.appId,
+        Platform.OS,
+      );
       check('initialPrivateLoaded', true); // Validated armed checkpoint is paired with Root's actual armed report.
       check('coldAuthenticatedFixture', state().phase === 'authenticated');
-      check('coldBootChanged', state().fence.bootId !== checkpoint.session.fence.bootId);
+      check(
+        'coldBootChanged',
+        state().fence.bootId !== checkpoint.session.fence.bootId,
+      );
       check('checkpointMatchesNativeIdentity', true);
       const old = identity(state());
       await imageLoader().selectIdentity(old);
@@ -383,7 +393,10 @@ export default function ImageIdentityDiagnostics() {
         validSchema.parse(await imageNative.inspectToken(a.binding)).valid,
       );
       await service.cleanupIdentity(second, controller.signal);
-      check('bCleanupPreservesNewA', validSchema.parse(await imageNative.inspectToken(a.binding)).valid);
+      check(
+        'bCleanupPreservesNewA',
+        validSchema.parse(await imageNative.inspectToken(a.binding)).valid,
+      );
       let refused = false;
       try {
         await imageLoader().selectIdentity(old);
@@ -417,9 +430,18 @@ export default function ImageIdentityDiagnostics() {
     };
     void probe().catch(async (error: unknown) => {
       const message = error instanceof Error ? error.message : '';
-      errorCode = /^[A-Z][A-Z_]{0,79}$/.test(message) ||
-        ['foreign-or-incomplete-session', 'image-cold-continuity-required', 'missing-image-checkpoint', 'probe-failed', 'session-rejected', 'view-timeout'].includes(message)
-        ? message : 'image-diagnostic-failed';
+      errorCode =
+        /^[A-Z][A-Z_]{0,79}$/.test(message) ||
+        [
+          'foreign-or-incomplete-session',
+          'image-cold-continuity-required',
+          'missing-image-checkpoint',
+          'probe-failed',
+          'session-rejected',
+          'view-timeout',
+        ].includes(message)
+          ? message
+          : 'image-diagnostic-failed';
       if (controller.signal.aborted) return;
       checks.probeCompleted = false;
       completed = true;
