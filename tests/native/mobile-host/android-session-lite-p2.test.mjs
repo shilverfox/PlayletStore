@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
+import { compileAndroidLite } from "../../../packages/foundation-native-session/tests/android-lite-compilation.mjs";
 
 const enabled = process.env.FOUNDATION_NATIVE_SESSION_LITE_P2_TESTS === "1";
 const root = process.cwd();
@@ -78,6 +79,10 @@ function prepare() {
     path.join(
       root,
       "packages/foundation-native-storage/android/src/main/java/org/foundation/storage/lite/LiteStorageDomain.kt",
+    ),
+    path.join(
+      root,
+      "packages/foundation-native-session/android/src/main/java/org/foundation/session/lite/image/LiteImageDomain.kt",
     ),
     path.join(
       root,
@@ -156,7 +161,15 @@ after(() => {
   if (work) fs.rmSync(work, { recursive: true, force: true });
 });
 
-for (const mode of ["scoped", "port", "authority", "refresh", "runtime", "authentication"]) {
+for (const mode of [
+  "image",
+  "scoped",
+  "port",
+  "authority",
+  "refresh",
+  "runtime",
+  "authentication",
+]) {
   test("Lite P2 real core " + mode, { skip: !enabled }, () =>
     assert.match(ok(mode, directory()), /PASS:/),
   );
@@ -228,69 +241,8 @@ test(
   { skip: !enabled },
   () => {
     prepare();
-    const cache =
-      process.env.FOUNDATION_KOTLIN_MAVEN_CACHE ??
-      path.join(os.homedir(), ".gradle/caches/modules-2/files-2.1");
-    function find(folder, suffix) {
-      for (const e of fs.readdirSync(folder, { withFileTypes: true })) {
-        const f = path.join(folder, e.name);
-        if (e.isFile() && f.endsWith(suffix)) return f;
-        if (e.isDirectory()) {
-          const r = find(f, suffix);
-          if (r) return r;
-        }
-      }
-    }
-    const aar = find(
-      path.join(cache, "com.facebook.react/react-android/0.84.0"),
-      "-debug.aar",
-    );
-    assert.ok(aar);
-    const rn = path.join(work, "react.jar");
-    const extract = spawnSync(
-      "python3",
-      [
-        "-c",
-        "import zipfile,sys;open(sys.argv[2],'wb').write(zipfile.ZipFile(sys.argv[1]).read('classes.jar'))",
-        aar,
-        rn,
-      ],
-      { encoding: "utf8" },
-    );
-    assert.equal(extract.status, 0, extract.stderr);
-    const android = path.join(
-      process.env.ANDROID_HOME ??
-        path.join(os.homedir(), "Library/Android/sdk"),
-      "platforms/android-36/android.jar",
-    );
-    const all = fs
-      .readdirSync(source, { recursive: true })
-      .filter((n) => n.endsWith(".kt"))
-      .map((n) => path.join(source, n));
-    const result = spawnSync(
-      path.join(jdk, "bin/java"),
-      [
-        "-cp",
-        compilerJars.join(path.delimiter),
-        "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
-        "-no-stdlib",
-        "-no-reflect",
-        "-classpath",
-        [cp, rn, android].join(path.delimiter),
-        "-d",
-        path.join(work, "bridge"),
-        ...all,
-        path.join(
-          root,
-          "packages/foundation-native-http/android/src/main/java/org/foundation/http/lite/LiteNetworkDomain.kt",
-        ),
-        path.join(
-          root,
-          "packages/foundation-native-storage/android/src/main/java/org/foundation/storage/lite/LiteStorageDomain.kt",
-        ),
-      ],
-      { encoding: "utf8", timeout: 120000 },
-    );
-    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const compiled = compileAndroidLite(work,path.join(root,"tests/native/mobile-host/test-tools/SessionLiteReleaseRunner.kt"));
+    for (const command of compiled.commands) assert.equal(command.exit, 0, command.stderr);
+
   },
 );

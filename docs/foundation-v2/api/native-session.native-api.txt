@@ -6434,6 +6434,32 @@ class FoundationSessionResourceAuthorityV3(context: Context) : ResourceSessionAu
    * consumes its separate one-time execution grant.
    */
   /** Initial scanner gate; no remote session/producer is fabricated. */
+  /** removed in P3c: read/check-only projection, with the existing native module authorizer. */
+  fun <T> withCurrentPortableImage(moduleId: String, work: (ResourceSessionScopeV3) -> T): T =
+      withCurrentPortableImageCredentials(moduleId) { scope, _ -> work(scope) }
+
+  /** Native-only credentials. Neither scope, callback result nor RN contains the token. */
+  fun <T> withCurrentPortableImageCredentials(
+      moduleId: String,
+      work: (ResourceSessionScopeV3, String?) -> T
+  ): T {
+    var bearer: String? = null
+    return authorized(
+        ResourceAuthorizationKindV3.CURRENT,
+        null,
+        null,
+        null,
+        work = { work(it, bearer) },
+        beforeWork = { scope, value ->
+          scope.requireCurrentProducer("image", moduleId)
+          val credential = value.optJSONObject("credentials")
+          if (value.getJSONObject("state").getString("phase") == "authenticated" &&
+              credential != null &&
+              credential.getLong("expiresAt") > System.currentTimeMillis())
+              bearer = "Bearer " + credential.getString("accessToken")
+        })
+  }
+
   fun <T> withCurrentDebugHost(moduleId: String, work: (ResourceSessionScopeV3) -> T): T =
       authorized(
           ResourceAuthorizationKindV3.CURRENT,
@@ -6646,6 +6672,8 @@ class FoundationSessionDebugDomainV3(
     context: Context,
     private val authority: FoundationSessionResourceAuthorityV3,
     private val runtime: PhysicalRuntime,
+    // removed in P3c: ephemeral portable tasks retire before the existing V3 confirmation.
+    private val portableCleanup: ((ResourceIdentityV3, ResourceFenceV3) -> Unit)? = null,
 ) : ResourceDomainOwnerV3 {
   interface PhysicalRuntime {
     fun <T> withModuleLock(work: () -> T): T
@@ -6885,6 +6913,7 @@ class FoundationSessionDebugDomainV3(
       cleanupTicket: String
   ) =
       synchronized(monitor) {
+        portableCleanup?.invoke(previousIdentity, currentFence)
         val cancellation =
             authority.withCleanup(previousIdentity, currentFence, cleanupTicket) { scope ->
               if (scope.cachedCleanupConfirmation(domain) != null) return@withCleanup null
@@ -9808,24 +9837,24 @@ import java.util.concurrent.CompletableFuture
 
 class FoundationSessionLitePackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-    listOf(FoundationSessionLiteModule(context))
+      listOf(FoundationSessionLiteModule(context), FoundationReleaseLiteModule(context))
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
-    emptyList()
+      emptyList()
 }
 
 @com.facebook.react.module.annotations.ReactModule(name = "FoundationSessionLite")
 class FoundationSessionLiteModule(private val context: ReactApplicationContext) :
-  ReactContextBaseJavaModule(context) {
+    ReactContextBaseJavaModule(context) {
   override fun getName() = "FoundationSessionLite"
 
-  override fun getConstants(): Map<String, Any> = mapOf("enabled" to true, "protocol" to 4)
+  override fun getConstants(): Map<String, Any> = mapOf("enabled" to true, "protocol" to 4, "networkOrigin" to AndroidLiteHost.networkOrigin())
 
   @Volatile private var closed = false
   private var host: AndroidLiteHost.Services? = null
   private var realm: LiteRealm? = null
   private val requests =
-    java.util.concurrent.ConcurrentHashMap<String, org.foundation.http.lite.LiteHttpFuture>()
+      java.util.concurrent.ConcurrentHashMap<String, org.foundation.http.lite.LiteHttpFuture>()
   private var subscription: AutoCloseable? = null
 
   private fun services(): AndroidLiteHost.Services {
@@ -9841,37 +9870,67 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   }
 
   private fun snapshot(s: LiteSnapshot): WritableMap =
-    Arguments.createMap().apply {
-      putString("status", s.status.name.lowercase())
-      putString("installation", s.identity?.installation)
-      putString("environment", s.identity?.environment)
-      s.identity?.let { putDouble("generation", it.generation.toDouble()) } ?: putNull("generation")
-      putString("accountId", s.accountId)
-      s.expiresAt?.let { putDouble("expiresAt", it.toDouble()) } ?: putNull("expiresAt")
-    }
+      Arguments.createMap().apply {
+        putString("status", s.status.name.lowercase())
+        putString("installation", s.identity?.installation)
+        putString("environment", s.identity?.environment)
+        s.identity?.let { putDouble("generation", it.generation.toDouble()) }
+            ?: putNull("generation")
+        putString("accountId", s.accountId)
+        s.expiresAt?.let { putDouble("expiresAt", it.toDouble()) } ?: putNull("expiresAt")
+      }
 
   private fun capture(input: ReadableMap): LiteCapture {
     val raw = input.getMap("realm") ?: error("E_LITE_REALM")
     exact(raw, "processNonce", "realmId")
     val current = realm ?: throw LiteStale()
-    if (
-      raw.getString("processNonce") != current.processNonce ||
-        raw.getString("realmId") != current.id
-    )
-      throw LiteStale()
+    if (raw.getString("processNonce") != current.processNonce ||
+        raw.getString("realmId") != current.id)
+        throw LiteStale()
     return services().authority.capture(current)
   }
+
+  /** Native consumers must present both the current identity and the attached RN realm. */
+  fun portableIdentityPort(ticket: ReadableMap): LiteIdentityPort {
+    exact(ticket, "identity", "realm")
+    val current = capture(ticket)
+    val identity = ticket.getMap("identity") ?: throw LiteStale()
+    exact(identity, "installation", "environment", "generation")
+    val generation = identity.getDouble("generation")
+    if (!generation.isFinite() ||
+        generation != current.identity.generation.toDouble() ||
+        identity.getString("installation") != current.identity.installation ||
+        identity.getString("environment") != current.identity.environment)
+        throw LiteStale()
+    return services().authority.forRealm(current.realm)
+  }
+
+  fun portableCallerIdentityPort(): LiteIdentityPort {
+    val current = realm ?: throw LiteStale()
+    services().authority.capture(current)
+    return services().authority.forRealm(current)
+  }
+
+  fun portableDebugDomain() = services().debug
+
+  fun portableImageDomain() = services().image
+
+  fun authorizePortableModule(moduleId: String) = services().authorizeModule(moduleId)
+
+  internal fun releaseDomain() = services().release ?: error("E_RELEASE_HOST_UNAVAILABLE")
+
+  fun <T> submitPortable(work: () -> T): CompletableFuture<T> = services().runtime.submit(work)
 
   private fun reject(p: Promise, error: Throwable) {
     val cause = error.cause ?: error
     val code =
-      when {
-        cause is LiteStale -> "E_LITE_STALE"
-        cause.message == "E_AUTHENTICATION_PROVIDER_REQUIRED" ->
-          "E_AUTHENTICATION_PROVIDER_REQUIRED"
-        cause.message == "E_AUTHENTICATION_REJECTED" -> "E_AUTHENTICATION_REJECTED"
-        else -> "E_LITE_UNAVAILABLE"
-      }
+        when {
+          cause is LiteStale -> "E_LITE_STALE"
+          cause.message == "E_AUTHENTICATION_PROVIDER_REQUIRED" ->
+              "E_AUTHENTICATION_PROVIDER_REQUIRED"
+          cause.message == "E_AUTHENTICATION_REJECTED" -> "E_AUTHENTICATION_REJECTED"
+          else -> "E_LITE_UNAVAILABLE"
+        }
     p.reject(code, "Session Lite request failed")
   }
 
@@ -9879,11 +9938,11 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     future.whenComplete { value, error ->
       if (error != null) reject(p, error)
       else
-        try {
-          p.resolve(convert(value))
-        } catch (e: Throwable) {
-          reject(p, e)
-        }
+          try {
+            p.resolve(convert(value))
+          } catch (e: Throwable) {
+            reject(p, e)
+          }
     }
   }
 
@@ -9898,13 +9957,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   @ReactMethod
   fun getCapabilities(p: Promise) {
     p.resolve(
-      Arguments.createMap().apply {
-        putInt("protocol", 4)
-        putString("platform", "android")
-        putInt("storeSchema", 4)
-        putBoolean("singleProcess", true)
-      }
-    )
+        Arguments.createMap().apply {
+          putInt("protocol", 4)
+          putString("platform", "android")
+          putInt("storeSchema", 4)
+          putBoolean("singleProcess", true)
+        })
   }
 
   @ReactMethod
@@ -9916,27 +9974,28 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
       host = h
       val start = System.nanoTime()
       finish(
-        h.runtime.open().thenApply { value ->
-          if (!closed && subscription == null)
-            subscription =
-              h.runtime.owner.subscribe { changed ->
-                if (!closed && context.hasActiveReactInstance())
-                  context
-                    .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-                    .emit("FoundationSessionLiteChanged", snapshot(changed))
-              }
-          android.util.Log.i(
-            "FoundationSessionLite",
-            "openMs=" +
-              ((System.nanoTime() - start) / 1_000_000) +
-              " status=" +
-              value.status +
-              " admissionFacts=0 cleanupFacts=0",
-          )
-          value
-        },
-        p,
-        ::snapshot,
+          h.runtime.open().thenApply { value ->
+            if (!closed && subscription == null)
+                subscription =
+                    h.runtime.owner.subscribe { changed ->
+                      if (!closed && context.hasActiveReactInstance())
+                          context
+                              .getJSModule(
+                                  DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                              .emit("FoundationSessionLiteChanged", snapshot(changed))
+                    }
+            android.util.Log.i(
+                "FoundationSessionLite",
+                "openMs=" +
+                    ((System.nanoTime() - start) / 1_000_000) +
+                    " status=" +
+                    value.status +
+                    " admissionFacts=0 cleanupFacts=0",
+            )
+            value
+          },
+          p,
+          ::snapshot,
       )
     } catch (e: Throwable) {
       reject(p, e)
@@ -9949,12 +10008,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun createRealm(p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          services().runtime.owner.revokeRealm()
-          services().authority.revokeAndDrain()
-          services().runtime.owner.createRealm().also { realm = it }
-        },
-        p,
+          services().runtime.submit {
+            services().runtime.owner.revokeRealm()
+            services().authority.revokeAndDrain()
+            services().runtime.owner.createRealm().also { realm = it }
+          },
+          p,
       ) { value ->
         Arguments.createMap().apply {
           putString("processNonce", value.processNonce)
@@ -9970,19 +10029,19 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun closeRealm(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm")
-          try {
-            capture(input)
-          } catch (_: LiteStale) {
-            return@submit true
-          }
-          services().runtime.owner.revokeRealm()
-          services().authority.revokeAndDrain()
-          realm = null
-          true
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm")
+            try {
+              capture(input)
+            } catch (_: LiteStale) {
+              return@submit true
+            }
+            services().runtime.owner.revokeRealm()
+            services().authority.revokeAndDrain()
+            realm = null
+            true
+          },
+          p,
       ) {
         it
       }
@@ -9996,14 +10055,14 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     try {
       exact(input, "realm", "accountIdHint")
       finish(
-        services()
-          .runtime
-          .submit { capture(input) }
-          .thenCompose { c ->
-            services().runtime.authenticate(c, "login", input.getString("accountIdHint"))
-          },
-        p,
-        ::snapshot,
+          services()
+              .runtime
+              .submit { capture(input) }
+              .thenCompose { c ->
+                services().runtime.authenticate(c, "login", input.getString("accountIdHint"))
+              },
+          p,
+          ::snapshot,
       )
     } catch (e: Throwable) {
       reject(p, e)
@@ -10015,12 +10074,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     try {
       exact(input, "realm")
       finish(
-        services()
-          .runtime
-          .submit { capture(input) }
-          .thenCompose { services().runtime.authenticate(it, "refresh") },
-        p,
-        ::snapshot,
+          services()
+              .runtime
+              .submit { capture(input) }
+              .thenCompose { services().runtime.authenticate(it, "refresh") },
+          p,
+          ::snapshot,
       )
     } catch (e: Throwable) {
       reject(p, e)
@@ -10029,30 +10088,30 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
 
   @ReactMethod
   fun logout(input: ReadableMap, p: Promise) =
-    operation(p) {
-      exact(input, "realm")
-      capture(input)
-      services().runtime.owner.logout()
-    }
+      operation(p) {
+        exact(input, "realm")
+        capture(input)
+        services().runtime.owner.logout()
+      }
 
   @ReactMethod
   fun switchEnvironment(input: ReadableMap, p: Promise) =
-    operation(p) {
-      exact(input, "realm", "environment")
-      capture(input)
-      services().runtime.owner.switchEnvironment(input.getString("environment")!!)
-    }
+      operation(p) {
+        exact(input, "realm", "environment")
+        capture(input)
+        services().runtime.owner.switchEnvironment(input.getString("environment")!!)
+      }
 
   @ReactMethod
   fun storageGet(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "key")
-          val c = capture(input)
-          services().storage.get(services().access(c), input.getString("key")!!)
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "key")
+            val c = capture(input)
+            services().storage.get(services().access(c), input.getString("key")!!)
+          },
+          p,
       ) {
         it
       }
@@ -10065,15 +10124,15 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun storageSet(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "key", "value")
-          val c = capture(input)
-          services()
-            .storage
-            .set(services().access(c), input.getString("key")!!, input.getString("value"))
-          true
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "key", "value")
+            val c = capture(input)
+            services()
+                .storage
+                .set(services().access(c), input.getString("key")!!, input.getString("value"))
+            true
+          },
+          p,
       ) {
         it
       }
@@ -10086,12 +10145,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun readScoped(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "moduleId")
-          val c = capture(input)
-          services().storage.readDocument(services().access(c), input.getString("moduleId")!!)
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "moduleId")
+            val c = capture(input)
+            services().storage.readDocument(services().access(c), input.getString("moduleId")!!)
+          },
+          p,
       ) { value ->
         Arguments.createMap().apply {
           putDouble("version", value.version.toDouble())
@@ -10107,21 +10166,21 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun compareAndSetScoped(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "moduleId", "version", "data")
-          val c = capture(input)
-          val n = input.getDouble("version")
-          require(n.isFinite() && n == n.toLong().toDouble())
-          services()
-            .storage
-            .compareAndSet(
-              services().access(c),
-              input.getString("moduleId")!!,
-              n.toLong(),
-              input.getString("data")!!,
-            )
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "moduleId", "version", "data")
+            val c = capture(input)
+            val n = input.getDouble("version")
+            require(n.isFinite() && n == n.toLong().toDouble())
+            services()
+                .storage
+                .compareAndSet(
+                    services().access(c),
+                    input.getString("moduleId")!!,
+                    n.toLong(),
+                    input.getString("data")!!,
+                )
+          },
+          p,
       ) {
         it
       }
@@ -10134,52 +10193,70 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun networkRequest(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services()
-          .runtime
-          .submit {
-            val requestId = if (input.hasKey("requestId")) input.getString("requestId") else null
-            val keys = arrayOf("realm", "url", "method", "body", "authenticated", "download")
-            if (requestId != null) {
-              require(requestId.matches(Regex("[A-Za-z0-9-]{1,128}")))
-              exact(input, *keys, "requestId")
-            } else exact(input, *keys)
-            val c = capture(input)
-            if (requestId != null) check(!requests.containsKey(requestId))
-            Pair(
-              c,
-              services()
-                .network
-                .execute(
-                  services().http(c, input.getBoolean("authenticated")),
-                  input.getString("url")!!,
-                  input.getString("method")!!,
-                  input.getString("body"),
-                  input.getBoolean("download"),
+          services()
+              .runtime
+              .submit {
+                val requestId =
+                    if (input.hasKey("requestId")) input.getString("requestId") else null
+                val keys = arrayOf("realm", "url", "method", "body", "authenticated", "download")
+                if (requestId != null) require(requestId.matches(Regex("[A-Za-z0-9-]{1,128}")))
+                exact(
+                    input,
+                    *keys,
+                    *listOfNotNull(
+                            if (requestId != null) "requestId" else null,
+                            if (input.hasKey("headers")) "headers" else null)
+                        .toTypedArray())
+                val headers =
+                    (if (input.hasKey("headers")) input.getMap("headers") else null)?.let { map ->
+                      map.toHashMap().mapValues { (_, value) ->
+                        value as? String ?: error("E_LITE_HTTP_HEADERS")
+                      }
+                    } ?: emptyMap()
+                val c = capture(input)
+                if (requestId != null) check(!requests.containsKey(requestId))
+                Pair(
+                    c,
+                    services()
+                        .network
+                        .execute(
+                            services().http(c, input.getBoolean("authenticated")),
+                            input.getString("url")!!,
+                            input.getString("method")!!,
+                            input.getString("body"),
+                            input.getBoolean("download"),
+                            headers,
+                        )
+                        .also { job ->
+                          if (requestId != null) {
+                            check(requests.putIfAbsent(requestId, job) == null)
+                            job.drained.whenComplete { _, _ ->
+                              requests.remove(requestId, job)
+                            }
+                          }
+                        },
                 )
-                .also { job ->
-                  if (requestId != null) {
-                    check(requests.putIfAbsent(requestId, job) == null)
-                    job.drained.whenComplete { _, _ ->
-                      requests.remove(requestId, job)
-                    }
-                  }
-                },
-            )
-          }
-          .thenCompose { (c, job) ->
-            job.thenCompose { value ->
-              services().runtime.submit {
-                services().authority.assertCurrent(c)
-                value
               }
-            }
-          },
-        p,
+              .thenCompose { (c, job) ->
+                job.thenCompose { value ->
+                  services().runtime.submit {
+                    services().authority.assertCurrent(c)
+                    value
+                  }
+                }
+              },
+          p,
       ) { value ->
         Arguments.createMap().apply {
           putInt("status", value.status)
+          putMap(
+              "headers",
+              Arguments.createMap().apply {
+                value.headers.forEach { (name, v) -> putString(name, v) }
+              })
           putString("body", value.body)
           putString("handle", value.handle)
+          putString("sha256", value.sha256)
           putDouble("bytes", value.bytes.toDouble())
         }
       }
@@ -10189,23 +10266,94 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   }
 
   @ReactMethod
+  fun controlRequest(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+          services()
+              .runtime
+              .submit {
+                exact(
+                    input,
+                    "ticket",
+                    "moduleId",
+                    "url",
+                    "method",
+                    "headers",
+                    "body",
+                    "requestId",
+                    "maxResponseBytes")
+                val ticket = checkNotNull(input.getMap("ticket"))
+                val port = portableIdentityPort(ticket)
+                val captured = port.capture()
+                val module = checkNotNull(input.getString("moduleId"))
+                require(module in setOf("host-configuration", "host-upgrade"))
+                val id = checkNotNull(input.getString("requestId"))
+                require(id.matches(Regex("[A-Za-z0-9-]{1,128}")))
+                check(!requests.containsKey(id))
+                val headers =
+                    checkNotNull(input.getMap("headers")).toHashMap().mapValues {
+                      it.value as? String ?: error("E_LITE_HTTP_HEADERS")
+                    }
+                val method = checkNotNull(input.getString("method"))
+                val body = input.getString("body")
+                val limit = input.getDouble("maxResponseBytes")
+                require(limit.isFinite() && limit % 1.0 == 0.0 && limit in 1.0..1048576.0)
+                val policy = services().controlPolicy()
+                services()
+                    .network
+                    .executeControl(
+                        services().http(captured, false),
+                        checkNotNull(input.getString("url")),
+                        method,
+                        body,
+                        headers,
+                        limit.toInt()) { url ->
+                          check(
+                              policy.allowsRequest(module, url, method) &&
+                                  policy.allowsRequestBody(module, url, method, body)) {
+                                "E_CONTROL_POLICY"
+                              }
+                        }
+                    .also { job ->
+                      check(requests.putIfAbsent(id, job) == null)
+                      job.drained.whenComplete { _, _ -> requests.remove(id, job) }
+                    }
+                    .thenApply { result ->
+                      port.assertCurrent(captured)
+                      result
+                    }
+              }
+              .thenCompose { it },
+          p) { value ->
+            Arguments.createMap().apply {
+              putInt("status", value.status)
+              putString("bodyText", value.body)
+              putMap("headers", Arguments.makeNativeMap(value.headers))
+            }
+          }
+    } catch (error: Throwable) {
+      reject(p, error)
+    }
+  }
+
+  @ReactMethod
   fun cancelNetworkRequest(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "requestId")
-          capture(input)
-          val job = requests[input.getString("requestId")]
-          if (job == null) false
-          else {
-            val cancelled = job.cancel(true)
-            (job as org.foundation.http.lite.LiteHttpFuture)
-              .drained
-              .get(30, java.util.concurrent.TimeUnit.SECONDS)
-            cancelled
-          }
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "requestId")
+            capture(input)
+            val job = requests[input.getString("requestId")]
+            if (job == null) false
+            else {
+              val cancelled = job.cancel(true)
+              (job as org.foundation.http.lite.LiteHttpFuture)
+                  .drained
+                  .get(30, java.util.concurrent.TimeUnit.SECONDS)
+              cancelled
+            }
+          },
+          p,
       ) {
         it
       }
@@ -10228,11 +10376,11 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     host?.let { h ->
       h.runtime.submit {
         if (previous != null)
-          try {
-            h.authority.capture(previous)
-            h.runtime.owner.revokeRealm()
-            h.authority.revokeAndDrain()
-          } catch (_: LiteStale) {}
+            try {
+              h.authority.capture(previous)
+              h.runtime.owner.revokeRealm()
+              h.authority.revokeAndDrain()
+            } catch (_: LiteStale) {}
       }
     }
     super.invalidate()
@@ -10310,4 +10458,3184 @@ class LiteNetworkModule(private val context: ReactApplicationContext) :
   fun request(input: ReadableMap, promise: Promise) =
     checkNotNull(context.getNativeModule(FoundationSessionLiteModule::class.java))
       .networkRequest(input, promise)
+}
+
+// android/src/main/java/org/foundation/session/lite/image/LiteImageDomain.kt
+package org.foundation.session.lite.image
+
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import org.foundation.session.lite.*
+
+/** Transport completion and physical drain are distinct, including cancellation. */
+interface ImageFlight {
+  val bytes: CompletableFuture<ByteArray>
+  val drained: CompletableFuture<Unit>
+
+  fun cancel()
+}
+
+/** No bitmap or byte access can outlive its captured realm. */
+class LiteImageAsset
+internal constructor(
+    private val port: LiteIdentityPort,
+    private val ticket: IdentityTicket,
+    private val encoded: ByteArray,
+    private val onClose: () -> Unit,
+) : AutoCloseable {
+  private val closed = AtomicBoolean()
+  private var lease: AutoCloseable? = null
+
+  internal fun retain() {
+    lease = port.enter(ticket) { close() }
+    if (closed.get()) lease?.close()
+  }
+
+  fun bytes(): ByteArray {
+    return port.withCurrent(ticket) {
+      synchronized(encoded) {
+        check(!closed.get())
+        encoded.copyOf()
+      }
+    }
+  }
+
+  override fun close() {
+    if (closed.compareAndSet(false, true)) {
+      synchronized(encoded) { encoded.fill(0) }
+      try {
+        lease?.close()
+      } finally {
+        onClose()
+      }
+    }
+  }
+}
+
+/** Identity authorization uses only the portable port. Keys/transport/decoder are native inputs. */
+class LiteImageDomain(
+    private val root: File,
+    private val key: () -> SecretKey,
+    private val directorySync: (File) -> Unit,
+    private val fetch: (IdentityTicket, String, Boolean) -> ImageFlight,
+    private val validate: (ByteArray) -> Unit,
+) : LiteCleanupDomain, AutoCloseable {
+  override val name = "image"
+  private val monitor = Any()
+  private val workers =
+      Executors.newFixedThreadPool(4) {
+        Thread(it, "FoundationLite-Image").apply { isDaemon = true }
+      }
+  private val memory = java.util.concurrent.Semaphore(33554432)
+  private val slots = java.util.concurrent.Semaphore(4)
+  private val active =
+      java.util.concurrent.ConcurrentHashMap<CompletableFuture<LiteImageAsset>, () -> Unit>()
+  private val closed = AtomicBoolean()
+
+  private fun digest(value: String) =
+      MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString(
+          "") {
+            "%02x".format(it.toInt() and 255)
+          }
+
+  fun namespace(identity: LiteIdentity): String =
+      digest(
+          listOf(identity.installation, identity.environment, identity.generation.toString())
+              .joinToString("\n"))
+
+  private fun crypt(raw: ByteArray, aad: String, encrypt: Boolean): ByteArray {
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    val source = key()
+    require(source.algorithm == "AES")
+    if (encrypt) cipher.init(Cipher.ENCRYPT_MODE, source)
+    else {
+      require(raw.size >= 29 && raw[0] == 1.toByte()) { "E_IMAGE_CIPHER" }
+      cipher.init(Cipher.DECRYPT_MODE, source, GCMParameterSpec(128, raw.copyOfRange(1, 13)))
+    }
+    cipher.updateAAD(aad.toByteArray(Charsets.UTF_8))
+    return if (encrypt) {
+      check(cipher.iv.size == 12)
+      byteArrayOf(1) + cipher.iv + cipher.doFinal(raw)
+    } else cipher.doFinal(raw.copyOfRange(13, raw.size))
+  }
+
+  private fun <T> locked(work: () -> T): T =
+      synchronized(monitor) {
+        check(root.isDirectory || root.mkdirs())
+        java.io.RandomAccessFile(File(root, ".image.lock"), "rw").use { file ->
+          file.channel.lock().use { work() }
+        }
+      }
+
+  fun load(
+      port: LiteIdentityPort,
+      uri: String,
+      public: Boolean,
+  ): CompletableFuture<LiteImageAsset> {
+    val result = CompletableFuture<LiteImageAsset>()
+    val cancelled = AtomicBoolean()
+    val flight = AtomicReference<ImageFlight?>()
+    var lease: AutoCloseable? = null
+    var acquired = false
+    try {
+      check(!closed.get()) { "E_IMAGE_CLOSED" }
+      require(uri.length in 1..4096 && uri.none { it.code < 32 })
+      val ticket = port.capture()
+      port.assertCurrent(ticket)
+      check(slots.tryAcquire()) { "E_IMAGE_BUSY" }
+      acquired = true
+      val cancel = {
+        cancelled.set(true)
+        flight.get()?.cancel()
+        Unit
+      }
+      lease = port.enter(ticket, cancel)
+      active[result] = cancel
+      result.whenComplete { _, _ -> if (result.isCancelled) cancel() }
+      val ownership = lease
+      workers.execute {
+        var fullyDrained = true
+        try {
+          val directory = if (public) "public" else namespace(ticket.identity)
+          val filename = digest(uri)
+          val aad = "foundation.image.lite.v1\n$directory\n$filename"
+          val target = File(File(root, directory), filename)
+          fun current() {
+            check(!cancelled.get() && !closed.get()) { "E_IMAGE_CANCELLED" }
+            port.assertCurrent(ticket)
+          }
+          current()
+          var bytes =
+              port.withCurrent(ticket) {
+                locked {
+                  if (target.isFile) {
+                    require(target.length() <= 8388637)
+                    val stored = target.readBytes()
+                    if (public) stored else crypt(stored, aad, false)
+                  } else null
+                }
+              }
+          if (bytes == null) {
+            val actual = fetch(ticket, uri, public)
+            flight.set(actual)
+            if (cancelled.get()) actual.cancel()
+            bytes = actual.bytes.get(30, TimeUnit.SECONDS)
+            actual.drained.get(30, TimeUnit.SECONDS)
+            current()
+            require(bytes.size in 1..8388608) { "E_IMAGE_SIZE" }
+            validate(bytes)
+            port.withCurrent(ticket) {
+              locked {
+                current()
+                val existingBytes = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                require(existingBytes + bytes.size + 29 <= 67108864) { "E_IMAGE_DISK_CAPACITY" }
+                val directoryFile = target.parentFile
+                check(directoryFile.isDirectory || directoryFile.mkdirs())
+                val temp =
+                    File(directoryFile, filename + "." + java.util.UUID.randomUUID() + ".tmp")
+                try {
+                  FileOutputStream(temp).use { output ->
+                    output.write(if (public) bytes else crypt(bytes, aad, true))
+                    output.fd.sync()
+                  }
+                  current()
+                  check(temp.renameTo(target))
+                  directorySync(directoryFile)
+                  directorySync(root)
+                } finally {
+                  temp.delete()
+                }
+              }
+            }
+          } else validate(bytes)
+          current()
+          check(memory.tryAcquire(bytes.size)) { "E_IMAGE_MEMORY" }
+          val retainedSize = bytes.size
+          val asset = LiteImageAsset(port, ticket, bytes.copyOf()) { memory.release(retainedSize) }
+          try {
+            asset.retain()
+          } catch (e: Throwable) {
+            asset.close()
+            throw e
+          }
+          if (!result.complete(asset)) asset.close()
+        } catch (e: Throwable) {
+          flight.get()?.cancel()
+          result.completeExceptionally(e)
+        } finally {
+          try {
+            flight.get()?.drained?.get(30, TimeUnit.SECONDS)
+          } catch (_: Exception) {
+            fullyDrained = false
+          }
+          // A failed physical close must keep its authority lease blocking cleanup.
+          if (fullyDrained) {
+            active.remove(result)
+            ownership.close()
+            slots.release()
+          }
+        }
+      }
+    } catch (e: Throwable) {
+      lease?.close()
+      if (acquired) slots.release()
+      active.remove(result)
+      result.completeExceptionally(e)
+    }
+    return result
+  }
+
+  /** The Session owner calls this only after revocation and physical lease drain. */
+  override fun cleanup(targetIdentity: LiteIdentity) = locked {
+    check(active.isEmpty()) { "E_IMAGE_NOT_DRAINED" }
+    val target = namespace(targetIdentity)
+    for (file in root.listFiles() ?: error("E_IMAGE_IO")) {
+      if (file.name != ".image.lock" && file.name != "public" && file.name != target)
+          check(file.deleteRecursively()) { "E_IMAGE_IO" }
+    }
+    directorySync(root)
+  }
+
+  override fun close() {
+    if (closed.compareAndSet(false, true)) {
+      active.values.forEach { it() }
+      workers.shutdown()
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/image/AndroidLiteImageKeys.kt
+package org.foundation.session.lite.image
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.security.KeyStore
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/** Independent App-UID key; never reads Session files or installation secrets. */
+class AndroidLiteImageKeys {
+  fun key(): SecretKey =
+      synchronized(monitor) {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(alias, null)
+        if (existing != null) {
+          check(existing is SecretKey && existing.algorithm == "AES")
+          existing
+        } else
+            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+              init(
+                  KeyGenParameterSpec.Builder(
+                          alias,
+                          KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                      )
+                      .setKeySize(256)
+                      .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                      .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                      .setRandomizedEncryptionRequired(true)
+                      .build())
+              generateKey()
+            }
+      }
+
+  private companion object {
+    val monitor = Any()
+    const val alias = "foundation.image.lite.aes.v1"
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/AndroidLiteKeys.kt
+package org.foundation.session.lite
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/** Android APIs are confined to this adapter; never exports key material. */
+class AndroidLiteKeys(private val alias: String = ALIAS) : LiteKeySource {
+  companion object {
+    const val ALIAS = "foundation.session.lite.aes.v1"
+  }
+
+  @Synchronized
+  override fun key(): SecretKey {
+    try {
+      val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+      if (store.containsAlias(alias)) return store.getKey(alias, null) as SecretKey
+      return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        .apply {
+          init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+              )
+              .setKeySize(256)
+              .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+              .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+              .setRandomizedEncryptionRequired(true)
+              .build()
+          )
+        }
+        .generateKey()
+    } catch (e: Exception) {
+      throw LiteUnavailable(e)
+    }
+  }
+}
+
+/** P2 caller must retain one owner for this noBackupFilesDir for the process lifetime. */
+object AndroidLiteStore {
+  private var owner: LiteOwner? = null
+  private var ownerPath: String? = null
+
+  @Synchronized
+  fun owner(context: Context, environment: String, domains: List<LiteCleanupDomain>): LiteOwner {
+    val path = File(context.noBackupFilesDir, "foundation-session-lite").canonicalPath
+    owner?.let {
+      check(path == ownerPath) { "lite-owner-path-conflict" }
+      return it
+    }
+    return LiteOwner(create(context), environment, domains).also {
+      owner = it
+      ownerPath = path
+    }
+  }
+
+  fun create(context: Context): LiteStore =
+    LiteStore(
+      File(context.noBackupFilesDir, "foundation-session-lite"),
+      context.packageName,
+      AndroidLiteKeys(),
+      LiteDirectorySync { dir ->
+        val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
+        try {
+          check(OsConstants.S_ISDIR(Os.fstat(fd).st_mode)) { "lite-not-directory" }
+          Os.fsync(fd)
+        } finally {
+          Os.close(fd)
+        }
+      },
+    )
+}
+
+// android/src/main/java/org/foundation/session/lite/LiteFormat.kt
+package org.foundation.session.lite
+
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.util.UUID
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+class LiteCorrupt : Exception("lite-corrupt")
+
+class LiteUnavailable(cause: Throwable? = null) : Exception("lite-unavailable", cause)
+
+class LiteStale : Exception("lite-stale")
+
+fun interface LiteKeySource {
+  fun key(): SecretKey
+}
+
+data class LiteCredentials(val accessToken: String, val refreshToken: String) {
+  override fun toString() = "LiteCredentials(REDACTED)"
+}
+
+data class LiteIdentity(val installation: String, val environment: String, val generation: Long)
+
+internal data class LiteState(
+  val identity: LiteIdentity,
+  val accountId: String? = null,
+  val credentials: LiteCredentials? = null,
+  val expiresAt: Long? = null,
+  val pendingCleanup: Long? = null,
+)
+
+/** Bounded, strict JSON for the two fixed object schemas. No platform JSON parser. */
+internal object LiteJson {
+  fun encode(value: Any?): String =
+    when (value) {
+      null -> "null"
+      is String ->
+        buildString {
+          var i = 0
+          while (i < value.length) {
+            val ch = value[i++]
+            if (Character.isHighSurrogate(ch)) {
+              if (i >= value.length || !Character.isLowSurrogate(value[i++])) throw LiteCorrupt()
+            } else if (Character.isLowSurrogate(ch)) throw LiteCorrupt()
+          }
+          append('"')
+          for (c in value) when {
+            c == '"' || c == '\\' -> {
+              append('\\')
+              append(c)
+            }
+            c.code < 32 -> append("\\u%04x".format(c.code))
+            else -> append(c)
+          }
+          append('"')
+        }
+      is Long,
+      is Int -> value.toString()
+      is Map<*, *> ->
+        value.entries.joinToString(",", "{", "}") { encode(it.key) + ":" + encode(it.value) }
+      else -> throw LiteCorrupt()
+    }
+
+  fun parse(bytes: ByteArray): Map<String, Any?> {
+    if (bytes.size > 262144) throw LiteCorrupt()
+    val text =
+      try {
+        Charsets.UTF_8.newDecoder()
+          .onMalformedInput(CodingErrorAction.REPORT)
+          .onUnmappableCharacter(CodingErrorAction.REPORT)
+          .decode(ByteBuffer.wrap(bytes))
+          .toString()
+      } catch (_: Exception) {
+        throw LiteCorrupt()
+      }
+    return Parser(text).root()
+  }
+
+  private class Parser(val s: String) {
+    var p = 0
+
+    fun ws() {
+      while (p < s.length && s[p] in " \r\n\t") p++
+    }
+
+    fun take(c: Char) {
+      ws()
+      if (p >= s.length || s[p++] != c) throw LiteCorrupt()
+    }
+
+    fun string(): String {
+      take('"')
+      val out = StringBuilder()
+      while (p < s.length) {
+        var c = s[p++]
+        if (c == '"') {
+          val v = out.toString()
+          var i = 0
+          while (i < v.length) {
+            val ch = v[i++]
+            if (Character.isHighSurrogate(ch)) {
+              if (i >= v.length || !Character.isLowSurrogate(v[i++])) throw LiteCorrupt()
+            } else if (Character.isLowSurrogate(ch)) throw LiteCorrupt()
+          }
+          return v
+        }
+        if (c < ' ') throw LiteCorrupt()
+        if (c == '\\') {
+          if (p >= s.length) throw LiteCorrupt()
+          c = s[p++]
+          when (c) {
+            '"',
+            '\\',
+            '/' -> out.append(c)
+            'b' -> out.append('\b')
+            'f' -> out.append('\u000c')
+            'n' -> out.append('\n')
+            'r' -> out.append('\r')
+            't' -> out.append('\t')
+            'u' -> {
+              if (p + 4 > s.length) throw LiteCorrupt()
+              val hex = s.substring(p, p + 4)
+              if (!hex.matches(Regex("[a-fA-F0-9]{4}"))) throw LiteCorrupt()
+              out.append(hex.toInt(16).toChar())
+              p += 4
+            }
+            else -> throw LiteCorrupt()
+          }
+        } else out.append(c)
+      }
+      throw LiteCorrupt()
+    }
+
+    fun value(depth: Int): Any? {
+      ws()
+      if (p >= s.length || depth > 4) throw LiteCorrupt()
+      if (s[p] == '"') return string()
+      if (s[p] == '{') {
+        take('{')
+        ws()
+        val map = linkedMapOf<String, Any?>()
+        if (p < s.length && s[p] == '}') {
+          p++
+          return map
+        }
+        while (true) {
+          val key = string()
+          if (map.containsKey(key)) throw LiteCorrupt()
+          take(':')
+          map[key] = value(depth + 1)
+          ws()
+          if (p < s.length && s[p] == '}') {
+            p++
+            return map
+          }
+          take(',')
+        }
+      }
+      if (s.startsWith("null", p)) {
+        p += 4
+        return null
+      }
+      val start = p
+      while (p < s.length && s[p] !in ",} \r\n\t") p++
+      val n = s.substring(start, p)
+      if (!n.matches(Regex("0|[1-9][0-9]*"))) throw LiteCorrupt()
+      return n.toLongOrNull()?.takeIf { it <= 9007199254740991L } ?: throw LiteCorrupt()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun root(): Map<String, Any?> {
+      val v = value(0)
+      ws()
+      if (p != s.length || v !is Map<*, *>) throw LiteCorrupt()
+      return v as Map<String, Any?>
+    }
+  }
+}
+
+internal object LiteFormat {
+  const val MAX_FILE = 262144
+  const val MAX_PLAIN = 131072
+
+  private fun exact(v: Map<String, Any?>, vararg keys: String) {
+    if (v.keys != keys.toSet()) throw LiteCorrupt()
+  }
+
+  fun text(v: Any?, max: Int): String {
+    val s = v as? String ?: throw LiteCorrupt()
+    if (s.isEmpty() || s.length > max || s.any { it.code < 32 }) throw LiteCorrupt()
+    // Round-trip through the strict parser also rejects unpaired UTF-16.
+    LiteJson.parse(("{\"v\":" + LiteJson.encode(s) + "}").toByteArray())
+    return s
+  }
+
+  fun environment(s: String): String {
+    if (s !in setOf("development", "staging", "production")) throw LiteCorrupt()
+    return s
+  }
+
+  fun fresh(env: String) =
+    LiteState(LiteIdentity(UUID.randomUUID().toString(), environment(env), 0), pendingCleanup = 0)
+
+  fun plain(s: LiteState): ByteArray {
+    val bytes =
+      LiteJson.encode(
+          linkedMapOf(
+            "schema" to 4,
+            "installation" to s.identity.installation,
+            "environment" to s.identity.environment,
+            "generation" to s.identity.generation,
+            "accountId" to s.accountId,
+            "credentials" to
+              s.credentials?.let {
+                linkedMapOf("accessToken" to it.accessToken, "refreshToken" to it.refreshToken)
+              },
+            "expiresAt" to s.expiresAt,
+            "pendingCleanup" to s.pendingCleanup,
+          )
+        )
+        .toByteArray()
+    decodePlain(bytes)
+    return bytes
+  }
+
+  fun decodePlain(bytes: ByteArray): LiteState {
+    if (bytes.size > MAX_PLAIN) throw LiteCorrupt()
+    val o = LiteJson.parse(bytes)
+    exact(
+      o,
+      "schema",
+      "installation",
+      "environment",
+      "generation",
+      "accountId",
+      "credentials",
+      "expiresAt",
+      "pendingCleanup",
+    )
+    if (o["schema"] != 4L) throw LiteCorrupt()
+    val installation = text(o["installation"], 36)
+    if (!installation.matches(Regex("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}")))
+      throw LiteCorrupt()
+    val id =
+      LiteIdentity(
+        installation,
+        environment(text(o["environment"], 16)),
+        o["generation"] as? Long ?: throw LiteCorrupt(),
+      )
+    val account = o["accountId"]?.let { text(it, 512) }
+    val raw = o["credentials"]
+    val credentials =
+      if (raw == null) null
+      else {
+        @Suppress("UNCHECKED_CAST") val c = raw as? Map<String, Any?> ?: throw LiteCorrupt()
+        exact(c, "accessToken", "refreshToken")
+        LiteCredentials(text(c["accessToken"], 16384), text(c["refreshToken"], 16384))
+      }
+    val expiry = o["expiresAt"]?.let { (it as? Long)?.takeIf { n -> n > 0 } ?: throw LiteCorrupt() }
+    if (
+      (account == null && (credentials != null || expiry != null)) ||
+        (account != null && (credentials == null || expiry == null))
+    )
+      throw LiteCorrupt()
+    val pending = o["pendingCleanup"]?.let { it as? Long ?: throw LiteCorrupt() }
+    if (pending != null && pending != id.generation) throw LiteCorrupt()
+    return LiteState(id, account, credentials, expiry, pending)
+  }
+
+  private fun aad(app: String, installation: String): ByteArray {
+    val out = ByteArrayOutputStream()
+    DataOutputStream(out).use { d ->
+      for (part in listOf("foundation.session.lite", "1", app, installation)) {
+        val b = part.toByteArray()
+        d.writeInt(b.size)
+        d.write(b)
+      }
+    }
+    return out.toByteArray()
+  }
+
+  fun seal(s: LiteState, app: String, key: SecretKey): ByteArray {
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    // Provider-generated random IV supports non-exportable Android Keystore keys.
+    cipher.init(Cipher.ENCRYPT_MODE, key)
+    val nonce = cipher.iv
+    if (nonce.size != 12) throw LiteUnavailable()
+    cipher.updateAAD(aad(app, s.identity.installation))
+    val encrypted = cipher.doFinal(plain(s))
+    val b64 = LiteBase64
+    return LiteJson.encode(
+        linkedMapOf(
+          "format" to 1,
+          "algorithm" to "AES-256-GCM",
+          "installation" to s.identity.installation,
+          "nonce" to b64.encodeToString(nonce),
+          "ciphertext" to b64.encodeToString(encrypted.copyOfRange(0, encrypted.size - 16)),
+          "tag" to b64.encodeToString(encrypted.copyOfRange(encrypted.size - 16, encrypted.size)),
+        )
+      )
+      .toByteArray()
+  }
+
+  fun open(bytes: ByteArray, app: String, key: SecretKey): LiteState {
+    val o = LiteJson.parse(bytes)
+    exact(o, "format", "algorithm", "installation", "nonce", "ciphertext", "tag")
+    if (o["format"] != 1L || o["algorithm"] != "AES-256-GCM") throw LiteCorrupt()
+    fun b64(k: String): ByteArray {
+      val s = o[k] as? String ?: throw LiteCorrupt()
+      val b =
+        try {
+          LiteBase64.decode(s)
+        } catch (_: IllegalArgumentException) {
+          throw LiteCorrupt()
+        }
+      if (LiteBase64.encodeToString(b) != s) throw LiteCorrupt()
+      return b
+    }
+    val installation = text(o["installation"], 36)
+    val nonce = b64("nonce")
+    val tag = b64("tag")
+    if (nonce.size != 12 || tag.size != 16) throw LiteCorrupt()
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce))
+    cipher.updateAAD(aad(app, installation))
+    val plain =
+      try {
+        cipher.doFinal(b64("ciphertext") + tag)
+      } catch (_: AEADBadTagException) {
+        throw LiteCorrupt()
+      }
+    val state = decodePlain(plain)
+    if (state.identity.installation != installation) throw LiteCorrupt()
+    return state
+  }
+}
+
+// java.util.Base64 starts at Android API26; this fixed canonical codec also works on API24.
+internal object LiteBase64 {
+  private const val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+  fun encodeToString(bytes: ByteArray): String = buildString {
+    var i = 0
+    while (i < bytes.size) {
+      val left = bytes.size - i
+      val a = bytes[i++].toInt() and 255
+      val b = if (left > 1) bytes[i++].toInt() and 255 else 0
+      val c = if (left > 2) bytes[i++].toInt() and 255 else 0
+      append(alphabet[a ushr 2])
+      append(alphabet[((a and 3) shl 4) or (b ushr 4)])
+      append(if (left > 1) alphabet[((b and 15) shl 2) or (c ushr 6)] else '=')
+      append(if (left > 2) alphabet[c and 63] else '=')
+    }
+  }
+
+  fun decode(s: String): ByteArray {
+    if (s.length % 4 != 0) throw IllegalArgumentException()
+    val out = ByteArrayOutputStream()
+    for (i in s.indices step 4) {
+      val v =
+        IntArray(4) { k ->
+          if (s[i + k] == '=') 0
+          else alphabet.indexOf(s[i + k]).also { if (it < 0) throw IllegalArgumentException() }
+        }
+      out.write((v[0] shl 2) or (v[1] ushr 4))
+      if (s[i + 2] != '=') out.write((v[1] shl 4) or (v[2] ushr 2))
+      if (s[i + 3] != '=') out.write((v[2] shl 6) or v[3])
+    }
+    return out.toByteArray()
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/LiteStore.kt
+package org.foundation.session.lite
+
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.UUID
+import javax.crypto.SecretKey
+
+/** Caller supplies the platform's real directory fsync, never a no-op in production. */
+fun interface LiteDirectorySync {
+  fun sync(directory: File)
+}
+
+fun interface LiteCut {
+  fun at(phase: String)
+}
+
+internal class LiteWriteFailure(val renamed: Boolean, cause: Throwable) : Exception(cause)
+
+class LiteStore(
+  val directory: File,
+  private val applicationId: String,
+  private val keys: LiteKeySource,
+  private val directorySync: LiteDirectorySync,
+  private val cut: LiteCut = LiteCut {},
+) {
+  @Volatile
+  var decryptions: Long = 0
+    private set
+
+  @Volatile
+  var writes: Long = 0
+    private set
+
+  private var key: SecretKey? = null
+  private val formal
+    get() = File(directory, "state.enc")
+
+  private fun key(): SecretKey {
+    key?.let {
+      return it
+    }
+    return try {
+      keys.key().also {
+        if (it.algorithm != "AES" || (it.encoded != null && it.encoded.size != 32))
+          throw LiteUnavailable()
+        key = it
+      }
+    } catch (e: Exception) {
+      throw LiteUnavailable(e)
+    }
+  }
+
+  internal fun load(): LiteState? {
+    val k = key() // A temporarily locked key must not cause temp deletion or a reset.
+    try {
+      if (!directory.exists()) return null
+      if (!directory.isDirectory || !directory.canRead())
+        throw IOException("lite-directory-unreadable")
+      if (!formal.exists()) return null
+      val bytes =
+        FileInputStream(formal).use { input ->
+          val output = java.io.ByteArrayOutputStream()
+          val chunk = ByteArray(4096)
+          while (true) {
+            val n = input.read(chunk)
+            if (n < 0) break
+            if (output.size() + n > LiteFormat.MAX_FILE) throw LiteCorrupt()
+            output.write(chunk, 0, n)
+          }
+          output.toByteArray()
+        }
+      decryptions++
+      return LiteFormat.open(bytes, applicationId, k)
+    } catch (e: LiteCorrupt) {
+      throw e
+    } catch (e: Exception) {
+      throw LiteUnavailable(e)
+    }
+  }
+
+  internal fun removeTemps() {
+    try {
+      if (!directory.exists()) return
+      val files = directory.listFiles() ?: throw IOException("lite-directory-list")
+      for (file in files) if (file.name.matches(Regex("state\\.enc\\.[a-f0-9-]{36}\\.tmp"))) {
+        if (!file.isFile || !file.delete()) throw IOException("lite-temp-delete")
+      }
+    } catch (e: Exception) {
+      throw LiteUnavailable(e)
+    }
+  }
+
+  internal fun confirmDurability() {
+    try {
+      directorySync.sync(directory)
+    } catch (e: Exception) {
+      throw LiteUnavailable(e)
+    }
+  }
+
+  internal fun write(state: LiteState) {
+    var renamed = false
+    var temp: File? = null
+    try {
+      val bytes = LiteFormat.seal(state, applicationId, key())
+      if (bytes.size > LiteFormat.MAX_FILE) throw LiteCorrupt()
+      if (!directory.exists() && !directory.mkdirs()) throw IOException("lite-directory-create")
+      cut.at("before-write")
+      temp = File(directory, "state.enc." + UUID.randomUUID() + ".tmp")
+      if (!temp.createNewFile()) throw IOException("lite-temp-exists")
+      FileOutputStream(temp).use { output ->
+        val half = bytes.size / 2
+        output.write(bytes, 0, half)
+        cut.at("half-temp")
+        output.write(bytes, half, bytes.size - half)
+        output.fd.sync()
+        cut.at("temp-fsync")
+      }
+      if (!temp.renameTo(formal)) throw IOException("lite-rename")
+      renamed = true
+      cut.at("rename")
+      directorySync.sync(directory)
+      writes++
+      cut.at("directory-fsync")
+    } catch (e: Exception) {
+      if (!renamed && temp?.exists() == true) temp.delete()
+      throw LiteWriteFailure(renamed, e)
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/android/AndroidLiteHost.kt
+package org.foundation.session.lite
+
+import android.content.Context
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.security.MessageDigest
+import org.foundation.http.lite.*
+import org.foundation.storage.lite.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+/** Native-only installation. No disk reads, Keystore calls or open in install/module init. */
+object AndroidLiteHost {
+  @Volatile private var configuration: Configuration? = null
+
+  class Configuration(
+      val context: Context,
+      val provider: LiteAuthenticationProvider?,
+      val origin: String,
+      val internalHost: Boolean = false,
+      val release: LiteReleaseHostConfiguration? = null,
+      val imageTransport: (okhttp3.HttpUrl) -> Boolean = { it.isHttps },
+  )
+
+  fun install(configuration: Configuration) {
+    synchronized(this) {
+      check(this.configuration == null)
+      this.configuration = configuration
+    }
+  }
+
+  fun isInstalled() = configuration != null
+  fun networkOrigin(): String = (configuration ?: error("E_LITE_NOT_CONFIGURED")).origin
+
+  @Volatile private var instance: Services? = null
+
+  @Synchronized
+  fun services(environment: String): Services {
+    instance?.let {
+      return it
+    }
+    val c = configuration ?: error("E_LITE_NOT_CONFIGURED")
+    return Services(c, environment).also { instance = it }
+  }
+
+  class Services internal constructor(private val c: Configuration, environment: String) {
+    lateinit var authority: LiteIdentityAuthority
+      private set
+
+    val storage by lazy {
+      LiteStorageDomain(
+          File(c.context.noBackupFilesDir, "foundation-lite-storage"),
+          ::sync,
+          { AndroidLiteKeys("foundation.storage.lite.aes.v1").key() },
+      )
+    }
+    val network by lazy {
+      LiteNetworkDomain(
+          File(c.context.noBackupFilesDir, "foundation-lite-transfers"),
+          c.origin,
+          { it.isHttps },
+          sync = ::sync,
+      )
+    }
+    val image: org.foundation.session.lite.image.LiteImageDomain by lazy {
+      org.foundation.session.lite.image.AndroidPortableImages.create(
+          c.context,
+          c.imageTransport,
+          { ticket, url ->
+            val expected = c.origin.toHttpUrl()
+            check(
+                url.scheme == expected.scheme &&
+                    url.host == expected.host &&
+                    url.port == expected.port) {
+                  "E_IMAGE_AUTH_ORIGIN"
+                }
+            check((runtime.owner.snapshot().expiresAt ?: 0) > System.currentTimeMillis()) {
+              "E_AUTHENTICATION_EXPIRED"
+            }
+            "Bearer " + authority.credentials(ticket).accessToken
+          },
+          { authority.assertCurrent(it) })
+    }
+    val debug: org.foundation.session.lite.debug.LiteDebugDomain by lazy {
+      org.foundation.session.lite.debug.LiteDebugDomain(c.context, c.internalHost)
+    }
+    val release: LiteReleaseDomain? by lazy { c.release?.let { LiteReleaseDomain(c.context, it) } }
+
+    fun authorizeModule(moduleId: String) =
+        (c.release ?: error("E_MODULE_POLICY_UNAVAILABLE"))
+            .policy()
+            .authorizeInstalledModule(moduleId)
+
+    fun controlPolicy() = (c.release ?: error("E_MODULE_POLICY_UNAVAILABLE")).policy()
+
+    val runtime: LiteRuntime =
+        LiteRuntime(
+            {
+              val domains =
+                  listOf(
+                      object : LiteCleanupDomain {
+                        override val name = "authority"
+
+                        override fun cleanup(targetIdentity: LiteIdentity) =
+                            authority.revokeAndDrain()
+                      },
+                      object : LiteCleanupDomain {
+                        override val name = "network"
+
+                        override fun cleanup(targetIdentity: LiteIdentity) =
+                            network.cleanup(namespace(targetIdentity))
+                      },
+                      object : LiteCleanupDomain {
+                        override val name = "storage"
+
+                        override fun cleanup(targetIdentity: LiteIdentity) =
+                            storage.cleanup(namespace(targetIdentity))
+                      },
+                  )
+              val allDomains = domains + listOf(image, debug) + listOfNotNull(release)
+              LiteOwner(
+                      AndroidLiteStore.create(c.context),
+                      environment,
+                      allDomains.map { domain ->
+                        object : LiteCleanupDomain {
+                          override val name = domain.name
+
+                          override fun cleanup(targetIdentity: LiteIdentity) {
+                            domain.cleanup(targetIdentity)
+                            android.util.Log.i(
+                                "FoundationSessionLite",
+                                "domain=" +
+                                    name +
+                                    " cleanup=complete generation=" +
+                                    targetIdentity.generation)
+                          }
+                        }
+                      })
+                  .also {
+                    authority = LiteIdentityAuthority(it)
+                    android.util.Log.i(
+                        "FoundationSessionLite",
+                        "registered=" +
+                            allDomains.joinToString(",") { it.name } +
+                            " storage=files,kv,scoped",
+                    )
+                  }
+            },
+            c.provider,
+        )
+
+    fun access(capture: LiteCapture) =
+        object : LiteStorageAccess {
+          override val namespace = namespace(capture.identity)
+
+          override fun <T> withCurrent(work: () -> T) = authority.withCurrent(capture, work)
+        }
+
+    fun http(capture: LiteCapture, authenticated: Boolean): LiteHttpScope {
+      // Must precede enter(): a worker draining under the owner monitor never waits for
+      // credentials.
+      val bearer =
+          if (authenticated) {
+            check((runtime.owner.snapshot().expiresAt ?: 0) > System.currentTimeMillis()) {
+              "E_AUTHENTICATION_EXPIRED"
+            }
+            authority.credentials(capture).accessToken
+          } else null
+      return LiteHttpScope(
+          namespace(capture.identity),
+          bearer,
+          { authority.assertCurrent(capture) },
+          { cancel -> authority.enter(capture, cancel) },
+      )
+    }
+  }
+
+  fun namespace(identity: LiteIdentity): String {
+    val raw =
+        listOf(identity.installation, identity.environment, identity.generation.toString())
+            .joinToString("\n")
+            .toByteArray()
+    return MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") {
+      "%02x".format(it.toInt() and 255)
+    }
+  }
+
+  fun sync(directory: File) {
+    val fd = Os.open(directory.absolutePath, OsConstants.O_RDONLY, 0)
+    try {
+      check(OsConstants.S_ISDIR(Os.fstat(fd).st_mode))
+      Os.fsync(fd)
+    } finally {
+      Os.close(fd)
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/debug/LiteDebugDomain.kt
+package org.foundation.session.lite.debug
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.foundation.files.FoundationDebugModuleStoreV3
+import org.foundation.session.FoundationDebugIdentityRegistry
+import org.foundation.session.FoundationSessionDebugFilesV3
+import org.foundation.session.lite.*
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Physical ModuleStorage is shared; only ephemeral ownership replaces the embedded Session ledger.
+ */
+class LiteDebugDomain(private val context: Context, private val internalHost: Boolean) :
+    LiteCleanupDomain {
+  override val name = "debug"
+  private val files = FoundationDebugModuleStoreV3(context)
+  private val monitor = Object()
+
+  private class Work(val ticket: IdentityTicket, val cancel: () -> Unit) {
+    @Volatile var cancelled = false
+  }
+
+  private val active = linkedSetOf<Work>()
+
+  private data class Session(
+      val identity: LiteIdentity,
+      val realm: LiteRealm,
+      val value: JSONObject
+  )
+
+  private val sessions = linkedMapOf<String, Session>()
+  private var cleanupIdentity: LiteIdentity? = null
+  private var handoff: Pair<LiteIdentity, JSONObject>? = null
+  private val calls = ConcurrentHashMap<String, okhttp3.Call>()
+  private val client =
+      OkHttpClient.Builder()
+          .followRedirects(false)
+          .followSslRedirects(false)
+          .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+          .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+          .build()
+
+  private fun <T> tracked(
+      port: LiteIdentityPort,
+      ticket: IdentityTicket,
+      cancel: () -> Unit = {},
+      work: (() -> Unit) -> T
+  ): T {
+    val task = Work(ticket, cancel)
+    val lease =
+        port.enter(ticket) {
+          task.cancelled = true
+          cancel()
+        }
+    synchronized(monitor) { active.add(task) }
+    fun live() {
+      check(!task.cancelled) { "E_CANCELLED" }
+      port.assertCurrent(ticket)
+    }
+    return try {
+      live()
+      work(::live).also { live() }
+    } finally {
+      lease.close()
+      synchronized(monitor) {
+        active.remove(task)
+        monitor.notifyAll()
+      }
+    }
+  }
+
+  private fun drain(port: LiteIdentityPort): Boolean {
+    val ticket = port.capture()
+    val selected =
+        synchronized(monitor) {
+          active
+              .filter {
+                it.ticket.identity == ticket.identity && sameRealm(it.ticket.realm, ticket.realm)
+              }
+              .also { it.forEach { task -> task.cancelled = true } }
+        }
+    selected.forEach { it.cancel() }
+    val end = System.nanoTime() + 30_000_000_000L
+    synchronized(monitor) {
+      while (selected.any { it in active }) {
+        check(System.nanoTime() < end) { "E_DEBUG_DRAIN_TIMEOUT" }
+        monitor.wait(20)
+      }
+    }
+    port.assertCurrent(ticket)
+    return true
+  }
+
+  private fun checked() {
+    check(internalHost && context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+      "E_NOT_INTERNAL"
+    }
+  }
+
+  private fun sameRealm(a: LiteRealm, b: LiteRealm) =
+      a.processNonce == b.processNonce && a.id == b.id
+
+  private fun selected(ticket: IdentityTicket): List<JSONObject> =
+      synchronized(monitor) {
+        sessions.values
+            .filter { it.identity == ticket.identity && sameRealm(it.realm, ticket.realm) }
+            .map { it.value }
+      }
+
+  private fun session(ticket: IdentityTicket, namespace: String): JSONObject =
+      synchronized(monitor) {
+        val value = sessions[namespace] ?: error("E_DEBUG_OWNER")
+        check(value.identity == ticket.identity && sameRealm(value.realm, ticket.realm)) {
+          "E_DEBUG_CALLER_REALM"
+        }
+        value.value
+      }
+
+  private fun namespace(request: JSONObject) = FoundationDebugIdentityRegistry.namespace(request)
+
+  private fun owner(value: JSONObject) {
+    check(
+        value.keys().asSequence().toSet() == setOf("moduleId", "sessionId") &&
+            value.getString("moduleId") == "debug-host" &&
+            value.getString("sessionId").matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}"))) {
+          "E_DEBUG_OWNER"
+        }
+  }
+
+  fun command(port: LiteIdentityPort, operation: String, request: JSONObject): Any? {
+    checked()
+    val ticket = port.capture()
+    if (operation == "drain") return drain(port)
+    return port.withCurrent(ticket) {
+      synchronized(monitor) {
+        when (operation) {
+          "prepare" -> true
+          "register" -> {
+            val ns = namespace(request)
+            owner(request.getJSONObject("owner"))
+            val old = sessions[ns]
+            check(
+                old == null ||
+                    (old.identity == ticket.identity &&
+                        sameRealm(old.realm, ticket.realm) &&
+                        old.value.getJSONObject("owner").toString() ==
+                            request.getJSONObject("owner").toString())) {
+                  "E_DEBUG_OWNER"
+                }
+            check(old != null || sessions.size < 64) { "E_DEBUG_CAPACITY" }
+            if (old == null)
+                sessions[ns] =
+                    Session(
+                        ticket.identity,
+                        ticket.realm,
+                        JSONObject()
+                            .put("namespace", ns)
+                            .put("debugSessionId", request.getString("debugSessionId"))
+                            .put("moduleId", request.getString("moduleId"))
+                            .put("owner", request.getJSONObject("owner"))
+                            .put("stages", JSONArray())
+                            .put("repairs", JSONArray())
+                            .put("executed", false))
+            true
+          }
+          "stage" -> {
+            val s = session(ticket, request.getString("namespace"))
+            val stage = request.getString("stage")
+            check(stage.matches(Regex("staging/modules-debug-v2-[A-Za-z0-9][A-Za-z0-9._-]*"))) {
+              "E_DEBUG_MODULE_PATH"
+            }
+            check(
+                sessions.values.none {
+                  it.value !== s &&
+                      (0 until it.value.getJSONArray("stages").length()).any { i ->
+                        it.value.getJSONArray("stages").getString(i) == stage
+                      }
+                }) {
+                  "E_DEBUG_OWNER"
+                }
+            val stages = s.getJSONArray("stages")
+            if ((0 until stages.length()).none { stages.getString(it) == stage }) {
+              check(stages.length() < 32)
+              stages.put(stage)
+            }
+            true
+          }
+          "repair" -> {
+            val s = session(ticket, request.getString("namespace"))
+            val r = JSONObject()
+            for (k in listOf("stage", "target", "journal", "quarantine")) r.put(k, request.get(k))
+            FoundationDebugIdentityRegistry.repair(r, s)
+            check(s.getJSONArray("repairs").length() < 64)
+            s.getJSONArray("repairs").put(r)
+            true
+          }
+          "executing" -> {
+            val s = session(ticket, namespace(request))
+            check(!s.getBoolean("executed")) { "E_RESTART_REQUIRED" }
+            s.put("executed", true)
+            true
+          }
+          "handoff-register" -> {
+            owner(request.getJSONObject("owner"))
+            session(ticket, namespace(request))
+            check(
+                request.getString("link").startsWith("foundation-debug://session?url=") &&
+                    request.getString("link").length <= 16384 &&
+                    request.getLong("expiresAt") > System.currentTimeMillis()) {
+                  "E_DEBUG_HANDOFF"
+                }
+            val hash =
+                MessageDigest.getInstance("SHA-256")
+                    .digest(request.getString("link").toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            check(
+                request.getString("digest") == "sha256:$hash" ||
+                    request.getString("digest") == hash) {
+                  "E_DEBUG_HANDOFF"
+                }
+            handoff = ticket.identity to JSONObject(request.toString()).also { it.remove("ticket") }
+            true
+          }
+          "handoff-clear" -> {
+            val old = handoff
+            check(
+                old != null &&
+                    old.first == ticket.identity &&
+                    old.second.getString("digest") == request.getString("digest") &&
+                    old.second.getJSONObject("owner").toString() ==
+                        request.getJSONObject("owner").toString())
+            handoff = null
+            true
+          }
+          "handoff-consume" -> {
+            owner(request.getJSONObject("owner"))
+            val old = handoff
+            handoff = null
+            if (old != null &&
+                old.first == ticket.identity &&
+                old.second.getLong("expiresAt") > System.currentTimeMillis())
+                JSONObject(old.second.toString()).also { it.remove("owner") }
+            else null
+          }
+          else -> error("E_INVALID_REQUEST")
+        }
+      }
+    }
+  }
+
+  fun file(port: LiteIdentityPort, request: JSONObject): Any? {
+    checked()
+    val ticket = port.capture()
+    val op = request.getString("operation")
+    val fields =
+        when (op) {
+          "moveDirectory" -> setOf("source", "target")
+          "writeTextAtomic" -> setOf("path", "text")
+          "listChildren",
+          "mkdir",
+          "readText",
+          "removeTree",
+          "inspectFile",
+          "fileUrl" -> setOf("path")
+          else -> error("E_INVALID_REQUEST")
+        }
+    check(
+        request.keys().asSequence().toSet() ==
+            fields + setOf("ticket", "operation", "moduleLockToken")) {
+          "E_INVALID_REQUEST"
+        }
+    for (k in listOf("path", "source", "target")) if (request.has(k))
+        FoundationSessionDebugFilesV3.portable(request.getString(k))
+    val token =
+        if (request.isNull("moduleLockToken")) null else request.getString("moduleLockToken")
+    return tracked(port, ticket) { live ->
+      port.withCurrent(ticket) {
+        files.withModuleAccess(token) { held ->
+          live()
+          held()
+          val owned = selected(ticket)
+          FoundationSessionDebugFilesV3.authorize(owned, request)
+          val result =
+              files.fileOperation(op, request) {
+                held()
+                live()
+              }
+          live()
+          held()
+          if (op == "listChildren")
+              FoundationSessionDebugFilesV3.filterChildren(
+                  owned, request.getString("path"), result as JSONArray)
+          else result
+        }
+      }
+    }
+  }
+
+  /**
+   * Opens exact registered installed bytes; caller still verifies their signed installed manifest.
+   */
+  fun <T> execute(port: LiteIdentityPort, request: JSONObject, evaluate: (ByteArray) -> T): T {
+    checked()
+    val ticket = port.capture()
+    val ns = namespace(request)
+    val s = session(ticket, ns)
+    check(s.getBoolean("executed")) { "E_DEBUG_OWNER" }
+    val artifact = request.getString("artifactId")
+    check(artifact.matches(Regex("sha256:[a-f0-9]{64}")))
+    val relative = request.getString("relativePath")
+    FoundationSessionDebugFilesV3.portable(relative)
+    return tracked(port, ticket) { live ->
+      port.withCurrent(ticket) {
+        files.withModuleAccess(null) { held ->
+          val path = "installed/$ns/${artifact.substring(7)}/$relative"
+          FoundationSessionDebugFilesV3.authorize(
+              selected(ticket), JSONObject().put("operation", "fileUrl").put("path", path))
+          val bytes = files.readScriptBytes(path)
+          held()
+          live()
+          evaluate(bytes).also {
+            live()
+            held()
+          }
+        }
+      }
+    }
+  }
+
+  private fun allowed(url: String): okhttp3.HttpUrl {
+    val parsed = url.toHttpUrl()
+    check(parsed.username.isEmpty() && parsed.password.isEmpty() && parsed.fragment == null) {
+      "E_DEBUG_ORIGIN"
+    }
+    val policy =
+        context.assets.open("native-devtools.json").use {
+          JSONObject(it.readBytes().toString(Charsets.UTF_8))
+        }
+    val origin =
+        parsed
+            .newBuilder()
+            .encodedPath("/")
+            .query(null)
+            .fragment(null)
+            .build()
+            .toString()
+            .removeSuffix("/")
+    check(
+        (parsed.isHttps ||
+            (policy.getBoolean("allowLoopbackHttp") &&
+                parsed.scheme == "http" &&
+                parsed.host in setOf("localhost", "127.0.0.1", "10.0.2.2", "::1"))) &&
+            listOf("trustedSessionOrigins", "trustedArtifactOrigins").any { k ->
+              val a = policy.getJSONArray(k)
+              (0 until a.length()).any { a.getString(it) == origin }
+            }) {
+          "E_DEBUG_ORIGIN"
+        }
+    return parsed
+  }
+
+  fun cancel(id: String) {
+    calls[id]?.cancel()
+  }
+
+  fun request(port: LiteIdentityPort, request: JSONObject, download: Boolean): Any? {
+    checked()
+    val ticket = port.capture()
+    val id = request.getString("requestId")
+    check(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+    val builder = Request.Builder().url(allowed(request.getString("url")))
+    if (!download) {
+      check(request.getString("method") == "GET")
+      val headers = request.getJSONObject("headers")
+      for (k in headers.keys()) {
+        check(k.lowercase() !in setOf("authorization", "cookie", "host"))
+        builder.header(k, headers.getString(k))
+      }
+    }
+    val call = client.newCall(builder.build())
+    check(calls.putIfAbsent(id, call) == null)
+    return try {
+      tracked(port, ticket, { call.cancel() }) { live ->
+        live()
+        call.execute().use { response ->
+          check(response.isSuccessful) { "E_DEBUG_HTTP" }
+          val bytes =
+              response.body?.byteStream()?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(8192)
+                while (true) {
+                  val n = input.read(chunk)
+                  if (n < 0) break
+                  check(out.size() + n <= if (download) 67108864 else 1048576)
+                  live()
+                  out.write(chunk, 0, n)
+                }
+                out.toByteArray()
+              } ?: ByteArray(0)
+          live()
+          if (!download)
+              JSONObject()
+                  .put("status", response.code)
+                  .put("headers", JSONObject(response.headers.toMap()))
+                  .put("bodyText", bytes.toString(Charsets.UTF_8))
+          else {
+            val s = session(ticket, namespace(request))
+            val stage = request.getString("stage")
+            check(
+                (0 until s.getJSONArray("stages").length()).any {
+                  s.getJSONArray("stages").getString(it) == stage
+                }) {
+                  "E_DEBUG_OWNER"
+                }
+            check(bytes.size.toLong() == request.getLong("expectedSize")) {
+              "E_DEBUG_TRANSFER_SIZE"
+            }
+            val hash =
+                MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+                  "%02x".format(it)
+                }
+            files.withModuleAccess(request.getString("moduleLockToken")) { held ->
+              files.copyIntoStage(
+                  stage,
+                  request.getString("relativePath"),
+                  bytes.inputStream(),
+                  bytes.size.toLong(),
+                  hash,
+                  held) { commit ->
+                    live()
+                    commit()
+                    live()
+                    true
+                  }
+            }
+          }
+        }
+      }
+    } finally {
+      calls.remove(id, call)
+    }
+  }
+
+  override fun cleanup(targetIdentity: LiteIdentity) {
+    checked()
+    check(calls.isEmpty()) { "E_DEBUG_DRAIN_REQUIRED" }
+    synchronized(monitor) {
+      val active = cleanupIdentity
+      if (active != null &&
+          active.installation == targetIdentity.installation &&
+          targetIdentity.generation < active.generation)
+          return
+    }
+    files.withModuleAccess(null) {
+      val keep =
+          synchronized(monitor) {
+            sessions.values.filter { it.identity == targetIdentity }.map { it.value }
+          }
+      fun purge(path: String) {
+        if (keep.any { FoundationSessionDebugFilesV3.owns(it, path) }) return
+        if (keep.any { FoundationSessionDebugFilesV3.owns(it, path, true) }) {
+          val children =
+              files.fileOperation("listChildren", JSONObject().put("path", path)) as JSONArray
+          for (i in 0 until children.length()) purge(
+              "$path/" + children.getJSONObject(i).getString("name"))
+        } else files.fileOperation("removeTree", JSONObject().put("path", path))
+      }
+      // First boot has no live registry and clears all old roots; repeated cleanup keeps
+      // exact target-generation roots, including their registered stages and repair journals.
+      for (path in listOf("installed/debug", "pointers/debug")) purge(path)
+      for (root in listOf("staging", "journals", "quarantine")) {
+        val children =
+            files.fileOperation("listChildren", JSONObject().put("path", root)) as JSONArray
+        for (i in 0 until children.length()) {
+          val name = children.getJSONObject(i).getString("name")
+          if (name.startsWith(if (root == "staging") "modules-debug-v2-" else "debug-v2-"))
+              purge("$root/$name")
+        }
+      }
+      synchronized(monitor) {
+        sessions.entries.removeAll { it.value.identity != targetIdentity }
+        if (handoff?.first != targetIdentity) handoff = null
+        cleanupIdentity = targetIdentity
+      }
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/debug/PortableDebugHost.kt
+package org.foundation.session.lite.debug
+
+import org.foundation.session.lite.LiteIdentityPort
+
+/** Trusted native App composition only; JS cannot replace the authority or physical root. */
+object PortableDebugHost {
+  class Configuration(val domain: LiteDebugDomain, val port: () -> LiteIdentityPort)
+
+  @Volatile private var configuration: Configuration? = null
+
+  @Synchronized
+  fun configure(value: Configuration) {
+    check(configuration == null || configuration === value)
+    configuration = value
+  }
+
+  fun required(): Configuration = checkNotNull(configuration) { "E_DEBUG_OWNER_CONFIGURATION" }
+}
+
+// android/src/main/java/org/foundation/session/lite/debug/V3DebugIdentityPort.kt
+package org.foundation.session.lite.debug
+
+import org.foundation.session.FoundationSessionResourceAuthorityV3
+import org.foundation.session.lite.*
+import org.foundation.storage.ResourceIdentityV3
+import org.foundation.storage.ResourceSessionScopeV3
+
+/** removed in P3c. Live native authority projection; retirement drains real physical leases. */
+class V3DebugPortRegistry {
+  private val monitor = Object()
+
+  internal class State(val ticket: IdentityTicket) {
+    var closed = false
+    val leases = linkedMapOf<AutoCloseable, () -> Unit>()
+  }
+
+  private val states = mutableListOf<State>()
+
+  internal fun bind(scope: ResourceSessionScopeV3): State {
+    scope.assertActive()
+    val i = scope.identity
+    val f = scope.fence
+    synchronized(monitor) {
+      states
+          .firstOrNull {
+            !it.closed &&
+                it.ticket.identity == LiteIdentity(i.installation, i.environment, i.generation) &&
+                it.ticket.realm.processNonce == f.bootId &&
+                it.ticket.realm.id == f.realmId
+          }
+          ?.let {
+            return it
+          }
+      states.removeAll { it.closed && it.leases.isEmpty() }
+      check(states.size < 128) { "E_DEBUG_CAPACITY" }
+      return State(
+              LiteCapture(
+                  LiteIdentity(i.installation, i.environment, i.generation),
+                  LiteRealm(f.bootId, f.realmId)))
+          .also { states.add(it) }
+    }
+  }
+
+  internal fun check(state: State) =
+      synchronized(monitor) { check(!state.closed) { "E_DEBUG_RETIRED" } }
+
+  internal fun enter(state: State, cancel: () -> Unit): AutoCloseable =
+      synchronized(monitor) {
+        check(state)
+        lateinit var lease: AutoCloseable
+        lease = AutoCloseable {
+          synchronized(monitor) {
+            state.leases.remove(lease)
+            monitor.notifyAll()
+          }
+        }
+        state.leases[lease] = cancel
+        lease
+      }
+
+  fun retire(identity: ResourceIdentityV3) {
+    val selected =
+        synchronized(monitor) {
+          states
+              .filter {
+                it.ticket.identity ==
+                    LiteIdentity(identity.installation, identity.environment, identity.generation)
+              }
+              .also { it.forEach { s -> s.closed = true } }
+        }
+    val cancel = synchronized(monitor) { selected.flatMap { it.leases.values.toList() } }
+    cancel.forEach { it() }
+    val end = System.nanoTime() + 30_000_000_000L
+    synchronized(monitor) {
+      while (selected.any { it.leases.isNotEmpty() }) {
+        check(System.nanoTime() < end) { "E_DEBUG_DRAIN_TIMEOUT" }
+        monitor.wait(20)
+      }
+      states.removeAll(selected.toSet())
+    }
+  }
+}
+
+/** removed in P3c. No synthetic fence, embedded-domain command or successful authorization stub. */
+class V3DebugIdentityPort(
+    private val authority: FoundationSessionResourceAuthorityV3,
+    private val registry: V3DebugPortRegistry
+) : LiteIdentityPort {
+  private val state = authority.withCurrentDebugHost("debug-host") { registry.bind(it) }
+
+  private fun <T> current(work: () -> T): T =
+      authority.withCurrentDebugHost("debug-host") { scope ->
+        registry.check(state)
+        val t = state.ticket
+        val i = scope.identity
+        val f = scope.fence
+        check(
+            t.identity == LiteIdentity(i.installation, i.environment, i.generation) &&
+                t.realm.processNonce == f.bootId &&
+                t.realm.id == f.realmId) {
+              "E_DEBUG_CALLER_REALM"
+            }
+        work()
+      }
+
+  override fun capture() = current { state.ticket }
+
+  override fun assertCurrent(ticket: IdentityTicket) {
+    check(ticket === state.ticket) { "E_DEBUG_CALLER_REALM" }
+    current {}
+  }
+
+  override fun enter(ticket: IdentityTicket, cancel: () -> Unit): AutoCloseable {
+    assertCurrent(ticket)
+    return registry.enter(state, cancel)
+  }
+
+  override fun <T> withCurrent(ticket: IdentityTicket, work: () -> T): T {
+    check(ticket === state.ticket)
+    return registry.enter(state, {}).use {
+      current {}
+      val result = work()
+      current {}
+      result
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/image/AndroidPortableImages.kt
+package org.foundation.session.lite.image
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.foundation.session.lite.*
+
+/** Real cancellable transport, separate Keystore key, bounded format decoder. */
+object AndroidPortableImages {
+  fun create(
+      context: Context,
+      allow: (okhttp3.HttpUrl) -> Boolean,
+      authorization: (IdentityTicket, okhttp3.HttpUrl) -> String,
+      current: (IdentityTicket) -> Unit,
+  ): LiteImageDomain {
+    val key by lazy { AndroidLiteImageKeys().key() }
+    val client =
+        OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+            .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    val workers =
+        Executors.newFixedThreadPool(4) {
+          Thread(it, "FoundationLite-ImageHTTP").apply { isDaemon = true }
+        }
+    return LiteImageDomain(
+        File(context.cacheDir, "foundation-images-lite"),
+        { key },
+        AndroidLiteHost::sync,
+        { ticket, uri, public ->
+          val url = uri.toHttpUrl()
+          check(
+              allow(url) &&
+                  url.username.isEmpty() &&
+                  url.password.isEmpty() &&
+                  url.fragment == null) {
+                "E_IMAGE_ORIGIN"
+              }
+          current(ticket)
+          val request =
+              Request.Builder()
+                  .url(url)
+                  .apply { if (!public) header("Authorization", authorization(ticket, url)) }
+                  .build()
+          val call = client.newCall(request)
+          val result = CompletableFuture<ByteArray>()
+          val drained = CompletableFuture<Unit>()
+          workers.execute {
+            try {
+              val bytes =
+                  call.execute().use { response ->
+                    check(response.isSuccessful) { "E_IMAGE_HTTP" }
+                    checkNotNull(response.body).byteStream().use { input ->
+                      val out = java.io.ByteArrayOutputStream()
+                      val chunk = ByteArray(8192)
+                      while (true) {
+                        val n = input.read(chunk)
+                        if (n < 0) break
+                        check(out.size() + n <= 8388608) { "E_IMAGE_SIZE" }
+                        current(ticket)
+                        out.write(chunk, 0, n)
+                      }
+                      out.toByteArray()
+                    }
+                  }
+              current(ticket)
+              result.complete(bytes)
+            } catch (error: Throwable) {
+              result.completeExceptionally(error)
+            } finally {
+              drained.complete(Unit)
+            }
+          }
+          object : ImageFlight {
+            override val bytes = result
+            override val drained = drained
+
+            override fun cancel() {
+              call.cancel()
+            }
+          }
+        },
+        ::validate)
+  }
+
+  fun validate(bytes: ByteArray) {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    require(
+        bounds.outMimeType in setOf("image/png", "image/jpeg") &&
+            bounds.outWidth > 0 &&
+            bounds.outHeight > 0 &&
+            bounds.outWidth.toLong() * bounds.outHeight <= 33554432) {
+          "E_IMAGE_FORMAT"
+        }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/image/PortableImageModule.kt
+package org.foundation.session.lite.image
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.widget.ImageView
+import com.facebook.react.bridge.*
+import com.facebook.react.uimanager.SimpleViewManager
+import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.annotations.ReactProp
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import org.foundation.session.lite.*
+
+/** Trusted composition only; a producer never creates a replacement Session. */
+interface PortableImageHost {
+  val domain: LiteImageDomain
+
+  fun port(input: ReadableMap): LiteIdentityPort
+
+  fun <T> submit(work: () -> T): CompletableFuture<T>
+
+  fun lifecycle(operation: String, input: ReadableMap, promise: Promise) {
+    promise.reject("E_IMAGE_PROTOCOL", "No V3 lifecycle in Lite")
+  }
+
+  fun close() {}
+}
+
+class PortableImageRegistry {
+  internal class Grant(
+      val asset: LiteImageAsset,
+      val port: LiteIdentityPort,
+      val ticket: IdentityTicket
+  )
+
+  internal val grants = ConcurrentHashMap<String, Grant>()
+  internal val jobs = ConcurrentHashMap<String, CompletableFuture<LiteImageAsset>>()
+  internal val closers = ConcurrentHashMap.newKeySet<() -> Unit>()
+  @Volatile internal var closed = false
+
+  fun close() {
+    closed = true
+    closers.toList().forEach { it() }
+    closers.clear()
+    jobs.values.forEach { it.cancel(true) }
+    jobs.clear()
+    grants.values.forEach { it.asset.close() }
+    grants.clear()
+  }
+
+  companion object {
+    private val registries = java.util.WeakHashMap<ReactApplicationContext, PortableImageRegistry>()
+
+    @Synchronized
+    fun forContext(context: ReactApplicationContext) =
+        registries.getOrPut(context) { PortableImageRegistry() }
+  }
+}
+
+@com.facebook.react.module.annotations.ReactModule(name = "FoundationImage")
+class PortableImageModule(
+    context: ReactApplicationContext,
+    private val host: PortableImageHost,
+    private val registry: PortableImageRegistry = PortableImageRegistry.forContext(context),
+) : ReactContextBaseJavaModule(context) {
+  override fun getName() = "FoundationImage"
+
+  override fun getConstants(): Map<String, Any> = mapOf("portableImage" to 1)
+
+  @ReactMethod
+  fun loadPortable(input: ReadableMap, promise: Promise) {
+    host
+        .submit {
+          check(!registry.closed)
+          check(input.toHashMap().keys == setOf("ticket", "moduleId", "uri", "public", "requestId"))
+          val id = checkNotNull(input.getString("requestId"))
+          require(id.matches(Regex("[A-Za-z0-9-]{1,128}")))
+          check(!registry.jobs.containsKey(id))
+          val source = host.port(input)
+          val ticket = source.capture()
+          val port =
+              object : LiteIdentityPort {
+                override fun capture(): IdentityTicket {
+                  source.assertCurrent(ticket)
+                  return ticket
+                }
+
+                override fun assertCurrent(value: IdentityTicket) = source.assertCurrent(value)
+
+                override fun enter(value: IdentityTicket, cancel: () -> Unit) =
+                    source.enter(value, cancel)
+
+                override fun <T> withCurrent(value: IdentityTicket, work: () -> T) =
+                    source.withCurrent(value, work)
+              }
+          val job =
+              synchronized(registry.jobs) {
+                check(!registry.jobs.containsKey(id))
+                host.domain
+                    .load(port, checkNotNull(input.getString("uri")), input.getBoolean("public"))
+                    .also { registry.jobs[id] = it }
+              }
+          job.whenComplete { asset, error ->
+            registry.jobs.remove(id, job)
+            if (error != null) promise.reject("E_IMAGE_UNAVAILABLE", "Image load rejected")
+            else
+                try {
+                  source.assertCurrent(ticket)
+                  check(!registry.closed)
+                  val token = UUID.randomUUID().toString()
+                  check(registry.grants.size < 64)
+                  val render = if (source is V3ImageIdentityPort) source.renderPort() else source
+                  registry.grants[token] = PortableImageRegistry.Grant(asset, render, ticket)
+                  if (registry.closed) {
+                    registry.grants.remove(token)?.asset?.close()
+                    error("E_IMAGE_CLOSED")
+                  }
+                  promise.resolve(Arguments.createMap().apply { putString("token", token) })
+                } catch (e: Throwable) {
+                  asset.close()
+                  promise.reject("E_IMAGE_STALE", "Image owner revoked")
+                }
+          }
+        }
+        .whenComplete { _, error ->
+          if (error != null) promise.reject("E_IMAGE_REQUEST", "Image request rejected")
+        }
+  }
+
+  /** Acceptance of cancellation, not a claim of physical drain; identity cleanup waits the port. */
+  @ReactMethod
+  fun cancelPortable(id: String, promise: Promise) =
+      promise.resolve(registry.jobs[id]?.cancel(true) ?: false)
+
+  @ReactMethod
+  fun releasePortable(token: String, promise: Promise) {
+    registry.grants.remove(token)?.asset?.close()
+    promise.resolve(null)
+  }
+
+  // removed in P3c: delegate actual V3 lifecycle, never fabricate receipts or fall back to V1.
+  @ReactMethod
+  fun getLifecycleCapabilitiesV3(input: ReadableMap, p: Promise) =
+      host.lifecycle("capabilities", input, p)
+
+  @ReactMethod
+  fun admitIdentityV3(input: ReadableMap, p: Promise) = host.lifecycle("admit", input, p)
+
+  @ReactMethod
+  fun beginIdentityCleanupV3(input: ReadableMap, p: Promise) = host.lifecycle("begin", input, p)
+
+  @ReactMethod
+  fun completeIdentityCleanupV3(input: ReadableMap, p: Promise) =
+      host.lifecycle("complete", input, p)
+
+  @ReactMethod
+  fun inspectRetiredIdentityV3(input: ReadableMap, p: Promise) = host.lifecycle("inspect", input, p)
+
+  @ReactMethod
+  fun compactIdentityMetadataV3(input: ReadableMap, p: Promise) =
+      host.lifecycle("compact", input, p)
+
+  override fun invalidate() {
+    registry.close()
+    host.close()
+    super.invalidate()
+  }
+}
+
+/** Decode off main. A port lease lasts through physical bitmap clearing, including late decode. */
+class PortableImageView(
+    context: android.content.Context,
+    private val registry: PortableImageRegistry
+) : ImageView(context) {
+  private var bitmap: Bitmap? = null
+  private var decodedBytes = 0
+  private var token: String? = null
+  private var stop: (() -> Unit)? = null
+  private val main = Handler(Looper.getMainLooper())
+
+  private fun clear() {
+    stop?.invoke()
+    stop = null
+    setImageDrawable(null)
+    bitmap?.recycle()
+    bitmap = null
+    if (decodedBytes > 0) {
+      decodedMemory.release(decodedBytes)
+      decodedBytes = 0
+    }
+  }
+
+  fun bind(value: String?) {
+    check(Looper.myLooper() == Looper.getMainLooper())
+    clear()
+    token = value
+    if (value == null || registry.closed) return
+    val grant = registry.grants[value] ?: return
+    val cancelled = AtomicBoolean()
+    val pending = AtomicBoolean(true)
+    lateinit var stopView: () -> Unit
+    val closeView: () -> Unit = {
+      cancelled.set(true)
+      main.post { if (stop === stopView) clear() }
+      Unit
+    }
+    val lease =
+        try {
+          grant.port.enter(grant.ticket, closeView)
+        } catch (_: Throwable) {
+          return
+        }
+    stopView = {
+      cancelled.set(true)
+      if (!pending.get()) {
+        lease.close()
+        registry.closers.remove(closeView)
+      }
+      Unit
+    }
+    stop = stopView
+    val displayStop = stopView
+    registry.closers.add(closeView)
+    workers.execute {
+      var decoded: Bitmap? = null
+      var reservation = 0
+      try {
+        check(!cancelled.get())
+        val bytes = grant.asset.bytes()
+        try {
+          AndroidPortableImages.validate(bytes)
+          val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+          BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+          val options = BitmapFactory.Options().apply { inSampleSize = 1 }
+          while (bounds.outWidth.toLong() * bounds.outHeight /
+              (options.inSampleSize.toLong() * options.inSampleSize) > 4194304) options
+              .inSampleSize *= 2
+          val required =
+              ((bounds.outWidth + options.inSampleSize - 1) / options.inSampleSize) *
+                  ((bounds.outHeight + options.inSampleSize - 1) / options.inSampleSize) *
+                  4
+          check(decodedMemory.tryAcquire(required)) { "E_IMAGE_DECODE_MEMORY" }
+          reservation = required
+          decoded = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options))
+          check(!cancelled.get())
+          grant.port.assertCurrent(grant.ticket)
+        } finally {
+          bytes.fill(0)
+        }
+      } catch (_: Throwable) {
+        cancelled.set(true)
+      }
+      val result = decoded
+      main.post {
+        try {
+          if (cancelled.get() || stop !== displayStop || registry.closed) {
+            result?.recycle()
+            return@post
+          }
+          grant.port.withCurrent(grant.ticket) {
+            bitmap = result
+            decodedBytes = reservation
+            setImageBitmap(result)
+          }
+          pending.set(false)
+        } catch (_: Throwable) {
+          if (bitmap === result) {
+            setImageDrawable(null)
+            bitmap = null
+            decodedBytes = 0
+          }
+          result?.recycle()
+        } finally {
+          if (pending.get()) {
+            if (reservation > 0) decodedMemory.release(reservation)
+            lease.close()
+            registry.closers.remove(closeView)
+          }
+        }
+      }
+    }
+  }
+
+  override fun onDetachedFromWindow() {
+    clear()
+    super.onDetachedFromWindow()
+  }
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    bind(token)
+  }
+
+  companion object {
+    private val decodedMemory = java.util.concurrent.Semaphore(33554432)
+    private val workers =
+        java.util.concurrent.Executors.newFixedThreadPool(2) {
+          Thread(it, "FoundationLite-ImageDecode").apply { isDaemon = true }
+        }
+  }
+}
+
+class PortableImageViewManager : SimpleViewManager<PortableImageView>() {
+  override fun getName() = "FoundationPortableImageView"
+
+  override fun createViewInstance(context: ThemedReactContext) =
+      PortableImageView(context, PortableImageRegistry.forContext(context.reactApplicationContext))
+
+  @ReactProp(name = "token") fun token(view: PortableImageView, value: String?) = view.bind(value)
+}
+
+// android/src/main/java/org/foundation/session/lite/image/V3ImageIdentityPort.kt
+package org.foundation.session.lite.image
+
+import org.foundation.session.FoundationSessionResourceAuthorityV3
+import org.foundation.session.lite.*
+import org.foundation.storage.ResourceIdentityV3
+import org.foundation.storage.ResourceSessionScopeV3
+
+/** removed in P3c. Only a live, authenticated V3 scope can mint this projection. */
+class V3ImagePortRegistry {
+  private val monitor = Object()
+  private val states = mutableSetOf<State>()
+
+  internal class State(val ticket: IdentityTicket, val moduleId: String) {
+    var closed = false
+    val leases = linkedMapOf<AutoCloseable, () -> Unit>()
+  }
+
+  internal fun bind(scope: ResourceSessionScopeV3, moduleId: String): State {
+    scope.assertActive()
+    val i = scope.identity
+    val f = scope.fence
+    synchronized(monitor) {
+      states
+          .firstOrNull {
+            !it.closed &&
+                it.moduleId == moduleId &&
+                it.ticket.identity == LiteIdentity(i.installation, i.environment, i.generation) &&
+                it.ticket.realm.processNonce == f.bootId &&
+                it.ticket.realm.id == f.realmId
+          }
+          ?.let {
+            return it
+          }
+    }
+    val state =
+        State(
+            LiteCapture(
+                LiteIdentity(i.installation, i.environment, i.generation),
+                LiteRealm(f.bootId, f.realmId)),
+            moduleId)
+    synchronized(monitor) {
+      states.removeAll { it.closed && it.leases.isEmpty() }
+      check(states.size < 256)
+      states.add(state)
+    }
+    return state
+  }
+
+  internal fun assertOpen(state: State) =
+      synchronized(monitor) { check(!state.closed) { "E_IMAGE_RETIRED" } }
+
+  internal fun enter(state: State, cancel: () -> Unit): AutoCloseable =
+      synchronized(monitor) {
+        assertOpen(state)
+        lateinit var lease: AutoCloseable
+        lease = AutoCloseable {
+          synchronized(monitor) {
+            state.leases.remove(lease)
+            monitor.notifyAll()
+          }
+        }
+        state.leases[lease] = cancel
+        lease
+      }
+
+  fun assertCurrent(ticket: IdentityTicket, authority: FoundationSessionResourceAuthorityV3) {
+    val state =
+        synchronized(monitor) {
+          states.singleOrNull { it.ticket === ticket } ?: error("E_IMAGE_STALE")
+        }
+    assertOpen(state)
+    authority.withCurrentPortableImage(state.moduleId) { scope ->
+      check(
+          scope.identity.installation == ticket.identity.installation &&
+              scope.identity.environment == ticket.identity.environment &&
+              scope.identity.generation == ticket.identity.generation &&
+              scope.fence.bootId == ticket.realm.processNonce &&
+              scope.fence.realmId == ticket.realm.id) {
+            "E_IMAGE_STALE"
+          }
+      assertOpen(state)
+    }
+  }
+
+  fun authorization(
+      authority: FoundationSessionResourceAuthorityV3,
+      ticket: IdentityTicket
+  ): String {
+    val state =
+        synchronized(monitor) {
+          states.singleOrNull { it.ticket === ticket } ?: error("E_IMAGE_STALE")
+        }
+    assertOpen(state)
+    return authority.withCurrentPortableImageCredentials(state.moduleId) { scope, bearer ->
+      check(
+          scope.identity.installation == ticket.identity.installation &&
+              scope.identity.environment == ticket.identity.environment &&
+              scope.identity.generation == ticket.identity.generation &&
+              scope.fence.bootId == ticket.realm.processNonce &&
+              scope.fence.realmId == ticket.realm.id)
+      assertOpen(state)
+      bearer ?: error("E_AUTH_REQUIRED")
+    }
+  }
+
+  fun retire(identity: ResourceIdentityV3) {
+    val selected =
+        synchronized(monitor) {
+          states
+              .filter {
+                it.ticket.identity ==
+                    LiteIdentity(identity.installation, identity.environment, identity.generation)
+              }
+              .also { list -> list.forEach { it.closed = true } }
+        }
+    val cancels = synchronized(monitor) { selected.flatMap { it.leases.values.toList() } }
+    cancels.forEach { it() }
+    val deadline = System.nanoTime() + 30_000_000_000L
+    synchronized(monitor) {
+      while (selected.any { it.leases.isNotEmpty() }) {
+        check(System.nanoTime() < deadline) { "E_IMAGE_DRAIN_TIMEOUT" }
+        monitor.wait(20)
+      }
+      states.removeAll(selected.toSet())
+    }
+  }
+}
+
+/** removed in P3c. No receipt, metadata mutation or synthetic successful authority. */
+class V3ImageIdentityPort(
+    private val authority: FoundationSessionResourceAuthorityV3,
+    private val moduleId: String,
+    private val registry: V3ImagePortRegistry,
+) : LiteIdentityPort {
+  fun authorization(ticket: IdentityTicket): String {
+    check(ticket === state.ticket)
+    return authority.withCurrentPortableImageCredentials(moduleId) { scope, bearer ->
+      check(
+          scope.identity.installation == ticket.identity.installation &&
+              scope.identity.environment == ticket.identity.environment &&
+              scope.identity.generation == ticket.identity.generation &&
+              scope.fence.bootId == ticket.realm.processNonce &&
+              scope.fence.realmId == ticket.realm.id)
+      registry.assertOpen(state)
+      bearer ?: error("E_AUTH_REQUIRED")
+    }
+  }
+
+  private val state = authority.withCurrentPortableImage(moduleId) { registry.bind(it, moduleId) }
+
+  private fun <T> current(work: () -> T): T =
+      authority.withCurrentPortableImage(moduleId) { scope ->
+        registry.assertOpen(state)
+        val ticket = state.ticket
+        val i = scope.identity
+        val f = scope.fence
+        check(
+            ticket.identity == LiteIdentity(i.installation, i.environment, i.generation) &&
+                ticket.realm.processNonce == f.bootId &&
+                ticket.realm.id == f.realmId) {
+              "E_IMAGE_STALE"
+            }
+        work()
+      }
+
+  override fun capture(): IdentityTicket = current { state.ticket }
+
+  override fun assertCurrent(ticket: IdentityTicket) {
+    check(ticket === state.ticket)
+    current {}
+  }
+
+  override fun enter(ticket: IdentityTicket, cancel: () -> Unit): AutoCloseable {
+    assertCurrent(ticket)
+    return registry.enter(state, cancel)
+  }
+
+  fun renderPort(): LiteIdentityPort =
+      object : LiteIdentityPort {
+        override fun capture() = state.ticket.also { registry.assertOpen(state) }
+
+        override fun assertCurrent(ticket: IdentityTicket) {
+          check(ticket === state.ticket)
+          registry.assertOpen(state)
+        }
+
+        override fun enter(ticket: IdentityTicket, cancel: () -> Unit): AutoCloseable {
+          assertCurrent(ticket)
+          return registry.enter(state, cancel)
+        }
+
+        override fun <T> withCurrent(ticket: IdentityTicket, work: () -> T): T =
+            enter(ticket, {}).use {
+              assertCurrent(ticket)
+              work().also { assertCurrent(ticket) }
+            }
+      }
+
+  override fun <T> withCurrent(ticket: IdentityTicket, work: () -> T): T {
+    check(ticket === state.ticket)
+    return registry.enter(state, {}).use {
+      current {}
+      val result = work()
+      current {}
+      result
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/release/FoundationReleaseLiteModule.kt
+package org.foundation.session.lite
+
+import com.facebook.react.bridge.*
+import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Real current ticket on every operation. Negative drain/release needs only its owned token. */
+class FoundationReleaseLiteModule(private val context: ReactApplicationContext) :
+    ReactContextBaseJavaModule(context) {
+  private val workers = Executors.newFixedThreadPool(8)
+  private val control = Executors.newSingleThreadExecutor()
+  private val opened = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+  override fun getName() = "FoundationReleaseLite"
+
+  private fun session() =
+      checkNotNull(context.getNativeModule(FoundationSessionLiteModule::class.java))
+
+  private fun domain() = session().releaseDomain()
+
+  private fun port(input: ReadableMap) =
+      session().portableIdentityPort(checkNotNull(input.getMap("ticket")))
+
+  private fun json(input: ReadableMap) = JSONObject(input.toHashMap())
+
+  private fun result(value: Any?): Any? =
+      when (value) {
+        null,
+        JSONObject.NULL -> null
+        is JSONObject ->
+            Arguments.makeNativeMap(
+                value.keys().asSequence().associateWith { result(value.get(it)) })
+        is JSONArray ->
+            Arguments.makeNativeArray((0 until value.length()).map { result(value.get(it)) })
+        else -> value
+      }
+
+  private fun submit(promise: Promise, negative: Boolean = false, action: () -> Any?) {
+    try {
+      (if (negative) control else workers).execute {
+        try {
+          promise.resolve(result(action()))
+        } catch (error: Throwable) {
+          promise.reject(
+              if (error is LiteStale) "E_LITE_STALE" else "E_RELEASE_LITE",
+              error.message?.takeIf { it.matches(Regex("E_[A-Z0-9_]+")) }
+                  ?: "Release Lite operation failed")
+        }
+      }
+    } catch (error: Throwable) {
+      promise.reject("E_RELEASE_LITE", "Release owner closed")
+    }
+  }
+
+  private fun token(input: ReadableMap): String =
+      checkNotNull(input.getString("runtimeToken")).also {
+        check(it in opened) { "E_RELEASE_RUNTIME_OWNER" }
+      }
+
+  @ReactMethod
+  fun open(input: ReadableMap, promise: Promise) =
+      submit(promise) {
+        domain().open(port(input)).also { opened.add(it) }
+      }
+
+  @ReactMethod
+  fun close(input: ReadableMap, promise: Promise) =
+      submit(promise, true) {
+        val token = token(input)
+        domain().close(token)
+        "closed"
+      }
+
+  @ReactMethod
+  fun acquireLock(input: ReadableMap, promise: Promise) =
+      submit(promise) {
+        domain()
+            .acquire(
+                token(input),
+                port(input),
+                checkNotNull(input.getString("name")),
+                input
+                    .getDouble("timeoutMs")
+                    .also {
+                      require(it.isFinite() && it % 1.0 == 0.0)
+                    }
+                    .toLong())
+      }
+
+  @ReactMethod
+  fun releaseLock(input: ReadableMap, promise: Promise) =
+      submit(promise, true) {
+        domain().release(token(input), checkNotNull(input.getString("lockToken")))
+        null
+      }
+
+  @ReactMethod
+  fun cancelTask(input: ReadableMap, promise: Promise) =
+      submit(promise, true) {
+        domain().cancelTask(token(input), checkNotNull(input.getString("taskId")))
+        "settled"
+      }
+
+  @ReactMethod
+  fun file(input: ReadableMap, promise: Promise) =
+      submit(promise) {
+        domain().file(token(input), port(input), json(checkNotNull(input.getMap("file"))))
+      }
+
+  @ReactMethod
+  fun request(input: ReadableMap, promise: Promise) =
+      submit(promise) {
+        domain().request(token(input), port(input), json(checkNotNull(input.getMap("request"))))
+      }
+
+  @ReactMethod
+  fun download(input: ReadableMap, promise: Promise) =
+      submit(promise) {
+        domain().download(token(input), port(input), json(checkNotNull(input.getMap("download"))))
+      }
+
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun evaluate(input: ReadableMap): Boolean =
+      domain()
+          .evaluate(token(input), port(input), context, json(checkNotNull(input.getMap("script"))))
+
+  override fun invalidate() {
+    control.execute {
+      for (token in opened.toList()) domain().close(token)
+      opened.clear()
+      workers.shutdown()
+    }
+    control.shutdown()
+    super.invalidate()
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/release/LiteReleaseDomain.kt
+package org.foundation.session.lite
+
+import android.content.Context
+import com.facebook.react.bridge.ReactApplicationContext
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.foundation.boot.FoundationBootLedger
+import org.foundation.files.FoundationNativeModuleLocks
+import org.foundation.session.FoundationInstalledModulePolicyV3
+import org.foundation.storage.FoundationResourceJsonV3
+import org.json.JSONObject
+
+class LiteReleaseHostConfiguration(
+    val policy: () -> FoundationInstalledModulePolicyV3,
+    val evaluate: (ReactApplicationContext, ByteArray, String) -> Boolean,
+)
+
+/**
+ * Public immutable code cache, guarded by the current in-memory identity+realm. No Session
+ * transaction, business fact, admission receipt or persistent fence.
+ */
+class LiteReleaseDomain(
+    private val context: Context,
+    private val configuration: LiteReleaseHostConfiguration,
+) : LiteCleanupDomain {
+  override val name = "release"
+  private val files = LiteReleaseFiles(context, configuration.policy)
+  private val client =
+      OkHttpClient.Builder()
+          .followRedirects(false)
+          .followSslRedirects(false)
+          .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+          .build()
+  private val monitor = Object()
+  private val runtimes = mutableMapOf<String, Runtime>()
+  private val executed = mutableMapOf<String, Pair<String, MutableSet<String>>>()
+  private var launchKey: String? = null
+
+  private class Runtime(val port: LiteIdentityPort, val ticket: IdentityTicket, context: Context) {
+    val locks = FoundationNativeModuleLocks(context)
+    var closed = false
+    val flights = LiteReleaseFlights()
+    var drained = false
+    val calls = mutableMapOf<String, Call>()
+    val cancelledTasks = mutableSetOf<String>()
+  }
+
+  private fun check(runtime: Runtime) {
+    synchronized(monitor) { check(!runtime.closed) { "E_RELEASE_RUNTIME_CLOSED" } }
+    runtime.port.assertCurrent(runtime.ticket)
+  }
+
+  fun open(port: LiteIdentityPort): String {
+    val ticket = port.capture()
+    configuration.policy().releaseConfiguration(ticket.identity.environment)
+    return synchronized(monitor) {
+      if (runtimes.size >= 64) runtimes.entries.removeAll { it.value.drained }
+      check(runtimes.size < 64) { "E_RELEASE_RUNTIME_CAPACITY" }
+      val token = "rel-lite:" + UUID.randomUUID()
+      runtimes[token] = Runtime(port, ticket, context)
+      token
+    }
+  }
+
+  private fun runtime(token: String, port: LiteIdentityPort): Runtime {
+    val value = synchronized(monitor) { runtimes[token] ?: error("E_RELEASE_RUNTIME_CLOSED") }
+    val current = port.capture()
+    check(current.identity == value.ticket.identity && current.realm === value.ticket.realm) {
+      "E_LITE_STALE"
+    }
+    check(value)
+    return value
+  }
+
+  private fun <T> work(token: String, port: LiteIdentityPort, body: (Runtime, () -> Unit) -> T): T {
+    val runtime = runtime(token, port)
+    return runtime.flights
+        .enter(runtime.port, runtime.ticket) {
+          synchronized(monitor) { runtime.calls.values.toList() }.forEach { it.cancel() }
+        }
+        .use { flight ->
+          val checkpoint = {
+            check(runtime)
+            flight.checkpoint()
+          }
+          checkpoint()
+          val result = body(runtime, checkpoint)
+          checkpoint()
+          result
+        }
+  }
+
+  fun close(token: String) {
+    val runtime =
+        synchronized(monitor) {
+          val value = runtimes[token] ?: return
+          value.closed = true
+          value.calls.values.toList().forEach { it.cancel() }
+          value
+        }
+    runtime.flights.close()
+    runtime.locks.close()
+    synchronized(monitor) { runtime.drained = true }
+    // Keep the closed-and-drained fact for negative release/cancel from this bridge.
+  }
+
+  override fun cleanup(targetIdentity: LiteIdentity) {
+    synchronized(monitor) { runtimes.keys.toList() }.forEach(::close)
+  }
+
+  fun acquire(token: String, port: LiteIdentityPort, name: String, timeoutMs: Long): String =
+      work(token, port) { runtime, checkpoint ->
+        runtime.locks.acquire(name, timeoutMs, checkpoint)
+      }
+
+  // Releasing actual locks stays legal after identity retirement.
+  fun release(token: String, lock: String) {
+    val runtime = synchronized(monitor) { runtimes[token] ?: error("E_RELEASE_RUNTIME_CLOSED") }
+    runtime.locks.release(lock)
+  }
+
+  fun file(token: String, port: LiteIdentityPort, input: JSONObject): Any? =
+      work(token, port) { _, checkpoint -> files.file(input, checkpoint) }
+
+  private fun <T> call(
+      runtime: Runtime,
+      task: String,
+      request: Request,
+      timeoutMs: Long,
+      work: (okhttp3.Response, () -> Unit) -> T
+  ): T {
+    require(timeoutMs in 1..60000) { "E_RELEASE_TIMEOUT" }
+    val call = client.newCall(request)
+    call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+    synchronized(monitor) {
+      check(!runtime.closed) { "E_RELEASE_RUNTIME_CLOSED" }
+      check(
+          task.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) &&
+              task !in runtime.calls &&
+              runtime.cancelledTasks.size < 4096) {
+            "E_RELEASE_TASK"
+          }
+      check(task !in runtime.cancelledTasks) { "E_RELEASE_TASK_CANCELLED" }
+      runtime.calls[task] = call
+    }
+    val checkpoint = {
+      check(runtime)
+      synchronized(monitor) {
+        check(task !in runtime.cancelledTasks && !call.isCanceled()) { "E_RELEASE_TASK_CANCELLED" }
+      }
+    }
+    try {
+      return call.execute().use { response ->
+        checkpoint()
+        work(response, checkpoint)
+      }
+    } finally {
+      synchronized(monitor) {
+        runtime.calls.remove(task)
+        monitor.notifyAll()
+      }
+    }
+  }
+
+  fun cancelTask(token: String, task: String) {
+    val runtime = synchronized(monitor) { runtimes[token] ?: return }
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+    synchronized(monitor) {
+      check(runtime.cancelledTasks.size < 4096 || task in runtime.cancelledTasks) {
+        "E_RELEASE_TASK"
+      }
+      runtime.cancelledTasks.add(task)
+      runtime.calls[task]?.cancel()
+      while (task in runtime.calls) {
+        check(System.nanoTime() < deadline) { "E_RELEASE_DRAIN_TIMEOUT" }
+        monitor.wait(20)
+      }
+    }
+  }
+
+  private fun requestHeaders(raw: JSONObject, builder: Request.Builder) {
+    check(raw.length() <= 16) { "E_RELEASE_HEADERS" }
+    for (key in raw.keys()) {
+      check(key.lowercase() in setOf("authorization", "accept", "content-type", "x-request-id")) {
+        "E_RELEASE_HEADERS"
+      }
+      val value = raw.getString(key)
+      check(value.length in 1..16384 && !value.contains('\r') && !value.contains('\n')) {
+        "E_RELEASE_HEADERS"
+      }
+      builder.header(key, value)
+    }
+  }
+
+  fun request(token: String, port: LiteIdentityPort, input: JSONObject): JSONObject =
+      work(token, port) { runtime, checkpoint ->
+        FoundationResourceJsonV3.exact(
+            input, setOf("taskId", "url", "method", "headers", "body", "timeoutMs"))
+        val url = input.getString("url").toHttpUrl()
+        val method = input.getString("method")
+        val body = if (input.isNull("body")) null else input.getString("body")
+        val policy = configuration.policy()
+        policy.releaseConfiguration(runtime.ticket.identity.environment)
+        check(
+            policy.allowsRequest("host-release", url, method) &&
+                policy.allowsRequestBody("host-release", url, method, body)) {
+              "E_MODULE_NOT_AUTHORIZED"
+            }
+        val builder = Request.Builder().url(url)
+        requestHeaders(input.getJSONObject("headers"), builder)
+        builder.method(method, body?.toRequestBody("application/json".toMediaType()))
+        call(runtime, input.getString("taskId"), builder.build(), input.getLong("timeoutMs")) {
+            response,
+            taskCheck ->
+          val out = java.io.ByteArrayOutputStream()
+          response.body?.byteStream()?.use { stream ->
+            val buffer = ByteArray(8192)
+            while (true) {
+              checkpoint()
+              taskCheck()
+              val n = stream.read(buffer)
+              if (n < 0) break
+              check(out.size() + n <= 1048576) { "E_RELEASE_RESPONSE_SIZE" }
+              out.write(buffer, 0, n)
+            }
+          }
+          checkpoint()
+          val headers = JSONObject()
+          for (key in response.headers.names()) if (key.lowercase() != "set-cookie")
+              headers.put(key, response.header(key))
+          JSONObject()
+              .put("status", response.code)
+              .put("headers", headers)
+              .put("bodyText", out.toString("UTF-8"))
+        }
+      }
+
+  fun download(token: String, port: LiteIdentityPort, input: JSONObject): JSONObject =
+      work(token, port) { runtime, checkpoint ->
+        FoundationResourceJsonV3.exact(
+            input, setOf("taskId", "stage", "moduleLockToken", "artifact", "filePath", "grant"))
+        val stage = input.getString("stage")
+        check(stage.matches(Regex("staging/modules-release-v3-[A-Za-z0-9][A-Za-z0-9._-]{0,255}"))) {
+          "E_RELEASE_PATH"
+        }
+        val filePath = input.getString("filePath")
+        val grant = input.getJSONObject("grant")
+        FoundationResourceJsonV3.exact(grant, setOf("url", "headers"))
+        val headers = grant.getJSONObject("headers")
+        FoundationResourceJsonV3.exact(headers, setOf("Authorization"))
+        check(headers.getString("Authorization").matches(Regex("Bearer [A-Za-z0-9._~+/-]+=*"))) {
+          "E_RELEASE_HEADERS"
+        }
+        val url = grant.getString("url").toHttpUrl()
+        val file =
+            configuration
+                .policy()
+                .authorizeReleaseDownload(
+                    input.getJSONObject("artifact"),
+                    filePath,
+                    url,
+                    runtime.ticket.identity.environment)
+        val builder = Request.Builder().url(url)
+        requestHeaders(grant.getJSONObject("headers"), builder)
+        call(runtime, input.getString("taskId"), builder.build(), 60000) { response, taskCheck ->
+          check(response.code == 200) { "E_RELEASE_DOWNLOAD_HTTP" }
+          files.physical.withModuleAccess(input.getString("moduleLockToken")) { held ->
+            val physicalCheck = {
+              held()
+              checkpoint()
+              taskCheck()
+            }
+            files.physical.copyIntoStage(
+                stage,
+                filePath,
+                checkNotNull(response.body).byteStream(),
+                file.getLong("size"),
+                file.getString("sha256"),
+                physicalCheck) { publish ->
+                  physicalCheck()
+                  publish()
+                  JSONObject()
+                      .put("size", file.getLong("size"))
+                      .put("sha256", file.getString("sha256"))
+                }
+          }
+        }
+      }
+
+  @OptIn(com.facebook.react.common.annotations.FrameworkAPI::class)
+  fun evaluate(
+      token: String,
+      port: LiteIdentityPort,
+      caller: ReactApplicationContext,
+      input: JSONObject
+  ): Boolean =
+      work(token, port) { runtime, checkpoint ->
+        FoundationResourceJsonV3.exact(
+            input, setOf("moduleLockToken", "moduleId", "artifactId", "relativePath", "launch"))
+        val callerRuntime = caller.javaScriptContextHolder?.get() ?: 0L
+        check(callerRuntime != 0L) { "E_RELEASE_CALLER_REALM" }
+        val module = input.getString("moduleId")
+        val artifact = input.getString("artifactId")
+        val relative = input.getString("relativePath")
+        check(
+            module.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,255}")) &&
+                artifact.matches(Regex("sha256:[a-f0-9]{64}")) &&
+                relative.length in 1..1024 &&
+                relative.split('/').all {
+                  it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,255}")) && it != "." && it != ".."
+                }) {
+              "E_RELEASE_PATH"
+            }
+        val policy = configuration.policy()
+        val config = policy.releaseConfiguration(runtime.ticket.identity.environment)
+        val launch = input.getJSONObject("launch")
+        FoundationResourceJsonV3.exact(
+            launch, setOf("scopeKey", "releaseId", "launchId", "generation"))
+        val expectedScope =
+            MessageDigest.getInstance("SHA-256")
+                .digest(
+                    FoundationResourceJsonV3.utf8(
+                        FoundationResourceJsonV3.canonical(config.getJSONObject("scope"))))
+                .joinToString("") { "%02x".format(it) }
+        check(launch.getString("scopeKey") == expectedScope) { "E_RELEASE_SCOPE" }
+        val bytes =
+            files.physical.withModuleAccess(
+                if (input.isNull("moduleLockToken")) null
+                else input.getString("moduleLockToken")) { held ->
+                  checkpoint()
+                  held()
+                  val value =
+                      files.physical.readScriptBytes(
+                          "installed/release/$module/${artifact.substring(7)}/$relative")
+                  val hash =
+                      MessageDigest.getInstance("SHA-256").digest(value).joinToString("") {
+                        "%02x".format(it)
+                      }
+                  val manifest =
+                      policy.assertArtifactFile(
+                          "release/$module", module, artifact, relative, value.size.toLong(), hash)
+                  check(manifest.getString("bundleFormat") == "repack-federation-js") {
+                    "E_RELEASE_SCRIPT_FORMAT"
+                  }
+                  val text =
+                      Charsets.UTF_8.newDecoder()
+                          .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                          .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                          .decode(java.nio.ByteBuffer.wrap(value))
+                          .toString()
+                  check(!text.contains('\u0000')) { "E_RELEASE_SCRIPT_FORMAT" }
+                  held()
+                  checkpoint()
+                  value
+                }
+        policy.authorizeInstalledModule(module)
+        val boot = FoundationBootLedger.snapshot(context).getString("bootId")
+        FoundationBootLedger.withReleaseLaunchGate(
+            context,
+            boot,
+            launch.getString("scopeKey"),
+            launch.getString("releaseId"),
+            launch.getString("launchId"),
+            launch.getLong("generation")) {
+              checkpoint()
+              synchronized(monitor) {
+                val key = FoundationResourceJsonV3.canonical(launch)
+                if (launchKey != key) {
+                  executed.clear()
+                  launchKey = key
+                }
+                val previous = executed[module]
+                check(previous == null || previous.first == artifact) {
+                  "E_RELEASE_COMPOSITION_CHANGED"
+                }
+                val paths =
+                    previous?.second
+                        ?: mutableSetOf<String>().also { executed[module] = artifact to it }
+                check(paths.add(relative)) { "E_RELEASE_EXECUTION_CONSUMED" }
+              }
+            }
+        checkpoint()
+        check(caller.javaScriptContextHolder?.get() == callerRuntime) { "E_RELEASE_CALLER_REALM" }
+        configuration.evaluate(
+            caller, bytes, "foundation-release-lite://$module/$artifact/$relative")
+      }
+}
+
+// android/src/main/java/org/foundation/session/lite/release/LiteReleaseFiles.kt
+package org.foundation.session.lite
+
+import java.security.MessageDigest
+import org.foundation.files.FoundationDebugModuleStoreV3
+import org.foundation.session.FoundationInstalledModulePolicyV3
+import org.foundation.storage.FoundationResourceJsonV3
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Exact native path admission over the existing physical ModuleStorage implementation. */
+internal class LiteReleaseFiles(
+    context: android.content.Context,
+    private val policy: () -> FoundationInstalledModulePolicyV3,
+) {
+  internal val physical = FoundationDebugModuleStoreV3(context)
+
+  private val portable = "[A-Za-z0-9][A-Za-z0-9._-]{0,255}"
+  private val stage = Regex("staging/modules-release-v3-$portable")
+  private val stageFile = Regex("staging/modules-release-v3-$portable/.+")
+  private val installed = Regex("installed/release/$portable/[a-f0-9]{64}(?:/.+)?")
+  private val pointer = Regex("pointers/release/$portable(?:/[A-Za-z0-9_.-]+)?")
+  private val journal = Regex("journals/release-v3-$portable\\.json")
+  private val quarantine = Regex("quarantine/release-v3-$portable")
+
+  private fun path(raw: String): String {
+    check(
+        raw.length <= 2048 &&
+            raw.split('/').all {
+              it.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._-]{0,255}")) && it != "." && it != ".."
+            }) {
+          "E_RELEASE_PATH"
+        }
+    check(
+        stage.matches(raw) ||
+            stageFile.matches(raw) ||
+            installed.matches(raw) ||
+            pointer.matches(raw) ||
+            journal.matches(raw) ||
+            quarantine.matches(raw) ||
+            raw.matches(Regex("pointers/release-combos/[a-f0-9]{64}\\.json"))) {
+          "E_RELEASE_PATH"
+        }
+    return raw
+  }
+
+  private fun roots(p: String) =
+      p.matches(Regex("installed/release/$portable")) ||
+          p in
+              setOf(
+                  "installed/release",
+                  "pointers/release",
+                  "pointers/release-combos",
+                  "staging",
+                  "journals",
+                  "quarantine")
+
+  private fun lockName(p: String) =
+      if (p.startsWith("pointers/release-combos/"))
+          "rc-" + p.substringAfterLast('/').removeSuffix(".json").take(60)
+      else "foundation-modules"
+
+  private fun exact(v: JSONObject, fields: Set<String>) = FoundationResourceJsonV3.exact(v, fields)
+
+  private fun validateInstalled(source: String) {
+    val envelope =
+        physical.fileOperation("readText", JSONObject().put("path", "$source/signed-artifact.json"))
+            as? String ?: error("E_RELEASE_MANIFEST")
+    val signed =
+        FoundationResourceJsonV3.parse(envelope.toByteArray(Charsets.UTF_8)) as? JSONObject
+            ?: error("E_RELEASE_MANIFEST")
+    val manifest = policy().verifySignedArtifact(signed)
+    val files = manifest.getJSONArray("files")
+    val expected = mutableSetOf("signed-artifact.json")
+    for (i in 0 until files.length()) expected.add(files.getJSONObject(i).getString("path"))
+    val remaining = expected.toMutableSet()
+    val directories = java.util.ArrayDeque<String>()
+    directories.add("")
+    var count = 0
+    while (directories.isNotEmpty()) {
+      val directory = directories.removeFirst()
+      val children =
+          physical.fileOperation(
+              "listChildren",
+              JSONObject().put("path", if (directory.isEmpty()) source else "$source/$directory"))
+              as JSONArray
+      for (i in 0 until children.length()) {
+        check(++count <= 16384) { "E_RELEASE_INVENTORY" }
+        val child = children.getJSONObject(i)
+        val name =
+            if (directory.isEmpty()) child.getString("name")
+            else directory + "/" + child.getString("name")
+        if (child.getBoolean("isDirectory")) {
+          check(expected.any { it.startsWith("$name/") }) { "E_RELEASE_INVENTORY" }
+          directories.add(name)
+        } else check(remaining.remove(name)) { "E_RELEASE_INVENTORY" }
+      }
+    }
+    check(remaining.isEmpty()) { "E_RELEASE_INVENTORY" }
+    for (i in 0 until files.length()) {
+      val f = files.getJSONObject(i)
+      val actual =
+          physical.fileOperation(
+              "inspectFile", JSONObject().put("path", source + "/" + f.getString("path")))
+              as JSONObject
+      check(
+          actual.getLong("size") == FoundationResourceJsonV3.uint(f.get("size")) &&
+              actual.getString("sha256") == f.getString("sha256")) {
+            "E_RELEASE_INVENTORY"
+          }
+    }
+  }
+
+  fun file(input: JSONObject, checkpoint: () -> Unit): Any? {
+    exact(input, setOf("moduleLockToken", "operation", "args"))
+    val op = input.getString("operation")
+    val args = input.getJSONObject("args")
+    exact(
+        args,
+        if (op == "moveDirectory") setOf("source", "target")
+        else if (op == "writeTextAtomic") setOf("path", "text") else setOf("path"))
+    check(
+        op in
+            setOf(
+                "listChildren",
+                "mkdir",
+                "readText",
+                "removeTree",
+                "inspectFile",
+                "fileUrl",
+                "writeTextAtomic",
+                "moveDirectory")) {
+          "E_INVALID_REQUEST"
+        }
+    val p =
+        if (op == "moveDirectory") path(args.getString("source"))
+        else args.getString("path").also { if (op != "listChildren" || !roots(it)) path(it) }
+    val token = if (input.isNull("moduleLockToken")) null else input.getString("moduleLockToken")
+    val target = if (op == "moveDirectory") path(args.getString("target")) else p
+    check(lockName(p) == lockName(target)) { "E_MODULE_LOCK_OWNER" }
+    if (op == "moveDirectory")
+        check(
+            (stage.matches(p) && installed.matches(target)) ||
+                (installed.matches(p) && quarantine.matches(target)) ||
+                (quarantine.matches(p) && installed.matches(target))) {
+              "E_RELEASE_PATH"
+            }
+    if (op == "mkdir")
+        check(stage.matches(p) || p.matches(Regex("pointers/release/$portable"))) {
+          "E_RELEASE_PATH"
+        }
+    if (op == "writeTextAtomic") {
+      check(!installed.matches(p)) { "E_RELEASE_IMMUTABLE" }
+      val text = args.getString("text")
+      check(text.toByteArray(Charsets.UTF_8).size <= 1048576) { "E_INVALID_REQUEST" }
+      if (p.endsWith("/signed-artifact.json"))
+          policy()
+              .verifySignedArtifact(
+                  FoundationResourceJsonV3.parse(text.toByteArray(Charsets.UTF_8)) as JSONObject)
+    }
+    if (op == "fileUrl") check(installed.matches(p) && p.split('/').size >= 5) { "E_RELEASE_PATH" }
+    return physical.withNamedAccess(token, lockName(p)) { held ->
+      held()
+      checkpoint()
+      if (op == "moveDirectory" && stage.matches(p)) {
+        validateInstalled(p)
+        val text =
+            physical.fileOperation("readText", JSONObject().put("path", "$p/signed-artifact.json"))
+                as String
+        val m =
+            policy()
+                .verifySignedArtifact(
+                    FoundationResourceJsonV3.parse(text.toByteArray(Charsets.UTF_8)) as JSONObject)
+        check(
+            target ==
+                "installed/release/" +
+                    m.getString("moduleId") +
+                    "/" +
+                    m.getString("artifactId").removePrefix("sha256:")) {
+              "E_RELEASE_INVENTORY"
+            }
+      }
+      val value =
+          physical.fileOperation(
+              if (op == "mkdir" && stage.matches(p)) "mkdirExclusive" else op, args) {
+                held()
+                checkpoint()
+              }
+      checkpoint()
+      val filtered =
+          if (op == "listChildren" && roots(p)) {
+            val rows = value as JSONArray
+            JSONArray(
+                (0 until rows.length())
+                    .map { rows.getJSONObject(it) }
+                    .filter {
+                      val candidate = "$p/" + it.getString("name")
+                      if (p == "installed/release" || p == "pointers/release") true
+                      else runCatching { path(candidate) }.isSuccess
+                    })
+          } else value
+      filtered
+    }
+  }
+}
+
+// android/src/main/java/org/foundation/session/lite/release/LiteReleaseFlights.kt
+package org.foundation.session.lite
+
+/**
+ * Actual operation ownership used by native Release IO. Closing waits for the final
+ * descriptor/evaluator scope, not just cancellation notification.
+ */
+class LiteReleaseFlights {
+  private val monitor = Object()
+  private var closed = false
+  private val flights = linkedMapOf<AutoCloseable, () -> Unit>()
+
+  inner class Flight
+  internal constructor(
+      private val port: LiteIdentityPort,
+      private val ticket: IdentityTicket,
+      private val lease: AutoCloseable,
+      private val cancelled: java.util.concurrent.atomic.AtomicBoolean,
+  ) : AutoCloseable {
+    private val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun checkpoint() {
+      synchronized(monitor) { check(!closed && !finished.get()) { "E_RELEASE_RUNTIME_CLOSED" } }
+      if (cancelled.get()) throw LiteStale()
+      port.assertCurrent(ticket)
+    }
+
+    override fun close() {
+      if (!finished.compareAndSet(false, true)) return
+      try {
+        lease.close()
+      } finally {
+        synchronized(monitor) {
+          flights.remove(this)
+          monitor.notifyAll()
+        }
+      }
+    }
+  }
+
+  fun enter(port: LiteIdentityPort, ticket: IdentityTicket, cancel: () -> Unit): Flight {
+    val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    val cancellation = {
+      cancelled.set(true)
+      cancel()
+    }
+    val lease = port.enter(ticket, cancellation)
+    val flight = Flight(port, ticket, lease, cancelled)
+    try {
+      synchronized(monitor) {
+        check(!closed) { "E_RELEASE_RUNTIME_CLOSED" }
+        flights[flight] = cancellation
+      }
+      flight.checkpoint()
+      return flight
+    } catch (error: Throwable) {
+      flight.close()
+      throw error
+    }
+  }
+
+  fun close() {
+    val cancellation =
+        synchronized(monitor) {
+          closed = true
+          flights.values.toList()
+        }
+    cancellation.forEach { it() }
+    val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30)
+    synchronized(monitor) {
+      while (flights.isNotEmpty()) {
+        check(System.nanoTime() < deadline) { "E_RELEASE_DRAIN_TIMEOUT" }
+        monitor.wait(20)
+      }
+    }
+  }
 }

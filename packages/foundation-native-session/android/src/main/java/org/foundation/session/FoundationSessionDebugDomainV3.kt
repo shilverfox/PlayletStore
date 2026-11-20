@@ -15,6 +15,8 @@ class FoundationSessionDebugDomainV3(
     context: Context,
     private val authority: FoundationSessionResourceAuthorityV3,
     private val runtime: PhysicalRuntime,
+    // removed in P3c: ephemeral portable tasks retire before the existing V3 confirmation.
+    private val portableCleanup: ((ResourceIdentityV3, ResourceFenceV3) -> Unit)? = null,
 ) : ResourceDomainOwnerV3 {
   interface PhysicalRuntime {
     fun <T> withModuleLock(work: () -> T): T
@@ -254,6 +256,7 @@ class FoundationSessionDebugDomainV3(
       cleanupTicket: String
   ) =
       synchronized(monitor) {
+        portableCleanup?.invoke(previousIdentity, currentFence)
         val cancellation =
             authority.withCleanup(previousIdentity, currentFence, cleanupTicket) { scope ->
               if (scope.cachedCleanupConfirmation(domain) != null) return@withCleanup null

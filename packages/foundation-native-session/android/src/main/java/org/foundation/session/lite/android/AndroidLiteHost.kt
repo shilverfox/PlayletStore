@@ -7,15 +7,19 @@ import java.io.File
 import java.security.MessageDigest
 import org.foundation.http.lite.*
 import org.foundation.storage.lite.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Native-only installation. No disk reads, Keystore calls or open in install/module init. */
 object AndroidLiteHost {
   @Volatile private var configuration: Configuration? = null
 
   class Configuration(
-    val context: Context,
-    val provider: LiteAuthenticationProvider?,
-    val origin: String,
+      val context: Context,
+      val provider: LiteAuthenticationProvider?,
+      val origin: String,
+      val internalHost: Boolean = false,
+      val release: LiteReleaseHostConfiguration? = null,
+      val imageTransport: (okhttp3.HttpUrl) -> Boolean = { it.isHttps },
   )
 
   fun install(configuration: Configuration) {
@@ -26,6 +30,7 @@ object AndroidLiteHost {
   }
 
   fun isInstalled() = configuration != null
+  fun networkOrigin(): String = (configuration ?: error("E_LITE_NOT_CONFIGURED")).origin
 
   @Volatile private var instance: Services? = null
 
@@ -38,101 +43,143 @@ object AndroidLiteHost {
     return Services(c, environment).also { instance = it }
   }
 
-  class Services internal constructor(c: Configuration, environment: String) {
+  class Services internal constructor(private val c: Configuration, environment: String) {
     lateinit var authority: LiteIdentityAuthority
       private set
 
     val storage by lazy {
       LiteStorageDomain(
-        File(c.context.noBackupFilesDir, "foundation-lite-storage"),
-        ::sync,
-        { AndroidLiteKeys("foundation.storage.lite.aes.v1").key() },
+          File(c.context.noBackupFilesDir, "foundation-lite-storage"),
+          ::sync,
+          { AndroidLiteKeys("foundation.storage.lite.aes.v1").key() },
       )
     }
     val network by lazy {
       LiteNetworkDomain(
-        File(c.context.noBackupFilesDir, "foundation-lite-transfers"),
-        c.origin,
-        { it.isHttps },
-        sync = ::sync,
+          File(c.context.noBackupFilesDir, "foundation-lite-transfers"),
+          c.origin,
+          { it.isHttps },
+          sync = ::sync,
       )
     }
-    val runtime =
-      LiteRuntime(
-        {
-          val domains =
-            listOf(
-              object : LiteCleanupDomain {
-                override val name = "authority"
+    val image: org.foundation.session.lite.image.LiteImageDomain by lazy {
+      org.foundation.session.lite.image.AndroidPortableImages.create(
+          c.context,
+          c.imageTransport,
+          { ticket, url ->
+            val expected = c.origin.toHttpUrl()
+            check(
+                url.scheme == expected.scheme &&
+                    url.host == expected.host &&
+                    url.port == expected.port) {
+                  "E_IMAGE_AUTH_ORIGIN"
+                }
+            check((runtime.owner.snapshot().expiresAt ?: 0) > System.currentTimeMillis()) {
+              "E_AUTHENTICATION_EXPIRED"
+            }
+            "Bearer " + authority.credentials(ticket).accessToken
+          },
+          { authority.assertCurrent(it) })
+    }
+    val debug: org.foundation.session.lite.debug.LiteDebugDomain by lazy {
+      org.foundation.session.lite.debug.LiteDebugDomain(c.context, c.internalHost)
+    }
+    val release: LiteReleaseDomain? by lazy { c.release?.let { LiteReleaseDomain(c.context, it) } }
 
-                override fun cleanup(targetIdentity: LiteIdentity) = authority.revokeAndDrain()
-              },
-              object : LiteCleanupDomain {
-                override val name = "network"
+    fun authorizeModule(moduleId: String) =
+        (c.release ?: error("E_MODULE_POLICY_UNAVAILABLE"))
+            .policy()
+            .authorizeInstalledModule(moduleId)
 
-                override fun cleanup(targetIdentity: LiteIdentity) =
-                  network.cleanup(namespace(targetIdentity)).also {
+    fun controlPolicy() = (c.release ?: error("E_MODULE_POLICY_UNAVAILABLE")).policy()
+
+    val runtime: LiteRuntime =
+        LiteRuntime(
+            {
+              val domains =
+                  listOf(
+                      object : LiteCleanupDomain {
+                        override val name = "authority"
+
+                        override fun cleanup(targetIdentity: LiteIdentity) =
+                            authority.revokeAndDrain()
+                      },
+                      object : LiteCleanupDomain {
+                        override val name = "network"
+
+                        override fun cleanup(targetIdentity: LiteIdentity) =
+                            network.cleanup(namespace(targetIdentity))
+                      },
+                      object : LiteCleanupDomain {
+                        override val name = "storage"
+
+                        override fun cleanup(targetIdentity: LiteIdentity) =
+                            storage.cleanup(namespace(targetIdentity))
+                      },
+                  )
+              val allDomains = domains + listOf(image, debug) + listOfNotNull(release)
+              LiteOwner(
+                      AndroidLiteStore.create(c.context),
+                      environment,
+                      allDomains.map { domain ->
+                        object : LiteCleanupDomain {
+                          override val name = domain.name
+
+                          override fun cleanup(targetIdentity: LiteIdentity) {
+                            domain.cleanup(targetIdentity)
+                            android.util.Log.i(
+                                "FoundationSessionLite",
+                                "domain=" +
+                                    name +
+                                    " cleanup=complete generation=" +
+                                    targetIdentity.generation)
+                          }
+                        }
+                      })
+                  .also {
+                    authority = LiteIdentityAuthority(it)
                     android.util.Log.i(
-                      "FoundationSessionLite",
-                      "domain=network cleanup=complete generation=" + targetIdentity.generation,
+                        "FoundationSessionLite",
+                        "registered=" +
+                            allDomains.joinToString(",") { it.name } +
+                            " storage=files,kv,scoped",
                     )
                   }
-              },
-              object : LiteCleanupDomain {
-                override val name = "storage"
-
-                override fun cleanup(targetIdentity: LiteIdentity) =
-                  storage.cleanup(namespace(targetIdentity)).also {
-                    android.util.Log.i(
-                      "FoundationSessionLite",
-                      "domain=storage(files,kv,scoped) cleanup=complete generation=" +
-                        targetIdentity.generation,
-                    )
-                  }
-              },
-            )
-          LiteOwner(AndroidLiteStore.create(c.context), environment, domains).also {
-            authority = LiteIdentityAuthority(it)
-            android.util.Log.i(
-              "FoundationSessionLite",
-              "registered=authority,network,storage(files,kv,scoped)",
-            )
-          }
-        },
-        c.provider,
-      )
+            },
+            c.provider,
+        )
 
     fun access(capture: LiteCapture) =
-      object : LiteStorageAccess {
-        override val namespace = namespace(capture.identity)
+        object : LiteStorageAccess {
+          override val namespace = namespace(capture.identity)
 
-        override fun <T> withCurrent(work: () -> T) = authority.withCurrent(capture, work)
-      }
+          override fun <T> withCurrent(work: () -> T) = authority.withCurrent(capture, work)
+        }
 
     fun http(capture: LiteCapture, authenticated: Boolean): LiteHttpScope {
       // Must precede enter(): a worker draining under the owner monitor never waits for
       // credentials.
       val bearer =
-        if (authenticated) {
-          check((runtime.owner.snapshot().expiresAt ?: 0) > System.currentTimeMillis()) {
-            "E_AUTHENTICATION_EXPIRED"
-          }
-          authority.credentials(capture).accessToken
-        } else null
+          if (authenticated) {
+            check((runtime.owner.snapshot().expiresAt ?: 0) > System.currentTimeMillis()) {
+              "E_AUTHENTICATION_EXPIRED"
+            }
+            authority.credentials(capture).accessToken
+          } else null
       return LiteHttpScope(
-        namespace(capture.identity),
-        bearer,
-        { authority.assertCurrent(capture) },
-        { cancel -> authority.enter(capture, cancel) },
+          namespace(capture.identity),
+          bearer,
+          { authority.assertCurrent(capture) },
+          { cancel -> authority.enter(capture, cancel) },
       )
     }
   }
 
   fun namespace(identity: LiteIdentity): String {
     val raw =
-      listOf(identity.installation, identity.environment, identity.generation.toString())
-        .joinToString("\n")
-        .toByteArray()
+        listOf(identity.installation, identity.environment, identity.generation.toString())
+            .joinToString("\n")
+            .toByteArray()
     return MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") {
       "%02x".format(it.toInt() and 255)
     }

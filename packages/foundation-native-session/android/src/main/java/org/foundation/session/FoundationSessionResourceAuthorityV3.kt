@@ -365,6 +365,32 @@ class FoundationSessionResourceAuthorityV3(context: Context) : ResourceSessionAu
    * consumes its separate one-time execution grant.
    */
   /** Initial scanner gate; no remote session/producer is fabricated. */
+  /** removed in P3c: read/check-only projection, with the existing native module authorizer. */
+  fun <T> withCurrentPortableImage(moduleId: String, work: (ResourceSessionScopeV3) -> T): T =
+      withCurrentPortableImageCredentials(moduleId) { scope, _ -> work(scope) }
+
+  /** Native-only credentials. Neither scope, callback result nor RN contains the token. */
+  fun <T> withCurrentPortableImageCredentials(
+      moduleId: String,
+      work: (ResourceSessionScopeV3, String?) -> T
+  ): T {
+    var bearer: String? = null
+    return authorized(
+        ResourceAuthorizationKindV3.CURRENT,
+        null,
+        null,
+        null,
+        work = { work(it, bearer) },
+        beforeWork = { scope, value ->
+          scope.requireCurrentProducer("image", moduleId)
+          val credential = value.optJSONObject("credentials")
+          if (value.getJSONObject("state").getString("phase") == "authenticated" &&
+              credential != null &&
+              credential.getLong("expiresAt") > System.currentTimeMillis())
+              bearer = "Bearer " + credential.getString("accessToken")
+        })
+  }
+
   fun <T> withCurrentDebugHost(moduleId: String, work: (ResourceSessionScopeV3) -> T): T =
       authorized(
           ResourceAuthorizationKindV3.CURRENT,

@@ -100,7 +100,41 @@ private fun legacyScope(f:Fixture)=FoundationDeepLinkInboxCodecV1.Scope(app,Foun
 private fun inboxFiles(f:Fixture)=FoundationDeepLinkInboxFilesV1.forJournalNativeTesting(legacyScope(f),ExistingFilesBackend(f.files))
 private fun outerFiles(f:Fixture)=FoundationDeepLinkInboxBootstrapFilesV1.forNativeTesting(f.files)
 private fun lockWorker(args:Array<String>){val base=Path.of(args[1]);val f=HostFiles(base,Events());val scope=FoundationDeepLinkInboxCodecV1.Scope(app,args[2],"android");println("worker-before-outer");System.out.flush();FoundationDeepLinkInboxBootstrapFilesV1.forNativeTesting(f).withExistingJournalOwner{outer->FoundationDeepLinkInboxFilesV1.forJournalNativeTesting(scope,ExistingFilesBackend(f)).withBorrowedJournalLease(outer){println("worker-both-acquired");System.out.flush();it.checkpoint()}};check(f.handles==0)}
-fun main(args:Array<String>){if(args[0]=="--lock-worker"){lockWorker(args);return};val parent=Path.of(args[0]);Files.createDirectory(parent,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));val passed=JSONArray()
+
+/** Complete real Inbox lifecycle owners + a real Lite encrypted store in the same
+ * process. POSIX files/JCA are real; the existing explicit OS/key provider ports
+ * remain host models, so this does not claim Android Context/Keystore execution. */
+private fun liteComposition(parentPath: String) {
+  val parent = Path.of(parentPath)
+  Files.createDirectory(parent, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+  val sessionStore = org.foundation.session.lite.LiteStore(parent.resolve("lite-state").toFile(), app, {
+    SecretKeySpec(ByteArray(32) { 7 }, "AES")
+  }, { directory -> FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) } })
+  val session = org.foundation.session.lite.LiteOwner(sessionStore, "development", listOf(object : org.foundation.session.lite.LiteCleanupDomain {
+    override val name = "test-cleanup"
+    override fun cleanup(targetIdentity: org.foundation.session.lite.LiteIdentity) {}
+  }))
+  session.open()
+  val capture = session.capture(session.createRealm())
+  val writes = sessionStore.writes
+  val generation = session.snapshot().identity!!.generation
+  val fixture = Fixture(parent, "inbox")
+  fixture.owner().initializeOrResume()
+  FoundationDeepLinkInboxHeadBootstrapV1.forNativeTesting(app,fixture.keys,fixture.files).seedInitialOrResume()
+  check(FoundationDeepLinkInboxExistingLoaderV1.forNativeTesting(app,fixture.keys,ExistingFilesBackend(fixture.files)).loadExisting().version == 1L)
+  check(legacy(fixture).recoverExisting().version == 1L)
+  check(store(fixture).migrateExisting().version == 2L)
+  check(store(fixture).recoverExisting().version == 2L)
+  fixture.closed()
+  check(session.isCurrent(capture))
+  check(sessionStore.writes == writes && session.snapshot().identity!!.generation == generation)
+  println(JSONObject().put("liteWritesBefore",writes).put("liteWritesAfter",sessionStore.writes)
+    .put("generationBefore",generation).put("generationAfter",session.snapshot().identity!!.generation)
+    .put("operations",JSONArray(listOf("initializeOrResume","seedInitialHeadOrResume","loadExisting","recoverExistingV1","migrateExistingV2","recoverExistingV2")))
+    .put("androidContextExecuted",false))
+}
+
+fun main(args:Array<String>){if(args[0]=="--lite-composition"){liteComposition(args[1]);return};if(args[0]=="--lock-worker"){lockWorker(args);return};val parent=Path.of(args[0]);Files.createDirectory(parent,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));val passed=JSONArray()
  fun test(name:String,work:(Fixture)->Unit){val f=Fixture(parent,name);initialize(f);work(f);f.closed();passed.put(name);System.err.println("CASE_PASS $name")}
  test("actual-migration-two-cold-mode0"){f->check(store(f).migrateExisting().version==2L);for(n in 3L..4L)check(store(f).commitSuccessor(next(f)).version==n);check(f.keys.values.size==8);check(error{legacy(f).recoverExisting()}=="E_INBOX_RECOVERY_REQUIRED")}
  test("invalid-successor-no-effects"){f->store(f).migrateExisting();val disk=f.disk();val names=f.keys.values.keys.toSet();check(error{store(f).commitSuccessor(store(f).recoverExisting().ledger())}=="E_INVALID_REQUEST");check(disk==f.disk()&&names==f.keys.values.keys)}

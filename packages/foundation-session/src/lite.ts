@@ -18,6 +18,8 @@ export type LiteNetworkResult = Readonly<{
   body: string | null;
   handle: string | null;
   bytes: number;
+  headers?: Readonly<Record<string, string>>;
+  sha256?: string;
 }>;
 export interface NativeSessionLite {
   getCapabilities(): Promise<unknown>;
@@ -46,6 +48,7 @@ export interface NativeSessionLite {
     url: string;
     method: string;
     body: string | null;
+    headers?: Readonly<Record<string, string>>;
     authenticated: boolean;
     download: boolean;
     requestId?: string;
@@ -229,7 +232,13 @@ export class LiteCoordinator {
     )
       this.currentRealm = undefined;
     this.value = next;
-    for (const listener of this.listeners) listener(next);
+    for (const listener of this.listeners) {
+      try {
+        listener(next);
+      } catch {
+        /* Observers cannot corrupt coordinator transitions. */
+      }
+    }
   }
   private async activate() {
     for (const controller of this.resourceControllers) controller.abort();
@@ -241,6 +250,13 @@ export class LiteCoordinator {
     if (this.value.status !== "ready" || identity(this.value) !== before)
       fail("stale");
     this.currentRealm = nextRealm;
+    for (const listener of this.listeners) {
+      try {
+        listener(this.value);
+      } catch {
+        /* Observer failures cannot undo an activated realm. */
+      }
+    }
   }
   private captureRealm(): Realm {
     if (this.disposed || this.value.status !== "ready" || !this.currentRealm)
@@ -337,6 +353,7 @@ export class LiteCoordinator {
     input: {
       method?: string;
       body?: string;
+      headers?: Readonly<Record<string, string>>;
       authenticated?: boolean;
       download?: boolean;
       requestId?: string;
@@ -348,6 +365,7 @@ export class LiteCoordinator {
         url,
         method: input.method ?? "GET",
         body: input.body ?? null,
+        ...(input.headers ? { headers: input.headers } : {}),
         authenticated: input.authenticated ?? true,
         download: input.download ?? false,
         ...(input.requestId ? { requestId: input.requestId } : {}),
@@ -357,7 +375,13 @@ export class LiteCoordinator {
   resources<Q>(
     query: Q,
   ): HostResources<
-    { url: string; authenticated?: boolean },
+    {
+      url: string;
+      method?: string;
+      body?: string;
+      headers?: Readonly<Record<string, string>>;
+      authenticated?: boolean;
+    },
     LiteNetworkResult,
     { url: string; signal?: AbortSignal },
     LiteNetworkResult,
@@ -430,6 +454,9 @@ export class LiteCoordinator {
         run(signal, (requestId) =>
           this.request(input.url, {
             authenticated: input.authenticated ?? false,
+            ...(input.method ? { method: input.method } : {}),
+            ...(input.body !== undefined ? { body: input.body } : {}),
+            ...(input.headers ? { headers: input.headers } : {}),
             requestId,
           }),
         ),

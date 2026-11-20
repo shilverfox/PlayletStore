@@ -508,6 +508,8 @@ export type LiteNetworkResult = Readonly<{
     body: string | null;
     handle: string | null;
     bytes: number;
+    headers?: Readonly<Record<string, string>>;
+    sha256?: string;
 }>;
 export interface NativeSessionLite {
     getCapabilities(): Promise<unknown>;
@@ -547,6 +549,7 @@ export interface NativeSessionLite {
         url: string;
         method: string;
         body: string | null;
+        headers?: Readonly<Record<string, string>>;
         authenticated: boolean;
         download: boolean;
         requestId?: string;
@@ -638,6 +641,7 @@ export declare class LiteCoordinator {
     request(url: string, input?: {
         method?: string;
         body?: string;
+        headers?: Readonly<Record<string, string>>;
         authenticated?: boolean;
         download?: boolean;
         requestId?: string;
@@ -646,9 +650,14 @@ export declare class LiteCoordinator {
         body: string | null;
         handle: string | null;
         bytes: number;
+        headers?: Readonly<Record<string, string>>;
+        sha256?: string;
     }>>;
     resources<Q>(query: Q): HostResources<{
         url: string;
+        method?: string;
+        body?: string;
+        headers?: Readonly<Record<string, string>>;
         authenticated?: boolean;
     }, LiteNetworkResult, {
         url: string;

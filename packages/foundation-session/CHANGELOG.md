@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Session Lite P3b)
+
+- Add the portable host Session snapshot/realm lifecycle and preserve the old exports. Lite requests expose only actual response headers; realm activation notifies subscribers after native completion.
+
 ## Unreleased (Session Lite P3a foundation)
 
 - Add portable HostResources and identity ticket types for the staged Session Lite replacement; no durable Session receipt or fence guarantee.

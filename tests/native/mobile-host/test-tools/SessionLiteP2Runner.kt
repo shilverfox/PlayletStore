@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.spec.SecretKeySpec
 import okhttp3.OkHttpClient
 import org.foundation.http.lite.*
+import org.foundation.session.lite.image.*
 import org.foundation.storage.lite.*
 
 private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
@@ -45,6 +46,7 @@ private class Fixture(
   val root: File,
   val origin: String = "http://127.0.0.1:1",
   client: OkHttpClient = OkHttpClient(),
+  extraDomains: List<LiteCleanupDomain> = emptyList(),
 ) {
   lateinit var owner: LiteOwner
   lateinit var authority: LiteIdentityAuthority
@@ -96,7 +98,7 @@ private class Fixture(
           LiteOwner(
             store,
             "development",
-            domains,
+            domains + extraDomains,
             LiteCut {
               if (System.getenv("LITE_P2_CUT") == it) {
                 println("CUT:" + it)
@@ -158,6 +160,135 @@ fun main(args: Array<String>) {
   val root = File(args[1])
   root.mkdirs()
   when (mode) {
+    "image" -> {
+      val png =
+        java.io
+          .ByteArrayOutputStream()
+          .also {
+            javax.imageio.ImageIO.write(
+              java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB),
+              "png",
+              it,
+            )
+          }
+          .toByteArray()
+      val started = CountDownLatch(1)
+      val server =
+        com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+      val executor = Executors.newCachedThreadPool()
+      server.executor = executor
+      val calls = AtomicInteger()
+      server.createContext("/") { exchange ->
+        calls.incrementAndGet()
+        try {
+          exchange.sendResponseHeaders(200, 0)
+          if (exchange.requestURI.path == "/slow") {
+            exchange.responseBody.write(png.take(8).toByteArray())
+            exchange.responseBody.flush()
+            started.countDown()
+            Thread.sleep(15000)
+          } else exchange.responseBody.write(png)
+        } catch (_: Exception) {} finally {
+          exchange.close()
+        }
+      }
+      server.start()
+      val origin = "http://127.0.0.1:" + server.address.port
+      val imageKey = SecretKeySpec(ByteArray(32) { (it + 47).toByte() }, "AES")
+      val image =
+        LiteImageDomain(
+          File(root, "image"),
+          { imageKey },
+          ::sync,
+          { _, url, _ ->
+            val call = OkHttpClient().newCall(okhttp3.Request.Builder().url(url).build())
+            val result = CompletableFuture<ByteArray>()
+            val drained = CompletableFuture<Unit>()
+            Thread {
+              try {
+                call.execute().use { response -> result.complete(response.body!!.bytes()) }
+              } catch (e: Throwable) {
+                result.completeExceptionally(e)
+              } finally {
+                drained.complete(Unit)
+              }
+            }
+              .apply {
+                isDaemon = true
+                start()
+              }
+            object : ImageFlight {
+              override val bytes = result
+              override val drained = drained
+
+              override fun cancel() {
+                call.cancel()
+              }
+            }
+          },
+          { bytes -> check(javax.imageio.ImageIO.read(bytes.inputStream()) != null) },
+        )
+      val f = Fixture(root, extraDomains = listOf(image))
+      try {
+        f.open()
+        f.login()
+        var c = f.capture()
+        var port = f.authority.forRealm(c.realm)
+        val privateImage = image.load(port, origin + "/private", false).get(5, TimeUnit.SECONDS)
+        check(privateImage.bytes().contentEquals(png))
+        privateImage.close()
+        val cached = image.load(port, origin + "/private", false).get(5, TimeUnit.SECONDS)
+        check(calls.get() == 1)
+        val privateFile = File(root, "image/" + image.namespace(c.identity)).listFiles()!!.single()
+        check(!privateFile.readBytes().contentEquals(png))
+        val sealed = privateFile.readBytes()
+        val wrong = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        wrong.init(
+          javax.crypto.Cipher.DECRYPT_MODE,
+          key,
+          javax.crypto.spec.GCMParameterSpec(128, sealed.copyOfRange(1, 13)),
+        )
+        wrong.updateAAD(
+          ("foundation.image.lite.v1\n" + image.namespace(c.identity) + "\n" + privateFile.name)
+            .toByteArray()
+        )
+        rejects { wrong.doFinal(sealed.copyOfRange(13, sealed.size)) }
+
+        val publicImage = image.load(port, origin + "/public", true).get(5, TimeUnit.SECONDS)
+        check(publicImage.bytes().contentEquals(png))
+        publicImage.close()
+        f.runtime
+          .submit {
+            f.authority.revokeAndDrain()
+            f.owner.createRealm()
+          }
+          .get()
+        rejects { cached.bytes() }
+        c = f.capture()
+        port = f.authority.forRealm(c.realm)
+        val same = image.load(port, origin + "/private", false).get(5, TimeUnit.SECONDS)
+        check(calls.get() == 2)
+        same.close()
+        val oldIdentity = c.identity
+        val slow = image.load(port, origin + "/slow", false)
+        check(started.await(5, TimeUnit.SECONDS))
+        f.logout()
+        rejects { slow.get() }
+        check(!File(root, "image/" + image.namespace(oldIdentity)).exists())
+        check(File(root, "image/public").listFiles()!!.size == 1)
+        c = f.capture()
+        port = f.authority.forRealm(c.realm)
+        val fresh = image.load(port, origin + "/private", false).get(5, TimeUnit.SECONDS)
+        fresh.close()
+        image.cleanup(c.identity)
+        image.cleanup(c.identity)
+        check(File(root, "image/" + image.namespace(c.identity)).listFiles()!!.size == 1)
+      } finally {
+        image.close()
+        server.stop(0)
+        executor.shutdownNow()
+      }
+    }
     "scoped" -> {
       val f = Fixture(root)
       f.open()
@@ -362,10 +493,12 @@ fun main(args: Array<String>) {
       rejects { f.network.execute(f.scope(c), "http://example.com/text").get() }
       val download = f.network.execute(f.scope(c), args[2] + "/download", download = true).get()
       check(download.handle != null && download.bytes > 0)
+      val downloaded=File(root,"network/"+ns(c.identity)+"/"+download.handle)
+      check(download.sha256 == java.security.MessageDigest.getInstance("SHA-256").digest(downloaded.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) })
       val cancelled = f.network.execute(f.scope(c), args[2] + "/cancel", download = true)
-      check(cancelLatch.await(5,TimeUnit.SECONDS))
+      check(cancelLatch.await(5, TimeUnit.SECONDS))
       check(cancelled.cancel(true))
-      cancelled.drained.get(5,TimeUnit.SECONDS)
+      cancelled.drained.get(5, TimeUnit.SECONDS)
       check(f.owner.isCurrent(c)) // per-request cancel does not revoke the realm
       val transfer = f.network.execute(f.scope(c), args[2] + "/slow", download = true)
       check(latch.await(5, TimeUnit.SECONDS))

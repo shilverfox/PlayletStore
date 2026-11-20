@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (Session Lite P3b)
+
+- Wire portable Image/Debug/Release cleanup and real native IO to the Lite authority; V3 projection is temporary and removed in P3c. Independent Image keys, cancellation and physical drain do not create Session business facts.
+- Expose the configured Lite network origin as a module constant so the JS host can reject a mismatched site origin.
+
 ## Unreleased (Session Lite P3a foundation)
 
 - Add a realm-bound Lite identity port and pre-open cleanup-domain registration; no V3 runtime switch.

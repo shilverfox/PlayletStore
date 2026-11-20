@@ -8,24 +8,24 @@ import java.util.concurrent.CompletableFuture
 
 class FoundationSessionLitePackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-    listOf(FoundationSessionLiteModule(context))
+      listOf(FoundationSessionLiteModule(context), FoundationReleaseLiteModule(context))
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
-    emptyList()
+      emptyList()
 }
 
 @com.facebook.react.module.annotations.ReactModule(name = "FoundationSessionLite")
 class FoundationSessionLiteModule(private val context: ReactApplicationContext) :
-  ReactContextBaseJavaModule(context) {
+    ReactContextBaseJavaModule(context) {
   override fun getName() = "FoundationSessionLite"
 
-  override fun getConstants(): Map<String, Any> = mapOf("enabled" to true, "protocol" to 4)
+  override fun getConstants(): Map<String, Any> = mapOf("enabled" to true, "protocol" to 4, "networkOrigin" to AndroidLiteHost.networkOrigin())
 
   @Volatile private var closed = false
   private var host: AndroidLiteHost.Services? = null
   private var realm: LiteRealm? = null
   private val requests =
-    java.util.concurrent.ConcurrentHashMap<String, org.foundation.http.lite.LiteHttpFuture>()
+      java.util.concurrent.ConcurrentHashMap<String, org.foundation.http.lite.LiteHttpFuture>()
   private var subscription: AutoCloseable? = null
 
   private fun services(): AndroidLiteHost.Services {
@@ -41,37 +41,67 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   }
 
   private fun snapshot(s: LiteSnapshot): WritableMap =
-    Arguments.createMap().apply {
-      putString("status", s.status.name.lowercase())
-      putString("installation", s.identity?.installation)
-      putString("environment", s.identity?.environment)
-      s.identity?.let { putDouble("generation", it.generation.toDouble()) } ?: putNull("generation")
-      putString("accountId", s.accountId)
-      s.expiresAt?.let { putDouble("expiresAt", it.toDouble()) } ?: putNull("expiresAt")
-    }
+      Arguments.createMap().apply {
+        putString("status", s.status.name.lowercase())
+        putString("installation", s.identity?.installation)
+        putString("environment", s.identity?.environment)
+        s.identity?.let { putDouble("generation", it.generation.toDouble()) }
+            ?: putNull("generation")
+        putString("accountId", s.accountId)
+        s.expiresAt?.let { putDouble("expiresAt", it.toDouble()) } ?: putNull("expiresAt")
+      }
 
   private fun capture(input: ReadableMap): LiteCapture {
     val raw = input.getMap("realm") ?: error("E_LITE_REALM")
     exact(raw, "processNonce", "realmId")
     val current = realm ?: throw LiteStale()
-    if (
-      raw.getString("processNonce") != current.processNonce ||
-        raw.getString("realmId") != current.id
-    )
-      throw LiteStale()
+    if (raw.getString("processNonce") != current.processNonce ||
+        raw.getString("realmId") != current.id)
+        throw LiteStale()
     return services().authority.capture(current)
   }
+
+  /** Native consumers must present both the current identity and the attached RN realm. */
+  fun portableIdentityPort(ticket: ReadableMap): LiteIdentityPort {
+    exact(ticket, "identity", "realm")
+    val current = capture(ticket)
+    val identity = ticket.getMap("identity") ?: throw LiteStale()
+    exact(identity, "installation", "environment", "generation")
+    val generation = identity.getDouble("generation")
+    if (!generation.isFinite() ||
+        generation != current.identity.generation.toDouble() ||
+        identity.getString("installation") != current.identity.installation ||
+        identity.getString("environment") != current.identity.environment)
+        throw LiteStale()
+    return services().authority.forRealm(current.realm)
+  }
+
+  fun portableCallerIdentityPort(): LiteIdentityPort {
+    val current = realm ?: throw LiteStale()
+    services().authority.capture(current)
+    return services().authority.forRealm(current)
+  }
+
+  fun portableDebugDomain() = services().debug
+
+  fun portableImageDomain() = services().image
+
+  fun authorizePortableModule(moduleId: String) = services().authorizeModule(moduleId)
+
+  internal fun releaseDomain() = services().release ?: error("E_RELEASE_HOST_UNAVAILABLE")
+
+  fun <T> submitPortable(work: () -> T): CompletableFuture<T> = services().runtime.submit(work)
 
   private fun reject(p: Promise, error: Throwable) {
     val cause = error.cause ?: error
     val code =
-      when {
-        cause is LiteStale -> "E_LITE_STALE"
-        cause.message == "E_AUTHENTICATION_PROVIDER_REQUIRED" ->
-          "E_AUTHENTICATION_PROVIDER_REQUIRED"
-        cause.message == "E_AUTHENTICATION_REJECTED" -> "E_AUTHENTICATION_REJECTED"
-        else -> "E_LITE_UNAVAILABLE"
-      }
+        when {
+          cause is LiteStale -> "E_LITE_STALE"
+          cause.message == "E_AUTHENTICATION_PROVIDER_REQUIRED" ->
+              "E_AUTHENTICATION_PROVIDER_REQUIRED"
+          cause.message == "E_AUTHENTICATION_REJECTED" -> "E_AUTHENTICATION_REJECTED"
+          else -> "E_LITE_UNAVAILABLE"
+        }
     p.reject(code, "Session Lite request failed")
   }
 
@@ -79,11 +109,11 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     future.whenComplete { value, error ->
       if (error != null) reject(p, error)
       else
-        try {
-          p.resolve(convert(value))
-        } catch (e: Throwable) {
-          reject(p, e)
-        }
+          try {
+            p.resolve(convert(value))
+          } catch (e: Throwable) {
+            reject(p, e)
+          }
     }
   }
 
@@ -98,13 +128,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   @ReactMethod
   fun getCapabilities(p: Promise) {
     p.resolve(
-      Arguments.createMap().apply {
-        putInt("protocol", 4)
-        putString("platform", "android")
-        putInt("storeSchema", 4)
-        putBoolean("singleProcess", true)
-      }
-    )
+        Arguments.createMap().apply {
+          putInt("protocol", 4)
+          putString("platform", "android")
+          putInt("storeSchema", 4)
+          putBoolean("singleProcess", true)
+        })
   }
 
   @ReactMethod
@@ -116,27 +145,28 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
       host = h
       val start = System.nanoTime()
       finish(
-        h.runtime.open().thenApply { value ->
-          if (!closed && subscription == null)
-            subscription =
-              h.runtime.owner.subscribe { changed ->
-                if (!closed && context.hasActiveReactInstance())
-                  context
-                    .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-                    .emit("FoundationSessionLiteChanged", snapshot(changed))
-              }
-          android.util.Log.i(
-            "FoundationSessionLite",
-            "openMs=" +
-              ((System.nanoTime() - start) / 1_000_000) +
-              " status=" +
-              value.status +
-              " admissionFacts=0 cleanupFacts=0",
-          )
-          value
-        },
-        p,
-        ::snapshot,
+          h.runtime.open().thenApply { value ->
+            if (!closed && subscription == null)
+                subscription =
+                    h.runtime.owner.subscribe { changed ->
+                      if (!closed && context.hasActiveReactInstance())
+                          context
+                              .getJSModule(
+                                  DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                              .emit("FoundationSessionLiteChanged", snapshot(changed))
+                    }
+            android.util.Log.i(
+                "FoundationSessionLite",
+                "openMs=" +
+                    ((System.nanoTime() - start) / 1_000_000) +
+                    " status=" +
+                    value.status +
+                    " admissionFacts=0 cleanupFacts=0",
+            )
+            value
+          },
+          p,
+          ::snapshot,
       )
     } catch (e: Throwable) {
       reject(p, e)
@@ -149,12 +179,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun createRealm(p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          services().runtime.owner.revokeRealm()
-          services().authority.revokeAndDrain()
-          services().runtime.owner.createRealm().also { realm = it }
-        },
-        p,
+          services().runtime.submit {
+            services().runtime.owner.revokeRealm()
+            services().authority.revokeAndDrain()
+            services().runtime.owner.createRealm().also { realm = it }
+          },
+          p,
       ) { value ->
         Arguments.createMap().apply {
           putString("processNonce", value.processNonce)
@@ -170,19 +200,19 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun closeRealm(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm")
-          try {
-            capture(input)
-          } catch (_: LiteStale) {
-            return@submit true
-          }
-          services().runtime.owner.revokeRealm()
-          services().authority.revokeAndDrain()
-          realm = null
-          true
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm")
+            try {
+              capture(input)
+            } catch (_: LiteStale) {
+              return@submit true
+            }
+            services().runtime.owner.revokeRealm()
+            services().authority.revokeAndDrain()
+            realm = null
+            true
+          },
+          p,
       ) {
         it
       }
@@ -196,14 +226,14 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     try {
       exact(input, "realm", "accountIdHint")
       finish(
-        services()
-          .runtime
-          .submit { capture(input) }
-          .thenCompose { c ->
-            services().runtime.authenticate(c, "login", input.getString("accountIdHint"))
-          },
-        p,
-        ::snapshot,
+          services()
+              .runtime
+              .submit { capture(input) }
+              .thenCompose { c ->
+                services().runtime.authenticate(c, "login", input.getString("accountIdHint"))
+              },
+          p,
+          ::snapshot,
       )
     } catch (e: Throwable) {
       reject(p, e)
@@ -215,12 +245,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     try {
       exact(input, "realm")
       finish(
-        services()
-          .runtime
-          .submit { capture(input) }
-          .thenCompose { services().runtime.authenticate(it, "refresh") },
-        p,
-        ::snapshot,
+          services()
+              .runtime
+              .submit { capture(input) }
+              .thenCompose { services().runtime.authenticate(it, "refresh") },
+          p,
+          ::snapshot,
       )
     } catch (e: Throwable) {
       reject(p, e)
@@ -229,30 +259,30 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
 
   @ReactMethod
   fun logout(input: ReadableMap, p: Promise) =
-    operation(p) {
-      exact(input, "realm")
-      capture(input)
-      services().runtime.owner.logout()
-    }
+      operation(p) {
+        exact(input, "realm")
+        capture(input)
+        services().runtime.owner.logout()
+      }
 
   @ReactMethod
   fun switchEnvironment(input: ReadableMap, p: Promise) =
-    operation(p) {
-      exact(input, "realm", "environment")
-      capture(input)
-      services().runtime.owner.switchEnvironment(input.getString("environment")!!)
-    }
+      operation(p) {
+        exact(input, "realm", "environment")
+        capture(input)
+        services().runtime.owner.switchEnvironment(input.getString("environment")!!)
+      }
 
   @ReactMethod
   fun storageGet(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "key")
-          val c = capture(input)
-          services().storage.get(services().access(c), input.getString("key")!!)
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "key")
+            val c = capture(input)
+            services().storage.get(services().access(c), input.getString("key")!!)
+          },
+          p,
       ) {
         it
       }
@@ -265,15 +295,15 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun storageSet(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "key", "value")
-          val c = capture(input)
-          services()
-            .storage
-            .set(services().access(c), input.getString("key")!!, input.getString("value"))
-          true
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "key", "value")
+            val c = capture(input)
+            services()
+                .storage
+                .set(services().access(c), input.getString("key")!!, input.getString("value"))
+            true
+          },
+          p,
       ) {
         it
       }
@@ -286,12 +316,12 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun readScoped(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "moduleId")
-          val c = capture(input)
-          services().storage.readDocument(services().access(c), input.getString("moduleId")!!)
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "moduleId")
+            val c = capture(input)
+            services().storage.readDocument(services().access(c), input.getString("moduleId")!!)
+          },
+          p,
       ) { value ->
         Arguments.createMap().apply {
           putDouble("version", value.version.toDouble())
@@ -307,21 +337,21 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun compareAndSetScoped(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "moduleId", "version", "data")
-          val c = capture(input)
-          val n = input.getDouble("version")
-          require(n.isFinite() && n == n.toLong().toDouble())
-          services()
-            .storage
-            .compareAndSet(
-              services().access(c),
-              input.getString("moduleId")!!,
-              n.toLong(),
-              input.getString("data")!!,
-            )
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "moduleId", "version", "data")
+            val c = capture(input)
+            val n = input.getDouble("version")
+            require(n.isFinite() && n == n.toLong().toDouble())
+            services()
+                .storage
+                .compareAndSet(
+                    services().access(c),
+                    input.getString("moduleId")!!,
+                    n.toLong(),
+                    input.getString("data")!!,
+                )
+          },
+          p,
       ) {
         it
       }
@@ -334,52 +364,70 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   fun networkRequest(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services()
-          .runtime
-          .submit {
-            val requestId = if (input.hasKey("requestId")) input.getString("requestId") else null
-            val keys = arrayOf("realm", "url", "method", "body", "authenticated", "download")
-            if (requestId != null) {
-              require(requestId.matches(Regex("[A-Za-z0-9-]{1,128}")))
-              exact(input, *keys, "requestId")
-            } else exact(input, *keys)
-            val c = capture(input)
-            if (requestId != null) check(!requests.containsKey(requestId))
-            Pair(
-              c,
-              services()
-                .network
-                .execute(
-                  services().http(c, input.getBoolean("authenticated")),
-                  input.getString("url")!!,
-                  input.getString("method")!!,
-                  input.getString("body"),
-                  input.getBoolean("download"),
+          services()
+              .runtime
+              .submit {
+                val requestId =
+                    if (input.hasKey("requestId")) input.getString("requestId") else null
+                val keys = arrayOf("realm", "url", "method", "body", "authenticated", "download")
+                if (requestId != null) require(requestId.matches(Regex("[A-Za-z0-9-]{1,128}")))
+                exact(
+                    input,
+                    *keys,
+                    *listOfNotNull(
+                            if (requestId != null) "requestId" else null,
+                            if (input.hasKey("headers")) "headers" else null)
+                        .toTypedArray())
+                val headers =
+                    (if (input.hasKey("headers")) input.getMap("headers") else null)?.let { map ->
+                      map.toHashMap().mapValues { (_, value) ->
+                        value as? String ?: error("E_LITE_HTTP_HEADERS")
+                      }
+                    } ?: emptyMap()
+                val c = capture(input)
+                if (requestId != null) check(!requests.containsKey(requestId))
+                Pair(
+                    c,
+                    services()
+                        .network
+                        .execute(
+                            services().http(c, input.getBoolean("authenticated")),
+                            input.getString("url")!!,
+                            input.getString("method")!!,
+                            input.getString("body"),
+                            input.getBoolean("download"),
+                            headers,
+                        )
+                        .also { job ->
+                          if (requestId != null) {
+                            check(requests.putIfAbsent(requestId, job) == null)
+                            job.drained.whenComplete { _, _ ->
+                              requests.remove(requestId, job)
+                            }
+                          }
+                        },
                 )
-                .also { job ->
-                  if (requestId != null) {
-                    check(requests.putIfAbsent(requestId, job) == null)
-                    job.drained.whenComplete { _, _ ->
-                      requests.remove(requestId, job)
-                    }
-                  }
-                },
-            )
-          }
-          .thenCompose { (c, job) ->
-            job.thenCompose { value ->
-              services().runtime.submit {
-                services().authority.assertCurrent(c)
-                value
               }
-            }
-          },
-        p,
+              .thenCompose { (c, job) ->
+                job.thenCompose { value ->
+                  services().runtime.submit {
+                    services().authority.assertCurrent(c)
+                    value
+                  }
+                }
+              },
+          p,
       ) { value ->
         Arguments.createMap().apply {
           putInt("status", value.status)
+          putMap(
+              "headers",
+              Arguments.createMap().apply {
+                value.headers.forEach { (name, v) -> putString(name, v) }
+              })
           putString("body", value.body)
           putString("handle", value.handle)
+          putString("sha256", value.sha256)
           putDouble("bytes", value.bytes.toDouble())
         }
       }
@@ -389,23 +437,94 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
   }
 
   @ReactMethod
+  fun controlRequest(input: ReadableMap, p: Promise) {
+    try {
+      finish(
+          services()
+              .runtime
+              .submit {
+                exact(
+                    input,
+                    "ticket",
+                    "moduleId",
+                    "url",
+                    "method",
+                    "headers",
+                    "body",
+                    "requestId",
+                    "maxResponseBytes")
+                val ticket = checkNotNull(input.getMap("ticket"))
+                val port = portableIdentityPort(ticket)
+                val captured = port.capture()
+                val module = checkNotNull(input.getString("moduleId"))
+                require(module in setOf("host-configuration", "host-upgrade"))
+                val id = checkNotNull(input.getString("requestId"))
+                require(id.matches(Regex("[A-Za-z0-9-]{1,128}")))
+                check(!requests.containsKey(id))
+                val headers =
+                    checkNotNull(input.getMap("headers")).toHashMap().mapValues {
+                      it.value as? String ?: error("E_LITE_HTTP_HEADERS")
+                    }
+                val method = checkNotNull(input.getString("method"))
+                val body = input.getString("body")
+                val limit = input.getDouble("maxResponseBytes")
+                require(limit.isFinite() && limit % 1.0 == 0.0 && limit in 1.0..1048576.0)
+                val policy = services().controlPolicy()
+                services()
+                    .network
+                    .executeControl(
+                        services().http(captured, false),
+                        checkNotNull(input.getString("url")),
+                        method,
+                        body,
+                        headers,
+                        limit.toInt()) { url ->
+                          check(
+                              policy.allowsRequest(module, url, method) &&
+                                  policy.allowsRequestBody(module, url, method, body)) {
+                                "E_CONTROL_POLICY"
+                              }
+                        }
+                    .also { job ->
+                      check(requests.putIfAbsent(id, job) == null)
+                      job.drained.whenComplete { _, _ -> requests.remove(id, job) }
+                    }
+                    .thenApply { result ->
+                      port.assertCurrent(captured)
+                      result
+                    }
+              }
+              .thenCompose { it },
+          p) { value ->
+            Arguments.createMap().apply {
+              putInt("status", value.status)
+              putString("bodyText", value.body)
+              putMap("headers", Arguments.makeNativeMap(value.headers))
+            }
+          }
+    } catch (error: Throwable) {
+      reject(p, error)
+    }
+  }
+
+  @ReactMethod
   fun cancelNetworkRequest(input: ReadableMap, p: Promise) {
     try {
       finish(
-        services().runtime.submit {
-          exact(input, "realm", "requestId")
-          capture(input)
-          val job = requests[input.getString("requestId")]
-          if (job == null) false
-          else {
-            val cancelled = job.cancel(true)
-            (job as org.foundation.http.lite.LiteHttpFuture)
-              .drained
-              .get(30, java.util.concurrent.TimeUnit.SECONDS)
-            cancelled
-          }
-        },
-        p,
+          services().runtime.submit {
+            exact(input, "realm", "requestId")
+            capture(input)
+            val job = requests[input.getString("requestId")]
+            if (job == null) false
+            else {
+              val cancelled = job.cancel(true)
+              (job as org.foundation.http.lite.LiteHttpFuture)
+                  .drained
+                  .get(30, java.util.concurrent.TimeUnit.SECONDS)
+              cancelled
+            }
+          },
+          p,
       ) {
         it
       }
@@ -428,11 +547,11 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
     host?.let { h ->
       h.runtime.submit {
         if (previous != null)
-          try {
-            h.authority.capture(previous)
-            h.runtime.owner.revokeRealm()
-            h.authority.revokeAndDrain()
-          } catch (_: LiteStale) {}
+            try {
+              h.authority.capture(previous)
+              h.runtime.owner.revokeRealm()
+              h.authority.revokeAndDrain()
+            } catch (_: LiteStale) {}
       }
     }
     super.invalidate()

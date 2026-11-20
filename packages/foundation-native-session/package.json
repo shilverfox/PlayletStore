@@ -126,7 +126,19 @@
     "android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt",
     "android/src/main/java/org/foundation/session/lite/android/AndroidLiteHost.kt",
     "android/src/main/java/org/foundation/session/lite/LiteIdentityPort.kt",
-    "android/src/main/java/org/foundation/session/lite/android/LiteResourceModules.kt"
+    "android/src/main/java/org/foundation/session/lite/android/LiteResourceModules.kt",
+    "android/src/main/java/org/foundation/session/lite/image/LiteImageDomain.kt",
+    "android/src/main/java/org/foundation/session/lite/image/AndroidLiteImageKeys.kt",
+    "android/src/main/java/org/foundation/session/lite/debug/LiteDebugDomain.kt",
+    "android/src/main/java/org/foundation/session/lite/debug/PortableDebugHost.kt",
+    "android/src/main/java/org/foundation/session/lite/debug/V3DebugIdentityPort.kt",
+    "android/src/main/java/org/foundation/session/lite/image/AndroidPortableImages.kt",
+    "android/src/main/java/org/foundation/session/lite/image/PortableImageModule.kt",
+    "android/src/main/java/org/foundation/session/lite/image/V3ImageIdentityPort.kt",
+    "android/src/main/java/org/foundation/session/lite/release/FoundationReleaseLiteModule.kt",
+    "android/src/main/java/org/foundation/session/lite/release/LiteReleaseDomain.kt",
+    "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFiles.kt",
+    "android/src/main/java/org/foundation/session/lite/release/LiteReleaseFlights.kt"
   ],
   "dependencies": {
     "@foundation/native-boot": "0.1.0-next.4",

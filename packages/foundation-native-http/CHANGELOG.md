@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Session Lite P3b)
+
+- Preserve headers and actual filtered response headers in Lite HTTP; add native-policy-authorized control requests with separate audience credentials and physical cancellation/drain.
+
 ## Unreleased (Session Lite P3a)
 
 - Allow native composition to select the Lite RN facade over the shared Lite HTTP backend; default transport policy unchanged.

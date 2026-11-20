@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Session Lite P3b)
+
+- Allow trusted native composition to install the portable Image producer and native view while preserving explicit legacy lifecycle delegation.
+
 ## 0.1.0-next.5
 
 - Pair exact first-party dependencies/optional peers with the NativeStorage .next.3 Android parsing fix. This package changes dependency metadata rather than implementation; rebuild and verify the actual consumed graph. Independent Harmony HAR coordinates remain unchanged.

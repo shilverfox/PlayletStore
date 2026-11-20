@@ -1340,7 +1340,35 @@
           "requirements": ["jdk", "kotlin", "android-36"]
         }
       ],
-      "notes": "Actual Lite authority/runtime, identity-scoped encrypted KV and CAS, real file descriptor drain, OkHttp per-request cancellation/drain, child-JVM SIGKILL cleanup; real RN0.84/Android36 facade compilation. Extended in P3a within the same gate/file; no device/OS Keystore runtime claim."
+      "notes": "Actual Lite authority/runtime, identity-scoped encrypted KV and CAS, real descriptor drain, OkHttp cancellation/drain, child-JVM SIGKILL cleanup and independent-key Image lifecycle with real PNG/AES/file IO. Image RN view is compiled by the release module suite; simulator display requires separate App acceptance."
+    },
+    {
+      "file": "tests/native/mobile-host/android-session-lite-release.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_SESSION_LITE_RELEASE_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-36"]
+        }
+      ],
+      "notes": "Actual layered Android production-module compilation and Lite release registry cancellation/drain, reload and generation cleanup. No device execution."
+    },
+    {
+      "file": "tests/native/mobile-host/android-session-lite-debug.test.mjs",
+      "kind": "native-host",
+      "runs": [
+        {
+          "platforms": ["android"],
+          "environment": {
+            "FOUNDATION_NATIVE_SESSION_LITE_DEBUG_TESTS": "1"
+          },
+          "requirements": ["jdk", "kotlin", "android-36"]
+        }
+      ],
+      "notes": "Actual portable Debug domain with real files/managed locks/atomic IO, bounded allowlist, negative production policy, old-realm callback rejection and real OkHttp cancellation/drain. JVM adapters model Android OS only, not product code."
     }
   ]
 }

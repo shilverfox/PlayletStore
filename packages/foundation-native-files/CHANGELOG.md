@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Session Lite P3b)
+
+- Add trusted managed-module lock ownership for portable Release IO. Existing file locks, CAS and path validation remain in use.
+
 ## Unreleased (Session Lite P3a)
 
 - Allow native composition to select scoped Lite operations; retain the existing V3 paths and guards.

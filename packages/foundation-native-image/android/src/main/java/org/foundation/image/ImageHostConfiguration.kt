@@ -20,4 +20,9 @@ class ImageHostConfiguration(
     val installationProvider: InstallationProvider? = null,
     val transportPolicy: TransportPolicy = HttpsOnlyTransportPolicy,
     val sessionAuthorityV3: ResourceSessionAuthorityV3? = null,
+    val moduleFactory:
+        ((
+            com.facebook.react.bridge.ReactApplicationContext) -> com.facebook.react.bridge.NativeModule)? =
+        null,
+    val viewManagerFactory: (() -> com.facebook.react.uimanager.ViewManager<*, *>)? = null,
 )
