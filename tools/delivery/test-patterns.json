@@ -209,6 +209,7 @@
     "apps/mobile/scripts/host-control-network-lite.test.ts",
     "tests/native/mobile-host/android-session-lite-debug.test.mjs",
     "apps/harmony/tooling/native-session-lite.test.cjs",
+    "apps/harmony/tooling/harmony-lite-host.test.cjs",
     "tests/native/mobile-host/ios-session-lite.test.mjs"
   ],
   "pythonPatterns": [
