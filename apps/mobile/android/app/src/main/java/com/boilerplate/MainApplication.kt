@@ -234,7 +234,7 @@ open class MainApplication : Application(), ReactApplication {
   protected open fun liteNetworkOrigin(): String = "https://localhost:9443"
 
   private fun startLiteHost() {
-    check(BuildConfig.DEBUG && BuildConfig.FOUNDATION_INTERNAL_HOST)
+    check(!BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED)
     org.foundation.session.lite.AndroidLiteHost.install(
       org.foundation.session.lite.AndroidLiteHost.Configuration(this,createLiteAuthenticationProvider(),liteNetworkOrigin(),
         internalHost=BuildConfig.FOUNDATION_INTERNAL_HOST,
@@ -266,9 +266,10 @@ open class MainApplication : Application(), ReactApplication {
     },viewManagerFactory={PortableImageViewManager()})
     FoundationAppStoreHostAdapter.configure()
     FoundationPermissionBroker.configure(permissionsConfiguration)
-    // Boot remains the existing independent ledger in P2; no Session preflight or V3 owners.
+    // Boot remains the existing independent ledger; no Session preflight or V3 owners.
     bootSnapshot = FoundationBootLedger.beginHostBoot(this)
-    android.util.Log.i("FoundationSessionLite","mode=internal-p3b oldSessionModules=absent packages=files,network,security,debug,boot,image,appinfo,lifecycle,session-lite,connectivity,permissions,appstore")
+    val liteMode = if (BuildConfig.FOUNDATION_INTERNAL_HOST) "internal-lite" else "release-lite"
+    android.util.Log.i("FoundationSessionLite","mode=$liteMode oldSessionModules=absent packages=files,network,security,debug,boot,image,appinfo,lifecycle,session-lite,connectivity,permissions,appstore")
     loadReactNative(this)
   }
 

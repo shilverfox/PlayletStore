@@ -1,9 +1,10 @@
 import common from '@ohos.app.ability.common';
-import { SessionService,SessionIdentity,SessionFence,SessionError,PublicSession } from '@foundation/native-session';
+import { SessionService,SessionIdentity,SessionFence,SessionError,PublicSession,HarmonyLiteHost,FileLiteStoragePort } from '@foundation/native-session';
 import { FoundationImageIdentityProvider,FoundationImageIdentityAuthority } from '@foundation/native-image';
 import { NativeSessionAccess,HttpSessionIdentity,HttpSessionFence } from '@foundation/native-http';
 /** Native configuration and authority delegation only; no second Session store. */
 export function initializeHostSession(context:common.UIAbilityContext,production:boolean):void{SessionService.initialize(context,production?'production':'development');}
+export function initializeHostLiteSession(context:common.UIAbilityContext):void{if(!HarmonyLiteHost.isInstalled()){HarmonyLiteHost.install({storage:new FileLiteStoragePort(context.filesDir+'/foundation-session-lite'),provider:null,network:null});}}
 export class HostSessionHttpAccess implements NativeSessionAccess {
  async assertAvailable():Promise<void>{await SessionService.current().assertAvailable();}
  private identity(value:HttpSessionIdentity):SessionIdentity{if(Object.keys(value).sort().join(',')!=='accountId,appId,environment,generation,installation')throw new SessionError('Invalid HTTP Session identity','E_INVALID_REQUEST');return {accountId:value.accountId,appId:value.appId,environment:value.environment,generation:value.generation,installation:value.installation};}

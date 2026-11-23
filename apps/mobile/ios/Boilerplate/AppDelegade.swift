@@ -126,7 +126,11 @@ class AppDelegate: RCTAppDelegate {
     guard !didPrepare else { return true }
     didPrepare = true
     automaticallyLoadReactNativeWindow = false
-    FoundationSessionHostAdapter.configure()
+    if Bundle.main.object(forInfoDictionaryKey: "FoundationSessionLite") as? String == "YES" {
+      FoundationSessionHostAdapter.configureLite(withAuthenticationProvider: nil, networkOrigin: nil)
+    } else {
+      FoundationSessionHostAdapter.configure()
+    }
     FoundationBootHostAdapter.configure()
     FoundationImageHostAdapter.configure()
     FoundationNetworkHostAdapter.configure()

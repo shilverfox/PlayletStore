@@ -1,4 +1,4 @@
-import { FoundationSessionPackage } from '@foundation/native-session';
+import { FoundationSessionPackage, FoundationSessionLitePackage } from '@foundation/native-session';
 import { HostSessionHttpAccess,HostSessionImageIdentityAccess } from './foundation/HostSessionService';
 import { FoundationBootPackage } from '@foundation/native-boot';
 import { FoundationAppStorePackage } from '@foundation/native-app-store';
@@ -43,6 +43,7 @@ export function getRNOHPackages(ctx: RNPackageContext): RNOHPackage[] {
     new FoundationImagePackage(ctx, {production:BuildProfile.FOUNDATION_PRODUCTION,debug:BuildProfile.DEBUG,internal:FOUNDATION_INTERNAL_HOST},new HostSessionImageIdentityAccess()),
     new FoundationBootPackage(ctx),
     new FoundationSessionPackage(ctx),
+    new FoundationSessionLitePackage(ctx),
     new FoundationPackage(ctx)
   ];
 }

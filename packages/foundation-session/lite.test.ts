@@ -221,7 +221,7 @@ test("Lite late resource results reject after reload and subscriptions stop on d
   await o.dispose();
 });
 
-test("Lite host selection is compiled Debug-only and leaves the legacy startup branch available", async () => {
+test("Lite host selection supports Debug/Release/Production builds while preventing legacy V3 mixing", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
   const root = path.resolve(import.meta.dirname, "../..");
@@ -230,18 +230,14 @@ test("Lite host selection is compiled Debug-only and leaves the legacy startup b
     "utf8",
   );
   assert.match(gradle, /foundationSessionLite.*"false"/);
-  assert.match(gradle, /internalHostInput != "true"/);
+  assert.match(gradle, /liteEnabled && candidateEnabledText != "false"/);
   assert.match(
     gradle,
-    /taskNames\.any \{ !it\.toLowerCase\(\)\.contains\("debug"\)/,
+    /productionRequested && internalHostInput != "false"/,
   );
-  assert.equal(
-    (
-      gradle.match(
-        /buildConfigField "boolean", "FOUNDATION_SESSION_LITE", "false"/g,
-      ) ?? []
-    ).length,
-    2,
+  assert.match(
+    gradle,
+    /buildConfigField "boolean", "FOUNDATION_SESSION_LITE", liteEnabled\.toString\(\)/,
   );
   const application = fs.readFileSync(
     path.join(
@@ -254,6 +250,7 @@ test("Lite host selection is compiled Debug-only and leaves the legacy startup b
     application,
     /if \(BuildConfig.FOUNDATION_SESSION_LITE\) \{\s+startLiteHost\(\)\s+return\s+\}/,
   );
+  assert.match(application, /check\(!BuildConfig\.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED\)/);
   assert.match(application, /FoundationSessionLitePackage/);
   const old = application.slice(
     application.indexOf("FoundationSessionHost.configure(sessionConfiguration"),

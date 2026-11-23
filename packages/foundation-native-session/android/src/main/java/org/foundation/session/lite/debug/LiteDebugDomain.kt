@@ -449,7 +449,9 @@ class LiteDebugDomain(private val context: Context, private val internalHost: Bo
   }
 
   override fun cleanup(targetIdentity: LiteIdentity) {
-    checked()
+    if (!internalHost || context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) {
+      return
+    }
     check(calls.isEmpty()) { "E_DEBUG_DRAIN_REQUIRED" }
     synchronized(monitor) {
       val active = cleanupIdentity

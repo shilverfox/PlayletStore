@@ -1,4 +1,5 @@
 #import "FoundationSessionHostAdapter.h"
+#import "FoundationTransportPolicy.h"
 #import <FoundationNativeSession/FoundationSessionReleaseV3.h>
 #import <ReactCodegen/RNScriptManagerSpec/RNScriptManagerSpec.h>
 #import "FoundationDebugIdentityRegistry.h"
@@ -88,6 +89,40 @@
       FoundationSessionInitializeResourceOwnersV3();
     actualProvider = provider;
     configured = YES;
+  }
+}
++ (void)configureLiteWithAuthenticationProvider:
+            (nullable id<FSLAuthenticationProvider>)provider
+                                  networkOrigin:(nullable NSString *)networkOrigin {
+  if ([FSLHost isInstalled]) return;
+  NSURL *appSupport = [[NSFileManager defaultManager]
+      URLForDirectory:NSApplicationSupportDirectory
+             inDomain:NSUserDomainMask
+    appropriateForURL:nil
+               create:YES
+                error:nil];
+  NSURL *liteRoot = [appSupport URLByAppendingPathComponent:@"foundation-session-lite"
+                                                isDirectory:YES];
+  [[NSFileManager defaultManager] createDirectoryAtURL:liteRoot
+                           withIntermediateDirectories:YES
+                                            attributes:nil
+                                                 error:nil];
+  [liteRoot setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
+  FSLHostConfiguration *config = [[FSLHostConfiguration alloc]
+         initWithRootDirectory:liteRoot.path
+                        origin:networkOrigin
+        authenticationProvider:provider
+               networkExecutor:[[FSLURLSessionNetworkExecutor alloc] init]
+               transportPolicy:^BOOL(NSURL *url) {
+                 return FoundationTransportAllowsSchemeHost(
+                     url.scheme.lowercaseString ?: @"", url.host.lowercaseString ?: @"");
+               }
+      additionalCleanupDomains:nil];
+  NSError *error = nil;
+  if (![FSLHost installWithConfiguration:config error:&error]) {
+    @throw [NSException exceptionWithName:@"FoundationSessionLite"
+                                   reason:error.localizedDescription ?: @"E_LITE_INSTALL_FAILED"
+                                 userInfo:nil];
   }
 }
 @end

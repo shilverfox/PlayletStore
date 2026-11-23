@@ -85,14 +85,12 @@ def productionRequested = gradle.startParameter.taskNames.any { it.toLowerCase()
 def internalHostInput = project.findProperty("foundationInternalHost")?.toString() ?: "false"
 if (!(internalHostInput in ["true", "false"])) throw new GradleException("Invalid internal host build input")
 if (productionRequested && internalHostInput != "false") throw new GradleException("Production cannot enable the internal host")
-// Lite is an explicitly selected local Debug experiment, never an application launch prop.
+// Lite is an explicitly selected build-time host mode, never an application launch prop.
 def liteInput = project.findProperty("foundationSessionLite")?.toString() ?: "false"
 if (!(liteInput in ["true", "false"])) throw new GradleException("Invalid Lite flag")
 def liteEnabled = liteInput == "true"
-if (liteEnabled && (internalHostInput != "true" || candidateEnabledText != "false" ||
-    gradle.startParameter.taskNames.isEmpty() ||
-    gradle.startParameter.taskNames.any { !it.toLowerCase().contains("debug") })) {
-    throw new GradleException("Lite requires explicit internal Debug tasks; Production/Release forbidden")
+if (liteEnabled && candidateEnabledText != "false") {
+    throw new GradleException("Lite cannot be combined with legacy candidate key provider")
 }
 // Qualification is an explicit internal-only build input. It never changes the
 // default app identity or trust resources and is rejected for distribution builds.
@@ -189,15 +187,13 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            buildConfigField "boolean", "FOUNDATION_SESSION_LITE", "false"
-            // Legacy internal acceptance target only. Distribution uses production.
+            // Legacy internal acceptance target or Session Lite Release build. Distribution uses production.
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
         production {
             initWith release
-            buildConfigField "boolean", "FOUNDATION_SESSION_LITE", "false"
             // Dependency fallback selects library release variants, never the app's internal sources.
             matchingFallbacks = ["release"]
             signingConfig = null

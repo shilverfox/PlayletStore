@@ -120,8 +120,13 @@ export default function LiteHostRuntime({
       controlOwner: AbortController | undefined;
     const modules = NativeModules as unknown as NativeHostModules;
     void (async () => {
-      const capability = await modules.FoundationDebug.getCapabilities();
-      if (!capability.internalHost)
+      const capability = modules.FoundationDebug?.getCapabilities
+        ? await modules.FoundationDebug.getCapabilities().catch(() => ({
+            internalHost: false,
+          }))
+        : { internalHost: false };
+      const internalHost = capability.internalHost === true;
+      if (profile !== 'business' && !internalHost)
         throw new Error('host-profile-not-internal');
       if (profile === 'business' && !site)
         throw new Error('host-site-unconfigured');
@@ -140,7 +145,7 @@ export default function LiteHostRuntime({
       if (acceptance)
         assertCompiledHostAcceptance(acceptance, {
           appInfo: info.appInfo,
-          internalHost: true,
+          internalHost,
           platform: Platform.OS,
           profile,
           site,
@@ -265,7 +270,7 @@ export default function LiteHostRuntime({
           controlNetwork: session.controlNetwork,
           files: modules.FoundationFiles,
           generation: resources.identity.generation,
-          internalHost: true,
+          internalHost,
           network: modules.FoundationNetwork,
           profile,
           security: modules.FoundationSecurity,

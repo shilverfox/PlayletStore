@@ -1,6 +1,6 @@
 import BuildProfile from 'BuildProfile';
 import { HarmonyNativeReleaseHealth } from '../foundation/HarmonyNativeReleaseHealth';
-import { initializeHostSession } from '../foundation/HostSessionService';
+import { initializeHostSession, initializeHostLiteSession } from '../foundation/HostSessionService';
 import window from '@ohos.window';
 import { HostLifecycle } from '../foundation/FoundationHostServices';
 import { BootCoordinator } from '@foundation/native-boot';
@@ -34,6 +34,7 @@ export default class FoundationBaseAbility extends RNAbility {
     HarmonyNativeReleaseHealth.configureHost();
     const state = await BootCoordinator.begin(this.context,hostSecurityErrorFactory);
     initializeHostSession(this.context,BuildProfile.FOUNDATION_PRODUCTION);
+    initializeHostLiteSession(this.context);
     AppStorage.setOrCreate('FoundationBootAllowed',!state.recoveryRequired);
   }
   override onForeground(): void { HostLifecycle.ability(this.context,true);super.onForeground(); }
