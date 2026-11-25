@@ -5,9 +5,28 @@
 	<key>FoundationInternalHost</key>
 	<string>$(FOUNDATION_INTERNAL_HOST)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan a developer QR code to open a module in the internal debug host.</string>
+	<string>Scan a developer QR code to open a module in the internal debug host or scan a PlayletStore QR code.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Access your photo library to save and preview PlayletStore posters.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save PlayletStore posters to your photo library.</string>
 	<key>CFBundleURLTypes</key>
-	<array><dict><key>CFBundleURLSchemes</key><array><string>foundation-debug</string></array></dict></array>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>foundation-debug</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.playletstore.deeplink</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>playletstore</string>
+			</array>
+		</dict>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

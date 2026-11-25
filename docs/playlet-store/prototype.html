@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PlayletStore MVP — 高保真交互原型 (Stage 2)</title>
+<style>
+  :root {
+    --bg-canvas: #F7F8FA;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #EEF0F4;
+    --bg-cinema: #121318;
+    --bg-cinema-elev: #1E2028;
+    --text-primary: #111318;
+    --text-secondary: #525866;
+    --text-tertiary: #8C93A3;
+    --text-inverse: #FFFFFF;
+    --brand: #FF3B5C;
+    --brand-pressed: #E02849;
+    --brand-soft: #FFF0F3;
+    --vip-gold: #D99B26;
+    --vip-gold-bright: #F5C451;
+    --vip-surface: #FFF8E6;
+    --vip-dark: #1B1712;
+    --success: #12B76A;
+    --success-soft: #ECFDF3;
+    --warning: #F79009;
+    --warning-soft: #FFFAEB;
+    --danger: #F04438;
+    --danger-soft: #FEF3F2;
+    --info: #2E90FA;
+    --info-soft: #EFF8FF;
+    --border: #E6E8EE;
+    --scrim: rgba(17, 19, 24, 0.58);
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: var(--font-sans);
+    background: radial-gradient(circle at 20% 20%, #1F2433 0%, #10131A 60%, #0A0C11 100%);
+    color: #E8ECF4;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    gap: 28px;
+  }
+
+  /* Layout wrapper */
+  .stage {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 28px;
+    max-width: 1180px;
+    width: 100%;
+  }
+
+  /* Phone Hardware Shell (390x844 viewport) */
+  .phone-bezel {
+    width: 414px;
+    height: 868px;
+    background: #1A1C22;
+    border-radius: 52px;
+    padding: 12px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.62), 0 0 0 2px #323643, inset 0 0 0 1px rgba(255,255,255,0.08);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .phone-screen {
+    width: 390px;
+    height: 844px;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    border-radius: 40px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Status Bar */
+  .status-bar {
+    height: 44px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 30;
+    flex-shrink: 0;
+    transition: background 0.2s, color 0.2s;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+  .status-bar.dark {
+    background: var(--bg-cinema);
+    color: var(--text-inverse);
+  }
+  .dynamic-island {
+    width: 104px;
+    height: 28px;
+    background: #000;
+    border-radius: 16px;
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+    z-index: 35;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+
+  /* Screen Content Area */
+  .app-viewport {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    position: relative;
+    background: var(--bg-canvas);
+    scroll-behavior: smooth;
+  }
+  .app-viewport::-webkit-scrollbar { width: 0; height: 0; }
+
+  /* Bottom Tab Bar */
+  .tab-bar {
+    height: 76px;
+    padding: 6px 8px 18px;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    flex-shrink: 0;
+    z-index: 25;
+  }
+  .tab-bar.hidden { display: none; }
+  .tab-btn {
+    flex: 1;
+    min-height: 46px;
+    background: none;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    color: var(--text-tertiary);
+    font-family: inherit;
+    transition: color 0.15s, transform 0.1s;
+  }
+  .tab-btn:active { transform: scale(0.95); }
+  .tab-btn.active { color: var(--brand); }
+  .tab-btn.active.vip-tab { color: var(--vip-gold); }
+  .tab-btn svg { width: 22px; height: 22px; }
+  .tab-btn span { font-size: 10px; font-weight: 600; }
+
+  /* Home Indicator */
+  .home-indicator {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 130px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(17, 19, 24, 0.22);
+    z-index: 40;
+    pointer-events: none;
+  }
+
+  /* Toast */
+  .toast-wrap {
+    position: absolute;
+    top: 56px;
+    left: 16px;
+    right: 16px;
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    background: rgba(17, 19, 24, 0.92);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: toastIn 0.22s ease;
+  }
+  .toast.success { background: #0E7A48; }
+  .toast.warning { background: #B54708; }
+  .toast.danger { background: #B42318; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Modal Overlay inside phone */
+  .modal-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+    z-index: 90;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(3px);
+  }
+  .modal-scrim.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    background: var(--bg-surface);
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: 0 18px 42px rgba(0,0,0,0.28);
+    animation: popIn 0.2s ease;
+    color: var(--text-primary);
+  }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+
+  /* Common UI Elements */
+  .btn {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-pressed); }
+  .btn-vip { background: linear-gradient(135deg, #F5C451, #D99B26); color: #1B1712; }
+  .btn-subtle { background: var(--bg-subtle); color: var(--text-primary); }
+  .btn-outline { background: #fff; color: var(--text-primary); border: 1px solid var(--border); }
+  .btn-danger-outline { background: #fff; color: var(--danger); border: 1px solid #FECDCA; }
+  .btn-sm { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 9px; }
+  .btn-block { width: 100%; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .pill-vip { background: linear-gradient(135deg, #F5C451, #D99B26); color: #1B1712; }
+  .pill-brand { background: var(--brand-soft); color: var(--brand); }
+  .pill-success { background: var(--success-soft); color: var(--success); }
+  .pill-warning { background: var(--warning-soft); color: var(--warning); }
+  .pill-danger { background: var(--danger-soft); color: var(--danger); }
+  .pill-info { background: var(--info-soft); color: var(--info); }
+  .pill-neutral { background: var(--bg-subtle); color: var(--text-secondary); }
+
+  .card {
+    background: var(--bg-surface);
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 10px rgba(17,19,24,0.04);
+  }
+
+  /* P1 Theater Feed */
+  .p1-header {
+    background: var(--bg-surface);
+    padding: 8px 16px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    border-bottom: 1px solid var(--border);
+  }
+  .p1-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: var(--text-primary);
+  }
+  .brand-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #FF3B5C, #FF7A59);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 13px;
+  }
+  .search-box {
+    display: flex;
+    align-items: center;
+    background: var(--bg-subtle);
+    border-radius: 999px;
+    padding: 0 12px;
+    height: 40px;
+    gap: 8px;
+  }
+  .search-box input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    color: var(--text-primary);
+    outline: none;
+    font-family: inherit;
+  }
+  .search-clear {
+    width: 22px; height: 22px; border-radius: 50%; border: none;
+    background: #C4C9D4; color: #fff; font-size: 13px; cursor: pointer;
+    display: none; align-items: center; justify-content: center;
+  }
+  .search-clear.visible { display: flex; }
+
+  .offline-banner {
+    background: var(--danger-soft);
+    border-bottom: 1px solid #FECDCA;
+    color: #B42318;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .banner-wrap { padding: 12px 16px 4px; }
+  .banner-card {
+    height: 152px;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(17,19,24,0.14);
+  }
+  .banner-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(18,19,24,0.05) 30%, rgba(18,19,24,0.88) 100%);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    color: #fff;
+  }
+  .banner-dots {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    gap: 5px;
+  }
+  .banner-dot {
+    width: 6px; height: 6px; border-radius: 99px;
+    background: rgba(255,255,255,0.45);
+    cursor: pointer;
+    transition: width 0.2s, background 0.2s;
+  }
+  .banner-dot.active { width: 16px; background: #fff; }
+
+  .cat-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px 10px;
+    overflow-x: auto;
+  }
+  .cat-chip {
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: none;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .cat-chip.active {
+    background: var(--brand);
+    color: #fff;
+    border-color: var(--brand);
+  }
+
+  .feed-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 4px 16px 20px;
+  }
+  .playlet-card {
+    background: var(--bg-surface);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .playlet-card:active { transform: scale(0.98); }
+  .playlet-cover {
+    height: 196px;
+    position: relative;
+    overflow: hidden;
+    background: #1E2028;
+  }
+  .playlet-cover-meta {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 24px 8px 6px;
+    background: linear-gradient(180deg, transparent, rgba(17,19,24,0.85));
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .playlet-card-body { padding: 9px 10px 10px; }
+  .playlet-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .playlet-sub {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .playlet-hot {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Skeleton shimmer */
+  .skel {
+    background: linear-gradient(90deg, #ECEEF2 25%, #F6F7FA 50%, #ECEEF2 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+    border-radius: 8px;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* P2 Detail & Player */
+  .p2-nav {
+    background: var(--bg-cinema);
+    color: #fff;
+    height: 46px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .icon-btn {
+    width: 44px; height: 44px;
+    border: none; background: transparent;
+    color: inherit; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px;
+  }
+  .player-stage {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--bg-cinema);
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+  }
+  .player-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: linear-gradient(180deg, rgba(18,19,24,0.72) 0%, rgba(18,19,24,0.18) 45%, rgba(18,19,24,0.88) 100%);
+  }
+  .play-center-btn {
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.45);
+    background: rgba(18,19,24,0.58);
+    backdrop-filter: blur(6px);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    margin: auto;
+    font-size: 20px;
+  }
+  .player-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+  }
+  .progress-track {
+    flex: 1;
+    height: 4px;
+    background: rgba(255,255,255,0.28);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--brand);
+    border-radius: 4px;
+    transition: width 0.25s linear;
+  }
+  .vip-lock-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(18, 19, 24, 0.86);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 18px;
+    gap: 10px;
+    z-index: 5;
+  }
+  .ep-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .ep-cell {
+    min-height: 48px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-canvas);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .ep-cell.active {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+  .ep-badge {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 0 8px 0 6px;
+  }
+  .ep-badge.vip { background: var(--vip-gold-bright); color: #1B1712; }
+  .ep-badge.free { background: var(--success-soft); color: var(--success); }
+  .ep-prog { font-size: 9px; font-family: var(--font-mono); color: var(--brand); margin-top: 1px; }
+
+  /* P3 Login */
+  .input-group { margin-bottom: 14px; }
+  .input-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+  .text-input {
+    width: 100%;
+    height: 46px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    padding: 0 14px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    background: #fff;
+    color: var(--text-primary);
+  }
+  .text-input:focus { border-color: var(--brand); }
+
+  /* P4 Profile */
+  .profile-hero {
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .profile-hero.vip {
+    background: linear-gradient(135deg, #241E16 0%, #141210 100%);
+    color: #fff;
+    border: 1px solid rgba(245, 196, 81, 0.42);
+  }
+  .profile-hero.standard {
+    background: #fff;
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .private-poster {
+    height: 126px;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    border: 1px solid rgba(245, 196, 81, 0.35);
+  }
+
+  /* P5 Remote VIP Campaign */
+  .shell-bar {
+    background: #181A22;
+    color: #D5DAE6;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .campaign-hero {
+    margin: 12px 16px;
+    border-radius: 16px;
+    padding: 18px 16px;
+    background: linear-gradient(135deg, #2B1F12 0%, #171419 58%, #2D121D 100%);
+    color: #fff;
+    border: 1px solid rgba(245, 196, 81, 0.35);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* P6 Settings & Diagnostics */
+  .diag-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .diag-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .code-box {
+    background: #F4F6FA;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 18px;
+    color: var(--text-primary);
+  }
+
+  /* QA / PM Simulator Side Panel */
+  .sim-panel {
+    width: 380px;
+    background: rgba(24, 27, 36, 0.92);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    padding: 18px;
+    color: #E8ECF4;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    max-height: 868px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sim-panel::-webkit-scrollbar { width: 5px; }
+  .sim-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 4px; }
+  .sim-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding-bottom: 12px;
+  }
+  .sim-section {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .sim-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #9AA4B8;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sim-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .sim-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .sim-btn {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.05);
+    color: #E8ECF4;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .sim-btn:hover { background: rgba(255,255,255,0.12); }
+  .sim-btn.active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+  }
+  .sim-btn.active-gold {
+    background: linear-gradient(135deg, #F5C451, #D99B26);
+    border-color: #F5C451;
+    color: #1B1712;
+  }
+  .sim-btn.active-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  .sim-log {
+    background: #0D1017;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 16px;
+    max-height: 138px;
+    overflow-y: auto;
+    color: #93C5FD;
+  }
+  .sim-log div { border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0; }
+
+  @media (max-width: 860px) {
+    body { padding: 12px; }
+    .stage { flex-direction: column; align-items: center; }
+    .sim-panel { width: 414px; max-height: none; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <!-- Mobile Device Viewport (390x844) -->
+  <div class="phone-bezel">
+    <div class="phone-screen" id="phoneScreen">
+      <div class="dynamic-island"></div>
+      <div class="status-bar" id="statusBar">
+        <span id="clockText">09:41</span>
+        <div class="status-icons">
+          <span id="netStatusIcon">Wi-Fi</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      <div class="toast-wrap" id="toastWrap"></div>
+
+      <div class="app-viewport" id="appViewport"></div>
+
+      <div class="tab-bar" id="tabBar">
+        <button class="tab-btn active" data-tab="P1" onclick="navTab('P1')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+          <span>剧场</span>
+        </button>
+        <button class="tab-btn vip-tab" data-tab="P5" onclick="navTab('P5')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/></svg>
+          <span>VIP会场</span>
+        </button>
+        <button class="tab-btn" data-tab="P4" onclick="navTab('P4')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+          <span>我的</span>
+        </button>
+        <button class="tab-btn" data-tab="P6" onclick="navTab('P6')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>设置</span>
+        </button>
+      </div>
+
+      <div class="modal-scrim" id="modalScrim"></div>
+      <div class="home-indicator"></div>
+    </div>
+  </div>
+
+  <!-- QA / PM Interactive Simulator Panel -->
+  <aside class="sim-panel">
+    <div class="sim-title">
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#fff;">PlayletStore 交互控制台</div>
+        <div style="font-size:11px;color:#9AA4B8;margin-top:2px;">Stage 2 高保真原型 · 6 页面全状态验证</div>
+      </div>
+      <button class="sim-btn" style="padding:5px 10px;font-size:11px;" onclick="resetAll()">重置状态</button>
+    </div>
+
+    <div class="sim-section">
+      <div class="sim-label"><span>1. 页面直达 (P1 – P6)</span><span id="simScreenTag" style="color:#F5C451;">P1</span></div>
+      <div class="sim-grid-3">
+        <button class="sim-btn" data-sim-nav="P1" onclick="navTab('P1')">P1 剧场</button>
+        <button class="sim-btn" data-sim-nav="P2" onclick="openDetail('pl-1001', 1)">P2 详情</button>
+        <button class="sim-btn" data-sim-nav="P3" onclick="openLogin()">P3 登录</button>
+        <button class="sim-btn" data-sim-nav="P4" onclick="navTab('P4')">P4 我的</button>
+        <button class="sim-btn" data-sim-nav="P5" onclick="navTab('P5')">P5 VIP会场</button>
+        <button class="sim-btn" data-sim-nav="P6" onclick="navTab('P6')">P6 设置</button>
+      </div>
+    </div>
+
+    <div class="sim-section">
+      <div class="sim-label"><span>2. 会话态切换 (Session Lite P4)</span><span id="simEpochTag" style="font-family:var(--font-mono);color:#6EE7B7;">Epoch #1</span></div>
+      <div class="sim-grid-3">
+        <button class="sim-btn" id="simUserAnon" onclick="switchSession('anonymous')">匿名访客</button>
+        <button class="sim-btn" id="simUserAlice" onclick="switchSession('alice')">Alice (VIP)</button>
+        <button class="sim-btn" id="simUserBob" onclick="switchSession('bob')">Bob (普通)</button>
+      </div>
+    </div>
+
+    <div class="sim-section">
+      <div class="sim-label"><span>3. 网络连通性 (Connectivity)</span><span id="simNetTag" style="color:#6EE7B7;">ONLINE</span></div>
+      <div class="sim-grid-3">
+        <button class="sim-btn" id="simNetWifi" onclick="setNetwork('wifi')">Wi-Fi 在线</button>
+        <button class="sim-btn" id="simNetCell" onclick="setNetwork('cellular')">5G 蜂窝</button>
+        <button class="sim-btn" id="simNetOff" onclick="setNetwork('offline')">离线 Offline</button>
+      </div>
+    </div>
+
+    <div class="sim-section">
+      <div class="sim-label"><span>4. 模拟外部 DeepLink 唤起</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="sim-btn" style="text-align:left;font-family:var(--font-mono);font-size:11px;" onclick="triggerDeepLink('playletstore://playlet/pl-1001?episode=4')">▶ playletstore://playlet/pl-1001?episode=4</button>
+        <button class="sim-btn" style="text-align:left;font-family:var(--font-mono);font-size:11px;" onclick="triggerDeepLink('playletstore://playlet/pl-1002?episode=8')">▶ playletstore://playlet/pl-1002?episode=8 (VIP集)</button>
+        <button class="sim-btn" style="text-align:left;font-family:var(--font-mono);font-size:11px;" onclick="triggerDeepLink('playletstore://playlet/pl-9999?episode=1')">▶ playletstore://playlet/pl-9999 (404 兜底)</button>
+      </div>
+    </div>
+
+    <div class="sim-section">
+      <div class="sim-label"><span>5. P5 远程模块状态 (Release Runtime)</span></div>
+      <div class="sim-grid">
+        <button class="sim-btn" id="simModNormal" onclick="setCampaignMode('normal')">正常 v1.0.0</button>
+        <button class="sim-btn" id="simModTampered" onclick="setCampaignMode('tampered')">篡改包拦截</button>
+        <button class="sim-btn" id="simModRollback" onclick="setCampaignMode('rollback')">自动回滚 v0.9.8</button>
+        <button class="sim-btn" id="simModOffline" onclick="setCampaignMode('offline')">离线降级</button>
+      </div>
+    </div>
+
+    <div class="sim-section">
+      <div class="sim-label"><span>6. 升级弹窗 & OTLP 上报触发</span></div>
+      <div class="sim-grid-3">
+        <button class="sim-btn" onclick="openUpgradeModal('optional')">可选升级</button>
+        <button class="sim-btn" onclick="openUpgradeModal('force')">强制升级</button>
+        <button class="sim-btn" onclick="triggerOtlpReport()">OTLP 上报</button>
+      </div>
+    </div>
+
+    <div class="sim-section">
+      <div class="sim-label"><span>实时基座事件流 (Foundation Trace)</span></div>
+      <div class="sim-log" id="simLog"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+// ==================== SVG Artwork Generator (Zero External Assets) ====================
+function makeCoverSvg(p, wide = false) {
+  const w = wide ? 360 : 180;
+  const h = wide ? 152 : 200;
+  return `
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="g_${p.id}_${wide?1:0}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${p.c1}"/>
+          <stop offset="55%" stop-color="${p.c2}"/>
+          <stop offset="100%" stop-color="${p.c3}"/>
+        </linearGradient>
+      </defs>
+      <rect width="${w}" height="${h}" fill="url(#g_${p.id}_${wide?1:0})"/>
+      <circle cx="${w*0.82}" cy="${h*0.24}" r="${wide?58:44}" fill="rgba(255,255,255,0.12)"/>
+      <circle cx="${w*0.18}" cy="${h*0.85}" r="${wide?76:54}" fill="rgba(0,0,0,0.22)"/>
+      <path d="M0 ${h*0.72} Q ${w*0.45} ${h*0.52} ${w} ${h*0.66} L ${w} ${h} L 0 ${h} Z" fill="rgba(17,19,24,0.28)"/>
+      <text x="${wide?20:14}" y="${wide?52:54}" font-size="${wide?28:24}" fill="rgba(255,255,255,0.92)">${p.icon}</text>
+      <text x="${wide?20:14}" y="${wide?84:96}" font-size="${wide?11:10}" font-weight="700" letter-spacing="2" fill="rgba(255,255,255,0.68)">${p.enTag}</text>
+    </svg>`;
+}
+
+function makePrivatePosterSvg(poster) {
+  return `
+    <svg viewBox="0 0 170 126" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="vp_${poster.id}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${poster.c1}"/>
+          <stop offset="100%" stop-color="${poster.c2}"/>
+        </linearGradient>
+      </defs>
+      <rect width="170" height="126" fill="url(#vp_${poster.id})"/>
+      <circle cx="140" cy="24" r="38" fill="rgba(245,196,81,0.18)"/>
+      <rect x="10" y="10" width="150" height="106" rx="8" fill="none" stroke="rgba(245,196,81,0.35)" stroke-width="1"/>
+      <text x="18" y="42" font-size="22">${poster.icon}</text>
+      <text x="18" y="64" font-size="9" font-weight="700" letter-spacing="1.5" fill="#F5C451">VIP PRIVATE VAULT</text>
+    </svg>`;
+}
+
+// ==================== Frozen Domain Data (Aligned with PRD & ARCHITECTURE) ====================
+const PLAYLETS = [
+  { id: 'pl-1001', title: '暗夜追凶', subtitle: '雨夜连环悬案 · 高能反转', category: 'suspense', catLabel: '悬疑', totalEpisodes: 20, freeEpisodes: 5, vipOnly: true, rating: 9.4, hotScore: '9.8万', c1: '#1A1F3C', c2: '#3B1D5E', c3: '#FF3B5C', icon: '🕵️', enTag: 'MIDNIGHT CASE', description: '刑警林骁在暴雨夜接到一通来自三年前失踪证人的神秘电话，随着 20 集层层剥茧，隐藏在城市霓虹背后的真相逐渐浮出水面。每集 90 秒高能反转，全程无尿点。' },
+  { id: 'pl-1002', title: '霓虹心跳', subtitle: '投行精英 × 独立设计师', category: 'urban', catLabel: '都市', totalEpisodes: 20, freeEpisodes: 5, vipOnly: true, rating: 9.2, hotScore: '8.4万', c1: '#FF3B5C', c2: '#9D174D', c3: '#1E1B4B', icon: '🌆', enTag: 'NEON HEARTBEAT', description: '陆沉与苏晚在一次商业并购案中意外重逢，昔日恋人变身谈判对手。在都市霓虹与职场博弈之间，两人重新审视彼此的真心。' },
+  { id: 'pl-1003', title: '长安诡事录', subtitle: '盛唐秘案 · 锦衣诡影', category: 'costume', catLabel: '古装', totalEpisodes: 20, freeEpisodes: 5, vipOnly: true, rating: 9.5, hotScore: '11.2万', c1: '#78350F', c2: '#991B1B', c3: '#1C1917', icon: '🏮', enTag: 'CHANGAN MYSTERY', description: '上元夜长安城突现机关奇案，大理寺少卿携手江湖奇女子，于盛唐画卷中破解七桩离奇悬案。' },
+  { id: 'pl-1004', title: '量子回响', subtitle: '48 小时时间闭环营救', category: 'scifi', catLabel: '科幻', totalEpisodes: 20, freeEpisodes: 5, vipOnly: true, rating: 9.1, hotScore: '7.6万', c1: '#0F172A', c2: '#0E7490', c3: '#1D4ED8', icon: '🪐', enTag: 'QUANTUM ECHO', description: '2049 年深空实验室突发量子坍缩，工程师陈序被困在 48 小时时间闭环中，必须在第 20 次重启前找出唯一逃生变量。' },
+  { id: 'pl-1005', title: '总裁的秘密合同', subtitle: '契约恋情 · 职场逆袭', category: 'urban', catLabel: '都市', totalEpisodes: 20, freeEpisodes: 5, vipOnly: false, rating: 8.8, hotScore: '6.9万', c1: '#D97706', c2: '#BE185D', c3: '#312E81', icon: '💼', enTag: 'SECRET DEAL', description: '实习生许念阴差阳错签下三个月特别顾问协议，凭借过人商业直觉逆风翻盘，赢得事业与爱情双丰收。' },
+  { id: 'pl-1006', title: '雾都迷局', subtitle: '双面特工 · 极限潜伏', category: 'suspense', catLabel: '悬疑', totalEpisodes: 20, freeEpisodes: 5, vipOnly: true, rating: 9.3, hotScore: '8.1万', c1: '#1E293B', c2: '#334155', c3: '#0F172A', icon: '🌫️', enTag: 'FOGGY LABYRINTH', description: '代号“白鸽”的情报员潜入雾都金融财团，在身份暴露倒计时 72 小时内完成惊天反杀。' },
+  { id: 'pl-1007', title: '锦绣凰途', subtitle: '嫡女归来 · 权谋爽剧', category: 'costume', catLabel: '古装', totalEpisodes: 20, freeEpisodes: 5, vipOnly: false, rating: 9.0, hotScore: '7.3万', c1: '#881337', c2: '#B45309', c3: '#292524', icon: '👑', enTag: 'IMPERIAL PATH', description: '蛰伏五年的侯府嫡女重返京城，步步为营破局立威，重写属于自己的命运篇章。' },
+  { id: 'pl-1008', title: '赛博觉醒 2099', subtitle: 'AI 意识觉醒 · 霓虹追逃', category: 'scifi', catLabel: '科幻', totalEpisodes: 20, freeEpisodes: 5, vipOnly: true, rating: 9.2, hotScore: '8.9万', c1: '#1E1B4B', c2: '#6D28D9', c3: '#0891B2', icon: '🤖', enTag: 'CYBER AWAKE', description: '当仿生人首次产生真实情感，赏金猎人必须在执行指令与守护新生意识之间做出抉择。' }
+];
+
+const VIP_POSTERS = [
+  { id: 'vp-1', title: '暗夜追凶 · 幕后典藏海报', playletId: 'pl-1001', c1: '#231942', c2: '#5E1742', icon: '🎬' },
+  { id: 'vp-2', title: '长安诡事录 · 鎏金概念图', playletId: 'pl-1003', c1: '#3B2314', c2: '#7C2D12', icon: '🏮' },
+  { id: 'vp-3', title: '量子回响 · 导演签名设定集', playletId: 'pl-1004', c1: '#0C2D48', c2: '#145DA0', icon: '🌌' },
+  { id: 'vp-4', title: '霓虹心跳 · 限定胶片剧照', playletId: 'pl-1002', c1: '#4A154B', c2: '#881337', icon: '🎞️' }
+];
+
+const USERS = {
+  alice: { userId: 'u_alice', username: 'alice', nickname: '爱丽丝（VIP）', tier: 'vip', vipExpireAt: '2027-12-31' },
+  bob: { userId: 'u_bob', username: 'bob', nickname: '鲍勃（普通用户）', tier: 'standard', vipExpireAt: null }
+};
+
+// ==================== Application State (Strict Per-User Isolation) ====================
+let state = {};
+let playerTimer = null;
+let countdownTimer = null;
+let countdownSec = 2 * 86400 + 14 * 3600 + 35 * 60 + 8;
+
+function initState() {
+  state = {
+    screen: 'P1', // P1, P2, P3, P4, P5, P6
+    lastTab: 'P1',
+    session: {
+      status: 'anonymous', // anonymous | authenticated
+      username: null,
+      generation: 1,
+      hasAccessToken: false
+    },
+    network: 'wifi', // wifi | cellular | offline
+    networkUpdatedAt: formatTime(new Date()),
+    // P1
+    p1Category: 'all',
+    p1Keyword: '',
+    p1BannerIdx: 0,
+    p1PageSize: 6,
+    p1Loading: false,
+    // P2
+    p2PlayletId: 'pl-1001',
+    p2Episode: 1,
+    p2Playing: false,
+    p2Sec: 0,
+    p2DescExpanded: false,
+    // P3 Pending Intent
+    pendingIntent: null, // { playletId, episode, action: 'favorite' | 'watch_vip' }
+    loginError: '',
+    // Scoped Storage (100% isolated by userId!)
+    scopedFavorites: {
+      u_alice: ['pl-1001', 'pl-1003'],
+      u_bob: ['pl-1005']
+    },
+    scopedProgress: {
+      u_alice: { 'pl-1001': { episode: 8, sec: 30 } },
+      u_bob: { 'pl-1005': { episode: 2, sec: 18 } }
+    },
+    // P5 Remote Campaign
+    campaignMode: 'normal', // normal | tampered | rollback | offline
+    // P6 Permissions, Config & OTLP
+    permissions: {
+      camera: 'denied', // denied | granted | blocked
+      photos: 'denied'
+    },
+    configVersion: '2026.11.25-r1',
+    configFeatures: { theaterBannerEnabled: true, vipCampaignEnabled: true, maxPageSize: 10 },
+    lastOtlpReport: null,
+    jsErrorCount: 0,
+    logs: []
+  };
+  addLog('BOOT', '@foundation/boot 冷启动完成 (TTI 312ms)');
+  addLog('SESSION', 'Session Lite Protocol 4 初始化 → anonymous (Epoch #1)');
+}
+
+function formatTime(d) {
+  return d.toTimeString().slice(0, 8);
+}
+function formatSec(s) {
+  const m = String(Math.floor(s / 60)).padStart(2, '0');
+  const r = String(s % 60).padStart(2, '0');
+  return `${m}:${r}`;
+}
+
+function addLog(tag, msg) {
+  const line = `[${formatTime(new Date())}] [${tag}] ${msg}`;
+  state.logs.unshift(line);
+  if (state.logs.length > 30) state.logs.pop();
+  const el = document.getElementById('simLog');
+  if (el) el.innerHTML = state.logs.map(l => `<div>${l}</div>`).join('');
+}
+
+function showToast(msg, type = 'default') {
+  const wrap = document.getElementById('toastWrap');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.25s'; setTimeout(() => t.remove(), 260); }, 2500);
+}
+
+function currentUser() {
+  return state.session.status === 'authenticated' ? USERS[state.session.username] : null;
+}
+
+function getUserFavorites() {
+  const u = currentUser();
+  if (!u) return [];
+  return state.scopedFavorites[u.userId] || [];
+}
+
+function getUserProgress(playletId) {
+  const u = currentUser();
+  if (!u) return null;
+  return (state.scopedProgress[u.userId] || {})[playletId] || null;
+}
+
+function saveUserProgress(playletId, episode, sec) {
+  const u = currentUser();
+  if (!u) return; // Anonymous progress stays in memory only!
+  if (!state.scopedProgress[u.userId]) state.scopedProgress[u.userId] = {};
+  state.scopedProgress[u.userId][playletId] = { episode, sec };
+}
+
+// ==================== Navigation & Session Actions ====================
+function stopPlayer() {
+  if (playerTimer) { clearInterval(playerTimer); playerTimer = null; }
+  if (state.p2Playing) {
+    state.p2Playing = false;
+    saveUserProgress(state.p2PlayletId, state.p2Episode, state.p2Sec);
+  }
+}
+
+function navTab(tab) {
+  stopPlayer();
+  state.screen = tab;
+  state.lastTab = tab;
+  render();
+}
+
+function openDetail(playletId, episode = null) {
+  stopPlayer();
+  state.p2PlayletId = playletId;
+  state.p2DescExpanded = false;
+  const saved = getUserProgress(playletId);
+  if (episode !== null) {
+    state.p2Episode = episode;
+    state.p2Sec = (saved && saved.episode === episode) ? saved.sec : 0;
+  } else if (saved) {
+    state.p2Episode = saved.episode;
+    state.p2Sec = saved.sec;
+  } else {
+    state.p2Episode = 1;
+    state.p2Sec = 0;
+  }
+  state.screen = 'P2';
+  render();
+}
+
+function openLogin(pendingIntent = null) {
+  stopPlayer();
+  state.pendingIntent = pendingIntent;
+  state.loginError = '';
+  state.screen = 'P3';
+  render();
+}
+
+function switchSession(target, fromUi = false) {
+  stopPlayer();
+  const prev = state.session.username || 'anonymous';
+  if (target === 'anonymous') {
+    state.session = {
+      status: 'anonymous',
+      username: null,
+      generation: state.session.generation + 1,
+      hasAccessToken: false
+    };
+    addLog('SESSION', `登出清理完成: ${prev} → anonymous (Epoch #${state.session.generation}) · 私有图令牌已吊销`);
+    if (fromUi) showToast('已退出登录，旧作用域与私有图缓存已清理');
+  } else {
+    state.session = {
+      status: 'authenticated',
+      username: target,
+      generation: state.session.generation + 1,
+      hasAccessToken: true
+    };
+    addLog('SESSION', `原子切号完成: ${prev} → ${target} (Epoch #${state.session.generation}) · 零串号隔离生效`);
+    if (fromUi) showToast(`已登录为 ${USERS[target].nickname}`, 'success');
+  }
+  // If on P2, reload user's own progress (zero leakage!)
+  if (state.screen === 'P2') {
+    const saved = getUserProgress(state.p2PlayletId);
+    state.p2Sec = (saved && saved.episode === state.p2Episode) ? saved.sec : 0;
+  }
+  render();
+}
+
+function setNetwork(mode) {
+  state.network = mode;
+  state.networkUpdatedAt = formatTime(new Date());
+  addLog('NET', `Connectivity 变更 → ${mode.toUpperCase()}`);
+  if (mode === 'offline') {
+    showToast('网络已断开，已触发离线容错模式', 'danger');
+  } else {
+    showToast(`网络已恢复 (${mode === 'wifi' ? 'Wi-Fi' : '5G 蜂窝'})`, 'success');
+  }
+  render();
+}
+
+function setCampaignMode(mode) {
+  state.campaignMode = mode;
+  const label = { normal: 'v1.0.0 验签通过', tampered: 'SHA-256 篡改已拦截', rollback: '异常自动回滚 v0.9.8', offline: '离线降级' }[mode];
+  addLog('RELEASE', `vip-campaign 状态切换 → ${label}`);
+  state.screen = 'P5';
+  state.lastTab = 'P5';
+  render();
+}
+
+function triggerDeepLink(uri) {
+  addLog('DEEPLINK', `消费外部 URI: ${uri}`);
+  const match = uri.match(/playletstore:\/\/playlet\/([^?]+)(?:\?episode=(\d+))?/);
+  if (!match) return;
+  const pid = match[1];
+  let ep = match[2] ? parseInt(match[2], 10) : 1;
+  if (ep < 1 || ep > 20) { ep = 1; showToast('集数越界，已自动定位至第 1 集', 'warning'); }
+  openDetail(pid, ep);
+  showToast(`DeepLink 直达: ${pid} 第 ${ep} 集`, 'success');
+}
+
+// ==================== Render Engine ====================
+function render() {
+  const viewport = document.getElementById('appViewport');
+  const tabBar = document.getElementById('tabBar');
+  const statusBar = document.getElementById('statusBar');
+  const netIcon = document.getElementById('netStatusIcon');
+
+  // Status bar & Tab visibility
+  netIcon.textContent = state.network === 'offline' ? '无网络' : (state.network === 'wifi' ? 'Wi-Fi' : '5G');
+  netIcon.style.color = state.network === 'offline' ? '#F04438' : 'inherit';
+
+  const isStack = state.screen === 'P2' || state.screen === 'P3';
+  tabBar.classList.toggle('hidden', isStack);
+  statusBar.classList.toggle('dark', state.screen === 'P2');
+
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === state.screen);
+  });
+
+  // Render active screen
+  if (state.screen === 'P1') viewport.innerHTML = renderP1();
+  else if (state.screen === 'P2') viewport.innerHTML = renderP2();
+  else if (state.screen === 'P3') viewport.innerHTML = renderP3();
+  else if (state.screen === 'P4') viewport.innerHTML = renderP4();
+  else if (state.screen === 'P5') viewport.innerHTML = renderP5();
+  else if (state.screen === 'P6') viewport.innerHTML = renderP6();
+
+  syncSimulatorPanel();
+}
+
+function syncSimulatorPanel() {
+  document.getElementById('simScreenTag').textContent = state.screen;
+  document.getElementById('simEpochTag').textContent = `Epoch #${state.session.generation}`;
+  document.getElementById('simNetTag').textContent = state.network.toUpperCase();
+  document.getElementById('simNetTag').style.color = state.network === 'offline' ? '#F87171' : '#6EE7B7';
+
+  document.querySelectorAll('[data-sim-nav]').forEach(b => {
+    b.classList.toggle('active', b.dataset.simNav === state.screen);
+  });
+
+  const u = state.session.username || 'anonymous';
+  document.getElementById('simUserAnon').className = `sim-btn ${u === 'anonymous' ? 'active' : ''}`;
+  document.getElementById('simUserAlice').className = `sim-btn ${u === 'alice' ? 'active-gold' : ''}`;
+  document.getElementById('simUserBob').className = `sim-btn ${u === 'bob' ? 'active' : ''}`;
+
+  document.getElementById('simNetWifi').className = `sim-btn ${state.network === 'wifi' ? 'active' : ''}`;
+  document.getElementById('simNetCell').className = `sim-btn ${state.network === 'cellular' ? 'active' : ''}`;
+  document.getElementById('simNetOff').className = `sim-btn ${state.network === 'offline' ? 'active-danger' : ''}`;
+
+  ['normal', 'tampered', 'rollback', 'offline'].forEach(m => {
+    const id = 'simMod' + m[0].toUpperCase() + m.slice(1);
+    document.getElementById(id).className = `sim-btn ${state.campaignMode === m ? (m === 'tampered' || m === 'offline' ? 'active-danger' : 'active-gold') : ''}`;
+  });
+}
+
+// ==================== P1: Theater Feed ====================
+function renderP1() {
+  const u = currentUser();
+  const userBadge = u
+    ? `<span class="pill ${u.tier === 'vip' ? 'pill-vip' : 'pill-neutral'}" onclick="navTab('P4')" style="cursor:pointer;">${u.tier === 'vip' ? '👑 Alice VIP' : '👤 Bob'}</span>`
+    : `<span class="pill pill-brand" onclick="openLogin()" style="cursor:pointer;">未登录 · 登录</span>`;
+
+  const offlineHtml = state.network === 'offline' ? `
+    <div class="offline-banner">
+      <span>⚠ 当前网络不可用，请检查网络连接</span>
+      <button class="btn btn-sm" style="background:#B42318;color:#fff;min-height:28px;padding:0 10px;" onclick="retryP1()">重试</button>
+    </div>` : '';
+
+  const showBanner = state.p1Category === 'all' && !state.p1Keyword && state.configFeatures.theaterBannerEnabled;
+  const banners = PLAYLETS.slice(0, 3);
+  const b = banners[state.p1BannerIdx % banners.length];
+
+  const bannerHtml = showBanner ? `
+    <div class="banner-wrap">
+      <div class="banner-card" onclick="openDetail('${b.id}')">
+        ${makeCoverSvg(b, true)}
+        <div class="banner-overlay">
+          <div style="display:flex;gap:6px;margin-bottom:5px;">
+            <span class="pill pill-vip">精选推荐</span>
+            <span class="pill" style="background:rgba(255,255,255,0.2);color:#fff;">全 ${b.totalEpisodes} 集</span>
+          </div>
+          <div style="font-size:18px;font-weight:800;">${b.title}</div>
+          <div style="font-size:12px;opacity:0.86;margin-top:2px;">${b.subtitle}</div>
+        </div>
+        <div class="banner-dots" onclick="event.stopPropagation()">
+          ${banners.map((_, idx) => `<span class="banner-dot ${idx === state.p1BannerIdx ? 'active' : ''}" onclick="setBanner(${idx})"></span>`).join('')}
+        </div>
+      </div>
+    </div>` : '';
+
+  const cats = [
+    { key: 'all', label: '全部' },
+    { key: 'urban', label: '都市' },
+    { key: 'suspense', label: '悬疑' },
+    { key: 'costume', label: '古装' },
+    { key: 'scifi', label: '科幻' }
+  ];
+
+  const filtered = PLAYLETS.filter(p => {
+    const matchCat = state.p1Category === 'all' || p.category === state.p1Category;
+    const kw = state.p1Keyword.trim().toLowerCase();
+    const matchKw = !kw || p.title.toLowerCase().includes(kw) || p.subtitle.toLowerCase().includes(kw) || p.catLabel.includes(kw);
+    return matchCat && matchKw;
+  });
+
+  let gridHtml = '';
+  if (state.p1Loading) {
+    gridHtml = `<div class="feed-grid">${[1,2,3,4].map(() => `
+      <div class="playlet-card" style="padding-bottom:10px;">
+        <div class="skel" style="height:196px;border-radius:0;"></div>
+        <div style="padding:10px;"><div class="skel" style="height:14px;width:72%;"></div><div class="skel" style="height:11px;width:90%;margin-top:8px;"></div></div>
+      </div>`).join('')}</div>`;
+  } else if (filtered.length === 0) {
+    gridHtml = `
+      <div style="padding:48px 24px;text-align:center;">
+        <div style="font-size:36px;margin-bottom:8px;">🔍</div>
+        <div style="font-size:15px;font-weight:700;">未找到相关短剧</div>
+        <div style="font-size:12px;color:var(--text-tertiary);margin:6px 0 16px;">换个关键词或清空搜索条件试试</div>
+        <button class="btn btn-primary btn-sm" onclick="clearSearch()">清空搜索</button>
+      </div>`;
+  } else {
+    const visible = filtered.slice(0, state.p1PageSize);
+    gridHtml = `
+      <div class="feed-grid">
+        ${visible.map(p => `
+          <div class="playlet-card" onclick="openDetail('${p.id}')">
+            <div class="playlet-cover">
+              ${makeCoverSvg(p, false)}
+              <span class="pill" style="position:absolute;top:8px;left:8px;background:rgba(17,19,24,0.62);color:#fff;font-size:10px;">${p.catLabel}</span>
+              ${p.vipOnly ? `<span class="pill pill-vip" style="position:absolute;top:8px;right:8px;font-size:10px;">VIP</span>` : ''}
+              <div class="playlet-cover-meta">
+                <span>全 ${p.totalEpisodes} 集</span>
+                <span style="color:#F5C451;">★ ${p.rating}</span>
+              </div>
+            </div>
+            <div class="playlet-card-body">
+              <div class="playlet-title">${p.title}</div>
+              <div class="playlet-sub">${p.subtitle}</div>
+              <div class="playlet-hot">
+                <span>🔥 ${p.hotScore}</span>
+                <span style="color:var(--brand);font-weight:600;">前5集免费</span>
+              </div>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div style="padding:0 16px 24px;text-align:center;">
+        ${visible.length < filtered.length
+          ? `<button class="btn btn-outline btn-sm btn-block" onclick="loadMoreP1()">加载更多短剧 (${visible.length}/${filtered.length})</button>`
+          : `<div style="font-size:12px;color:var(--text-tertiary);">— 已展示全部 ${filtered.length} 部短剧 —</div>`}
+      </div>`;
+  }
+
+  return `
+    <div class="p1-header">
+      <div class="p1-top-row">
+        <div class="brand-mark"><span class="brand-dot">▶</span> PlayletStore</div>
+        ${userBadge}
+      </div>
+      <div class="search-box">
+        <span style="color:var(--text-tertiary);font-size:14px;">🔍</span>
+        <input id="p1SearchInput" type="text" placeholder="搜索短剧名、题材（如 暗夜、古装）" value="${state.p1Keyword}" oninput="onSearchInput(this.value)" />
+        <button class="search-clear ${state.p1Keyword ? 'visible' : ''}" onclick="clearSearch()">×</button>
+      </div>
+    </div>
+    ${offlineHtml}
+    ${bannerHtml}
+    <div class="cat-bar">
+      ${cats.map(c => `<button class="cat-chip ${state.p1Category === c.key ? 'active' : ''}" onclick="selectCategory('${c.key}')">${c.label}</button>`).join('')}
+    </div>
+    ${gridHtml}
+  `;
+}
+
+function setBanner(idx) { state.p1BannerIdx = idx; render(); }
+function selectCategory(cat) {
+  state.p1Category = cat;
+  state.p1PageSize = 6;
+  state.p1Loading = true;
+  render();
+  setTimeout(() => { state.p1Loading = false; render(); }, 280);
+}
+function onSearchInput(val) {
+  state.p1Keyword = val;
+  render();
+  const inp = document.getElementById('p1SearchInput');
+  if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+}
+function clearSearch() { state.p1Keyword = ''; render(); }
+function loadMoreP1() {
+  if (state.network === 'offline') { showToast('网络不可用，分页加载失败，请重试', 'danger'); return; }
+  state.p1PageSize += 6;
+  render();
+}
+function retryP1() {
+  if (state.network === 'offline') { showToast('设备仍处于离线状态，请先恢复网络', 'warning'); return; }
+  state.p1Loading = true; render();
+  setTimeout(() => { state.p1Loading = false; showToast('剧场列表已刷新', 'success'); render(); }, 300);
+}
+
+// ==================== P2: Playlet Detail & Mock Player ====================
+function renderP2() {
+  const p = PLAYLETS.find(x => x.id === state.p2PlayletId);
+  if (!p) {
+    return `
+      <div class="p2-nav">
+        <button class="icon-btn" onclick="navTab(state.lastTab)">←</button>
+        <span style="font-size:15px;font-weight:700;">剧集详情</span>
+        <span style="width:44px;"></span>
+      </div>
+      <div style="padding:72px 24px;text-align:center;">
+        <div style="font-size:44px;margin-bottom:12px;">📭</div>
+        <div style="font-size:16px;font-weight:700;">该剧集已下架或不存在 (404)</div>
+        <div style="font-size:12px;color:var(--text-tertiary);margin:8px 0 20px;">playletId: ${state.p2PlayletId}</div>
+        <button class="btn btn-primary" onclick="navTab('P1')">返回剧场首页</button>
+      </div>`;
+  }
+
+  const u = currentUser();
+  const isVipEp = state.p2Episode > p.freeEpisodes;
+  const isFav = getUserFavorites().includes(p.id);
+  const saved = getUserProgress(p.id);
+  const canPlay = !isVipEp || (u && u.tier === 'vip');
+
+  let lockOverlay = '';
+  if (isVipEp && !u) {
+    lockOverlay = `
+      <div class="vip-lock-overlay">
+        <div style="font-size:28px;">🔒</div>
+        <div style="font-size:15px;font-weight:700;">第 ${state.p2Episode} 集为 VIP 专属剧集</div>
+        <div style="font-size:12px;color:#B8BFCC;">登录 VIP 账号后自动回跳并解锁播放</div>
+        <button class="btn btn-primary btn-sm" onclick="openLogin({ playletId: '${p.id}', episode: ${state.p2Episode}, action: 'watch_vip' })">立即登录解锁</button>
+      </div>`;
+  } else if (isVipEp && u && u.tier !== 'vip') {
+    lockOverlay = `
+      <div class="vip-lock-overlay">
+        <div style="font-size:28px;">👑</div>
+        <div style="font-size:15px;font-weight:700;color:#F5C451;">VIP 专享剧集（第 ${state.p2Episode} 集）</div>
+        <div style="font-size:12px;color:#D0D5DD;">当前账号 Bob 为普通会员，前往 VIP 会场解锁全 20 集</div>
+        <button class="btn btn-vip btn-sm" onclick="navTab('P5')">前往 VIP 会场</button>
+      </div>`;
+  }
+
+  const pct = Math.min(100, (state.p2Sec / 90) * 100);
+
+  return `
+    <div class="p2-nav">
+      <button class="icon-btn" onclick="navTab(state.lastTab)" title="返回">←</button>
+      <span style="font-size:15px;font-weight:700;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.title}</span>
+      <button class="icon-btn" onclick="copyDeepLink('${p.id}', ${state.p2Episode})" title="复制 DeepLink">🔗</button>
+    </div>
+
+    <div class="player-stage">
+      ${makeCoverSvg(p, true)}
+      <div class="player-overlay">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:600;background:rgba(0,0,0,0.45);padding:3px 8px;border-radius:6px;">
+            第 ${state.p2Episode} 集：${isVipEp ? '高能反转 · VIP 专享' : '剧情启幕 · 免费试看'}
+          </span>
+          <span style="font-size:10px;font-family:var(--font-mono);opacity:0.8;">${u ? `作用域: ${u.userId}` : '匿名内存态'}</span>
+        </div>
+
+        ${canPlay ? `
+          <button class="play-center-btn" onclick="togglePlay()">${state.p2Playing ? '❚❚' : '▶'}</button>
+          <div class="player-bar-row">
+            <span>${formatSec(state.p2Sec)}</span>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+            <span>01:30</span>
+            <button onclick="seekForward()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;font-size:11px;padding:3px 7px;border-radius:6px;cursor:pointer;font-weight:600;">+15s</button>
+          </div>` : '<div></div>'}
+      </div>
+      ${lockOverlay}
+    </div>
+
+    <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="font-size:18px;font-weight:800;">${p.title}</div>
+          <span style="color:var(--vip-gold);font-weight:700;font-size:14px;">★ ${p.rating}</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+          <span class="pill pill-neutral">${p.catLabel}</span>
+          <span class="pill pill-neutral">已完结 · 全 20 集</span>
+          <span class="pill pill-success">1-5 集免费</span>
+          <span class="pill pill-vip">6-20 集 VIP</span>
+        </div>
+        <div style="font-size:13px;line-height:20px;color:var(--text-secondary);margin-top:10px;">
+          ${state.p2DescExpanded ? p.description : p.description.slice(0, 48) + '...'}
+          <span onclick="toggleDesc()" style="color:var(--brand);font-weight:600;cursor:pointer;margin-left:4px;">${state.p2DescExpanded ? '收起' : '展开'}</span>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="btn ${isFav ? 'btn-subtle' : 'btn-primary'}" style="flex:1;${isFav ? 'color:var(--brand);background:var(--brand-soft);' : ''}" onclick="toggleFavorite('${p.id}')">
+            ${isFav ? '✓ 已追剧' : '+ 追剧 / 收藏'}
+          </button>
+          <button class="btn btn-outline" onclick="copyDeepLink('${p.id}', ${state.p2Episode})">复制 DeepLink</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:15px;font-weight:700;">选集 (1–20)</div>
+          <div style="font-size:11px;color:var(--text-tertiary);">
+            ${saved ? `上次看到 第${saved.episode}集 ${formatSec(saved.sec)}` : (u ? '暂无本账号观看记录' : '登录后自动云端/本地同步进度')}
+          </div>
+        </div>
+        <div class="ep-grid">
+          ${Array.from({ length: 20 }, (_, i) => {
+            const ep = i + 1;
+            const vip = ep > 5;
+            const active = ep === state.p2Episode;
+            const hasProg = saved && saved.episode === ep && saved.sec > 0;
+            return `
+              <div class="ep-cell ${active ? 'active' : ''}" onclick="selectEpisode(${ep})">
+                <span class="ep-badge ${vip ? 'vip' : 'free'}">${vip ? 'VIP' : '免'}</span>
+                <span>${ep}</span>
+                ${hasProg ? `<span class="ep-prog">${formatSec(saved.sec)}</span>` : ''}
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleDesc() { state.p2DescExpanded = !state.p2DescExpanded; render(); }
+
+function selectEpisode(ep) {
+  stopPlayer();
+  state.p2Episode = ep;
+  const saved = getUserProgress(state.p2PlayletId);
+  state.p2Sec = (saved && saved.episode === ep) ? saved.sec : 0;
+  render();
+}
+
+function togglePlay() {
+  if (state.p2Playing) {
+    stopPlayer();
+    const u = currentUser();
+    if (u) addLog('STORAGE', `写入 watch_progress:${state.p2PlayletId} → 第${state.p2Episode}集 ${formatSec(state.p2Sec)} (${u.userId})`);
+    render();
+  } else {
+    state.p2Playing = true;
+    render();
+    playerTimer = setInterval(() => {
+      state.p2Sec = Math.min(90, state.p2Sec + 1);
+      saveUserProgress(state.p2PlayletId, state.p2Episode, state.p2Sec);
+      if (state.p2Sec >= 90) stopPlayer();
+      if (state.screen === 'P2') render();
+    }, 1000);
+  }
+}
+
+function seekForward() {
+  state.p2Sec = Math.min(90, state.p2Sec + 15);
+  saveUserProgress(state.p2PlayletId, state.p2Episode, state.p2Sec);
+  const u = currentUser();
+  if (u) addLog('STORAGE', `快进持久化 watch_progress:${state.p2PlayletId} → ${formatSec(state.p2Sec)} (${u.userId})`);
+  render();
+}
+
+function toggleFavorite(playletId) {
+  const u = currentUser();
+  if (!u) {
+    addLog('ROUTING', `匿名收藏拦截 → 携带 PendingIntent 跳转 P3 登录`);
+    openLogin({ playletId, episode: state.p2Episode, action: 'favorite' });
+    return;
+  }
+  if (state.network === 'offline') {
+    showToast('网络异常，收藏失败', 'danger');
+    return;
+  }
+  const list = state.scopedFavorites[u.userId] || [];
+  const idx = list.indexOf(playletId);
+  if (idx >= 0) {
+    list.splice(idx, 1);
+    showToast('已取消追剧');
+    addLog('API', `DELETE /api/v1/me/favorites/${playletId} (${u.userId})`);
+  } else {
+    list.unshift(playletId);
+    showToast('已加入追剧列表', 'success');
+    addLog('API', `POST /api/v1/me/favorites/${playletId} (${u.userId})`);
+  }
+  state.scopedFavorites[u.userId] = list;
+  render();
+}
+
+function copyDeepLink(playletId, ep) {
+  const uri = `playletstore://playlet/${playletId}?episode=${ep}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(uri).catch(() => {});
+  }
+  addLog('DEEPLINK', `已生成并复制: ${uri}`);
+  showToast(`已复制 DeepLink: ${uri}`, 'success');
+}
+
+// ==================== P3: Login ====================
+function renderP3() {
+  const intentBanner = state.pendingIntent ? `
+    <div style="background:var(--warning-soft);border:1px solid #FEDF89;border-radius:12px;padding:10px 12px;font-size:12px;color:#B54708;margin-bottom:16px;">
+      <strong>待续操作已挂起 (Pending Intent)：</strong><br/>
+      登录成功后将自动返回《${(PLAYLETS.find(x => x.id === state.pendingIntent.playletId) || {}).title || ''}》${state.pendingIntent.action === 'favorite' ? '并为您自动完成追剧收藏' : '并刷新 VIP 播放权限'}。
+    </div>` : '';
+
+  return `
+    <div style="padding:10px 16px 24px;min-height:100%;background:#fff;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <button class="icon-btn" style="margin-left:-10px;" onclick="cancelLogin()">✕</button>
+        <span style="font-size:13px;color:var(--text-tertiary);">Session Lite Protocol 4</span>
+      </div>
+
+      ${intentBanner}
+
+      <div style="margin:8px 0 22px;">
+        <div class="brand-dot" style="width:44px;height:44px;border-radius:12px;font-size:20px;margin-bottom:12px;">▶</div>
+        <div style="font-size:24px;font-weight:800;letter-spacing:-0.4px;">欢迎来到 PlayletStore</div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">登录后同步专属追剧列表、观看进度与 VIP 私密画廊</div>
+      </div>
+
+      <div class="input-group">
+        <label class="input-label">账号（alice / bob）</label>
+        <input id="loginUser" class="text-input" placeholder="请输入用户名" value="alice" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">密码（测试密码：playlet123）</label>
+        <input id="loginPass" class="text-input" type="password" placeholder="请输入密码" value="playlet123" />
+      </div>
+
+      ${state.loginError ? `<div style="background:var(--danger-soft);color:var(--danger);font-size:12px;padding:10px 12px;border-radius:10px;margin-bottom:14px;">⚠ ${state.loginError}</div>` : ''}
+
+      <button class="btn btn-primary btn-block" onclick="submitLogin()">立即登录</button>
+
+      <div style="margin-top:24px;padding:14px;border-radius:14px;border:1.5px dashed var(--border);background:var(--bg-canvas);">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:10px;">QA 联调测试快捷入口（免输入密码）</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-vip btn-block" onclick="completeLogin('alice')">👑 快捷登录 Alice (VIP 会员)</button>
+          <button class="btn btn-outline btn-block" onclick="completeLogin('bob')">👤 快捷登录 Bob (普通会员)</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function cancelLogin() {
+  const prev = state.pendingIntent ? 'P2' : state.lastTab;
+  state.pendingIntent = null;
+  state.screen = prev;
+  render();
+}
+
+function submitLogin() {
+  const u = (document.getElementById('loginUser').value || '').trim();
+  const p = (document.getElementById('loginPass').value || '').trim();
+  if (state.network === 'offline') {
+    state.loginError = '当前处于离线状态，无法连接认证服务';
+    render(); return;
+  }
+  if ((u === 'alice' || u === 'bob') && p === 'playlet123') {
+    completeLogin(u);
+  } else {
+    state.loginError = '401 INVALID_CREDENTIALS：用户名或密码错误（测试密码 playlet123）';
+    addLog('AUTH', `登录失败 (401 INVALID_CREDENTIALS): ${u}`);
+    render();
+  }
+}
+
+function completeLogin(username) {
+  if (state.network === 'offline') {
+    state.loginError = '当前网络不可用，请先恢复网络';
+    render(); return;
+  }
+  const intent = state.pendingIntent;
+  state.pendingIntent = null;
+  state.loginError = '';
+  state.session = {
+    status: 'authenticated',
+    username,
+    generation: state.session.generation + 1,
+    hasAccessToken: true
+  };
+  addLog('SESSION', `登录成功 → ${username} (Epoch #${state.session.generation}) · 凭据已加密托管`);
+
+  if (intent) {
+    const uid = USERS[username].userId;
+    if (intent.action === 'favorite') {
+      const list = state.scopedFavorites[uid] || [];
+      if (!list.includes(intent.playletId)) list.unshift(intent.playletId);
+      state.scopedFavorites[uid] = list;
+      showToast(`登录成功！已自动为您追剧该短剧`, 'success');
+      addLog('ROUTING', `PendingIntent 执行完成 → 回跳 P2 (${intent.playletId})`);
+    } else {
+      showToast(`已登录 ${USERS[username].nickname}，已返回详情页`, 'success');
+    }
+    openDetail(intent.playletId, intent.episode);
+  } else {
+    showToast(`欢迎回来，${USERS[username].nickname}`, 'success');
+    navTab('P4');
+  }
+}
+
+// ==================== P4: Profile & VIP Private Gallery ====================
+function renderP4() {
+  const u = currentUser();
+  if (!u) {
+    return `
+      <div style="padding:18px 16px;">
+        <div style="font-size:20px;font-weight:800;margin-bottom:14px;">个人中心</div>
+        <div class="card" style="text-align:center;padding:34px 20px;">
+          <div style="width:68px;height:68px;border-radius:50%;background:var(--bg-subtle);margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:30px;">👤</div>
+          <div style="font-size:17px;font-weight:800;">登录 PlayletStore</div>
+          <div style="font-size:13px;color:var(--text-secondary);margin:8px 0 20px;line-height:20px;">
+            同步您的专属追剧列表、观看进度<br/>并解锁 VIP 专属私密典藏画廊
+          </div>
+          <button class="btn btn-primary btn-block" onclick="openLogin()">立即登录</button>
+        </div>
+        <div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--success-soft);color:#067647;font-size:12px;">
+          🔒 <strong>零串号安全态</strong>：当前为匿名态，不展示任何历史账号的追剧记录或私密图片缓存。
+        </div>
+      </div>`;
+  }
+
+  const isVip = u.tier === 'vip';
+  const targetSwitch = u.username === 'alice' ? 'bob' : 'alice';
+  const favIds = getUserFavorites();
+  const favPlaylets = favIds.map(id => PLAYLETS.find(p => p.id === id)).filter(Boolean);
+
+  return `
+    <div style="padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:20px;font-weight:800;">个人中心</span>
+        <span style="font-size:11px;font-family:var(--font-mono);color:var(--text-tertiary);">Epoch #${state.session.generation}</span>
+      </div>
+
+      <div class="profile-hero ${isVip ? 'vip' : 'standard'}">
+        <div style="width:54px;height:54px;border-radius:50%;background:${isVip ? 'linear-gradient(135deg,#F5C451,#D99B26)' : 'var(--bg-subtle)'};display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">
+          ${isVip ? '👑' : '👤'}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:16px;font-weight:800;">${u.nickname}</span>
+          </div>
+          <div style="font-size:11px;font-family:var(--font-mono);opacity:0.75;margin-top:3px;">userId: ${u.userId}</div>
+          <div style="margin-top:6px;">
+            ${isVip ? `<span class="pill pill-vip">VIP 会员 · 有效期至 ${u.vipExpireAt}</span>` : `<span class="pill pill-neutral">普通会员 · 非 VIP</span>`}
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Multi-Account & Token Test Bar -->
+      <div class="card" style="padding:12px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:10px;">账号与 Session Lite 操作</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="btn btn-outline btn-sm" onclick="confirmSwitchAccount('${targetSwitch}')">⇄ 切换至 ${targetSwitch === 'bob' ? 'Bob' : 'Alice'}</button>
+          <button class="btn btn-outline btn-sm" onclick="simulate401Refresh()">🔄 模拟 401 刷新</button>
+        </div>
+        <button class="btn btn-danger-outline btn-sm btn-block" style="margin-top:8px;" onclick="switchSession('anonymous', true)">退出登录（清理作用域与私有图缓存）</button>
+      </div>
+
+      <!-- My Favorites (Strictly Scoped) -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:15px;font-weight:700;">我的追剧 (${favPlaylets.length})</span>
+          <span class="pill pill-info" style="font-size:10px;">作用域: ${u.userId}</span>
+        </div>
+        ${favPlaylets.length === 0
+          ? `<div style="padding:18px 0;text-align:center;font-size:12px;color:var(--text-tertiary);">还没有追剧，<span style="color:var(--brand);cursor:pointer;font-weight:600;" onclick="navTab('P1')">去剧场逛逛 →</span></div>`
+          : `<div style="display:flex;flex-direction:column;gap:10px;">
+              ${favPlaylets.map(p => {
+                const prog = getUserProgress(p.id);
+                return `
+                  <div style="display:flex;align-items:center;gap:10px;padding:6px;border-radius:10px;background:var(--bg-canvas);cursor:pointer;" onclick="openDetail('${p.id}')">
+                    <div style="width:52px;height:66px;border-radius:8px;overflow:hidden;flex-shrink:0;">${makeCoverSvg(p, false)}</div>
+                    <div style="flex:1;min-width:0;">
+                      <div style="font-size:14px;font-weight:700;">${p.title}</div>
+                      <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">${prog ? `上次看到 第${prog.episode}集 ${formatSec(prog.sec)}` : '尚未观看 · 共 20 集'}</div>
+                    </div>
+                    <button class="btn btn-subtle btn-sm" style="min-height:30px;padding:0 10px;font-size:11px;" onclick="event.stopPropagation(); toggleFavorite('${p.id}')">取消</button>
+                  </div>`;
+              }).join('')}
+            </div>`}
+      </div>
+
+      <!-- VIP Private Controlled Image Gallery -->
+      <div class="card" style="${isVip ? 'background:#16141A;color:#fff;border-color:rgba(245,196,81,0.35);' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:15px;font-weight:700;${isVip ? 'color:#F5C451;' : ''}">VIP 专属私密画廊</span>
+          <span class="pill ${isVip ? 'pill-success' : 'pill-warning'}" style="font-size:10px;">${isVip ? '私有令牌已鉴权' : '403 VIP_REQUIRED'}</span>
+        </div>
+        ${isVip ? `
+          <div style="font-size:11px;color:#A7B0C2;margin-top:4px;">通过 @foundation/image 受控私有图通道加载 · 切号立即吊销</div>
+          <div class="gallery-grid">
+            ${VIP_POSTERS.map(vp => `
+              <div class="private-poster" onclick="openPosterPreview('${vp.id}')">
+                ${makePrivatePosterSvg(vp)}
+                <div style="position:absolute;left:0;right:0;bottom:0;padding:18px 8px 7px;background:linear-gradient(transparent,rgba(0,0,0,0.85));font-size:11px;font-weight:600;color:#fff;">
+                  ${vp.title}
+                </div>
+              </div>`).join('')}
+          </div>` : `
+          <div style="margin-top:12px;padding:18px 14px;border-radius:12px;background:var(--vip-surface);border:1px solid #FDE68A;text-align:center;">
+            <div style="font-size:26px;margin-bottom:6px;">🔐</div>
+            <div style="font-size:14px;font-weight:700;color:#92400E;">仅限 VIP 会员查看私密典藏海报</div>
+            <div style="font-size:12px;color:#B45309;margin:4px 0 12px;">当前账号 Bob 已与 Alice 私有图缓存 100% 物理隔离</div>
+            <button class="btn btn-vip btn-sm" onclick="navTab('P5')">前往 VIP 活动会场</button>
+          </div>`}
+      </div>
+    </div>
+  `;
+}
+
+function confirmSwitchAccount(target) {
+  openModal(`
+    <div style="font-size:17px;font-weight:800;margin-bottom:8px;">确认切换账号？</div>
+    <div style="font-size:13px;color:var(--text-secondary);line-height:20px;margin-bottom:16px;">
+      即将切换至 <strong>${USERS[target].nickname}</strong>。<br/>
+      系统将原子清理当前账号的在途请求、<code>scoped-storage</code> 作用域句柄及 VIP 私有图片令牌，确保零串号泄漏。
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-subtle" style="flex:1;" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" style="flex:1;" onclick="closeModal(); switchSession('${target}', true);">确认切换</button>
+    </div>
+  `);
+}
+
+function simulate401Refresh() {
+  if (state.network === 'offline') { showToast('离线状态无法触发静默刷新', 'danger'); return; }
+  addLog('NET', 'GET /api/v1/me/favorites → 401 TOKEN_EXPIRED');
+  showToast('检测到 401 Token 过期，正在静默刷新...', 'warning');
+  setTimeout(() => {
+    addLog('SESSION', 'POST /api/v1/auth/refresh → 200 OK (单次防雪崩刷新成功并重放原请求)');
+    showToast('✓ 401 静默刷新成功！原请求已无感重放', 'success');
+  }, 650);
+}
+
+function openPosterPreview(id) {
+  const vp = VIP_POSTERS.find(x => x.id === id);
+  if (!vp) return;
+  openModal(`
+    <div style="border-radius:12px;overflow:hidden;height:190px;margin-bottom:12px;">${makePrivatePosterSvg(vp)}</div>
+    <div style="font-size:15px;font-weight:800;">${vp.title}</div>
+    <div style="font-size:11px;font-family:var(--font-mono);color:var(--text-tertiary);margin:4px 0 14px;">GET /assets/private/${vp.id}.png · 200 OK (VIP Token Verified)</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-subtle" style="flex:1;" onclick="closeModal()">关闭</button>
+      <button class="btn btn-primary" style="flex:1;" onclick="closeModal(); openDetail('${vp.playletId}');">查看关联短剧</button>
+    </div>
+  `);
+}
+
+// ==================== P5: VIP Campaign Remote Module ====================
+function renderP5() {
+  const effectiveMode = state.network === 'offline' ? 'offline' : state.campaignMode;
+  const u = currentUser();
+
+  let statusPill = `<span style="color:#4ADE80;">● 验签通过 v1.0.0</span>`;
+  if (effectiveMode === 'tampered') statusPill = `<span style="color:#F87171;">● 安全拦截 SHA-256</span>`;
+  else if (effectiveMode === 'rollback') statusPill = `<span style="color:#FBBF24;">● 已回滚 v0.9.8</span>`;
+  else if (effectiveMode === 'offline') statusPill = `<span style="color:#F87171;">● 离线降级</span>`;
+
+  const shellHeader = `
+    <div class="shell-bar">
+      <span>@foundation/release-runtime · vip-campaign</span>
+      ${statusPill}
+    </div>`;
+
+  if (effectiveMode === 'tampered') {
+    return `${shellHeader}
+      <div style="padding:48px 20px;text-align:center;">
+        <div style="width:68px;height:68px;border-radius:20px;background:var(--danger-soft);color:var(--danger);font-size:32px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">🛡️</div>
+        <div style="font-size:17px;font-weight:800;color:var(--danger);">安全校验未通过，已拦截远程模块</div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:19px;margin:8px 0 14px;">
+          检测到远程产物哈希或 HMAC 签名与 Manifest 不匹配，Release Runtime 已拒绝执行脚本并自动上报 OTLP 安全事件。
+        </div>
+        <div class="code-box" style="text-align:left;margin-bottom:18px;color:#B42318;">
+          code: ERR_SHA256_MISMATCH<br/>
+          module: vip-campaign@1.0.1<br/>
+          action: BLOCKED_AND_REPORTED
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-primary" style="flex:1;" onclick="setCampaignMode('normal')">重新加载健康包</button>
+          <button class="btn btn-outline" style="flex:1;" onclick="navTab('P1')">返回剧场</button>
+        </div>
+      </div>`;
+  }
+
+  if (effectiveMode === 'offline') {
+    return `${shellHeader}
+      <div style="padding:56px 20px;text-align:center;">
+        <div style="font-size:44px;margin-bottom:10px;">📡</div>
+        <div style="font-size:16px;font-weight:800;">离线状态无法拉取远程模块</div>
+        <div style="font-size:12px;color:var(--text-secondary);margin:8px 0 18px;">本地暂无已缓存的 vip-campaign 远程包，请恢复网络后重试。</div>
+        <button class="btn btn-primary" onclick="retryP5()">重新加载</button>
+      </div>`;
+  }
+
+  const ver = effectiveMode === 'rollback' ? 'v0.9.8' : 'v1.0.0';
+  const rollbackBanner = effectiveMode === 'rollback' ? `
+    <div style="background:var(--warning-soft);border-bottom:1px solid #FEDF89;color:#B54708;padding:9px 14px;font-size:12px;font-weight:600;">
+      ⚠ 新版本 v1.0.1 校验异常，已自动回滚至稳定版本 v0.9.8（Last Known Good）
+    </div>` : '';
+
+  const dd = Math.floor(countdownSec / 86400);
+  const hh = String(Math.floor((countdownSec % 86400) / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((countdownSec % 3600) / 60)).padStart(2, '0');
+  const ss = String(countdownSec % 60).padStart(2, '0');
+
+  let entitlementCard = '';
+  if (u && u.tier === 'vip') {
+    entitlementCard = `
+      <div style="margin:0 16px 14px;padding:12px 14px;border-radius:12px;background:var(--success-soft);border:1px solid #A6F4C5;display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#067647;">👑 您已是尊贵 VIP 会员</div>
+          <div style="font-size:11px;color:#027A48;margin-top:2px;">已自动解锁全部限时活动剧单与全 20 集</div>
+        </div>
+        <span class="pill pill-success">已激活</span>
+      </div>`;
+  } else if (u) {
+    entitlementCard = `
+      <div style="margin:0 16px 14px;padding:12px 14px;border-radius:12px;background:var(--vip-surface);border:1px solid #FDE68A;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#92400E;">普通会员限时体验通道</div>
+          <div style="font-size:11px;color:#B45309;margin-top:2px;">MVP 模拟领取，点击查看权益提示</div>
+        </div>
+        <button class="btn btn-vip btn-sm" onclick="showToast('Mock 提示：请联系运营或切换至 Alice(VIP) 体验完整权益', 'warning')">立即体验</button>
+      </div>`;
+  } else {
+    entitlementCard = `
+      <div style="margin:0 16px 14px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div>
+          <div style="font-size:13px;font-weight:700;">登录领取 VIP 狂欢权益</div>
+          <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">支持快捷登录 Alice 体验完整 VIP 会场</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openLogin()">去登录</button>
+      </div>`;
+  }
+
+  const featured = PLAYLETS.filter(p => ['pl-1001', 'pl-1002', 'pl-1003', 'pl-1004'].includes(p.id));
+
+  return `
+    ${shellHeader}
+    ${rollbackBanner}
+    <div class="campaign-hero">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span class="pill pill-vip">REMOTE MODULE · ${ver}</span>
+        <span style="font-size:11px;font-family:var(--font-mono);color:#F5C451;" id="p5Countdown">距结束 ${dd}天 ${hh}:${mm}:${ss}</span>
+      </div>
+      <div style="font-size:21px;font-weight:800;letter-spacing:-0.3px;">暑期短剧 VIP 狂欢季</div>
+      <div style="font-size:12px;color:#D0D5DD;margin-top:5px;">Re.Pack Federation 独立动态下发 · 点击下方剧单通过宿主路由直达 P2</div>
+    </div>
+    ${entitlementCard}
+    <div style="padding:0 16px 24px;">
+      <div style="font-size:15px;font-weight:800;margin-bottom:10px;">VIP 限时精选剧单</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${featured.map(p => `
+          <div class="card" style="padding:10px;display:flex;gap:12px;align-items:center;cursor:pointer;" onclick="openDetail('${p.id}')">
+            <div style="width:68px;height:86px;border-radius:10px;overflow:hidden;flex-shrink:0;">${makeCoverSvg(p, false)}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:15px;font-weight:700;">${p.title}</span>
+                <span class="pill pill-vip" style="font-size:9px;">VIP</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${p.subtitle}</div>
+              <div style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">★ ${p.rating} · 🔥 ${p.hotScore} · 全 ${p.totalEpisodes} 集</div>
+            </div>
+            <span style="color:var(--brand);font-size:13px;font-weight:700;">追剧 ›</span>
+          </div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function retryP5() {
+  if (state.network === 'offline') { showToast('当前仍处于离线状态', 'danger'); return; }
+  state.campaignMode = 'normal';
+  showToast('远程模块 vip-campaign@1.0.0 加载成功', 'success');
+  render();
+}
+
+// ==================== P6: Settings & Diagnostics ====================
+function renderP6() {
+  const u = currentUser();
+  const permBadge = s => s === 'granted' ? 'pill-success' : (s === 'blocked' ? 'pill-danger' : 'pill-warning');
+  const permAction = (key, s) => {
+    if (s === 'granted') return `<button class="btn btn-subtle btn-sm" onclick="cyclePermission('${key}')">重置模拟</button>`;
+    if (s === 'blocked') return `<button class="btn btn-danger-outline btn-sm" onclick="openOsSettingsModal('${key}')">前往系统设置</button>`;
+    return `<button class="btn btn-primary btn-sm" onclick="cyclePermission('${key}')">申请权限</button>`;
+  };
+
+  return `
+    <div style="padding:14px 16px 26px;display:flex;flex-direction:column;gap:12px;">
+      <div style="font-size:20px;font-weight:800;">设置与诊断中心</div>
+
+      <!-- 1. System Permissions -->
+      <div class="card">
+        <div style="font-size:14px;font-weight:800;margin-bottom:4px;">系统权限演示 (@foundation/permissions)</div>
+        <div class="diag-row">
+          <div>
+            <div style="font-size:13px;font-weight:700;">相机权限</div>
+            <div style="font-size:11px;color:var(--text-tertiary);">扫码直达短剧 · <span class="pill ${permBadge(state.permissions.camera)}" style="padding:1px 6px;font-size:10px;">${state.permissions.camera}</span></div>
+          </div>
+          ${permAction('camera', state.permissions.camera)}
+        </div>
+        <div class="diag-row">
+          <div>
+            <div style="font-size:13px;font-weight:700;">相册权限</div>
+            <div style="font-size:11px;color:var(--text-tertiary);">保存典藏海报 · <span class="pill ${permBadge(state.permissions.photos)}" style="padding:1px 6px;font-size:10px;">${state.permissions.photos}</span></div>
+          </div>
+          ${permAction('photos', state.permissions.photos)}
+        </div>
+      </div>
+
+      <!-- 2. Remote Config & App Upgrade -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:14px;font-weight:800;">远程配置与版本升级</span>
+          <span class="pill pill-info" style="font-family:var(--font-mono);font-size:10px;">${state.configVersion}</span>
+        </div>
+        <div class="code-box" style="margin-bottom:10px;">
+          theaterBannerEnabled: ${state.configFeatures.theaterBannerEnabled}<br/>
+          vipCampaignEnabled: ${state.configFeatures.vipCampaignEnabled}<br/>
+          maxPageSize: ${state.configFeatures.maxPageSize}
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-outline btn-sm" style="flex:1;" onclick="refreshRemoteConfig()">刷新远程配置</button>
+          <button class="btn btn-outline btn-sm" style="flex:1;" onclick="openUpgradeModal('optional')">检查可选更新</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="openUpgradeModal('force')">强更预览</button>
+        </div>
+      </div>
+
+      <!-- 3. Live Connectivity -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:14px;font-weight:800;">实时网络状态 (@foundation/connectivity)</span>
+          <span class="pill ${state.network === 'offline' ? 'pill-danger' : 'pill-success'}">${state.network === 'offline' ? '● 离线' : '● 在线'}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-top:8px;">
+          <span>网络类型：<strong>${state.network === 'wifi' ? 'Wi-Fi' : (state.network === 'cellular' ? '5G Cellular' : 'None')}</strong></span>
+          <span style="font-family:var(--font-mono);font-size:11px;">变更: ${state.networkUpdatedAt}</span>
+        </div>
+      </div>
+
+      <!-- 4. Runtime & Sanitized Session Lite Snapshot -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:14px;font-weight:800;">运行时与 Session Lite 快照</span>
+          <span class="pill pill-success" style="font-size:10px;">🔒 零明文 Token</span>
+        </div>
+        <div class="code-box">
+          platform: iOS 18.2 (RN 0.76 · Tri-Platform)<br/>
+          appVersion: 1.0.0 (Build 100) · Mock<br/>
+          bundleId: com.playletstore.app<br/>
+          ──────────────────────────────<br/>
+          session.status: <strong>${state.session.status}</strong><br/>
+          session.accountId: <strong>${u ? u.userId : 'none'}</strong><br/>
+          session.generation (Epoch): <strong>#${state.session.generation}</strong><br/>
+          session.hasAccessToken: <strong>${state.session.hasAccessToken}</strong>
+        </div>
+      </div>
+
+      <!-- 5. One-click OTLP Diagnostics -->
+      <div class="card">
+        <div style="font-size:14px;font-weight:800;margin-bottom:8px;">可观测诊断上报 (@foundation/observability)</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary btn-sm" style="flex:1;" onclick="triggerOtlpReport()">📤 一键上报诊断日志 (OTLP)</button>
+          <button class="btn btn-subtle btn-sm" onclick="triggerTestJsError()">触发测试异常</button>
+        </div>
+        ${state.lastOtlpReport ? `
+          <div class="code-box" style="margin-top:10px;background:var(--success-soft);border-color:#A6F4C5;color:#067647;">
+            ✓ POST /v1/logs → 200 OK<br/>
+            reportId: ${state.lastOtlpReport.reportId}<br/>
+            traceId: ${state.lastOtlpReport.traceId}
+          </div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function cyclePermission(key) {
+  const cur = state.permissions[key];
+  const label = key === 'camera' ? '相机' : '相册';
+  if (cur === 'denied') {
+    openModal(`
+      <div style="font-size:16px;font-weight:800;margin-bottom:8px;">“PlayletStore”想访问您的${label}</div>
+      <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">用于${key === 'camera' ? '扫描短剧二维码直达剧集详情' : '保存 VIP 典藏剧照到系统相册'}。</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn-primary btn-block" onclick="setPermission('${key}', 'granted')">允许 (granted)</button>
+        <button class="btn btn-danger-outline btn-block" onclick="setPermission('${key}', 'blocked')">永久拒绝 (模拟 blocked)</button>
+      </div>
+    `);
+  } else {
+    state.permissions[key] = 'denied';
+    addLog('PERM', `${label}权限重置为 denied`);
+    render();
+  }
+}
+
+function setPermission(key, val) {
+  state.permissions[key] = val;
+  closeModal();
+  addLog('PERM', `${key} 权限变更为 ${val}`);
+  showToast(`${key === 'camera' ? '相机' : '相册'}权限已更新为 ${val}`, val === 'granted' ? 'success' : 'warning');
+  render();
+}
+
+function openOsSettingsModal(key) {
+  const label = key === 'camera' ? '相机' : '相册';
+  openModal(`
+    <div style="font-size:16px;font-weight:800;margin-bottom:6px;">系统设置 (OS Settings 模拟)</div>
+    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
+      已调用 <code>@foundation/permissions.openSettings()</code> 拉起系统应用设置页。开启后返回 App 将通过 <code>@foundation/lifecycle</code> 自动重查刷新。
+    </div>
+    <button class="btn btn-primary btn-block" onclick="setPermission('${key}', 'granted')">开启${label}权限并返回 App</button>
+    <button class="btn btn-subtle btn-block" style="margin-top:8px;" onclick="closeModal()">直接返回（保持 blocked）</button>
+  `);
+}
+
+function refreshRemoteConfig() {
+  if (state.network === 'offline') { showToast('离线状态无法拉取远程配置', 'danger'); return; }
+  const rev = parseInt(state.configVersion.split('-r')[1] || '1', 10) + 1;
+  state.configVersion = `2026.11.25-r${rev}`;
+  addLog('CONFIG', `GET /api/v1/config → 200 OK (${state.configVersion})`);
+  showToast(`远程配置已刷新：${state.configVersion}`, 'success');
+  render();
+}
+
+function openUpgradeModal(mode) {
+  if (state.network === 'offline') { showToast('网络不可用，无法检查版本更新', 'danger'); return; }
+  const isForce = mode === 'force';
+  addLog('UPGRADE', `检查更新返回策略: ${isForce ? 'FORCE (v2.0.0)' : 'OPTIONAL (v1.2.0)'}`);
+  openModal(`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+      <span style="font-size:17px;font-weight:800;">${isForce ? '发现重要安全版本 v2.0.0' : '发现新版本 v1.2.0'}</span>
+      <span class="pill ${isForce ? 'pill-danger' : 'pill-info'}">${isForce ? '强制更新' : '可选更新'}</span>
+    </div>
+    <div style="font-size:13px;color:var(--text-secondary);line-height:20px;margin-bottom:14px;">
+      • 优化三端短剧列表滑动帧率与冷启动速度<br/>
+      • 升级 Session Lite Protocol 4 安全密钥轮转<br/>
+      • 新增 VIP 活动会场远程模块热更新支持
+    </div>
+    <button class="btn btn-primary btn-block" onclick="closeModal(); showToast('已调用 @foundation/native-app-store 拉起应用商店', 'success'); addLog('STORE', '跳转系统应用市场成功');">立即更新（前往应用商店）</button>
+    ${isForce
+      ? `<div style="text-align:center;font-size:11px;color:var(--danger);margin-top:10px;">此版本为强制更新，不可跳过或关闭弹窗 <span style="text-decoration:underline;cursor:pointer;color:var(--text-tertiary);margin-left:6px;" onclick="closeModal()">[QA退出预览]</span></div>`
+      : `<button class="btn btn-subtle btn-block" style="margin-top:8px;" onclick="closeModal()">稍后再说</button>`}
+  `, !isForce);
+}
+
+function triggerOtlpReport() {
+  if (state.network === 'offline') {
+    showToast('当前离线，诊断包已写入本地待发队列', 'warning');
+    addLog('OTLP', '离线写入本地队列 (待恢复网络后重发)');
+    return;
+  }
+  const ts = Date.now().toString().slice(-6);
+  const traceId = 'tr_' + Math.random().toString(16).slice(2, 14);
+  const reportId = `otlp_${ts}`;
+  state.lastOtlpReport = { reportId, traceId };
+  addLog('OTLP', `POST /v1/logs → 200 OK (reportId=${reportId}, traceId=${traceId})`);
+  showToast(`✓ OTLP 上报成功 · traceId: ${traceId}`, 'success');
+  if (state.screen === 'P6') render();
+}
+
+function triggerTestJsError() {
+  state.jsErrorCount += 1;
+  addLog('ERROR', `捕获测试 JS 异常 #${state.jsErrorCount} (PlayletMockError) → 已入队待 OTLP 上报`);
+  showToast(`已捕获测试 JS 异常 #${state.jsErrorCount}，可点击一键上报`, 'warning');
+}
+
+// ==================== Modal Helpers ====================
+let modalClosable = true;
+function openModal(html, closable = true) {
+  modalClosable = closable;
+  const scrim = document.getElementById('modalScrim');
+  scrim.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">${html}</div>`;
+  scrim.classList.add('open');
+  scrim.onclick = () => { if (modalClosable) closeModal(); };
+}
+function closeModal() {
+  document.getElementById('modalScrim').classList.remove('open');
+}
+
+function resetAll() {
+  stopPlayer();
+  closeModal();
+  initState();
+  render();
+  showToast('已重置全部演示状态');
+}
+
+// ==================== Boot ====================
+initState();
+render();
+countdownTimer = setInterval(() => {
+  if (countdownSec > 0) countdownSec--;
+  const el = document.getElementById('p5Countdown');
+  if (el) {
+    const dd = Math.floor(countdownSec / 86400);
+    const hh = String(Math.floor((countdownSec % 86400) / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((countdownSec % 3600) / 60)).padStart(2, '0');
+    const ss = String(countdownSec % 60).padStart(2, '0');
+    el.textContent = `距结束 ${dd}天 ${hh}:${mm}:${ss}`;
+  }
+}, 1000);
+</script>
+</body>
+</html>

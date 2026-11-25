@@ -1,0 +1,776 @@
+import React from 'react';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+
+import {
+  type AuthSession,
+  type FetchLike,
+  type Playlet,
+  PlayletApiClient,
+  PlayletApiError,
+  type PrivatePoster,
+} from './api/playletApi';
+import { PlayletStoreApp } from './PlayletStoreApp';
+import { PlayletDetailScreen } from './screens/PlayletDetailScreen';
+import { SettingsDiagnosticsScreen } from './screens/SettingsDiagnosticsScreen';
+import { TheaterFeedScreen } from './screens/TheaterFeedScreen';
+import {
+  DeepLinkInbox,
+  PlayletStoreProvider,
+  ScopedUserStorage,
+  VIP_CAMPAIGN_SIGNING_SECRET,
+  VipCampaignLoader,
+  hmacSha256Hex,
+  parsePlayletDeepLink,
+  sha256Hex,
+} from './state/playletStore';
+
+// ============================================================================
+// Deterministic In-Memory Mock Backend matching apps/playlet-mock-server
+// ============================================================================
+
+const SAMPLE_PLAYLETS: Playlet[] = Array.from({ length: 12 }, (_, idx) => {
+  const id = `pl-${1001 + idx}`;
+  const categories = ['urban', 'suspense', 'costume', 'scifi'] as const;
+  const category = categories[idx % 4];
+  return {
+    id,
+    title: idx === 0 ? '暗夜追凶' : `精选短剧 ${idx + 1}`,
+    subtitle: '高能反转精品短剧 · 每集 90 秒',
+    category,
+    coverUrl: `/assets/public/cover-${id}.png`,
+    bannerUrl: idx < 3 ? `/assets/public/banner-${id}.png` : undefined,
+    totalEpisodes: 20,
+    freeEpisodes: 5,
+    vipOnly: true,
+    rating: 9.4,
+    hotScore: 98500 - idx * 1000,
+    description: '剧情紧凑、高能不断，全面验证三端短剧基座体验。',
+  };
+});
+
+const SAMPLE_VIP_POSTERS: PrivatePoster[] = [
+  {
+    id: 'vp-1',
+    title: '暗夜追凶 · 导演手绘典藏海报',
+    imageUrl: '/assets/private/vip-poster-1.png',
+    playletId: 'pl-1001',
+    requiredTier: 'vip',
+  },
+  {
+    id: 'vp-2',
+    title: '凤鸣长安赋 · 角色定妆私密剧照',
+    imageUrl: '/assets/private/vip-poster-2.png',
+    playletId: 'pl-1002',
+    requiredTier: 'vip',
+  },
+];
+
+const SAMPLE_BUNDLE_SOURCE =
+  'export const VIP_CAMPAIGN_REMOTE_PAYLOAD = { moduleName: "vip-campaign", version: "1.0.0" };';
+
+function createMockFetchHarness() {
+  const state = {
+    accessTokens: new Map<string, { username: string; expired: boolean }>(),
+    refreshTokens: new Map<string, { username: string; expired: boolean }>(),
+    favorites: new Map<string, Set<string>>([
+      ['alice', new Set(['pl-1001'])],
+      ['bob', new Set(['pl-1003'])],
+    ]),
+    campaignMode: 'normal' as 'normal' | 'tampered_hash' | 'invalid_signature',
+    upgradeMode: 'optional' as 'none' | 'optional' | 'force',
+    refreshCallCount: 0,
+    otlpReports: [] as unknown[],
+    tokenSeq: 0,
+  };
+
+  function makeSession(username: 'alice' | 'bob'): AuthSession {
+    state.tokenSeq += 1;
+    const accessToken = `at_${username}_${state.tokenSeq}`;
+    const refreshToken = `rt_${username}_${state.tokenSeq}`;
+    state.accessTokens.set(accessToken, { username, expired: false });
+    state.refreshTokens.set(refreshToken, { username, expired: false });
+    return {
+      accessToken,
+      refreshToken,
+      expiresInSec: 3600,
+      user:
+        username === 'alice'
+          ? {
+              userId: 'u_alice',
+              username: 'alice',
+              nickname: '爱丽丝（VIP）',
+              avatarUrl: '/assets/public/avatar-alice.png',
+              tier: 'vip',
+              vipExpireAt: '2027-12-31T23:59:59Z',
+            }
+          : {
+              userId: 'u_bob',
+              username: 'bob',
+              nickname: '鲍勃（普通用户）',
+              avatarUrl: '/assets/public/avatar-bob.png',
+              tier: 'standard',
+            },
+    };
+  }
+
+  function jsonRes(status: number, body: unknown) {
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    };
+  }
+
+  const fetchImpl: FetchLike = async (input, init) => {
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const url = new URL(input);
+    const { pathname, searchParams } = url;
+    const authHeader = init?.headers?.Authorization ?? '';
+    const bearer = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7)
+      : null;
+
+    const authRecord = bearer ? state.accessTokens.get(bearer) : undefined;
+    const checkAuth = () => {
+      if (!authRecord) {
+        return jsonRes(401, {
+          error: { code: 'UNAUTHORIZED', message: '缺少有效登录凭证' },
+        });
+      }
+      if (authRecord.expired) {
+        return jsonRes(401, {
+          error: { code: 'TOKEN_EXPIRED', message: '访问令牌已过期' },
+        });
+      }
+      return null;
+    };
+
+    if (method === 'GET' && pathname === '/api/v1/playlets') {
+      const category = searchParams.get('category') ?? '';
+      const keyword = (searchParams.get('keyword') ?? '').toLowerCase();
+      const page = Number(searchParams.get('page') ?? '1');
+      const pageSize = Number(searchParams.get('pageSize') ?? '10');
+      let list = SAMPLE_PLAYLETS;
+      if (category && category !== 'all') {
+        list = list.filter((p) => p.category === category);
+      }
+      if (keyword) {
+        list = list.filter((p) => p.title.toLowerCase().includes(keyword));
+      }
+      const start = (page - 1) * pageSize;
+      const items = list.slice(start, start + pageSize);
+      return jsonRes(200, {
+        banners:
+          page === 1 && !category && !keyword
+            ? SAMPLE_PLAYLETS.slice(0, 3).map((p) => ({
+                id: p.id,
+                title: p.title,
+                bannerUrl: p.bannerUrl ?? p.coverUrl,
+              }))
+            : [],
+        items,
+        page,
+        pageSize,
+        total: list.length,
+        hasMore: start + items.length < list.length,
+      });
+    }
+
+    const detailMatch = pathname.match(/^\/api\/v1\/playlets\/([^/]+)$/);
+    if (method === 'GET' && detailMatch) {
+      const playlet = SAMPLE_PLAYLETS.find((p) => p.id === detailMatch[1]);
+      if (!playlet) {
+        return jsonRes(404, {
+          error: { code: 'NOT_FOUND', message: '该剧集已下架或不存在' },
+        });
+      }
+      const episodes = Array.from({ length: 20 }, (_, i) => ({
+        playletId: playlet.id,
+        episodeNumber: i + 1,
+        title: `第 ${i + 1} 集：${i + 1 <= 5 ? '免费试看' : 'VIP 专享'}`,
+        durationSec: 90,
+        isVip: i + 1 > 5,
+        previewImageUrl: playlet.coverUrl,
+      }));
+      const isFavorited =
+        authRecord && !authRecord.expired
+          ? Boolean(state.favorites.get(authRecord.username)?.has(playlet.id))
+          : false;
+      return jsonRes(200, { playlet, episodes, isFavorited });
+    }
+
+    if (method === 'POST' && pathname === '/api/v1/auth/login') {
+      const body = JSON.parse(init?.body ?? '{}') as {
+        username?: string;
+        password?: string;
+      };
+      if (
+        (body.username === 'alice' || body.username === 'bob') &&
+        body.password === 'playlet123'
+      ) {
+        return jsonRes(200, makeSession(body.username));
+      }
+      return jsonRes(401, {
+        error: { code: 'INVALID_CREDENTIALS', message: '账号或密码错误' },
+      });
+    }
+
+    if (method === 'POST' && pathname === '/api/v1/auth/refresh') {
+      state.refreshCallCount += 1;
+      const body = JSON.parse(init?.body ?? '{}') as { refreshToken?: string };
+      const rec = body.refreshToken
+        ? state.refreshTokens.get(body.refreshToken)
+        : undefined;
+      if (!rec || rec.expired) {
+        return jsonRes(401, {
+          error: { code: 'REFRESH_EXPIRED', message: '刷新令牌已失效' },
+        });
+      }
+      state.refreshTokens.delete(body.refreshToken!);
+      return jsonRes(200, makeSession(rec.username as 'alice' | 'bob'));
+    }
+
+    if (method === 'POST' && pathname === '/api/v1/auth/logout') {
+      if (bearer) state.accessTokens.delete(bearer);
+      return jsonRes(200, { revoked: true });
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/me/profile') {
+      const err = checkAuth();
+      if (err) return err;
+      return jsonRes(
+        200,
+        authRecord!.username === 'alice'
+          ? {
+              userId: 'u_alice',
+              username: 'alice',
+              nickname: '爱丽丝（VIP）',
+              avatarUrl: '/assets/public/avatar-alice.png',
+              tier: 'vip',
+              vipExpireAt: '2027-12-31T23:59:59Z',
+            }
+          : {
+              userId: 'u_bob',
+              username: 'bob',
+              nickname: '鲍勃（普通用户）',
+              avatarUrl: '/assets/public/avatar-bob.png',
+              tier: 'standard',
+            },
+      );
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/me/favorites') {
+      const err = checkAuth();
+      if (err) return err;
+      const favIds = Array.from(state.favorites.get(authRecord!.username) ?? []);
+      return jsonRes(200, {
+        items: favIds.map((pid) => ({
+          playletId: pid,
+          createdAt: '2026-11-25T00:00:00Z',
+          playlet: SAMPLE_PLAYLETS.find((p) => p.id === pid) ?? SAMPLE_PLAYLETS[0],
+        })),
+      });
+    }
+
+    const favMatch = pathname.match(/^\/api\/v1\/me\/favorites\/([^/]+)$/);
+    if (favMatch && (method === 'POST' || method === 'DELETE')) {
+      const err = checkAuth();
+      if (err) return err;
+      const set = state.favorites.get(authRecord!.username) ?? new Set();
+      state.favorites.set(authRecord!.username, set);
+      if (method === 'POST') {
+        set.add(favMatch[1]);
+        return jsonRes(200, { playletId: favMatch[1], isFavorited: true });
+      }
+      set.delete(favMatch[1]);
+      return jsonRes(200, { playletId: favMatch[1], isFavorited: false });
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/me/vip-posters') {
+      const err = checkAuth();
+      if (err) return err;
+      if (authRecord!.username !== 'alice') {
+        return jsonRes(403, {
+          error: { code: 'VIP_REQUIRED', message: '升级 VIP 解锁私密高清海报画廊' },
+        });
+      }
+      return jsonRes(200, { posters: SAMPLE_VIP_POSTERS });
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/releases/vip-campaign/manifest') {
+      const platform = searchParams.get('platform') ?? 'ios';
+      const realSha = sha256Hex(SAMPLE_BUNDLE_SOURCE);
+      const realSig = hmacSha256Hex(
+        VIP_CAMPAIGN_SIGNING_SECRET,
+        `vip-campaign:1.0.0:${platform}:${realSha}`,
+      );
+      return jsonRes(200, {
+        moduleName: 'vip-campaign',
+        version: '1.0.0',
+        platform,
+        bundleUrl: `/releases/vip-campaign/${platform}/1.0.0/vip-campaign.bundle.js`,
+        sha256: state.campaignMode === 'tampered_hash' ? '0'.repeat(64) : realSha,
+        signature:
+          state.campaignMode === 'invalid_signature'
+            ? 'invalid-sig-deadbeef'
+            : realSig,
+        minHostVersion: '1.0.0',
+        campaignTitle: '暑期短剧 VIP 狂欢季',
+        featuredPlayletIds: ['pl-1001', 'pl-1002'],
+      });
+    }
+
+    if (method === 'GET' && pathname.startsWith('/releases/vip-campaign/')) {
+      const body =
+        state.campaignMode === 'tampered_hash'
+          ? `${SAMPLE_BUNDLE_SOURCE}\n// TAMPERED`
+          : SAMPLE_BUNDLE_SOURCE;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({}),
+        text: async () => body,
+      };
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/config') {
+      return jsonRes(200, {
+        configVersion: '2026.11.25-r2',
+        features: {
+          theaterBannerEnabled: true,
+          vipCampaignEnabled: true,
+          maxPageSize: 10,
+        },
+        updatedAt: '2026-11-25T10:00:00Z',
+      });
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/upgrade/check') {
+      if (state.upgradeMode === 'force') {
+        return jsonRes(200, {
+          latestVersion: '2.0.0',
+          minSupportedVersion: '2.0.0',
+          forceUpgrade: true,
+          releaseNotes: '包含核心安全协议升级，请立即更新至 2.0.0。',
+          storeUrl: 'https://apps.apple.com/app/id000000001',
+        });
+      }
+      return jsonRes(200, {
+        latestVersion: '1.2.0',
+        minSupportedVersion: '1.0.0',
+        forceUpgrade: false,
+        releaseNotes: '新增剧集倍速模拟预览与 VIP 画廊优化。',
+        storeUrl: 'https://apps.apple.com/app/id000000001',
+      });
+    }
+
+    if (method === 'POST' && pathname === '/v1/logs') {
+      const payload = JSON.parse(init?.body ?? '{}');
+      state.otlpReports.push(payload);
+      return jsonRes(200, { reportId: 'otlp_test_1', receivedCount: 2 });
+    }
+
+    if (method === 'POST' && pathname === '/api/v1/test/expire-access-token') {
+      for (const rec of state.accessTokens.values()) {
+        rec.expired = true;
+      }
+      return jsonRes(200, { expiredAccessTokens: state.accessTokens.size });
+    }
+
+    return jsonRes(404, { error: { code: 'NOT_FOUND', message: 'Not found' } });
+  };
+
+  return { fetchImpl, state };
+}
+
+// ============================================================================
+// 1. API Client & Single-Flight 401 Silent Refresh Tests
+// ============================================================================
+
+describe('PlayletApiClient single-flight 401 token refresh', () => {
+  it('coalesces concurrent 401 TOKEN_EXPIRED responses into ONE /auth/refresh and replays queued requests', async () => {
+    const harness = createMockFetchHarness();
+    let currentAccess: string | null = null;
+    let currentRefresh: string | null = null;
+    const onExpired = jest.fn();
+
+    const client = new PlayletApiClient({
+      fetchImpl: harness.fetchImpl,
+      tokenProvider: {
+        getAccessToken: () => currentAccess,
+        getRefreshToken: () => currentRefresh,
+        onTokensRefreshed: (s) => {
+          currentAccess = s.accessToken;
+          currentRefresh = s.refreshToken;
+        },
+        onAuthExpired: onExpired,
+      },
+    });
+
+    const session = await client.login('alice', 'playlet123');
+    currentAccess = session.accessToken;
+    currentRefresh = session.refreshToken;
+
+    // Expire current accessToken on server
+    await client.expireAccessToken('alice');
+
+    // Fire 3 concurrent protected requests
+    const [profile, favs, posters] = await Promise.all([
+      client.fetchProfile(),
+      client.fetchFavorites(),
+      client.fetchVipPosters(),
+    ]);
+
+    expect(profile.userId).toBe('u_alice');
+    expect(favs.items).toHaveLength(1);
+    expect(posters.posters).toHaveLength(2);
+    expect(harness.state.refreshCallCount).toBe(1);
+    expect(client.getRefreshCount()).toBe(1);
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+
+  it('triggers clean logout callback when /auth/refresh fails with 401 REFRESH_EXPIRED', async () => {
+    const harness = createMockFetchHarness();
+    let currentAccess: string | null = null;
+    let currentRefresh: string | null = null;
+    const onExpired = jest.fn(() => {
+      currentAccess = null;
+      currentRefresh = null;
+    });
+
+    const client = new PlayletApiClient({
+      fetchImpl: harness.fetchImpl,
+      tokenProvider: {
+        getAccessToken: () => currentAccess,
+        getRefreshToken: () => currentRefresh,
+        onTokensRefreshed: (s) => {
+          currentAccess = s.accessToken;
+          currentRefresh = s.refreshToken;
+        },
+        onAuthExpired: onExpired,
+      },
+    });
+
+    const session = await client.login('alice', 'playlet123');
+    currentAccess = session.accessToken;
+    currentRefresh = session.refreshToken;
+
+    // Expire both access and refresh tokens
+    for (const rec of harness.state.accessTokens.values()) rec.expired = true;
+    for (const rec of harness.state.refreshTokens.values()) rec.expired = true;
+
+    await expect(client.fetchFavorites()).rejects.toThrow(PlayletApiError);
+    expect(onExpired).toHaveBeenCalledWith('REFRESH_EXPIRED');
+    expect(currentAccess).toBeNull();
+  });
+});
+
+// ============================================================================
+// 2. Scoped Storage Zero Cross-Account Leakage Tests
+// ============================================================================
+
+describe('ScopedUserStorage zero cross-account leakage', () => {
+  it('strictly isolates watch progress and favorites cache between alice, bob, and anonymous', () => {
+    const storage = new ScopedUserStorage();
+
+    // Anonymous cannot persist watch progress
+    expect(
+      storage.setWatchProgress({
+        playletId: 'pl-1001',
+        episodeNumber: 3,
+        positionSec: 25,
+        updatedAt: 1000,
+      }),
+    ).toBe(false);
+    expect(storage.getWatchProgress('pl-1001')).toBeNull();
+
+    // Alice saves progress & favorites
+    const aliceEpoch = storage.activateUser('u_alice');
+    storage.setWatchProgress({
+      playletId: 'pl-1001',
+      episodeNumber: 10,
+      positionSec: 45,
+      updatedAt: 2000,
+    });
+    storage.setFavoritesCache(['pl-1001', 'pl-1002']);
+
+    expect(storage.getWatchProgress('pl-1001')?.episodeNumber).toBe(10);
+    expect(storage.getFavoritesCache()).toEqual(['pl-1001', 'pl-1002']);
+
+    // Switch to Bob: epoch increments & ZERO alice data is visible
+    const bobEpoch = storage.activateUser('u_bob');
+    expect(bobEpoch).toBeGreaterThan(aliceEpoch);
+    expect(storage.getWatchProgress('pl-1001')).toBeNull();
+    expect(storage.getFavoritesCache()).toEqual([]);
+
+    // Bob saves his own progress
+    storage.setWatchProgress({
+      playletId: 'pl-1001',
+      episodeNumber: 2,
+      positionSec: 15,
+      updatedAt: 3000,
+    });
+    expect(storage.getWatchProgress('pl-1001')?.episodeNumber).toBe(2);
+
+    // Logout: anonymous sees nothing and epoch increments again
+    const logoutEpoch = storage.deactivateUser(false);
+    expect(logoutEpoch).toBeGreaterThan(bobEpoch);
+    expect(storage.getWatchProgress('pl-1001')).toBeNull();
+    expect(storage.getFavoritesCache()).toEqual([]);
+  });
+});
+
+// ============================================================================
+// 3. DeepLink Parser & Single-Consumption Inbox Tests
+// ============================================================================
+
+describe('DeepLink parser & single-consumption inbox', () => {
+  it('parses valid DeepLink URIs and clamps invalid episode numbers to 1', () => {
+    expect(parsePlayletDeepLink('playletstore://playlet/pl-1001?episode=4')).toEqual({
+      ok: true,
+      uri: 'playletstore://playlet/pl-1001?episode=4',
+      playletId: 'pl-1001',
+      episode: 4,
+      clamped: false,
+    });
+
+    expect(
+      parsePlayletDeepLink('playletstore://playlet/pl-1001?episode=99', 20),
+    ).toEqual({
+      ok: true,
+      uri: 'playletstore://playlet/pl-1001?episode=99',
+      playletId: 'pl-1001',
+      episode: 1,
+      clamped: true,
+    });
+
+    expect(
+      parsePlayletDeepLink('playletstore://playlet/pl-1001?episode=-2', 20),
+    ).toEqual({
+      ok: true,
+      uri: 'playletstore://playlet/pl-1001?episode=-2',
+      playletId: 'pl-1001',
+      episode: 1,
+      clamped: true,
+    });
+
+    expect(parsePlayletDeepLink('https://example.com/playlet/pl-1001')).toEqual({
+      ok: false,
+      uri: 'https://example.com/playlet/pl-1001',
+      reason: 'INVALID_SCHEME',
+    });
+  });
+
+  it('consumes each DeepLink eventId strictly once', () => {
+    const inbox = new DeepLinkInbox();
+    const first = inbox.consume(
+      'evt-1',
+      'playletstore://playlet/pl-1001?episode=4',
+    );
+    const second = inbox.consume(
+      'evt-1',
+      'playletstore://playlet/pl-1001?episode=4',
+    );
+    expect(first?.ok).toBe(true);
+    expect(second).toBeNull();
+  });
+});
+
+// ============================================================================
+// 4. Remote VIP Campaign SHA-256 / Signature Verification & Auto-Rollback Tests
+// ============================================================================
+
+describe('VipCampaignLoader SHA-256/signature verification & LKG rollback', () => {
+  it('blocks tampered hash and invalid signature when no LKG exists, and auto-rolls back to LKG when present', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    // Case 1: Tampered hash without LKG -> blocked
+    const freshLoader = new VipCampaignLoader();
+    harness.state.campaignMode = 'tampered_hash';
+    const blockedHash = await freshLoader.load(api, 'ios');
+    expect(blockedHash.status).toBe('blocked');
+    if (blockedHash.status === 'blocked') {
+      expect(blockedHash.errorCode).toBe('ERR_SHA256_MISMATCH');
+    }
+
+    // Case 2: Invalid signature without LKG -> blocked
+    harness.state.campaignMode = 'invalid_signature';
+    const blockedSig = await freshLoader.load(api, 'ios');
+    expect(blockedSig.status).toBe('blocked');
+    if (blockedSig.status === 'blocked') {
+      expect(blockedSig.errorCode).toBe('ERR_INVALID_SIGNATURE');
+    }
+
+    // Case 3: Normal load succeeds and establishes LKG v1.0.0
+    harness.state.campaignMode = 'normal';
+    const loaded = await freshLoader.load(api, 'ios');
+    expect(loaded.status).toBe('loaded');
+    expect(freshLoader.getLastKnownGood()?.manifest.version).toBe('1.0.0');
+
+    // Case 4: Subsequent tampered hash automatically rolls back to LKG v1.0.0
+    harness.state.campaignMode = 'tampered_hash';
+    const rolledBack = await freshLoader.load(api, 'ios');
+    expect(rolledBack.status).toBe('rolled_back');
+    if (rolledBack.status === 'rolled_back') {
+      expect(rolledBack.errorCode).toBe('ERR_SHA256_MISMATCH');
+      expect(rolledBack.release.manifest.version).toBe('1.0.0');
+    }
+  });
+});
+
+// ============================================================================
+// 5. Screen Rendering & Interaction Tests (P1, P2, P4, P6 + Full App)
+// ============================================================================
+
+describe('PlayletStore UI screens & end-to-end interactions', () => {
+  it('TheaterFeedScreen renders banners, 5 category tabs, playlet cards, and offline banner', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+    const onSelect = jest.fn();
+
+    const { getByTestId, findByTestId } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <TheaterFeedScreen onSelectPlaylet={onSelect} onOpenLogin={jest.fn()} />
+      </PlayletStoreProvider>,
+    );
+
+    expect(await findByTestId('playlet-card-pl-1001')).toBeTruthy();
+    expect(getByTestId('theater-banner-pl-1001')).toBeTruthy();
+    expect(getByTestId('category-tab-all')).toBeTruthy();
+    expect(getByTestId('category-tab-suspense')).toBeTruthy();
+
+    fireEvent.press(getByTestId('playlet-card-pl-1001'));
+    expect(onSelect).toHaveBeenCalledWith('pl-1001', 1);
+
+    // Offline banner renders when offline
+    const offlineView = render(
+      <PlayletStoreProvider apiClient={api} initialOnline={false}>
+        <TheaterFeedScreen onSelectPlaylet={onSelect} onOpenLogin={jest.fn()} />
+      </PlayletStoreProvider>,
+    );
+    expect(await offlineView.findByTestId('theater-offline-banner')).toBeTruthy();
+  });
+
+  it('PlayletDetailScreen renders 1-20 episodes, VIP lock for anonymous, seek +15s, and copy DeepLink', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+    const onRequireLogin = jest.fn();
+
+    const { getByTestId, findByTestId } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <PlayletDetailScreen
+          playletId="pl-1001"
+          initialEpisode={1}
+          onBack={jest.fn()}
+          onRequireLogin={onRequireLogin}
+          onOpenVipCampaign={jest.fn()}
+        />
+      </PlayletStoreProvider>,
+    );
+
+    expect(await findByTestId('episode-cell-20')).toBeTruthy();
+    expect(getByTestId('player-time-text').props.children.join('')).toContain(
+      '00:00 / 01:30',
+    );
+
+    // Seek +15s on free episode 1
+    fireEvent.press(getByTestId('player-seek-15s-btn'));
+    expect(getByTestId('player-time-text').props.children.join('')).toContain(
+      '00:15 / 01:30',
+    );
+
+    // Copy DeepLink
+    fireEvent.press(getByTestId('detail-copy-deeplink-btn'));
+    expect(getByTestId('copied-deeplink-box')).toBeTruthy();
+
+    // Select VIP episode 6 while anonymous -> shows VIP lock overlay
+    fireEvent.press(getByTestId('episode-cell-6'));
+    expect(getByTestId('vip-lock-anonymous')).toBeTruthy();
+
+    // Clicking Favorite while anonymous intercepts to login
+    fireEvent.press(getByTestId('detail-favorite-btn'));
+    expect(onRequireLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('ProfileScreen enforces zero cross-account leakage when switching alice -> bob and logging out', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    const { getByTestId, findByTestId, queryByTestId } = render(
+      <PlayletStoreApp apiClient={api} initialTab="profile" />,
+    );
+
+    // Starts in guest state
+    expect(getByTestId('profile-guest-screen')).toBeTruthy();
+    fireEvent.press(getByTestId('profile-guest-login-btn'));
+
+    // Quick login Alice (VIP)
+    fireEvent.press(await findByTestId('quick-login-alice'));
+    expect(await findByTestId('profile-authenticated-screen')).toBeTruthy();
+    expect(await findByTestId('profile-favorite-item-pl-1001')).toBeTruthy();
+    expect(await findByTestId('vip-posters-grid')).toBeTruthy();
+
+    // Switch account to Bob (Standard)
+    fireEvent.press(getByTestId('profile-switch-account-btn'));
+    await waitFor(() => {
+      expect(getByTestId('profile-user-id').props.children.join('')).toContain(
+        'u_bob',
+      );
+    });
+
+    // Zero cross-account leakage: alice's favorite & VIP posters are completely gone
+    expect(queryByTestId('profile-favorite-item-pl-1001')).toBeNull();
+    expect(queryByTestId('vip-posters-grid')).toBeNull();
+    expect(await findByTestId('vip-posters-locked')).toBeTruthy();
+    expect(await findByTestId('profile-favorite-item-pl-1003')).toBeTruthy();
+
+    // Logout reverts to guest state
+    fireEvent.press(getByTestId('profile-logout-btn'));
+    expect(await findByTestId('profile-guest-screen')).toBeTruthy();
+  });
+
+  it('SettingsDiagnosticsScreen renders permissions, remote config, upgrade modal, sanitized Session Lite snapshot (zero plaintext tokens), and OTLP report', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    const { getByTestId, findByTestId, toJSON } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <SettingsDiagnosticsScreen />
+      </PlayletStoreProvider>,
+    );
+
+    // Permissions: camera denied -> granted -> blocked -> OS settings -> granted
+    expect(getByTestId('permission-status-camera').props.children).toBe('denied');
+    fireEvent.press(getByTestId('permission-action-camera'));
+    expect(getByTestId('permission-status-camera').props.children).toBe('granted');
+    fireEvent.press(getByTestId('permission-action-camera'));
+    expect(getByTestId('permission-status-camera').props.children).toBe('blocked');
+    fireEvent.press(getByTestId('permission-action-camera'));
+    expect(getByTestId('permission-status-camera').props.children).toBe('granted');
+
+    // Remote Config refresh
+    fireEvent.press(getByTestId('settings-refresh-config-btn'));
+    await waitFor(() => {
+      expect(getByTestId('config-version-text').props.children.join('')).toContain(
+        '2026.11.25-r2',
+      );
+    });
+
+    // Upgrade check (optional modal)
+    fireEvent.press(getByTestId('settings-check-upgrade-btn'));
+    expect(await findByTestId('upgrade-policy-modal')).toBeTruthy();
+    fireEvent.press(getByTestId('upgrade-later-btn'));
+
+    // OTLP diagnostic report
+    fireEvent.press(getByTestId('settings-report-otlp-btn'));
+    expect(await findByTestId('otlp-report-receipt')).toBeTruthy();
+
+    // Verify ZERO plaintext token leakage in rendered tree
+    const serialized = JSON.stringify(toJSON());
+    expect(serialized).not.toContain('at_alice_');
+    expect(serialized).not.toContain('rt_alice_');
+    expect(serialized).toContain('hasAccessToken');
+  });
+});

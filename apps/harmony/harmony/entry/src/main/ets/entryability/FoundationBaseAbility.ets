@@ -1,4 +1,6 @@
 import BuildProfile from 'BuildProfile';
+import AbilityConstant from '@ohos.app.ability.AbilityConstant';
+import Want from '@ohos.app.ability.Want';
 import { HarmonyNativeReleaseHealth } from '../foundation/HarmonyNativeReleaseHealth';
 import { initializeHostSession, initializeHostLiteSession } from '../foundation/HostSessionService';
 import window from '@ohos.window';
@@ -7,6 +9,7 @@ import { BootCoordinator } from '@foundation/native-boot';
 import { hostSecurityErrorFactory } from '../foundation/HostSecurityErrorFactory';
 import { RNOHCoreContext } from '@rnoh/react-native-openharmony';
 import { ScanSession } from '../foundation/FoundationDebug';
+import { PlayletWantDeepLink } from '../playlet/PlayletWantDeepLink';
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  *
@@ -19,6 +22,14 @@ import {RNAbility} from '@rnoh/react-native-openharmony';
 export default class FoundationBaseAbility extends RNAbility {
   private foundationStage: window.WindowStage | undefined=undefined;
   private foundationWindowListener: ((event:window.WindowStageEventType)=>void) | undefined=undefined;
+  override onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    PlayletWantDeepLink.captureWant(want, 'cold');
+    super.onCreate(want, launchParam);
+  }
+  override onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    PlayletWantDeepLink.captureWant(want, 'warm');
+    super.onNewWant(want, launchParam);
+  }
   override onWindowStageCreate(stage:window.WindowStage):void {
     this.releaseFoundationStage();this.foundationStage=stage;HostLifecycle.registerStage(this.context,stage);
     this.foundationWindowListener=(event:window.WindowStageEventType):void=>{HostLifecycle.stageEvent(this.context,stage,event);};
