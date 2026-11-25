@@ -544,8 +544,7 @@ function LegacyBootHost({
     bootstrapSession,
   ]);
   return (
-    <View style={{ gap: 12 }}>
-      <Text>Native boot: {status}</Text>
+    <View style={{ flex: 1 }}>
       {services ? (
         <HostContext.Provider value={services}>
           <HostQueryProvider
@@ -555,7 +554,11 @@ function LegacyBootHost({
             {children}
           </HostQueryProvider>
         </HostContext.Provider>
-      ) : undefined}
+      ) : (
+        <View style={{ gap: 12, padding: 16 }}>
+          <Text>Native boot: {status}</Text>
+        </View>
+      )}
     </View>
   );
 }
