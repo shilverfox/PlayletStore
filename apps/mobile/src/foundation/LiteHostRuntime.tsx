@@ -193,6 +193,7 @@ export default function LiteHostRuntime({
       const { baseUrl } = resolveLiteNetworkOrigin(
         raw?.networkOrigin,
         site?.baseUrl,
+        { allowLoopbackHttp: internalHost },
       );
       const controlBinding = resolveLiteControlBinding(
         raw,

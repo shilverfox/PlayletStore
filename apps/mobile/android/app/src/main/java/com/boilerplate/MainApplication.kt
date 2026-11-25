@@ -230,8 +230,10 @@ open class MainApplication : Application(), ReactApplication {
     loadReactNative(this)
   }
   /** Only native composition can supply authentication; JS cannot install a provider or tokens. */
-  protected open fun createLiteAuthenticationProvider(): org.foundation.session.lite.LiteAuthenticationProvider? = null
-  protected open fun liteNetworkOrigin(): String = "https://localhost:9443"
+  protected open fun createLiteAuthenticationProvider(): org.foundation.session.lite.LiteAuthenticationProvider? =
+      com.boilerplate.playlet.PlayletAuthProvider()
+  protected open fun liteNetworkOrigin(): String =
+      if (BuildConfig.FOUNDATION_INTERNAL_HOST) "http://127.0.0.1:18080" else "https://localhost:9443"
 
   private fun startLiteHost() {
     check(!BuildConfig.FOUNDATION_CANDIDATE_KEY_PROVIDER_ENABLED)
@@ -246,7 +248,8 @@ open class MainApplication : Application(), ReactApplication {
             return true
           }
           evaluate()
-        }, imageTransport=FoundationHostTransportPolicy::allows))
+        }, imageTransport=FoundationHostTransportPolicy::allows,
+        networkTransport=FoundationHostTransportPolicy::allows))
     FoundationBootHost.configure(BootHostConfiguration(
       preflight = { check(org.foundation.session.lite.AndroidLiteHost.isInstalled()) },
       binaryIdentity = bootConfiguration.binaryIdentity,

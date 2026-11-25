@@ -222,6 +222,7 @@ export function resolveLiteControlBinding(
 export function resolveLiteNetworkOrigin(
   nativeOrigin: unknown,
   siteBaseUrl?: string,
+  options?: Readonly<{ allowLoopbackHttp?: boolean }>,
 ): ResolvedLiteNetworkOrigin {
   if (typeof nativeOrigin !== 'string' || nativeOrigin.trim().length === 0) {
     throw new Error('lite-native-origin-configuration');
@@ -232,8 +233,13 @@ export function resolveLiteNetworkOrigin(
   } catch {
     throw new Error('lite-native-origin-configuration');
   }
+  const isAllowedLoopbackHttp =
+    options?.allowLoopbackHttp === true &&
+    parsedNativeOrigin.protocol === 'http:' &&
+    (parsedNativeOrigin.hostname === '127.0.0.1' ||
+      parsedNativeOrigin.hostname === 'localhost');
   if (
-    parsedNativeOrigin.protocol !== 'https:' ||
+    (parsedNativeOrigin.protocol !== 'https:' && !isAllowedLoopbackHttp) ||
     parsedNativeOrigin.username ||
     parsedNativeOrigin.password ||
     parsedNativeOrigin.pathname !== '/' ||

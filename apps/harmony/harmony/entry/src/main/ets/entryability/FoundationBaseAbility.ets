@@ -3,6 +3,7 @@ import AbilityConstant from '@ohos.app.ability.AbilityConstant';
 import Want from '@ohos.app.ability.Want';
 import { HarmonyNativeReleaseHealth } from '../foundation/HarmonyNativeReleaseHealth';
 import { initializeHostSession, initializeHostLiteSession } from '../foundation/HostSessionService';
+import { PlayletAuthProvider } from '../playlet/PlayletAuthProvider';
 import window from '@ohos.window';
 import { HostLifecycle } from '../foundation/FoundationHostServices';
 import { BootCoordinator } from '@foundation/native-boot';
@@ -45,7 +46,7 @@ export default class FoundationBaseAbility extends RNAbility {
     HarmonyNativeReleaseHealth.configureHost();
     const state = await BootCoordinator.begin(this.context,hostSecurityErrorFactory);
     initializeHostSession(this.context,BuildProfile.FOUNDATION_PRODUCTION);
-    initializeHostLiteSession(this.context);
+    initializeHostLiteSession(this.context, { provider: new PlayletAuthProvider() });
     AppStorage.setOrCreate('FoundationBootAllowed',!state.recoveryRequired);
   }
   override onForeground(): void { HostLifecycle.ability(this.context,true);super.onForeground(); }

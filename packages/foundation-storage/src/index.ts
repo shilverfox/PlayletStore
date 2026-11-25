@@ -1,4 +1,11 @@
 import { canonicalJson } from "./canonical.ts";
+export {
+  createScopedKV,
+  createMemoryKVBackingStore,
+  type ScopedKV,
+  type ScopedKVBackingStore,
+  type ScopedKVIdentity,
+} from "./scoped-kv.ts";
 export type Scope = {
   appId: string;
   environment: "development" | "staging" | "production";

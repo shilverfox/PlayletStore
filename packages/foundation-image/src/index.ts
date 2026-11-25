@@ -1,4 +1,9 @@
 export type ImageState = "idle" | "loading" | "loaded" | "error" | "disposed";
+export {
+  ControlledImage,
+  type ControlledImagePolicy,
+  type ControlledImageProps,
+} from "./ControlledImage.tsx";
 export { ScopedImageLoader, validateImageRequest } from "./controlled.ts";
 export type {
   ImageAccount,

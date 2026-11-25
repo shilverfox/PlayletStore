@@ -316,6 +316,12 @@ export class PlayletApiClient {
         !tokenOverride &&
         this.tokenProvider.getRefreshToken()
       ) {
+        // FRIC-017: If another concurrent request already rotated accessToken while
+        // this request was in flight, replay directly with the newer token.
+        const latestToken = this.tokenProvider.getAccessToken();
+        if (latestToken && token && latestToken !== token) {
+          return execute(latestToken);
+        }
         const refreshed = await this.performSingleFlightRefresh();
         return execute(refreshed.accessToken);
       }

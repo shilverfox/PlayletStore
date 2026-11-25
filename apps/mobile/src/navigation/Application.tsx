@@ -9,9 +9,19 @@ import { Paths } from '@/navigation/paths';
 import type { RootStackParamList } from '@/navigation/types';
 import { useTheme } from '@/theme';
 
+import BootHost from '@/foundation/BootHost';
 import FoundationUIScreen from '@/foundation/FoundationUIScreen';
 import { useHostSite } from '@/foundation/HostSiteContext';
 import ModuleLab from '@/foundation/ModuleLab';
+import PlayletStoreApp from '@/playlet-store/PlayletStoreApp';
+
+function PlayletStartupScreen() {
+  return (
+    <BootHost>
+      <PlayletStoreApp />
+    </BootHost>
+  );
+}
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -47,7 +57,10 @@ function ApplicationNavigator({
       <NavigationContainer theme={navigationTheme}>
         {diagnostic === 'all' ? (
           <Stack.Navigator screenOptions={{ headerShown: false }}>
-            <Stack.Screen component={ModuleLab} name={Paths.Startup} />
+            <Stack.Screen
+              component={PlayletStartupScreen}
+              name={Paths.Startup}
+            />
             {['diagnostic-services', 'internal-tools'].includes(profile) ? (
               <Stack.Screen
                 component={FoundationUIScreen}

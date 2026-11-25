@@ -5,6 +5,7 @@ import test from 'node:test';
 import { validateStatus } from '../../packages/foundation-permissions/src/index.ts';
 import { parseAppDeepLink } from '../../packages/foundation-routing/src/index.ts';
 import { redactSensitiveFields } from '../../packages/foundation-observability/src/index.ts';
+import { createScopedKV } from '../../packages/foundation-storage/src/index.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -74,4 +75,47 @@ test('FRIC-011: @foundation/observability redactSensitiveFields preserves safe m
   assert.equal(sanitized.refreshToken, '[REDACTED]');
   assert.equal(sanitized.nested.authorization, '[REDACTED]');
   assert.equal(sanitized.nested.configVersion, '2026.11.25-r1');
+});
+
+test('FRIC-005 & FRIC-008: HarmonyOS native-deeplink inbox & parameterized HostSessionService exist', () => {
+  const inbox = fs.readFileSync(
+    path.join(ROOT, 'packages/foundation-native-deeplink/harmony/src/main/ets/FoundationDeepLinkInbox.ets'),
+    'utf8',
+  );
+  assert.match(inbox, /class FoundationDeepLinkInbox/);
+  assert.match(inbox, /consumePending\(\)/);
+  const hostSvc = fs.readFileSync(
+    path.join(ROOT, 'apps/harmony/harmony/entry/src/main/ets/foundation/HostSessionService.ets'),
+    'utf8',
+  );
+  assert.match(hostSvc, /export interface HostLiteSessionOptions/);
+  assert.match(hostSvc, /options\?:HostLiteSessionOptions/);
+});
+
+test('FRIC-009: @foundation/image exports ControlledImage RN component', () => {
+  const idx = fs.readFileSync(path.join(ROOT, 'packages/foundation-image/src/index.ts'), 'utf8');
+  assert.match(idx, /ControlledImage/);
+  const comp = fs.readFileSync(path.join(ROOT, 'packages/foundation-image/src/ControlledImage.tsx'), 'utf8');
+  assert.match(comp, /export function ControlledImage/);
+  assert.match(comp, /policy === "private"/);
+});
+
+test('FRIC-010: @foundation/scoped-storage createScopedKV isolates data by userId + epoch', () => {
+  let identity = { userId: null, epoch: 0 };
+  const kv = createScopedKV(() => identity);
+  assert.equal(kv.set('progress', { ep: 1 }), false);
+  assert.equal(kv.get('progress'), null);
+
+  identity = { userId: 'u_alice', epoch: 1 };
+  assert.equal(kv.set('progress', { ep: 8, sec: 45 }), true);
+  assert.deepEqual(kv.get('progress'), { ep: 8, sec: 45 });
+
+  identity = { userId: 'u_bob', epoch: 2 };
+  assert.equal(kv.get('progress'), null);
+  kv.set('progress', { ep: 2, sec: 10 });
+  assert.deepEqual(kv.get('progress'), { ep: 2, sec: 10 });
+
+  kv.clearUser('u_alice');
+  identity = { userId: 'u_alice', epoch: 1 };
+  assert.equal(kv.get('progress'), null);
 });
