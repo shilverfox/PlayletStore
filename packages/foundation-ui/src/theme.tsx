@@ -2,6 +2,13 @@ import * as React from "react";
 import { createContext, useContext, useMemo } from "react";
 import type { PropsWithChildren } from "react";
 export type UIDirection = "ltr" | "rtl";
+export type UISemanticColors = Readonly<{
+  success?: string;
+  warning?: string;
+  info?: string;
+  accent?: string;
+  surfaceElevated?: string;
+}>;
 export type UITokens = Readonly<{
   mode: "light" | "dark";
   color: Readonly<{
@@ -13,12 +20,38 @@ export type UITokens = Readonly<{
     onPrimary: string;
     danger: string;
     border: string;
-  }>;
+  }> & UISemanticColors;
   space: number;
   radius: number;
   touchTarget: number;
   fontSize: number;
 }>;
+export function extendThemeTokens(
+  base: UITokens,
+  overrides: {
+    color?: Partial<UITokens["color"]>;
+    space?: number;
+    radius?: number;
+    touchTarget?: number;
+    fontSize?: number;
+  },
+): UITokens {
+  return Object.freeze({
+    ...base,
+    ...(overrides.space !== undefined ? { space: overrides.space } : {}),
+    ...(overrides.radius !== undefined ? { radius: overrides.radius } : {}),
+    ...(overrides.touchTarget !== undefined
+      ? { touchTarget: overrides.touchTarget }
+      : {}),
+    ...(overrides.fontSize !== undefined
+      ? { fontSize: overrides.fontSize }
+      : {}),
+    color: Object.freeze({
+      ...base.color,
+      ...(overrides.color ?? {}),
+    }),
+  });
+}
 export type UIMessages = Readonly<{
   actionFailed: string;
   loading: string;

@@ -61,6 +61,40 @@ function bytes(text: string) {
   }
   return size;
 }
+/** Key-aware redaction that preserves safe diagnostic metadata while strictly masking secrets. */
+export function redactSensitiveFields(input: unknown): unknown {
+  const sensitiveKey =
+    /(authorization|cookie|token|password|secret|credential|apikey|api_key|privatekey|private_key)/i;
+  const ancestors = new Set<object>();
+  function visit(value: unknown, depth: number): unknown {
+    if (depth > 8) return "[TRUNCATED]";
+    if (
+      value === null ||
+      value === undefined ||
+      typeof value === "boolean" ||
+      typeof value === "number" ||
+      typeof value === "string"
+    ) {
+      return value;
+    }
+    if (typeof value !== "object") return "[REDACTED]";
+    if (ancestors.has(value)) return "[CIRCULAR]";
+    ancestors.add(value);
+    try {
+      if (Array.isArray(value)) {
+        return value.slice(0, 128).map((item) => visit(item, depth + 1));
+      }
+      const out: Record<string, unknown> = Object.create(null);
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        out[k] = sensitiveKey.test(k) ? "[REDACTED]" : visit(v, depth + 1);
+      }
+      return out;
+    } finally {
+      ancestors.delete(value);
+    }
+  }
+  return visit(input, 0);
+}
 /** Free-form strings are deliberately redacted, including URLs and error messages. */
 export function redact(input: unknown): unknown {
   const ancestors = new Set<object>();

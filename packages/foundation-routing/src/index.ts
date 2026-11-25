@@ -928,3 +928,70 @@ export class MixedRouter {
 export function createMixedRouter(options: MixedRouterOptions): MixedRouter {
   return new MixedRouter(options);
 }
+
+export type AppDeepLinkTemplate = Readonly<{
+  scheme: string;
+  host: string;
+  pathTemplate: string;
+}>;
+export type ParsedAppDeepLink = Readonly<{
+  scheme: string;
+  host: string;
+  params: Readonly<Record<string, string>>;
+  query: Readonly<Record<string, string>>;
+}>;
+/** Parses commercial app DeepLinks such as `playletstore://playlet/:playletId?episode=4`. */
+export function parseAppDeepLink(
+  rawUrl: string,
+  template: AppDeepLinkTemplate,
+): ParsedAppDeepLink | null {
+  if (
+    typeof rawUrl !== "string" ||
+    rawUrl.length === 0 ||
+    rawUrl.length > 2048 ||
+    /(?:^|\/)(?:\.\.?|%2e%2e?)(?:\/|\?|#|$)/i.test(rawUrl)
+  ) {
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+  const scheme = parsed.protocol.replace(/:$/, "").toLowerCase();
+  const host = parsed.hostname.toLowerCase();
+  if (
+    scheme !== template.scheme.toLowerCase() ||
+    host !== template.host.toLowerCase() ||
+    parsed.username ||
+    parsed.password ||
+    parsed.port
+  ) {
+    return null;
+  }
+  const tplSegs = template.pathTemplate.split("/").filter(Boolean);
+  const urlSegs = parsed.pathname.split("/").filter(Boolean);
+  if (tplSegs.length !== urlSegs.length) return null;
+  const params: Record<string, string> = Object.create(null);
+  for (let i = 0; i < tplSegs.length; i++) {
+    const t = tplSegs[i]!;
+    const u = decodeURIComponent(urlSegs[i]!);
+    if (u === "." || u === ".." || /[\x00-\x1f/]/.test(u)) return null;
+    if (t.startsWith(":")) {
+      params[t.slice(1)] = u;
+    } else if (t !== u) {
+      return null;
+    }
+  }
+  const query: Record<string, string> = Object.create(null);
+  parsed.searchParams.forEach((v, k) => {
+    query[k] = v;
+  });
+  return Object.freeze({
+    scheme,
+    host,
+    params: Object.freeze(params),
+    query: Object.freeze(query),
+  });
+}

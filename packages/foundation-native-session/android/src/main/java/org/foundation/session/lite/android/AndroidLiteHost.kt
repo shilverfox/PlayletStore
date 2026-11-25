@@ -20,6 +20,7 @@ object AndroidLiteHost {
       val internalHost: Boolean = false,
       val release: LiteReleaseHostConfiguration? = null,
       val imageTransport: (okhttp3.HttpUrl) -> Boolean = { it.isHttps },
+      val networkTransport: (okhttp3.HttpUrl) -> Boolean = { it.isHttps },
   )
 
   fun install(configuration: Configuration) {
@@ -58,7 +59,7 @@ object AndroidLiteHost {
       LiteNetworkDomain(
           File(c.context.noBackupFilesDir, "foundation-lite-transfers"),
           c.origin,
-          { it.isHttps },
+          c.networkTransport,
           sync = ::sync,
       )
     }

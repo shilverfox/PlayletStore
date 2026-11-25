@@ -1,5 +1,7 @@
+export type PermissionKind = "camera" | "photos";
+export type PermissionScene = "qr-scan" | "photo-library" | (string & {});
 export type PermissionStatus = {
-  permission: "camera";
+  permission: PermissionKind;
   status:
     | "granted"
     | "not-determined"
@@ -13,25 +15,26 @@ export type PermissionStatus = {
 export type Owner = { requestId: string; moduleId: string; sessionId: string };
 export type Request = Owner & {
   protocolVersion: 1;
-  permission: "camera";
-  scene: "qr-scan";
+  permission: PermissionKind;
+  scene: PermissionScene;
 };
 export interface NativePermissions {
   getStatus(input: {
     protocolVersion: 1;
-    permission: "camera";
+    permission: PermissionKind;
   }): Promise<unknown>;
   request(input: Request): Promise<unknown>;
   cancel(input: Owner): Promise<boolean>;
   openSettings(input: Owner): Promise<{ opened: true }>;
 }
+const ALLOWED_PERMISSIONS: readonly PermissionKind[] = ["camera", "photos"];
 export function validateStatus(raw: unknown): Readonly<PermissionStatus> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw Error("E_INVALID_RESPONSE");
   const x = raw as PermissionStatus;
   if (
     Object.keys(x).sort().join(",") !== "canRequest,permission,status" ||
-    x.permission !== "camera" ||
+    !ALLOWED_PERMISSIONS.includes(x.permission) ||
     ![
       "granted",
       "not-determined",

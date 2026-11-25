@@ -70,7 +70,8 @@ static BOOL FSLURLMatchesOrigin(NSURL *url, NSString *_Nullable origin) {
          FSLEffectivePortForURL(url) == FSLEffectivePortForURL(expected);
 }
 
-static NSString *_Nullable FSLCanonicalizeNetworkOrigin(NSString *_Nullable rawOrigin) {
+static NSString *_Nullable FSLCanonicalizeNetworkOrigin(
+    NSString *_Nullable rawOrigin, FSLTransportPolicyBlock _Nullable transportPolicy) {
   if (![rawOrigin isKindOfClass:NSString.class] || rawOrigin.length == 0) {
     return nil;
   }
@@ -80,11 +81,16 @@ static NSString *_Nullable FSLCanonicalizeNetworkOrigin(NSString *_Nullable rawO
       return nil;
     }
   }
-  if (![rawOrigin.lowercaseString hasPrefix:@"https://"]) {
+  NSString *lowerRaw = rawOrigin.lowercaseString;
+  BOOL isHttps = [lowerRaw hasPrefix:@"https://"];
+  BOOL isHttp = [lowerRaw hasPrefix:@"http://"];
+  if (!isHttps && !isHttp) {
     return nil;
   }
   NSURLComponents *components = [NSURLComponents componentsWithString:rawOrigin];
-  if (components == nil || ![components.scheme.lowercaseString isEqualToString:@"https"]) {
+  NSString *scheme = components.scheme.lowercaseString;
+  if (components == nil || (isHttps && ![scheme isEqualToString:@"https"]) ||
+      (isHttp && ![scheme isEqualToString:@"http"])) {
     return nil;
   }
   if (components.user != nil || components.password != nil ||
@@ -111,6 +117,15 @@ static NSString *_Nullable FSLCanonicalizeNetworkOrigin(NSString *_Nullable rawO
       [lowerHost containsString:@".."]) {
     return nil;
   }
+  if (isHttp) {
+    BOOL isLoopback =
+        [lowerHost isEqualToString:@"127.0.0.1"] || [lowerHost isEqualToString:@"localhost"];
+    NSURL *candidateURL = components.URL;
+    if (!isLoopback || transportPolicy == nil || candidateURL == nil ||
+        !transportPolicy(candidateURL)) {
+      return nil;
+    }
+  }
   for (NSUInteger i = 0; i < lowerHost.length; i++) {
     unichar c = [lowerHost characterAtIndex:i];
     BOOL ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' ||
@@ -119,7 +134,7 @@ static NSString *_Nullable FSLCanonicalizeNetworkOrigin(NSString *_Nullable rawO
       return nil;
     }
   }
-  NSString *authority = [rawOrigin substringFromIndex:8];
+  NSString *authority = [rawOrigin substringFromIndex:(isHttps ? 8 : 7)];
   if ([authority hasSuffix:@"/"]) {
     authority = [authority substringToIndex:authority.length - 1];
   }
@@ -131,6 +146,7 @@ static NSString *_Nullable FSLCanonicalizeNetworkOrigin(NSString *_Nullable rawO
                                 : lowerHost;
   NSString *canonical = nil;
   NSNumber *port = components.port;
+  NSInteger defaultPort = isHttps ? 443 : 80;
   if (port != nil) {
     NSInteger portVal = port.integerValue;
     if (portVal <= 0 || portVal > 65535) {
@@ -141,16 +157,16 @@ static NSString *_Nullable FSLCanonicalizeNetworkOrigin(NSString *_Nullable rawO
     if (![authority.lowercaseString isEqualToString:expectedAuthority]) {
       return nil;
     }
-    if (portVal == 443) {
-      canonical = [NSString stringWithFormat:@"https://%@/", formattedHost];
+    if (portVal == defaultPort) {
+      canonical = [NSString stringWithFormat:@"%@://%@/", scheme, formattedHost];
     } else {
-      canonical = [NSString stringWithFormat:@"https://%@:%ld/", formattedHost, (long)portVal];
+      canonical = [NSString stringWithFormat:@"%@://%@:%ld/", scheme, formattedHost, (long)portVal];
     }
   } else {
     if (![authority.lowercaseString isEqualToString:formattedHost]) {
       return nil;
     }
-    canonical = [NSString stringWithFormat:@"https://%@/", formattedHost];
+    canonical = [NSString stringWithFormat:@"%@://%@/", scheme, formattedHost];
   }
   NSURL *verified = [NSURL URLWithString:canonical];
   if (verified == nil || ![verified.scheme.lowercaseString isEqualToString:@"https"] ||
@@ -1344,7 +1360,7 @@ FSLServices *gFSLHostServices = nil;
   NSString *rawOrigin = configuration.networkOrigin;
   NSString *canonicalOrigin = nil;
   if (rawOrigin != nil) {
-    canonicalOrigin = FSLCanonicalizeNetworkOrigin(rawOrigin);
+    canonicalOrigin = FSLCanonicalizeNetworkOrigin(rawOrigin, configuration.transportPolicy);
     if (canonicalOrigin == nil) {
       if (error != NULL) {
         *error = FSLMakeError(FSLErrorProtocol, @"Invalid host networkOrigin");
