@@ -1,11 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Linking,
+  Platform,
   Pressable,
+  StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+
+const SAFE_TOP_INSET =
+  Platform.OS === 'ios'
+    ? 54
+    : (Platform.OS as string) === 'harmony'
+      ? 44
+      : (StatusBar.currentHeight ?? 0);
+
+const SAFE_BOTTOM_INSET =
+  Platform.OS === 'ios' ? 20 : (Platform.OS as string) === 'harmony' ? 16 : 0;
 
 import { type PlayletApiClient } from './api/playletApi';
 import { LoginScreen } from './screens/LoginScreen';
@@ -277,13 +289,16 @@ export default PlayletStoreApp;
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: playletTokens.color.bgCanvas,
+    backgroundColor: playletTokens.color.bgSurface,
+    paddingTop: SAFE_TOP_INSET,
   },
   body: {
     flex: 1,
+    backgroundColor: playletTokens.color.bgCanvas,
   },
   tabBar: {
-    height: playletTokens.tabBarHeight,
+    height: playletTokens.tabBarHeight + SAFE_BOTTOM_INSET,
+    paddingBottom: SAFE_BOTTOM_INSET,
     flexDirection: 'row',
     backgroundColor: playletTokens.color.bgSurface,
     borderTopWidth: 1,

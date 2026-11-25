@@ -347,14 +347,17 @@ export default function LiteHostRuntime({
   }, [site, profile, runtimeId, runtimeCapabilities, acceptance]);
   return (
     <View style={{ flex: 1 }}>
-      <Text>{status}</Text>
       {services ? (
         <HostContext.Provider value={services}>
           <HostQueryProvider session={services.session}>
             {children}
           </HostQueryProvider>
         </HostContext.Provider>
-      ) : undefined}
+      ) : (
+        <View style={{ gap: 12, padding: 16 }}>
+          <Text>{status}</Text>
+        </View>
+      )}
     </View>
   );
 }
