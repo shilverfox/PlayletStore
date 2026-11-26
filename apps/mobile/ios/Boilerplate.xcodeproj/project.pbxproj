@@ -24,8 +24,9 @@
 		D9F82F31D005F3972F0009DB /* FoundationImageHostAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 17CC92AA6FD70773BC97CA42 /* FoundationImageHostAdapter.mm */; };
 		F001275EF2AF50EB08D0F5A3 /* FoundationSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1772F1A4F43F038EAF15F3D /* FoundationSceneDelegate.swift */; };
 		F571B3882BD7A3F80014213C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */; };
-		F5DC7AB12D9D8A92004DB744 /* AppDelegade.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */; };
+		F5DC7AB12D9D8A92004DB744 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5DC7AB02D9D8A92004DB744 /* AppDelegate.swift */; };
 		F5E510000000000000000001 /* FoundationSessionHostAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */; };
+		F5E510000000000000000004 /* FoundationSessionLiteHostRegistry.mm in Sources */ = {isa = PBXBuildFile; fileRef = F5E510000000000000000005 /* FoundationSessionLiteHostRegistry.mm */; };
 		FBB000000000000000000001 /* FoundationBootHostAdapter.m in Sources */ = {isa = PBXBuildFile; fileRef = FBC000000000000000000001 /* FoundationBootHostAdapter.m */; };
 /* End PBXBuildFile section */
 
@@ -73,10 +74,12 @@
 		E1772F1A4F43F038EAF15F3D /* FoundationSceneDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoundationSceneDelegate.swift; path = Boilerplate/FoundationSceneDelegate.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boilerplate/AppDelegade.swift; sourceTree = "<group>"; };
+		F5DC7AB02D9D8A92004DB744 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boilerplate/AppDelegate.swift; sourceTree = "<group>"; };
 		F5DC7AB22D9D8AA1004DB744 /* Boilerplate-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Boilerplate-Bridging-Header.h"; sourceTree = "<group>"; };
 		F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSessionHostAdapter.mm; sourceTree = "<group>"; };
 		F5E510000000000000000003 /* FoundationSessionHostAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionHostAdapter.h; sourceTree = "<group>"; };
+		F5E510000000000000000005 /* FoundationSessionLiteHostRegistry.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSessionLiteHostRegistry.mm; sourceTree = "<group>"; };
+		F5E510000000000000000006 /* FoundationSessionLiteHostRegistry.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionLiteHostRegistry.h; sourceTree = "<group>"; };
 		FBC000000000000000000001 /* FoundationBootHostAdapter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Boilerplate/FoundationBootHostAdapter.m; sourceTree = "<group>"; };
 		FBC000000000000000000002 /* FoundationBootHostAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationBootHostAdapter.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -111,7 +114,7 @@
 				C14F00000000000000000012 /* StintUltraCondensed-OFL.txt */,
 				ABC000000000000000000028 /* FoundationAppStoreTargets.h */,
 				ABC000000000000000000022 /* Network.framework */,
-				F5DC7AB02D9D8A92004DB744 /* AppDelegade.swift */,
+				F5DC7AB02D9D8A92004DB744 /* AppDelegate.swift */,
 				ABC000000000000000000002 /* FoundationNetwork.h */,
 				ABC000000000000000000005 /* FoundationDebug.mm */,
 				ABC000000000000000000006 /* FoundationScannerViewController.mm */,
@@ -123,6 +126,8 @@
 				ABC000000000000000000018 /* FoundationSession.h */,
 				F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */,
 				F5E510000000000000000003 /* FoundationSessionHostAdapter.h */,
+				F5E510000000000000000005 /* FoundationSessionLiteHostRegistry.mm */,
+				F5E510000000000000000006 /* FoundationSessionLiteHostRegistry.h */,
 				F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
@@ -439,7 +444,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F5DC7AB12D9D8A92004DB744 /* AppDelegade.swift in Sources */,
+				F5DC7AB12D9D8A92004DB744 /* AppDelegate.swift in Sources */,
 				ABD000000000000000000005 /* FoundationDebug.mm in Sources */,
 				ABD000000000000000000006 /* FoundationScannerViewController.mm in Sources */,
 				306799D9500B68DC24DA1454 /* FoundationDebugProduction.mm in Sources */,
@@ -448,6 +453,7 @@
 				432AC3A9CA81932ACBF049BB /* FoundationFilesHostAdapter.m in Sources */,
 				FBB000000000000000000001 /* FoundationBootHostAdapter.m in Sources */,
 				F5E510000000000000000001 /* FoundationSessionHostAdapter.mm in Sources */,
+				F5E510000000000000000004 /* FoundationSessionLiteHostRegistry.mm in Sources */,
 				A570000000000000000000001 /* FoundationAppStoreHostAdapter.mm in Sources */,
 				F001275EF2AF50EB08D0F5A3 /* FoundationSceneDelegate.swift in Sources */,
 				634BF2A1ED64D14B25A84B42 /* FoundationSceneHostState.swift in Sources */,

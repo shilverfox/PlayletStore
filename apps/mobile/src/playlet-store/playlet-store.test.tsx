@@ -1,4 +1,7 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaContainer, resolveSafeAreaInsets } from '@foundation/ui';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import {
@@ -772,5 +775,46 @@ describe('PlayletStore UI screens & end-to-end interactions', () => {
     expect(serialized).not.toContain('at_alice_');
     expect(serialized).not.toContain('rt_alice_');
     expect(serialized).toContain('hasAccessToken');
+  });
+
+  it('FRIC-020: SafeAreaContainer uses real SafeAreaProvider insets and falls back gracefully per platform', () => {
+    // Pure inset resolution checks
+    expect(resolveSafeAreaInsets('ios', { top: 59, bottom: 34 })).toEqual({
+      top: 59,
+      bottom: 34,
+    });
+    expect(resolveSafeAreaInsets('android', { top: 0, bottom: 0 })).toEqual({
+      top: 0,
+      bottom: 0,
+    });
+    expect(resolveSafeAreaInsets('android', { top: 28, bottom: 48 })).toEqual({
+      top: 28,
+      bottom: 48,
+    });
+    expect(resolveSafeAreaInsets('ios', null)).toEqual({ top: 54, bottom: 20 });
+    expect(resolveSafeAreaInsets('harmony', { top: 0, bottom: 0 })).toEqual({
+      top: 44,
+      bottom: 16,
+    });
+
+    // Rendered inside SafeAreaProvider with real non-zero metrics
+    const { getByTestId } = render(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 390, height: 844 },
+          insets: { top: 47, bottom: 34, left: 0, right: 0 },
+        }}
+      >
+        <SafeAreaContainer
+          testID="safe-area-box"
+          edges={['top', 'bottom']}
+          backgroundColor="#FFFFFF"
+        />
+      </SafeAreaProvider>,
+    );
+    const flat = StyleSheet.flatten(getByTestId('safe-area-box').props.style);
+    expect(flat.paddingTop).toBe(47);
+    expect(flat.paddingBottom).toBe(34);
+    expect(flat.backgroundColor).toBe('#FFFFFF');
   });
 });

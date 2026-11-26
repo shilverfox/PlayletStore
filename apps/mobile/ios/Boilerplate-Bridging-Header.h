@@ -15,3 +15,4 @@
 #import "Boilerplate/FoundationAppStoreHostAdapter.h"
 
 #import "Boilerplate/FoundationSessionHostAdapter.h"
+#import "Boilerplate/FoundationSessionLiteHostRegistry.h"

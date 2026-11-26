@@ -5,7 +5,8 @@
   "scripts": {
     "bundle": "react-native bundle-harmony --entry-file index.js --dev false --bundle-output harmony/entry/src/main/resources/rawfile/bundle.harmony.js --assets-dest harmony/entry/src/main/resources/rawfile/assets",
     "bundle:modules": "sh tooling/build-modules.sh",
-    "verify:modules": "node tooling/verify-modules.cjs"
+    "verify:modules": "node tooling/verify-modules.cjs",
+    "verify:rnoh-hap": "node tooling/verify-rnoh-hap.cjs"
   },
   "dependencies": {
     "@react-native-oh/react-native-harmony": "0.84.4",

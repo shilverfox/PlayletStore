@@ -47,6 +47,13 @@ static BOOL FSLModuleNonNegativeInt64(id _Nullable value, int64_t *outValue) {
 
 static void FSLRejectPromise(RCTPromiseRejectBlock reject, NSError *_Nullable error) {
   NSString *code = FSLErrorCodeString(error);
+  if ([code isEqualToString:@"E_AUTHENTICATION_REJECTED"]) {
+    FSLAuthFailureReason reasonCode = FSLAuthFailureReasonFromError(error);
+    NSString *message =
+        [NSString stringWithFormat:@"Session Lite authentication failed (%@)", reasonCode];
+    reject(code, message, FSLMakeAuthRejectedError(reasonCode, message));
+    return;
+  }
   reject(code, @"Session Lite request failed", nil);
 }
 

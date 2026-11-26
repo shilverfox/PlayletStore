@@ -897,3 +897,324 @@ test("end-to-end PlayletAuthProvider + FoundationSessionLitePackage + LiteSessio
   foundationSessionLite.__onDestroy__();
   env.assertNoLeakedFds();
 });
+
+// --- FRIC-015: Declarative HostPermissionsConfiguration (decoupled from FOUNDATION_INTERNAL_HOST) ---
+
+function loadHostPermissionsConfiguration({
+  production = false,
+  debug = false,
+  internalHost = false,
+} = {}) {
+  const nativePermissionsDir = path.join(
+    repoRoot,
+    "packages/foundation-native-permissions/harmony/src/main/ets",
+  );
+  const foundationDir = path.join(
+    repoRoot,
+    "apps/harmony/harmony/entry/src/main/ets/foundation",
+  );
+  const nativePerms = loadEtsFrom(
+    nativePermissionsDir,
+    "FoundationPermissionsConfiguration.ets",
+    ["FoundationPermissionsConfiguration", "PermissionCameraAvailability"],
+  );
+  const hostPerms = loadEtsFrom(
+    foundationDir,
+    "HostPermissionsConfiguration.ets",
+    [
+      "HOST_PHOTOS_PERMISSION",
+      "resolveHostPermissionsCapabilities",
+      "configureHostPermissions",
+      "isHostPhotosEnabled",
+      "getHostPermissionsCapabilities",
+    ],
+    {
+      BuildProfile: {
+        FOUNDATION_PRODUCTION: production,
+        DEBUG: debug,
+      },
+      FOUNDATION_INTERNAL_HOST: internalHost,
+      FoundationPermissionsConfiguration:
+        nativePerms.FoundationPermissionsConfiguration,
+      PermissionCameraAvailability: nativePerms.PermissionCameraAvailability,
+    },
+  );
+  return { ...nativePerms, ...hostPerms };
+}
+
+test("FRIC-015: HostPermissionsConfiguration enables camera and photos declaratively in non-internal production mode", () => {
+  // 1. Production, non-debug, non-internal host can declaratively opt into camera + photos
+  const prodEnabled = loadHostPermissionsConfiguration({
+    production: true,
+    debug: false,
+    internalHost: false,
+  });
+  const caps = prodEnabled.configureHostPermissions({
+    enableCamera: true,
+    enablePhotos: true,
+  });
+  assert.equal(caps.camera, prodEnabled.PermissionCameraAvailability.SYSTEM_CAMERA);
+  assert.equal(caps.photos, true);
+  assert.equal(caps.photosPermission, "ohos.permission.READ_IMAGEVIDEO");
+  assert.equal(
+    prodEnabled.FoundationPermissionsConfiguration.cameraAvailability(),
+    prodEnabled.PermissionCameraAvailability.SYSTEM_CAMERA,
+  );
+  assert.equal(prodEnabled.isHostPhotosEnabled(), true);
+  assert.deepEqual(prodEnabled.getHostPermissionsCapabilities(), {
+    camera: prodEnabled.PermissionCameraAvailability.SYSTEM_CAMERA,
+    photos: true,
+    photosPermission: "ohos.permission.READ_IMAGEVIDEO",
+  });
+
+  // Idempotent re-configuration with identical options succeeds
+  assert.doesNotThrow(() =>
+    prodEnabled.configureHostPermissions({
+      enableCamera: true,
+      enablePhotos: true,
+    }),
+  );
+  // Conflicting re-configuration after freeze throws E_CONFIGURATION_FROZEN
+  assert.throws(
+    () =>
+      prodEnabled.configureHostPermissions({
+        enableCamera: true,
+        enablePhotos: false,
+      }),
+    /E_CONFIGURATION_FROZEN/,
+  );
+
+  // 2. Photos-only opt-in in production leaves camera unavailable while enabling READ_IMAGEVIDEO
+  const photosOnly = loadHostPermissionsConfiguration({
+    production: true,
+    debug: false,
+    internalHost: false,
+  });
+  const photosCaps = photosOnly.configureHostPermissions({ enablePhotos: true });
+  assert.equal(
+    photosCaps.camera,
+    photosOnly.PermissionCameraAvailability.UNAVAILABLE,
+  );
+  assert.equal(photosCaps.photos, true);
+  assert.equal(photosOnly.isHostPhotosEnabled(), true);
+
+  // 3. Explicit enableCamera: false overrides internal debug default
+  const explicitOff = loadHostPermissionsConfiguration({
+    production: false,
+    debug: true,
+    internalHost: true,
+  });
+  const offCaps = explicitOff.configureHostPermissions({ enableCamera: false });
+  assert.equal(
+    offCaps.camera,
+    explicitOff.PermissionCameraAvailability.UNAVAILABLE,
+  );
+  assert.equal(offCaps.photos, false);
+
+  // 4. Backward-compatible safe defaults when called with no options
+  const prodDefault = loadHostPermissionsConfiguration({
+    production: true,
+    debug: false,
+    internalHost: false,
+  });
+  prodDefault.configureHostPermissions();
+  assert.equal(
+    prodDefault.FoundationPermissionsConfiguration.cameraAvailability(),
+    prodDefault.PermissionCameraAvailability.UNAVAILABLE,
+  );
+  assert.equal(prodDefault.isHostPhotosEnabled(), false);
+
+  const internalDebugDefault = loadHostPermissionsConfiguration({
+    production: false,
+    debug: true,
+    internalHost: true,
+  });
+  internalDebugDefault.configureHostPermissions();
+  assert.equal(
+    internalDebugDefault.FoundationPermissionsConfiguration.cameraAvailability(),
+    internalDebugDefault.PermissionCameraAvailability.SYSTEM_CAMERA,
+  );
+  assert.equal(internalDebugDefault.isHostPhotosEnabled(), false);
+});
+
+// --- FRIC-019: RNOH HAP ZIP_STORED Packaging Guard ---
+
+function buildMockZipArchive(entries) {
+  const zlib = require("node:zlib");
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, "utf8");
+    const uncompressed = Buffer.isBuffer(entry.data)
+      ? entry.data
+      : Buffer.from(entry.data, "utf8");
+    const method = entry.compressionMethod ?? 0;
+    const payload =
+      method === 8 ? zlib.deflateRawSync(uncompressed) : uncompressed;
+
+    const lfh = Buffer.alloc(30);
+    lfh.writeUInt32LE(0x04034b50, 0); // local file header signature
+    lfh.writeUInt16LE(20, 4); // version needed
+    lfh.writeUInt16LE(0, 6); // flags
+    lfh.writeUInt16LE(method, 8); // compression method
+    lfh.writeUInt32LE(0, 14); // crc32 (not required for header inspection)
+    lfh.writeUInt32LE(payload.length, 18); // compressed size
+    lfh.writeUInt32LE(uncompressed.length, 22); // uncompressed size
+    lfh.writeUInt16LE(nameBuf.length, 26); // file name length
+    lfh.writeUInt16LE(0, 28); // extra length
+
+    const localChunk = Buffer.concat([lfh, nameBuf, payload]);
+    localParts.push(localChunk);
+
+    const cdfh = Buffer.alloc(46);
+    cdfh.writeUInt32LE(0x02014b50, 0); // central directory header signature
+    cdfh.writeUInt16LE(20, 4); // version made by
+    cdfh.writeUInt16LE(20, 6); // version needed
+    cdfh.writeUInt16LE(0, 8); // flags
+    cdfh.writeUInt16LE(method, 10); // compression method
+    cdfh.writeUInt32LE(0, 16); // crc32
+    cdfh.writeUInt32LE(payload.length, 20); // compressed size
+    cdfh.writeUInt32LE(uncompressed.length, 24); // uncompressed size
+    cdfh.writeUInt16LE(nameBuf.length, 28); // file name length
+    cdfh.writeUInt16LE(0, 30); // extra length
+    cdfh.writeUInt16LE(0, 32); // comment length
+    cdfh.writeUInt32LE(offset, 42); // local header offset
+
+    centralParts.push(Buffer.concat([cdfh, nameBuf]));
+    offset += localChunk.length;
+  }
+
+  const centralDir = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); // EOCD signature
+  eocd.writeUInt16LE(0, 4); // disk number
+  eocd.writeUInt16LE(0, 6); // start disk
+  eocd.writeUInt16LE(entries.length, 8); // entries on this disk
+  eocd.writeUInt16LE(entries.length, 10); // total entries
+  eocd.writeUInt32LE(centralDir.length, 12); // central dir size
+  eocd.writeUInt32LE(offset, 16); // central dir offset
+  eocd.writeUInt16LE(0, 20); // comment length
+
+  return Buffer.concat([...localParts, centralDir, eocd]);
+}
+
+test("FRIC-019: inspectHapBundleCompression verifies ZIP_STORED bundle and rejects ZIP_DEFLATED or missing bundles", (t) => {
+  const { execFileSync } = require("node:child_process");
+  const {
+    inspectHapBundleCompression,
+    ZIP_STORED,
+    ZIP_DEFLATED,
+  } = require("./verify-rnoh-hap.cjs");
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "rnoh-hap-guard-"));
+  t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
+
+  // 1. Valid HAP with ZIP_STORED bundle.harmony.js passes
+  const storedJsHap = path.join(tempDir, "valid-js.hap");
+  fs.writeFileSync(
+    storedJsHap,
+    buildMockZipArchive([
+      {
+        name: "module.json",
+        data: '{"module":{"name":"entry"}}',
+        compressionMethod: ZIP_DEFLATED,
+      },
+      {
+        name: "resources/rawfile/bundle.harmony.js",
+        data: "__d(function(){},0,[]);",
+        compressionMethod: ZIP_STORED,
+      },
+    ]),
+  );
+  const jsReport = inspectHapBundleCompression(storedJsHap);
+  assert.equal(jsReport.ok, true);
+  assert.equal(jsReport.entries.length, 1);
+  assert.equal(jsReport.entries[0].name, "resources/rawfile/bundle.harmony.js");
+  assert.equal(jsReport.entries[0].compressionMethod, ZIP_STORED);
+  assert.equal(jsReport.entries[0].compressionName, "ZIP_STORED");
+
+  // 2. Valid HAP with ZIP_STORED bundle.harmony.hbc passes
+  const storedHbcHap = path.join(tempDir, "valid-hbc.hap");
+  fs.writeFileSync(
+    storedHbcHap,
+    buildMockZipArchive([
+      {
+        name: "resources/rawfile/bundle.harmony.hbc",
+        data: Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f]),
+        compressionMethod: ZIP_STORED,
+      },
+    ]),
+  );
+  const hbcReport = inspectHapBundleCompression(storedHbcHap);
+  assert.equal(hbcReport.ok, true);
+  assert.equal(hbcReport.entries[0].name, "resources/rawfile/bundle.harmony.hbc");
+  assert.equal(hbcReport.entries[0].compressionMethod, ZIP_STORED);
+
+  // 3. Deflated bundle.harmony.js fails with clear actionable error
+  const deflatedHap = path.join(tempDir, "deflated.hap");
+  fs.writeFileSync(
+    deflatedHap,
+    buildMockZipArchive([
+      {
+        name: "resources/rawfile/bundle.harmony.js",
+        data: "console.log('should not be deflated');".repeat(10),
+        compressionMethod: ZIP_DEFLATED,
+      },
+    ]),
+  );
+  assert.throws(
+    () => inspectHapBundleCompression(deflatedHap),
+    (err) => {
+      assert.match(err.message, /ZIP_DEFLATED/);
+      assert.match(err.message, /ZIP_STORED/);
+      assert.match(err.message, /resources\/rawfile\/bundle\.harmony\.js/);
+      return true;
+    },
+  );
+
+  // 4. Missing RNOH bundle fails with clear actionable error
+  const missingBundleHap = path.join(tempDir, "missing-bundle.hap");
+  fs.writeFileSync(
+    missingBundleHap,
+    buildMockZipArchive([
+      {
+        name: "module.json",
+        data: '{"module":{"name":"entry"}}',
+        compressionMethod: ZIP_STORED,
+      },
+    ]),
+  );
+  assert.throws(
+    () => inspectHapBundleCompression(missingBundleHap),
+    (err) => {
+      assert.match(err.message, /Missing RNOH JS\/Hermes bundle/);
+      assert.match(err.message, /bundle\.harmony\.js/);
+      assert.match(err.message, /bundle-harmony/);
+      return true;
+    },
+  );
+
+  // 5. CLI invocation succeeds on valid HAP and fails on deflated HAP
+  const cliPath = path.join(__dirname, "verify-rnoh-hap.cjs");
+  const stdout = execFileSync(process.execPath, [cliPath, storedJsHap], {
+    encoding: "utf8",
+  });
+  const parsed = JSON.parse(stdout);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.entries[0].compressionMethod, ZIP_STORED);
+
+  assert.throws(
+    () =>
+      execFileSync(process.execPath, [cliPath, deflatedHap], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    (err) => {
+      assert.equal(err.status, 1);
+      assert.match(String(err.stderr), /ZIP_DEFLATED/);
+      return true;
+    },
+  );
+});

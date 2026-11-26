@@ -1,12 +1,7 @@
 #pragma once
 
 #import <Foundation/Foundation.h>
-
-#if __has_include(<FoundationNativeSession/FoundationSessionLiteTypes.h>)
 #import <FoundationNativeSession/FoundationSessionLiteTypes.h>
-#else
-#import "FoundationSessionLiteTypes.h"
-#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -27,6 +22,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// Designated initializer allowing a custom NSURLSession (e.g., for testing).
 - (instancetype)initWithBaseURL:(NSURL *)baseURL
                         session:(nullable NSURLSession *)session NS_DESIGNATED_INITIALIZER;
+
+/// Declaratively registers a lazy PlayletAuthProvider factory and optional HTTPS
+/// networkOrigin with FoundationSessionLiteHostRegistry before AppDelegate configures Session Lite.
++ (void)registerWithHostRegistryWithBaseURL:(nullable NSURL *)baseURL
+                              networkOrigin:(nullable NSString *)networkOrigin;
 
 @end
 

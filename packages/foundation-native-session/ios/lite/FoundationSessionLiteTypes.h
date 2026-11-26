@@ -3,6 +3,14 @@
 NS_ASSUME_NONNULL_BEGIN
 
 extern NSString *const FSLErrorDomain;
+extern NSString *const FSLAuthFailureReasonKey;
+
+typedef NSString *FSLAuthFailureReason NS_TYPED_ENUM;
+extern FSLAuthFailureReason const FSLAuthFailureReasonInvalidCredentials;
+extern FSLAuthFailureReason const FSLAuthFailureReasonRefreshExpired;
+extern FSLAuthFailureReason const FSLAuthFailureReasonNetworkError;
+extern FSLAuthFailureReason const FSLAuthFailureReasonCancelled;
+extern FSLAuthFailureReason const FSLAuthFailureReasonUnknown;
 
 extern NSString *const FSLStatusLoading;
 extern NSString *const FSLStatusCleaning;
@@ -16,6 +24,9 @@ typedef NS_ERROR_ENUM(FSLErrorDomain, FSLErrorCode){
 };
 
 FOUNDATION_EXPORT NSError *FSLMakeError(FSLErrorCode code, NSString *message);
+FOUNDATION_EXPORT NSError *FSLMakeAuthRejectedError(FSLAuthFailureReason _Nullable reasonCode,
+                                                    NSString *_Nullable message);
+FOUNDATION_EXPORT FSLAuthFailureReason FSLAuthFailureReasonFromError(NSError *_Nullable error);
 FOUNDATION_EXPORT NSString *FSLErrorCodeString(NSError *_Nullable error);
 FOUNDATION_EXPORT BOOL FSLIsValidEnvironment(NSString *_Nullable environment);
 FOUNDATION_EXPORT NSString *FSLRandomUUIDString(void);

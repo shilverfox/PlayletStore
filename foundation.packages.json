@@ -1275,7 +1275,8 @@
         "src/theme.tsx",
         "src/components.tsx",
         "src/paging.tsx",
-        "src/format.ts"
+        "src/format.ts",
+        "src/SafeAreaContainer.tsx"
       ],
       "sourceRoot": "src",
       "legacyImports": {},

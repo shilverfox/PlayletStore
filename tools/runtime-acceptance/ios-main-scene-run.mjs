@@ -122,7 +122,7 @@ function evidenceFiles(container) {
 }
 try {
   const sourceFiles = [
-    "apps/mobile/ios/Boilerplate/AppDelegade.swift",
+    "apps/mobile/ios/Boilerplate/AppDelegate.swift",
     "apps/mobile/ios/Boilerplate/FoundationSceneDelegate.swift",
     "apps/mobile/ios/Boilerplate/FoundationSceneHostState.swift",
     "apps/mobile/ios/Boilerplate/Info.plist",

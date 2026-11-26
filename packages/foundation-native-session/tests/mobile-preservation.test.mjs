@@ -92,7 +92,7 @@ test("single library Session bridge registration with host-only ModuleStorage na
       main.indexOf("FoundationBootLedger.beginHostBoot(this)"),
   );
   const app = fs.readFileSync(
-    path.join(root, "apps/mobile/ios/Boilerplate/AppDelegade.swift"),
+    path.join(root, "apps/mobile/ios/Boilerplate/AppDelegate.swift"),
     "utf8",
   );
   assert.ok(

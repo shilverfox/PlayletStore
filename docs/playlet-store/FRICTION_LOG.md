@@ -1,14 +1,14 @@
 # PlayletStore × Mobile Foundation — 基座问题台账（Foundation Friction Log）
 
-> **统计汇总（全阶段闭环终版）**：共收集 **20 条实战基座与宿主工程问题**（含阶段 3/4 收集的 17 条 + 三端实机回归阶段新暴露的 3 条关键问题）。其中 **P0 阻断级 5 条已 100% 清零**，**P1 高优先级已修复 11 条**，剩余 **1 条 P1 + 3 条 P2** 已清晰归档至基座下一阶段路线图。
+> **统计汇总（Phase 2 轨道 A 全量清零终版）**：共收集 **20 条实战基座与宿主工程问题**（阶段 3/4 收集 17 条 + 三端实机回归 3 条）。**20 / 20 条问题已 100% 清零闭环**（P0 5/5、P1 12/12、P2 3/3 全部完成修复并纳入自动化回归）。
 
-| 汇总维度 | P0（阻断级） | P1（高优先级） | P2（DX 优化） | 已修复关闭 | 遗留至下阶段 |
+| 汇总维度 | P0（阻断级） | P1（高优先级） | P2（DX 优化） | 已修复关闭 | 遗留 |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| **Android 端** | 1 | 2 | 0 | **3** | 0 |
-| **iOS 端** | 2 | 2 | 2 | **3** | 3（`FRIC-007` 跨端, `013`, `014`） |
-| **HarmonyOS 端** | 2 | 2 | 1 | **4** | 1（`FRIC-015`） |
-| **RN 跨端层 / QA** | 0 | 6 | 0 | **6** | 0 |
-| **合计（去重 20 条）** | **5（100% 清零）** | **12（11 条关闭）** | **3（待演进）** | **16 条已闭环** | **4 条规划中** |
+| **Android 端** | 1 | 2 | 0 | **3** | **0** |
+| **iOS 端** | 2 | 2 | 2 | **6** | **0** |
+| **HarmonyOS 端** | 2 | 2 | 1 | **5** | **0** |
+| **RN 跨端层 / QA** | 0 | 6 | 0 | **6** | **0** |
+| **合计（去重 20 条）** | **5（100% 清零）** | **12（100% 清零）** | **3（100% 清零）** | **20 / 20 全部闭环** | **0** |
 
 ---
 
@@ -49,7 +49,7 @@
 - **现象与根因**：
   1. 若错误复用 `apps/mobile` 的 `--platform android` 产物注入鸿蒙 HAP，RNOH 0.84.4 启动会直接白屏；必须使用 `apps/harmony/` 下 `npx react-native bundle-harmony --dev false`；
   2. HAP 内 `resources/rawfile/bundle.harmony.js` **必须使用无压缩存储（`ZIP_STORED`）**，使用默认 `ZIP_DEFLATED` 会导致 `ResourceManager::GetRawFileDescriptor` 无法 mmap 而渲染白屏。
-- **处理状态**：✅ **已修复验证并沉淀规约** — 已在实机回归脚本强制使用 `bundle-harmony` + `ZIP_STORED`，OpenHarmony 6.1 API 23 模拟器实机首屏渲染验证通过；建议下阶段固化进统一 CLI 打包校验。
+- **处理状态**：✅ **已修复验证并固化防呆**（Phase 2 轨道 A）— 新增纯 Node.js `apps/harmony/tooling/verify-rnoh-hap.cjs`（`npm run verify:rnoh-hap`），强制校验 HAP 中 `resources/rawfile/bundle.harmony.js` 使用 `ZIP_STORED`（method=0），通过 `playlet-host.test.cjs` 回归验证。
 
 ---
 
@@ -74,7 +74,7 @@
 - **级别**：P1 | **上报角色**：Android / iOS Engineer
 - **涉及基座包**：`@foundation/native-session` (`LiteRuntime.kt`, `FoundationSessionLiteTypes.h`)
 - **现象与建议**：`complete(null)` 将密码错误、Refresh 过期、断网全部坍缩为 `E_AUTHENTICATION_REJECTED`，建议在下一版协议扩展结构化 `reasonCode` 与原生 OAuth/登录 UI 挑战上下文。
-- **处理状态**：⏳ **规划至基座下一阶段（Protocol 5 演进）**（当前业务侧通过 `PlayletAuthProvider` 与 API 错误码映射绕过，不影响 MVP 功能）。
+- **处理状态**：✅ **已修复关闭**（Phase 2 轨道 A）— Android `LiteAuthFailureReason` / `LiteAuthenticationResult.rejected(reasonCode)`、iOS `FSLAuthFailureReason` / `FSLMakeAuthRejectedError`、TS `extractLiteAuthFailureReason()` 全部向后兼容落地并通过回归验证。
 
 ### [FRIC-008] HarmonyOS `SessionLite` `HostSessionService.ets` 写死 `provider: null, network: null`
 - **级别**：P1 | **上报角色**：HarmonyOS Engineer
@@ -110,20 +110,20 @@
 - **级别**：P1 | **上报角色**：Architect / Tri-Platform Verification（三端实机回归阶段）
 - **涉及文件**：`apps/mobile/src/playlet-store/PlayletStoreApp.tsx`、`apps/mobile/src/foundation/LiteHostRuntime.tsx`
 - **现象**：iOS 与 HarmonyOS 顶部状态栏轻微遮挡 `PlayletStore` 标题，Android 启动就绪后仍残留 `ready · session-lite` 调试条。
-- **处理状态**：✅ **已修复关闭**（commit `5f300e21`）— 补齐三端 SafeArea 上下留白并在 `services` 就绪后隐藏调试条；建议下阶段将 `SafeAreaContainer` 下沉至 `@foundation/ui`。
+- **处理状态**：✅ **已修复关闭**（commit `5f300e21` & Phase 2 轨道 A）— 下沉 `<SafeAreaContainer>` 至 `@foundation/ui`（优先使用真实 `useSafeAreaInsets`，Android 非沉浸式窗口零多余留白）并替换 `PlayletStoreApp.tsx` 硬编码留白；通过 Jest 与 `foundation-upgrades.test.mjs` 验证。
 
 ---
 
-## 三、P2 工程与开发体验（DX）优化（3 条 — 纳入下阶段演进）
+## 三、P2 工程与开发体验（DX）优化（3 条 — 已 100% 清零）
 
 ### [FRIC-013] iOS `AppDelegade.swift` 文件名拼写错误及缺少声明式 `FSLAuthenticationProvider` 注册点
-- **级别**：P2 | **涉及文件**：`apps/mobile/ios/Boilerplate/AppDelegade.swift`
-- **处理状态**：⏳ **规划至基座下一阶段** — 建议重命名为 `AppDelegate.swift` 并提供 `FoundationSessionLiteHostRegistry` 声明式注入点。
+- **级别**：P2 | **涉及文件**：`apps/mobile/ios/Boilerplate/AppDelegate.swift`、`FoundationSessionLiteHostRegistry.{h,mm}`
+- **处理状态**：✅ **已修复关闭**（Phase 2 轨道 A）— 重命名 `AppDelegade.swift` → `AppDelegate.swift` 并全仓清理引用，新增线程安全声明式 `FoundationSessionLiteHostRegistry` 与 `configureLiteFromRegistry`，通过 `ios-scene.test.mjs` 与 `plutil -lint`。
 
 ### [FRIC-014] iOS 独立 `clang++` 单测头文件路径与 Xcode `<FoundationNativeSession/...>` 不一致
-- **级别**：P2 | **涉及包**：`packages/foundation-native-session/ios/`
-- **处理状态**：⏳ **规划至基座下一阶段** — 在 `tests/native/mobile-host/` 统一 umbrella include 映射，消除 `#if __has_include` 样板。
+- **级别**：P2 | **涉及包**：`tests/native/mobile-host/ios-umbrella-include.mjs`、`PlayletAuthProvider.h`
+- **处理状态**：✅ **已修复关闭**（Phase 2 轨道 A）— 统一 umbrella include 映射，`PlayletAuthProvider.h` 直接 `#import <FoundationNativeSession/FoundationSessionLiteTypes.h>`，消除 `#if __has_include` 宏，双 SDK `-Wall -Wextra -Werror` 全绿。
 
 ### [FRIC-015] HarmonyOS `HostPermissionsConfiguration.ets` 将相机可用性与 `FOUNDATION_INTERNAL_HOST` 强耦合
 - **级别**：P2 | **涉及文件**：`apps/harmony/harmony/entry/src/main/ets/foundation/HostPermissionsConfiguration.ets`
-- **处理状态**：⏳ **规划至基座下一阶段** — 改为声明式业务能力清单控制，与 `INTERNAL_HOST` 解耦。
+- **处理状态**：✅ **已修复关闭**（Phase 2 轨道 A）— 新增声明式 `HostPermissionsOptions { enableCamera?, enablePhotos? }`，支持非内部生产包按需开启相机与相册（`READ_IMAGEVIDEO`），通过 `playlet-host.test.cjs` 验证。

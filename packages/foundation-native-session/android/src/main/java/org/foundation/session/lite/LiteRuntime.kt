@@ -5,11 +5,44 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+enum class LiteAuthFailureReason(val wireCode: String) {
+  INVALID_CREDENTIALS("INVALID_CREDENTIALS"),
+  REFRESH_EXPIRED("REFRESH_EXPIRED"),
+  NETWORK_ERROR("NETWORK_ERROR"),
+  CANCELLED("CANCELLED"),
+  UNKNOWN("UNKNOWN"),
+}
+
+class LiteAuthenticationRejectedException(
+  val reasonCode: LiteAuthFailureReason = LiteAuthFailureReason.UNKNOWN,
+  message: String = "E_AUTHENTICATION_REJECTED",
+  cause: Throwable? = null,
+) : Exception(message, cause) {
+  override fun toString() = "LiteAuthenticationRejectedException(reasonCode=${reasonCode.wireCode})"
+}
+
 class LiteAuthenticationResult(
   val accountId: String,
   val credentials: LiteCredentials,
   val expiresAt: Long,
+  val reasonCode: LiteAuthFailureReason? = null,
 ) {
+  val isRejected: Boolean
+    get() = reasonCode != null
+
+  companion object {
+    @JvmStatic
+    fun rejected(
+      reasonCode: LiteAuthFailureReason = LiteAuthFailureReason.UNKNOWN,
+    ): LiteAuthenticationResult =
+      LiteAuthenticationResult(
+        accountId = "",
+        credentials = LiteCredentials("", ""),
+        expiresAt = 0L,
+        reasonCode = reasonCode,
+      )
+  }
+
   override fun toString() = "LiteAuthenticationResult(REDACTED)"
 }
 
@@ -98,8 +131,17 @@ class LiteRuntime(
             if (once.compareAndSet(false, true)) {
               timeout.cancel(false)
               submit {
-                if (verified == null || verified.expiresAt <= System.currentTimeMillis())
-                  error("E_AUTHENTICATION_REJECTED")
+                if (verified == null)
+                  throw LiteAuthenticationRejectedException(LiteAuthFailureReason.UNKNOWN)
+                if (verified.isRejected)
+                  throw LiteAuthenticationRejectedException(
+                    verified.reasonCode ?: LiteAuthFailureReason.UNKNOWN,
+                  )
+                if (verified.expiresAt <= System.currentTimeMillis())
+                  throw LiteAuthenticationRejectedException(
+                    if (intent == "refresh") LiteAuthFailureReason.REFRESH_EXPIRED
+                    else LiteAuthFailureReason.UNKNOWN,
+                  )
                 if (intent == "refresh") {
                   if (owner.snapshot().accountId != verified.accountId) throw LiteStale()
                   owner.refresh(capture, verified.credentials, verified.expiresAt)

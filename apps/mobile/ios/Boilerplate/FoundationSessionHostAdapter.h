@@ -13,4 +13,7 @@
 + (void)configureLiteWithAuthenticationProvider:
             (nullable id<FSLAuthenticationProvider>)provider
                                   networkOrigin:(nullable NSString *)networkOrigin;
+/// Installs Protocol 4 Session Lite using whatever provider and networkOrigin were
+/// declaratively registered in FoundationSessionLiteHostRegistry (or anonymous-only if none).
++ (void)configureLiteFromRegistry;
 @end

@@ -4,14 +4,21 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createSessionLiteUmbrellaIncludeDir } from "./ios-umbrella-include.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const LITE_DIR = path.join(ROOT, "packages/foundation-native-session/ios/lite");
-const PLAYLET_IOS_DIR = path.join(ROOT, "apps/mobile/ios/Boilerplate/Playlet");
-const INFO_PLIST = path.join(ROOT, "apps/mobile/ios/Boilerplate/Info.plist");
+const BOILERPLATE_IOS_DIR = path.join(ROOT, "apps/mobile/ios/Boilerplate");
+const PLAYLET_IOS_DIR = path.join(BOILERPLATE_IOS_DIR, "Playlet");
+const INFO_PLIST = path.join(BOILERPLATE_IOS_DIR, "Info.plist");
 
 const OWNER_MM = path.join(LITE_DIR, "FoundationSessionLiteOwner.mm");
 const HOST_MM = path.join(LITE_DIR, "FoundationSessionLiteHost.mm");
+const REGISTRY_MM = path.join(
+  BOILERPLATE_IOS_DIR,
+  "FoundationSessionLiteHostRegistry.mm",
+);
+const AUTH_PROVIDER_H = path.join(PLAYLET_IOS_DIR, "PlayletAuthProvider.h");
 const AUTH_PROVIDER_MM = path.join(PLAYLET_IOS_DIR, "PlayletAuthProvider.mm");
 const DEEPLINK_PARSER_MM = path.join(PLAYLET_IOS_DIR, "PlayletDeepLinkParser.mm");
 
@@ -28,7 +35,8 @@ after(() => {
 });
 
 const HARNESS_MM = String.raw`
-#import "FoundationSessionLiteHost.h"
+#import <FoundationNativeSession/FoundationSessionLiteHost.h>
+#import "FoundationSessionLiteHostRegistry.h"
 #import "PlayletAuthProvider.h"
 #import "PlayletDeepLinkParser.h"
 
@@ -569,6 +577,61 @@ static NSDictionary *RunAuthProviderTests(NSString *baseDir) {
   };
 }
 
+static NSDictionary *RunHostRegistryTests(void) {
+  [FoundationSessionLiteHostRegistry resetForTesting];
+  Require(![FoundationSessionLiteHostRegistry hasRegistration],
+          @"Registry must be empty initially");
+  Require([FoundationSessionLiteHostRegistry resolveAuthenticationProvider] == nil,
+          @"Unregistered provider must resolve to nil");
+  Require([FoundationSessionLiteHostRegistry registeredNetworkOrigin] == nil,
+          @"Unregistered networkOrigin must be nil");
+
+  // Declarative lazy factory registration via PlayletAuthProvider
+  [PlayletAuthProvider registerWithHostRegistryWithBaseURL:nil
+                                             networkOrigin:@"https://api.playlet.test"];
+  Require([FoundationSessionLiteHostRegistry hasRegistration],
+          @"Registry must report hasRegistration after PlayletAuthProvider registration");
+  Require([[FoundationSessionLiteHostRegistry registeredNetworkOrigin]
+              isEqualToString:@"https://api.playlet.test"],
+          @"Registered networkOrigin mismatch");
+
+  id<FSLAuthenticationProvider> resolved1 =
+      [FoundationSessionLiteHostRegistry resolveAuthenticationProvider];
+  id<FSLAuthenticationProvider> resolved2 =
+      [FoundationSessionLiteHostRegistry resolveAuthenticationProvider];
+  Require(resolved1 != nil && [resolved1 isKindOfClass:PlayletAuthProvider.class],
+          @"Resolved provider must be PlayletAuthProvider");
+  Require(resolved1 == resolved2, @"Lazy factory result must be cached across resolves");
+  Require([((PlayletAuthProvider *)resolved1).baseURL.absoluteString
+              isEqualToString:@"http://127.0.0.1:18080"],
+          @"Default baseURL must be applied when nil passed");
+
+  // Direct provider registration replaces factory
+  NSURL *customURL = [NSURL URLWithString:@"https://auth.playlet.test"];
+  PlayletAuthProvider *direct = [[PlayletAuthProvider alloc] initWithBaseURL:customURL];
+  [FoundationSessionLiteHostRegistry registerAuthenticationProvider:direct
+                                                      networkOrigin:@"https://auth.playlet.test"];
+  Require([FoundationSessionLiteHostRegistry resolveAuthenticationProvider] == direct,
+          @"Direct provider registration must return registered instance");
+  Require([[FoundationSessionLiteHostRegistry registeredNetworkOrigin]
+              isEqualToString:@"https://auth.playlet.test"],
+          @"Direct registration networkOrigin mismatch");
+
+  [FoundationSessionLiteHostRegistry resetForTesting];
+  Require(![FoundationSessionLiteHostRegistry hasRegistration],
+          @"resetForTesting must clear hasRegistration");
+  Require([FoundationSessionLiteHostRegistry resolveAuthenticationProvider] == nil,
+          @"resetForTesting must clear resolved provider");
+  Require([FoundationSessionLiteHostRegistry registeredNetworkOrigin] == nil,
+          @"resetForTesting must clear networkOrigin");
+
+  return @{
+    @"ok" : @YES,
+    @"cachedFactory" : @YES,
+    @"directOverride" : @YES,
+  };
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     if (argc < 2) {
@@ -580,6 +643,7 @@ int main(int argc, char **argv) {
       NSDictionary *report = @{
         @"deepLink" : RunDeepLinkParserTests(),
         @"auth" : RunAuthProviderTests(baseDir),
+        @"registry" : RunHostRegistryTests(),
       };
       NSError *jsonErr = nil;
       NSData *out = [NSJSONSerialization dataWithJSONObject:report
@@ -602,16 +666,19 @@ int main(int argc, char **argv) {
 function compileAndRunPlayletNativeSuite() {
   if (cachedReport) return cachedReport;
   workDir = mkdtempSync(path.join(tmpdir(), "ios-playlet-host-"));
+  const umbrellaIncludeDir = createSessionLiteUmbrellaIncludeDir(workDir, ROOT);
   const harnessPath = path.join(workDir, "main.mm");
   const runDir = path.join(workDir, "run");
+  const registryObj = path.join(workDir, "FoundationSessionLiteHostRegistry.o");
   const authObj = path.join(workDir, "PlayletAuthProvider.o");
   const deepLinkObj = path.join(workDir, "PlayletDeepLinkParser.o");
   const harnessObj = path.join(workDir, "main.o");
   const compiledBinary = path.join(workDir, "ios-playlet-host-tests");
   writeFileSync(harnessPath, HARNESS_MM, "utf8");
 
-  // 1. Strict -Wall -Wextra -Werror object compile for our Playlet ObjC++ files & harness
+  // 1. Strict -Wall -Wextra -Werror object compile using unified <FoundationNativeSession/...> umbrella include
   for (const [src, out] of [
+    [REGISTRY_MM, registryObj],
     [AUTH_PROVIDER_MM, authObj],
     [DEEPLINK_PARSER_MM, deepLinkObj],
     [harnessPath, harnessObj],
@@ -627,7 +694,9 @@ function compileAndRunPlayletNativeSuite() {
         "-Wextra",
         "-Werror",
         "-I",
-        LITE_DIR,
+        umbrellaIncludeDir,
+        "-I",
+        BOILERPLATE_IOS_DIR,
         "-I",
         PLAYLET_IOS_DIR,
         "-c",
@@ -653,11 +722,14 @@ function compileAndRunPlayletNativeSuite() {
       "-Wall",
       "-Wextra",
       "-I",
-      LITE_DIR,
+      umbrellaIncludeDir,
+      "-I",
+      BOILERPLATE_IOS_DIR,
       "-I",
       PLAYLET_IOS_DIR,
       OWNER_MM,
       HOST_MM,
+      registryObj,
       authObj,
       deepLinkObj,
       harnessObj,
@@ -719,39 +791,70 @@ test(
       return;
     }
     const sdkPath = sdkProbe.stdout.trim();
-    for (const src of [AUTH_PROVIDER_MM, DEEPLINK_PARSER_MM]) {
-      const check = spawnSync(
-        "xcrun",
-        [
-          "--sdk",
-          "iphonesimulator",
-          "clang++",
-          "-x",
-          "objective-c++",
-          "-std=c++20",
-          "-fobjc-arc",
-          "-Wall",
-          "-Wextra",
-          "-Werror",
-          "-isysroot",
-          sdkPath,
-          "-target",
-          "arm64-apple-ios16.0-simulator",
-          "-I",
-          LITE_DIR,
-          "-I",
-          PLAYLET_IOS_DIR,
-          "-fsyntax-only",
-          src,
-        ],
-        { cwd: ROOT, encoding: "utf8" },
+    const simTmp = mkdtempSync(path.join(tmpdir(), "ios-playlet-sim-"));
+    try {
+      const umbrellaIncludeDir = createSessionLiteUmbrellaIncludeDir(
+        simTmp,
+        ROOT,
       );
-      assert.equal(
-        check.status,
-        0,
-        `iOS Simulator SDK compile failed for ${path.basename(src)}:\n${check.stderr}\n${check.stdout}`,
-      );
+      for (const src of [REGISTRY_MM, AUTH_PROVIDER_MM, DEEPLINK_PARSER_MM]) {
+        const check = spawnSync(
+          "xcrun",
+          [
+            "--sdk",
+            "iphonesimulator",
+            "clang++",
+            "-x",
+            "objective-c++",
+            "-std=c++20",
+            "-fobjc-arc",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-isysroot",
+            sdkPath,
+            "-target",
+            "arm64-apple-ios16.0-simulator",
+            "-I",
+            umbrellaIncludeDir,
+            "-I",
+            BOILERPLATE_IOS_DIR,
+            "-I",
+            PLAYLET_IOS_DIR,
+            "-fsyntax-only",
+            src,
+          ],
+          { cwd: ROOT, encoding: "utf8" },
+        );
+        assert.equal(
+          check.status,
+          0,
+          `iOS Simulator SDK compile failed for ${path.basename(src)}:\n${check.stderr}\n${check.stdout}`,
+        );
+      }
+    } finally {
+      rmSync(simTmp, { recursive: true, force: true });
     }
+  },
+);
+
+test("iOS Playlet headers: use unified <FoundationNativeSession/...> umbrella import without __has_include fallback", () => {
+  const authHeader = readFileSync(AUTH_PROVIDER_H, "utf8");
+  assert.match(
+    authHeader,
+    /#import\s+<FoundationNativeSession\/FoundationSessionLiteTypes\.h>/,
+  );
+  assert.doesNotMatch(authHeader, /__has_include/);
+});
+
+test(
+  "iOS FoundationSessionLiteHostRegistry: declarative lazy factory, direct override & reset",
+  { skip: !isDarwin },
+  () => {
+    const report = compileAndRunPlayletNativeSuite();
+    assert.equal(report.registry.ok, true);
+    assert.equal(report.registry.cachedFactory, true);
+    assert.equal(report.registry.directOverride, true);
   },
 );
 

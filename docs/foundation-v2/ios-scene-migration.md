@@ -20,7 +20,7 @@
 4. 明确窗口、session 与物理 scene 的归属；拒绝错误 session／过期回调，断开时保留所需 RN root，重连不得重复初始化 RN。
 5. 合并业务已有启动参数、URL、恢复页和生命周期逻辑，再核对 Debug／Release／Production 各自 plist 与权限。不要直接用最小 Connectivity 薄壳覆盖完整宿主。
 
-主宿主另有 Boot／Recovery 约束：[AppDelegate](../../apps/mobile/ios/Boilerplate/AppDelegade.swift)、[场景代理](../../apps/mobile/ios/Boilerplate/FoundationSceneDelegate.swift)、[场景状态](../../apps/mobile/ios/Boilerplate/FoundationSceneHostState.swift)。可信 host adapters、Boot begin 与 observer 只初始化一次；场景归属控制展示，Boot 仍控制准入。早到恢复等待场景，Recovery 与 retry 使用同一窗口，过期 retry closure 必须失效。重试通过原生 `retryHostBoot`，不得删除 ledger／Keychain 或伪造健康状态绕过恢复。
+主宿主另有 Boot／Recovery 约束：[AppDelegate](../../apps/mobile/ios/Boilerplate/AppDelegate.swift)、[场景代理](../../apps/mobile/ios/Boilerplate/FoundationSceneDelegate.swift)、[场景状态](../../apps/mobile/ios/Boilerplate/FoundationSceneHostState.swift)。可信 host adapters、Boot begin 与 observer 只初始化一次；场景归属控制展示，Boot 仍控制准入。早到恢复等待场景，Recovery 与 retry 使用同一窗口，过期 retry closure 必须失效。重试通过原生 `retryHostBoot`，不得删除 ledger／Keychain 或伪造健康状态绕过恢复。
 
 主宿主内部冷链接只经初次 launch options 传递，暖链接只经当前场景传递；保留 RN 的新连接若携带 connectionOptions 链接，按暖事件投递一次，重复连接不重发。两者均受内部构建和 Recovery 门禁控制，不重复从 UIApplication 转发。Production 不新增开发 scheme。Lifecycle／RN AppState 优先观察真实 UIKit 通知；不能为凑事件再手工发一份重复通知。
 

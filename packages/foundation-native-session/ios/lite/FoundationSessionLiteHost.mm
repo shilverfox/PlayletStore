@@ -959,8 +959,13 @@ struct FSLActiveRequest {
                                return;
                              }
                              if (verified == nil || verified.expiresAt <= FSLCurrentEpochMillis()) {
-                               finishOnce(nil, FSLMakeError(FSLErrorAuthRejected,
-                                                            @"Authentication rejected or expired"));
+                               FSLAuthFailureReason fallbackReason =
+                                   (verified != nil && [intent isEqualToString:@"refresh"])
+                                       ? FSLAuthFailureReasonRefreshExpired
+                                       : FSLAuthFailureReasonUnknown;
+                               finishOnce(nil, FSLMakeAuthRejectedError(
+                                                   fallbackReason,
+                                                   @"Authentication rejected or expired"));
                                return;
                              }
                              NSError *commitErr = nil;

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { extractObjCBridges } from "../../../tools/delivery/native-bridge-contract.mjs";
+import { createSessionLiteUmbrellaIncludeDir } from "./ios-umbrella-include.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const LITE_DIR = path.join(ROOT, "packages/foundation-native-session/ios/lite");
@@ -50,7 +51,7 @@ function validatePublicSnapshot(raw) {
 }
 
 const HARNESS_MM = String.raw`
-#import "FoundationSessionLiteHost.h"
+#import <FoundationNativeSession/FoundationSessionLiteHost.h>
 
 #include <atomic>
 #include <chrono>
@@ -856,6 +857,7 @@ int main(int argc, char **argv) {
 function compileAndRunNativeSuite() {
   if (cachedReport) return cachedReport;
   workDir = mkdtempSync(path.join(tmpdir(), "ios-session-lite-"));
+  const umbrellaIncludeDir = createSessionLiteUmbrellaIncludeDir(workDir, ROOT);
   const harnessPath = path.join(workDir, "main.mm");
   const runDir = path.join(workDir, "run");
   compiledBinary = path.join(workDir, "ios-session-lite-tests");
@@ -870,8 +872,9 @@ function compileAndRunNativeSuite() {
       "-fobjc-arc",
       "-Wall",
       "-Wextra",
+      "-Werror",
       "-I",
-      LITE_DIR,
+      umbrellaIncludeDir,
       OWNER_MM,
       HOST_MM,
       harnessPath,

@@ -1,4 +1,5 @@
 #import "FoundationSessionHostAdapter.h"
+#import "FoundationSessionLiteHostRegistry.h"
 #import "FoundationTransportPolicy.h"
 #import <FoundationNativeSession/FoundationSessionReleaseV3.h>
 #import <ReactCodegen/RNScriptManagerSpec/RNScriptManagerSpec.h>
@@ -90,6 +91,12 @@
     actualProvider = provider;
     configured = YES;
   }
+}
++ (void)configureLiteFromRegistry {
+  id<FSLAuthenticationProvider> provider =
+      [FoundationSessionLiteHostRegistry resolveAuthenticationProvider];
+  NSString *networkOrigin = [FoundationSessionLiteHostRegistry registeredNetworkOrigin];
+  [self configureLiteWithAuthenticationProvider:provider networkOrigin:networkOrigin];
 }
 + (void)configureLiteWithAuthenticationProvider:
             (nullable id<FSLAuthenticationProvider>)provider

@@ -44,6 +44,8 @@
     "dist/paging.d.ts",
     "dist/format.js",
     "dist/format.d.ts",
+    "dist/SafeAreaContainer.js",
+    "dist/SafeAreaContainer.d.ts",
     "README.md",
     "CHANGELOG.md"
   ],

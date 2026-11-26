@@ -10,6 +10,8 @@ module.exports = {
     '^react/jsx-runtime$': '<rootDir>/node_modules/react/jsx-runtime',
     '^react/jsx-dev-runtime$': '<rootDir>/node_modules/react/jsx-dev-runtime',
     '^react-native$': '<rootDir>/node_modules/react-native',
+    '^react-native-safe-area-context$':
+      '<rootDir>/node_modules/react-native-safe-area-context',
   },
   preset: 'react-native',
   setupFiles: ['./node_modules/react-native-gesture-handler/jestSetup.js'],

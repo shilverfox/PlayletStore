@@ -1,4 +1,51 @@
 import type { Json } from "@foundation/scoped-storage";
+export const LITE_AUTH_FAILURE_REASONS = [
+  "INVALID_CREDENTIALS",
+  "REFRESH_EXPIRED",
+  "NETWORK_ERROR",
+  "CANCELLED",
+  "UNKNOWN",
+] as const;
+
+export type LiteAuthFailureReason = (typeof LITE_AUTH_FAILURE_REASONS)[number];
+
+export function extractLiteAuthFailureReason(
+  error: unknown,
+): LiteAuthFailureReason | null {
+  if (!error || typeof error !== "object") return null;
+  const record = error as {
+    code?: unknown;
+    reasonCode?: unknown;
+    userInfo?: { reasonCode?: unknown } | null;
+    message?: unknown;
+  };
+  const direct =
+    typeof record.reasonCode === "string"
+      ? record.reasonCode
+      : typeof record.userInfo?.reasonCode === "string"
+        ? record.userInfo.reasonCode
+        : null;
+  if (
+    direct &&
+    (LITE_AUTH_FAILURE_REASONS as readonly string[]).includes(direct)
+  ) {
+    return direct as LiteAuthFailureReason;
+  }
+  if (typeof record.message === "string") {
+    const match = /\(([A-Z_]+)\)/.exec(record.message);
+    if (
+      match?.[1] &&
+      (LITE_AUTH_FAILURE_REASONS as readonly string[]).includes(match[1])
+    ) {
+      return match[1] as LiteAuthFailureReason;
+    }
+  }
+  if (record.code === "E_AUTHENTICATION_REJECTED") {
+    return "UNKNOWN";
+  }
+  return null;
+}
+
 export type LiteIdentity = Readonly<{
   installation: string;
   environment: "development" | "staging" | "production";

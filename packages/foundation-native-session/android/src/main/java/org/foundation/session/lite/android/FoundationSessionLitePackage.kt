@@ -94,6 +94,16 @@ class FoundationSessionLiteModule(private val context: ReactApplicationContext) 
 
   private fun reject(p: Promise, error: Throwable) {
     val cause = error.cause ?: error
+    if (cause is LiteAuthenticationRejectedException) {
+      val userInfo =
+          Arguments.createMap().apply { putString("reasonCode", cause.reasonCode.wireCode) }
+      p.reject(
+          "E_AUTHENTICATION_REJECTED",
+          "Session Lite authentication failed (${cause.reasonCode.wireCode})",
+          userInfo,
+      )
+      return
+    }
     val code =
         when {
           cause is LiteStale -> "E_LITE_STALE"

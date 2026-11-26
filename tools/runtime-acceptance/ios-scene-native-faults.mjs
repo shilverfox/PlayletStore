@@ -64,7 +64,7 @@ try {
   report.bundleSHA256 = hash(path.join(app, "main.jsbundle"));
   report.nativeSourceSHA256AtStart = Object.fromEntries(
     [
-      "AppDelegade.swift",
+      "AppDelegate.swift",
       "FoundationSceneDelegate.swift",
       "FoundationSceneHostState.swift",
     ].map((n) => [n, hash(path.join("apps/mobile/ios/Boilerplate", n))]),

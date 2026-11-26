@@ -1,4 +1,5 @@
 #import "PlayletAuthProvider.h"
+#import "FoundationSessionLiteHostRegistry.h"
 
 static NSString *const kPlayletDefaultBaseURLString = @"http://127.0.0.1:18080";
 static NSString *const kPlayletDefaultTestAccount = @"alice";
@@ -89,6 +90,16 @@ static BOOL PlayletIsNumericNSNumber(id _Nullable value) {
 @implementation PlayletAuthProvider {
   NSURLSession *_session;
   BOOL _ownsSession;
+}
+
++ (void)registerWithHostRegistryWithBaseURL:(nullable NSURL *)baseURL
+                              networkOrigin:(nullable NSString *)networkOrigin {
+  NSURL *resolvedBaseURL = [baseURL copy] ?: PlayletDefaultBaseURL();
+  [FoundationSessionLiteHostRegistry
+      registerAuthenticationProviderFactory:^id<FSLAuthenticationProvider> _Nullable {
+        return [[PlayletAuthProvider alloc] initWithBaseURL:resolvedBaseURL];
+      }
+                              networkOrigin:networkOrigin];
 }
 
 - (instancetype)init {

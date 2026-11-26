@@ -226,7 +226,7 @@ test("native preflight stays after each OS lock before original work; host confi
     main,
     /preflight = \{ context -> FoundationSessionHost\.preBootCheck\(context\) \}/,
   );
-  const app = read(path.join(iosHost, "AppDelegade.swift"));
+  const app = read(path.join(iosHost, "AppDelegate.swift"));
   assert.ok(
     app.indexOf("FoundationBootHostAdapter.configure()") <
       app.indexOf("FoundationBootLedger.beginHostBoot()"),

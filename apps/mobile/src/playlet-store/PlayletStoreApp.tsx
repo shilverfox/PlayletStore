@@ -1,23 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Linking,
-  Platform,
-  Pressable,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-const SAFE_TOP_INSET =
-  Platform.OS === 'ios'
-    ? 54
-    : (Platform.OS as string) === 'harmony'
-      ? 44
-      : (StatusBar.currentHeight ?? 0);
-
-const SAFE_BOTTOM_INSET =
-  Platform.OS === 'ios' ? 20 : (Platform.OS as string) === 'harmony' ? 16 : 0;
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaContainer } from '@foundation/ui';
 
 import { type PlayletApiClient } from './api/playletApi';
 import { LoginScreen } from './screens/LoginScreen';
@@ -168,7 +151,11 @@ function PlayletStoreShell({
   const showTabBar = overlay.kind === 'none';
 
   return (
-    <View testID="playlet-store-root" style={styles.root}>
+    <SafeAreaContainer
+      testID="playlet-store-root"
+      edges={['top', 'bottom']}
+      backgroundColor={playletTokens.color.bgSurface}
+    >
       <View style={styles.body}>
         {overlay.kind === 'detail' ? (
           <PlayletDetailScreen
@@ -257,7 +244,7 @@ function PlayletStoreShell({
           })}
         </View>
       ) : null}
-    </View>
+    </SafeAreaContainer>
   );
 }
 
@@ -287,18 +274,12 @@ export function PlayletStoreApp({
 export default PlayletStoreApp;
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: playletTokens.color.bgSurface,
-    paddingTop: SAFE_TOP_INSET,
-  },
   body: {
     flex: 1,
     backgroundColor: playletTokens.color.bgCanvas,
   },
   tabBar: {
-    height: playletTokens.tabBarHeight + SAFE_BOTTOM_INSET,
-    paddingBottom: SAFE_BOTTOM_INSET,
+    height: playletTokens.tabBarHeight,
     flexDirection: 'row',
     backgroundColor: playletTokens.color.bgSurface,
     borderTopWidth: 1,

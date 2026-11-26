@@ -100,7 +100,7 @@ test(
   { skip: process.platform !== "darwin" },
   () => {
     const files = [
-      "AppDelegade.swift",
+      "AppDelegate.swift",
       "FoundationSceneDelegate.swift",
       "FoundationSceneHostState.swift",
     ].map((name) => [
@@ -175,7 +175,7 @@ test(
       path.join(root, "apps/mobile/ios/Boilerplate.xcodeproj/project.pbxproj"),
     );
     const target = assertTargetSources(project, "Boilerplate", [
-      "Boilerplate/AppDelegade.swift",
+      "Boilerplate/AppDelegate.swift",
       "Boilerplate/FoundationSceneDelegate.swift",
       "Boilerplate/FoundationSceneHostState.swift",
     ]);

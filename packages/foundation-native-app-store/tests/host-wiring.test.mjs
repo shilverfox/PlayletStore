@@ -181,7 +181,7 @@ test("main wiring has one package and early trusted initialization; old implemen
       "utf8",
     ),
     s = fs.readFileSync(
-      path.join(host, "ios/Boilerplate/AppDelegade.swift"),
+      path.join(host, "ios/Boilerplate/AppDelegate.swift"),
       "utf8",
     );
   assert.equal(

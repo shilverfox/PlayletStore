@@ -6,6 +6,10 @@ import { validateStatus } from '../../packages/foundation-permissions/src/index.
 import { parseAppDeepLink } from '../../packages/foundation-routing/src/index.ts';
 import { redactSensitiveFields } from '../../packages/foundation-observability/src/index.ts';
 import { createScopedKV } from '../../packages/foundation-storage/src/index.ts';
+import {
+  LITE_AUTH_FAILURE_REASONS,
+  extractLiteAuthFailureReason,
+} from '../../packages/foundation-session/src/lite.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -118,4 +122,119 @@ test('FRIC-010: @foundation/scoped-storage createScopedKV isolates data by userI
   kv.clearUser('u_alice');
   identity = { userId: 'u_alice', epoch: 1 };
   assert.equal(kv.get('progress'), null);
+});
+
+test('FRIC-020: @foundation/ui exports SafeAreaContainer and PlayletStoreApp uses it without hardcoded insets', () => {
+  const uiIndex = fs.readFileSync(
+    path.join(ROOT, 'packages/foundation-ui/src/index.ts'),
+    'utf8',
+  );
+  assert.match(uiIndex, /SafeAreaContainer/);
+
+  const containerSrc = fs.readFileSync(
+    path.join(ROOT, 'packages/foundation-ui/src/SafeAreaContainer.tsx'),
+    'utf8',
+  );
+  assert.match(containerSrc, /export function SafeAreaContainer/);
+  assert.match(containerSrc, /export function resolveSafeAreaInsets/);
+  assert.match(containerSrc, /react-native-safe-area-context/);
+  assert.match(containerSrc, /ios:\s*\{\s*top:\s*54,\s*bottom:\s*20\s*\}/);
+  assert.match(containerSrc, /harmony:\s*\{\s*top:\s*44,\s*bottom:\s*16\s*\}/);
+  assert.match(containerSrc, /android:\s*\{\s*top:\s*0,\s*bottom:\s*0\s*\}/);
+
+  const appSrc = fs.readFileSync(
+    path.join(ROOT, 'apps/mobile/src/playlet-store/PlayletStoreApp.tsx'),
+    'utf8',
+  );
+  assert.match(appSrc, /import\s*\{\s*SafeAreaContainer\s*\}\s*from\s*['"]@foundation\/ui['"]/);
+  assert.match(appSrc, /<SafeAreaContainer\b/);
+  assert.doesNotMatch(appSrc, /SAFE_TOP_INSET|SAFE_BOTTOM_INSET/);
+});
+
+test('FRIC-007: Session Lite supports structured auth reasonCode across Android, iOS, and TypeScript', () => {
+  assert.deepEqual(
+    [...LITE_AUTH_FAILURE_REASONS],
+    ['INVALID_CREDENTIALS', 'REFRESH_EXPIRED', 'NETWORK_ERROR', 'CANCELLED', 'UNKNOWN'],
+  );
+
+  // TypeScript extraction from native error shapes
+  assert.equal(
+    extractLiteAuthFailureReason({
+      code: 'E_AUTHENTICATION_REJECTED',
+      userInfo: { reasonCode: 'INVALID_CREDENTIALS' },
+    }),
+    'INVALID_CREDENTIALS',
+  );
+  assert.equal(
+    extractLiteAuthFailureReason({
+      code: 'E_AUTHENTICATION_REJECTED',
+      message: 'Session Lite authentication failed (REFRESH_EXPIRED)',
+    }),
+    'REFRESH_EXPIRED',
+  );
+  assert.equal(
+    extractLiteAuthFailureReason({ reasonCode: 'NETWORK_ERROR' }),
+    'NETWORK_ERROR',
+  );
+  assert.equal(
+    extractLiteAuthFailureReason({ reasonCode: 'CANCELLED' }),
+    'CANCELLED',
+  );
+  // Backward-compatible legacy E_AUTHENTICATION_REJECTED without reasonCode
+  assert.equal(
+    extractLiteAuthFailureReason({ code: 'E_AUTHENTICATION_REJECTED' }),
+    'UNKNOWN',
+  );
+  assert.equal(extractLiteAuthFailureReason({ code: 'E_LITE_STALE' }), null);
+
+  // Android LiteRuntime & RN module bridge
+  const liteRuntimeKt = fs.readFileSync(
+    path.join(
+      ROOT,
+      'packages/foundation-native-session/android/src/main/java/org/foundation/session/lite/LiteRuntime.kt',
+    ),
+    'utf8',
+  );
+  assert.match(liteRuntimeKt, /enum class LiteAuthFailureReason/);
+  for (const reason of LITE_AUTH_FAILURE_REASONS) {
+    assert.match(liteRuntimeKt, new RegExp(`\\b${reason}\\b`));
+  }
+  assert.match(liteRuntimeKt, /class LiteAuthenticationRejectedException/);
+  assert.match(liteRuntimeKt, /fun rejected\(/);
+
+  const litePkgKt = fs.readFileSync(
+    path.join(
+      ROOT,
+      'packages/foundation-native-session/android/src/main/java/org/foundation/session/lite/android/FoundationSessionLitePackage.kt',
+    ),
+    'utf8',
+  );
+  assert.match(litePkgKt, /LiteAuthenticationRejectedException/);
+  assert.match(litePkgKt, /putString\("reasonCode",\s*cause\.reasonCode\.wireCode\)/);
+
+  // iOS Types, Owner, Host, and RN Module bridge
+  const iosTypes = fs.readFileSync(
+    path.join(ROOT, 'packages/foundation-native-session/ios/lite/FoundationSessionLiteTypes.h'),
+    'utf8',
+  );
+  assert.match(iosTypes, /FSLAuthFailureReasonKey/);
+  assert.match(iosTypes, /FSLAuthFailureReasonInvalidCredentials/);
+  assert.match(iosTypes, /FSLAuthFailureReasonRefreshExpired/);
+  assert.match(iosTypes, /FSLAuthFailureReasonNetworkError/);
+  assert.match(iosTypes, /FSLAuthFailureReasonCancelled/);
+  assert.match(iosTypes, /FSLAuthFailureReasonUnknown/);
+  assert.match(iosTypes, /FSLMakeAuthRejectedError/);
+
+  const iosHost = fs.readFileSync(
+    path.join(ROOT, 'packages/foundation-native-session/ios/lite/FoundationSessionLiteHost.mm'),
+    'utf8',
+  );
+  assert.match(iosHost, /FSLMakeAuthRejectedError\(/);
+  assert.match(iosHost, /FSLAuthFailureReasonRefreshExpired/);
+
+  const iosModule = fs.readFileSync(
+    path.join(ROOT, 'packages/foundation-native-session/ios/lite/FoundationSessionLiteModule.mm'),
+    'utf8',
+  );
+  assert.match(iosModule, /FSLAuthFailureReasonFromError\(/);
 });

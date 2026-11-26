@@ -120,7 +120,10 @@ public enum RCTLinkingManager {
   public static func application(_ application: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any]) -> Bool { ScenePortTrace.links.append(url); return true }
 }
 public enum FoundationImageHostAdapter { public static func configure() { ScenePortTrace.adapterConfigurations.append("image") } }
-public enum FoundationSessionHostAdapter { public static func configure() { ScenePortTrace.adapterConfigurations.append("session") } }
+public enum FoundationSessionHostAdapter {
+  public static func configure() { ScenePortTrace.adapterConfigurations.append("session") }
+  public static func configureLiteFromRegistry() { ScenePortTrace.adapterConfigurations.append("session") }
+}
 public enum FoundationBootHostAdapter { public static func configure() {
   precondition(ScenePortTrace.adapterConfigurations.last == "session", "Session authority must be configured before Boot")
   ScenePortTrace.adapterConfigurations.append("boot")

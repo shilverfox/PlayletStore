@@ -17,6 +17,13 @@
 #include <vector>
 
 NSString *const FSLErrorDomain = @"org.foundation.session.lite";
+NSString *const FSLAuthFailureReasonKey = @"reasonCode";
+
+FSLAuthFailureReason const FSLAuthFailureReasonInvalidCredentials = @"INVALID_CREDENTIALS";
+FSLAuthFailureReason const FSLAuthFailureReasonRefreshExpired = @"REFRESH_EXPIRED";
+FSLAuthFailureReason const FSLAuthFailureReasonNetworkError = @"NETWORK_ERROR";
+FSLAuthFailureReason const FSLAuthFailureReasonCancelled = @"CANCELLED";
+FSLAuthFailureReason const FSLAuthFailureReasonUnknown = @"UNKNOWN";
 
 NSString *const FSLStatusLoading = @"loading";
 NSString *const FSLStatusCleaning = @"cleaning";
@@ -27,10 +34,46 @@ static const int64_t kFSLMaxSafeInteger = 9007199254740991LL;
 static const NSUInteger kFSLMaxStateFileBytes = 262144U;
 static const NSInteger kFSLStoreSchemaVersion = 4;
 
+static FSLAuthFailureReason FSLNormalizeAuthFailureReason(NSString *_Nullable raw) {
+  if ([raw isEqualToString:FSLAuthFailureReasonInvalidCredentials]) {
+    return FSLAuthFailureReasonInvalidCredentials;
+  }
+  if ([raw isEqualToString:FSLAuthFailureReasonRefreshExpired]) {
+    return FSLAuthFailureReasonRefreshExpired;
+  }
+  if ([raw isEqualToString:FSLAuthFailureReasonNetworkError]) {
+    return FSLAuthFailureReasonNetworkError;
+  }
+  if ([raw isEqualToString:FSLAuthFailureReasonCancelled]) {
+    return FSLAuthFailureReasonCancelled;
+  }
+  return FSLAuthFailureReasonUnknown;
+}
+
 NSError *FSLMakeError(FSLErrorCode code, NSString *message) {
   return [NSError errorWithDomain:FSLErrorDomain
                              code:code
                          userInfo:@{NSLocalizedDescriptionKey : message ?: @"Session Lite error"}];
+}
+
+NSError *FSLMakeAuthRejectedError(FSLAuthFailureReason _Nullable reasonCode,
+                                  NSString *_Nullable message) {
+  FSLAuthFailureReason normalized = FSLNormalizeAuthFailureReason(reasonCode);
+  return [NSError errorWithDomain:FSLErrorDomain
+                             code:FSLErrorAuthRejected
+                         userInfo:@{
+                           NSLocalizedDescriptionKey :
+                               message ?: @"Authentication rejected",
+                           FSLAuthFailureReasonKey : normalized,
+                         }];
+}
+
+FSLAuthFailureReason FSLAuthFailureReasonFromError(NSError *_Nullable error) {
+  id raw = error.userInfo[FSLAuthFailureReasonKey];
+  if ([raw isKindOfClass:NSString.class]) {
+    return FSLNormalizeAuthFailureReason((NSString *)raw);
+  }
+  return FSLAuthFailureReasonUnknown;
 }
 
 NSString *FSLErrorCodeString(NSError *_Nullable error) {
