@@ -1441,6 +1441,26 @@
           }
         }
       }
+    },
+    {
+      "directory": "packages/foundation-video",
+      "name": "@foundation/video",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/controller.ts",
+        "src/ControlledVideoPlayer.tsx"
+      ],
+      "legacyImports": {},
+      "typecheckPeers": ["react", "react-native"],
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/video/FoundationVideoBridge.kt",
+        "ios/FoundationVideoBridge.h",
+        "ios/FoundationVideoBridge.mm",
+        "harmony/src/main/ets/FoundationVideoBridge.ets"
+      ]
     }
   ],
   "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."

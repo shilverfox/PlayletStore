@@ -34,10 +34,14 @@ export type Episode = Readonly<{
   playletId: string;
   episodeNumber: number;
   title: string;
-  durationSec: number;
+  durationSec?: number;
   isVip: boolean;
+  videoUrl?: string;
+  videoPolicy?: 'public' | 'private';
   previewImageUrl: string;
 }>;
+
+export type EpisodeSummary = Episode;
 
 export type PlayletDetailResponse = Readonly<{
   playlet: Playlet;
@@ -171,6 +175,19 @@ export type PlayletApiClientOptions = {
 
 export const DEFAULT_PLAYLET_API_BASE_URL = 'http://127.0.0.1:18080';
 
+export function resolvePlayletVideoUrl(
+  videoUrlOrPath: string,
+  baseUrl = DEFAULT_PLAYLET_API_BASE_URL,
+): string {
+  const trimmed = videoUrlOrPath.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${cleanBase}${normalized}`;
+}
+
 function defaultFetch(): FetchLike {
   if (typeof globalThis.fetch !== 'function') {
     throw new Error('Global fetch is unavailable; inject fetchImpl');
@@ -213,6 +230,10 @@ export class PlayletApiClient {
     }
     const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
     return `${this.baseUrl}${normalized}`;
+  }
+
+  resolveVideoUrl(pathOrUrl: string): string {
+    return resolvePlayletVideoUrl(pathOrUrl, this.baseUrl);
   }
 
   private async performSingleFlightRefresh(): Promise<AuthSession> {

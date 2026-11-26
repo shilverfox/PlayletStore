@@ -1,0 +1,21 @@
+{
+  "extends": "../../apps/mobile/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../..",
+    "types": [],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "paths": {
+      "react": ["apps/mobile/node_modules/@types/react"],
+      "react/jsx-runtime": [
+        "apps/mobile/node_modules/@types/react/jsx-runtime.d.ts"
+      ],
+      "react-native": ["apps/mobile/node_modules/react-native"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": []
+}

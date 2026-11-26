@@ -45,7 +45,8 @@
     "packages/foundation-observability",
     "packages/foundation-routing",
     "packages/foundation-ui",
-    "packages/foundation-native-deeplink"
+    "packages/foundation-native-deeplink",
+    "packages/foundation-video"
   ],
   "devDependencies": {
     "@babel/core": "7.29.0",

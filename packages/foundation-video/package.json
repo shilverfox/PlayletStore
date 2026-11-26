@@ -1,0 +1,64 @@
+{
+  "name": "@foundation/video",
+  "version": "0.1.0-next.0",
+  "description": "Session-aware controlled video playback, preload queue, React Native player, and tri-platform native video bridges",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./controller": {
+      "types": "./dist/controller.d.ts",
+      "import": "./dist/controller.js",
+      "default": "./dist/controller.js"
+    },
+    "./ControlledVideoPlayer": {
+      "types": "./dist/ControlledVideoPlayer.d.ts",
+      "import": "./dist/ControlledVideoPlayer.js",
+      "default": "./dist/ControlledVideoPlayer.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/types.js",
+    "dist/types.d.ts",
+    "dist/controller.js",
+    "dist/controller.d.ts",
+    "dist/ControlledVideoPlayer.js",
+    "dist/ControlledVideoPlayer.d.ts",
+    "android/src/main/java/org/foundation/video/FoundationVideoBridge.kt",
+    "ios/FoundationVideoBridge.h",
+    "ios/FoundationVideoBridge.mm",
+    "harmony/src/main/ets/FoundationVideoBridge.ets"
+  ],
+  "peerDependencies": {
+    "react": "19.2.3",
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

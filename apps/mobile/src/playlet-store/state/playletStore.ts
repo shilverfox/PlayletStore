@@ -628,6 +628,7 @@ export type PlayletStoreContextValue = {
   privateImageTokenEpoch: number;
   getSessionLiteSnapshot: () => SessionLiteSnapshot;
   getPrivateImageHeaders: () => Record<string, string> | null;
+  getVideoAuthToken: () => string | null;
   login: (username: string, password: string) => Promise<UserProfile>;
   logout: (reason?: string) => Promise<void>;
   switchAccount: (targetUsername: string, password?: string) => Promise<UserProfile>;
@@ -1013,6 +1014,12 @@ export function PlayletStoreProvider({
     };
   }, [user]);
 
+  const getVideoAuthToken = useCallback((): string | null => {
+    const token = credentialsRef.current.accessToken;
+    if (!user || !token) return null;
+    return token;
+  }, [user]);
+
   const setPendingIntent = useCallback((intent: PendingIntent | null) => {
     if (intent) {
       pendingIntentRef.current.set(intent);
@@ -1129,6 +1136,7 @@ export function PlayletStoreProvider({
       privateImageTokenEpoch,
       getSessionLiteSnapshot,
       getPrivateImageHeaders,
+      getVideoAuthToken,
       login,
       logout,
       switchAccount,
@@ -1168,6 +1176,7 @@ export function PlayletStoreProvider({
       privateImageTokenEpoch,
       getSessionLiteSnapshot,
       getPrivateImageHeaders,
+      getVideoAuthToken,
       login,
       logout,
       switchAccount,

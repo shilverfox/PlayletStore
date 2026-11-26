@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -6,6 +6,12 @@ import {
   Text,
   View,
 } from 'react-native';
+import {
+  ControlledVideoPlayer,
+  VideoPreloadQueue,
+  type VideoPlaybackSnapshot,
+  type VideoSource,
+} from '@foundation/video';
 
 import { type Episode, type Playlet } from '../api/playletApi';
 import { usePlayletStore } from '../state/playletStore';
@@ -29,6 +35,8 @@ export function PlayletDetailScreen({
   const {
     api,
     user,
+    epoch,
+    getVideoAuthToken,
     favoriteIds,
     toggleFavorite,
     saveWatchProgress,
@@ -44,10 +52,14 @@ export function PlayletDetailScreen({
 
   const [currentEpisode, setCurrentEpisode] = useState<number>(initialEpisode);
   const [positionSec, setPositionSec] = useState<number>(0);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playerInitialPositionSec, setPlayerInitialPositionSec] =
+    useState<number>(0);
   const [descExpanded, setDescExpanded] = useState<boolean>(false);
   const [favoriteBusy, setFavoriteBusy] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
+
+  const preloadQueueRef = useRef<VideoPreloadQueue>(new VideoPreloadQueue(3));
+  const prevEpochRef = useRef<number>(epoch);
 
   const isFavorited = favoriteIds.has(playletId);
 
@@ -67,16 +79,19 @@ export function PlayletDetailScreen({
         if (initialEpisode > 1) {
           const clamped =
             initialEpisode <= res.episodes.length ? initialEpisode : 1;
+          const restoredPos =
+            saved && saved.episodeNumber === clamped ? saved.positionSec : 0;
           setCurrentEpisode(clamped);
-          setPositionSec(
-            saved && saved.episodeNumber === clamped ? saved.positionSec : 0,
-          );
+          setPositionSec(restoredPos);
+          setPlayerInitialPositionSec(restoredPos);
         } else if (saved) {
           setCurrentEpisode(saved.episodeNumber);
           setPositionSec(saved.positionSec);
+          setPlayerInitialPositionSec(saved.positionSec);
         } else {
           setCurrentEpisode(1);
           setPositionSec(0);
+          setPlayerInitialPositionSec(0);
         }
       })
       .catch(() => {
@@ -92,6 +107,30 @@ export function PlayletDetailScreen({
     };
   }, [api, getWatchProgress, initialEpisode, playletId]);
 
+  // Revoke & purge private preload entries whenever session epoch changes (account switch / logout)
+  useEffect(() => {
+    if (prevEpochRef.current !== epoch) {
+      preloadQueueRef.current.revokeEpoch(prevEpochRef.current);
+      preloadQueueRef.current.clearForUserSwitch();
+      prevEpochRef.current = epoch;
+
+      const restored = getWatchProgress(playletId);
+      const nextPos =
+        restored && restored.episodeNumber === currentEpisode
+          ? restored.positionSec
+          : 0;
+      setPositionSec(nextPos);
+      setPlayerInitialPositionSec(nextPos);
+    }
+  }, [currentEpisode, epoch, getWatchProgress, playletId]);
+
+  useEffect(() => {
+    const queue = preloadQueueRef.current;
+    return () => {
+      queue.clearForUserSwitch();
+    };
+  }, []);
+
   const activeEpisodeObj =
     episodes.find((ep) => ep.episodeNumber === currentEpisode) ?? episodes[0];
 
@@ -101,19 +140,40 @@ export function PlayletDetailScreen({
   );
   const canPlay = !isVipLockedForAnonymous && !isVipLockedForStandard;
 
+  const prevEpisodeObj = useMemo(
+    () => episodes.find((ep) => ep.episodeNumber === currentEpisode - 1),
+    [currentEpisode, episodes],
+  );
+  const nextEpisodeObj = useMemo(
+    () => episodes.find((ep) => ep.episodeNumber === currentEpisode + 1),
+    [currentEpisode, episodes],
+  );
+
+  // Preload the next episode bound to the current session epoch (respecting VIP access)
   useEffect(() => {
-    if (!isPlaying || !canPlay || !activeEpisodeObj) return;
-    const timer = setInterval(() => {
-      setPositionSec((prev) => {
-        const next = Math.min(activeEpisodeObj.durationSec, prev + 1);
-        if (next >= activeEpisodeObj.durationSec) {
-          setIsPlaying(false);
-        }
-        return next;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [activeEpisodeObj, canPlay, isPlaying]);
+    if (!playlet || !nextEpisodeObj) {
+      return;
+    }
+    const nextPolicy =
+      nextEpisodeObj.videoPolicy ?? (nextEpisodeObj.isVip ? 'private' : 'public');
+    if (nextPolicy === 'private' && (!user || user.tier !== 'vip')) {
+      return;
+    }
+    const nextRawPath =
+      nextEpisodeObj.videoUrl ??
+      `/assets/video/${nextPolicy}/${playlet.id}/ep-${nextEpisodeObj.episodeNumber}.mp4`;
+    const nextSource: VideoSource = {
+      url: api.resolveVideoUrl(nextRawPath),
+      policy: nextPolicy,
+      episodeId: `${playlet.id}:ep-${nextEpisodeObj.episodeNumber}`,
+      title: `${playlet.title} · 第 ${nextEpisodeObj.episodeNumber} 集`,
+      durationSec: nextEpisodeObj.durationSec ?? 90,
+      authToken:
+        nextPolicy === 'private' ? (getVideoAuthToken() ?? undefined) : undefined,
+      sessionEpoch: epoch,
+    };
+    preloadQueueRef.current.enqueue(nextSource);
+  }, [api, epoch, getVideoAuthToken, nextEpisodeObj, playlet, user]);
 
   const persistProgress = useCallback(
     (epNum: number, sec: number) => {
@@ -124,34 +184,63 @@ export function PlayletDetailScreen({
     [playletId, saveWatchProgress, user],
   );
 
-  const handleTogglePlay = () => {
-    if (!canPlay) return;
-    if (isPlaying) {
-      setIsPlaying(false);
-      persistProgress(currentEpisode, positionSec);
-    } else {
-      setIsPlaying(true);
-    }
-  };
+  const handlePlayerProgress = useCallback(
+    (sec: number) => {
+      persistProgress(currentEpisode, sec);
+    },
+    [currentEpisode, persistProgress],
+  );
+
+  const handleSnapshotChange = useCallback((snapshot: VideoPlaybackSnapshot) => {
+    setPositionSec(snapshot.currentTimeSec);
+  }, []);
 
   const handleSeekForward15 = () => {
     if (!canPlay || !activeEpisodeObj) return;
-    const nextSec = Math.min(activeEpisodeObj.durationSec, positionSec + 15);
+    const epDuration = activeEpisodeObj.durationSec ?? 90;
+    const nextSec = Math.min(epDuration, positionSec + 15);
     setPositionSec(nextSec);
+    setPlayerInitialPositionSec(nextSec);
     persistProgress(currentEpisode, nextSec);
   };
 
-  const handleSelectEpisode = (ep: Episode) => {
-    if (isPlaying) {
-      setIsPlaying(false);
-    }
-    persistProgress(currentEpisode, positionSec);
-    setCurrentEpisode(ep.episodeNumber);
-    const saved = getWatchProgress(playletId);
-    setPositionSec(
-      saved && saved.episodeNumber === ep.episodeNumber ? saved.positionSec : 0,
-    );
-  };
+  const handleSelectEpisode = useCallback(
+    (ep: Episode) => {
+      persistProgress(currentEpisode, positionSec);
+      setCurrentEpisode(ep.episodeNumber);
+      const saved = getWatchProgress(playletId);
+      const restoredPos =
+        saved && saved.episodeNumber === ep.episodeNumber
+          ? saved.positionSec
+          : 0;
+      setPositionSec(restoredPos);
+      setPlayerInitialPositionSec(restoredPos);
+      if (ep.isVip && (!user || user.tier !== 'vip')) {
+        showToast(`第 ${ep.episodeNumber} 集为 VIP 专享剧集`);
+      }
+    },
+    [
+      currentEpisode,
+      getWatchProgress,
+      persistProgress,
+      playletId,
+      positionSec,
+      showToast,
+      user,
+    ],
+  );
+
+  const handlePrevEpisode = useMemo(
+    () =>
+      prevEpisodeObj ? () => handleSelectEpisode(prevEpisodeObj) : undefined,
+    [handleSelectEpisode, prevEpisodeObj],
+  );
+
+  const handleNextEpisode = useMemo(
+    () =>
+      nextEpisodeObj ? () => handleSelectEpisode(nextEpisodeObj) : undefined,
+    [handleSelectEpisode, nextEpisodeObj],
+  );
 
   const handleFavoritePress = async () => {
     if (!user) {
@@ -208,7 +297,22 @@ export function PlayletDetailScreen({
   }
 
   const durationSec = activeEpisodeObj?.durationSec ?? 90;
-  const progressPercent = Math.min(100, (positionSec / durationSec) * 100);
+  const activePolicy: 'public' | 'private' =
+    activeEpisodeObj?.videoPolicy ??
+    (activeEpisodeObj?.isVip ? 'private' : 'public');
+  const activeRawVideoPath =
+    activeEpisodeObj?.videoUrl ??
+    `/assets/video/${activePolicy}/${playlet.id}/ep-${currentEpisode}.mp4`;
+  const resolvedVideoUrl = api.resolveVideoUrl(activeRawVideoPath);
+  const videoSource: VideoSource = {
+    url: resolvedVideoUrl,
+    policy: activePolicy,
+    episodeId: `${playlet.id}:ep-${currentEpisode}`,
+    title: `${playlet.title} · 第 ${currentEpisode} 集`,
+    durationSec,
+    authToken: getVideoAuthToken() ?? undefined,
+    sessionEpoch: epoch,
+  };
 
   return (
     <View testID="playlet-detail-screen" style={styles.container}>
@@ -237,56 +341,71 @@ export function PlayletDetailScreen({
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* 16:9 Mock Player */}
-        <View testID="mock-player-container" style={styles.playerBox}>
-          <Text style={styles.episodeOverlayTitle}>
-            {activeEpisodeObj?.title ?? `第 ${currentEpisode} 集`}
-          </Text>
-
+        {/* 16:9 Controlled Video Player (with VIP Lock Gating) */}
+        <View testID="mock-player-container" style={styles.playerSection}>
           {isVipLockedForAnonymous ? (
-            <View testID="vip-lock-anonymous" style={styles.lockOverlay}>
-              <Text style={styles.lockTitle}>🔒 登录查看 VIP 专属剧集</Text>
-              <Pressable
-                testID="vip-lock-login-btn"
-                style={styles.primaryBtn}
-                onPress={() => {
-                  setPendingIntent({
-                    redirectRoute: 'PlayletDetail',
-                    playletId,
-                    episode: currentEpisode,
-                    action: 'watch_vip',
-                    playletTitle: playlet.title,
-                  });
-                  onRequireLogin();
-                }}
-              >
-                <Text style={styles.primaryBtnText}>立即登录</Text>
-              </Pressable>
+            <View style={styles.playerBox}>
+              <Text style={styles.episodeOverlayTitle}>
+                {activeEpisodeObj?.title ?? `第 ${currentEpisode} 集`}
+              </Text>
+              <View testID="vip-lock-anonymous" style={styles.lockOverlay}>
+                <Text style={styles.lockTitle}>🔒 登录查看 VIP 专属剧集</Text>
+                <Pressable
+                  testID="vip-lock-login-btn"
+                  style={styles.primaryBtn}
+                  onPress={() => {
+                    setPendingIntent({
+                      redirectRoute: 'PlayletDetail',
+                      playletId,
+                      episode: currentEpisode,
+                      action: 'watch_vip',
+                      playletTitle: playlet.title,
+                    });
+                    onRequireLogin();
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>立即登录</Text>
+                </Pressable>
+              </View>
+              <View />
             </View>
           ) : isVipLockedForStandard ? (
-            <View testID="vip-lock-standard" style={styles.lockOverlay}>
-              <Text style={styles.lockTitle}>
-                👑 VIP 专享剧集，升级会员解锁全 20 集
+            <View style={styles.playerBox}>
+              <Text style={styles.episodeOverlayTitle}>
+                {activeEpisodeObj?.title ?? `第 ${currentEpisode} 集`}
               </Text>
-              <Pressable
-                testID="vip-lock-upgrade-btn"
-                style={styles.vipBtn}
-                onPress={onOpenVipCampaign}
-              >
-                <Text style={styles.vipBtnText}>前往 VIP 会场</Text>
-              </Pressable>
+              <View testID="vip-lock-standard" style={styles.lockOverlay}>
+                <Text style={styles.lockTitle}>
+                  👑 VIP 专享剧集，升级会员解锁全 20 集
+                </Text>
+                <Pressable
+                  testID="vip-lock-upgrade-btn"
+                  style={styles.vipBtn}
+                  onPress={onOpenVipCampaign}
+                >
+                  <Text style={styles.vipBtnText}>前往 VIP 会场</Text>
+                </Pressable>
+              </View>
+              <View />
             </View>
           ) : (
-            <View style={styles.playerControlsCenter}>
-              <Pressable
-                testID="player-play-pause-btn"
-                style={styles.playCircleBtn}
-                onPress={handleTogglePlay}
-              >
-                <Text style={styles.playCircleText}>
-                  {isPlaying ? '暂停' : '播放'}
-                </Text>
-              </Pressable>
+            <ControlledVideoPlayer
+              testID="playlet-video-player"
+              source={videoSource}
+              initialPositionSec={playerInitialPositionSec}
+              onProgress={handlePlayerProgress}
+              onSnapshotChange={handleSnapshotChange}
+              onPrevEpisode={handlePrevEpisode}
+              onNextEpisode={handleNextEpisode}
+            />
+          )}
+
+          {/* Playback Status & Quick Seek Strip */}
+          <View style={styles.playerFooterStrip}>
+            <Text testID="player-time-text" style={styles.timeText}>
+              {formatDuration(positionSec)} / {formatDuration(durationSec)}
+            </Text>
+            {canPlay ? (
               <Pressable
                 testID="player-seek-15s-btn"
                 style={styles.seekBtn}
@@ -294,19 +413,7 @@ export function PlayletDetailScreen({
               >
                 <Text style={styles.seekBtnText}>+15s</Text>
               </Pressable>
-            </View>
-          )}
-
-          {/* Progress Bar */}
-          <View style={styles.progressBarWrap}>
-            <View style={styles.progressTrack}>
-              <View
-                style={[styles.progressFill, { width: `${progressPercent}%` }]}
-              />
-            </View>
-            <Text testID="player-time-text" style={styles.timeText}>
-              {formatDuration(positionSec)} / {formatDuration(durationSec)}
-            </Text>
+            ) : null}
           </View>
         </View>
 
@@ -469,12 +576,24 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: playletTokens.spacing.xxl,
   },
+  playerSection: {
+    width: '100%',
+    backgroundColor: playletTokens.color.bgCinema,
+  },
   playerBox: {
     width: '100%',
     aspectRatio: playletTokens.playerAspectRatio,
     backgroundColor: playletTokens.color.bgCinema,
     justifyContent: 'space-between',
     padding: playletTokens.spacing.md,
+  },
+  playerFooterStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: playletTokens.spacing.md,
+    paddingVertical: playletTokens.spacing.xs,
+    backgroundColor: playletTokens.color.bgCinema,
   },
   episodeOverlayTitle: {
     ...playletTokens.typography.caption,

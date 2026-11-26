@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SafeAreaContainer, resolveSafeAreaInsets } from '@foundation/ui';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -11,6 +11,7 @@ import {
   PlayletApiClient,
   PlayletApiError,
   type PrivatePoster,
+  resolvePlayletVideoUrl,
 } from './api/playletApi';
 import { PlayletStoreApp } from './PlayletStoreApp';
 import { PlayletDetailScreen } from './screens/PlayletDetailScreen';
@@ -25,6 +26,7 @@ import {
   hmacSha256Hex,
   parsePlayletDeepLink,
   sha256Hex,
+  usePlayletStore,
 } from './state/playletStore';
 
 // ============================================================================
@@ -188,14 +190,21 @@ function createMockFetchHarness() {
           error: { code: 'NOT_FOUND', message: '该剧集已下架或不存在' },
         });
       }
-      const episodes = Array.from({ length: 20 }, (_, i) => ({
-        playletId: playlet.id,
-        episodeNumber: i + 1,
-        title: `第 ${i + 1} 集：${i + 1 <= 5 ? '免费试看' : 'VIP 专享'}`,
-        durationSec: 90,
-        isVip: i + 1 > 5,
-        previewImageUrl: playlet.coverUrl,
-      }));
+      const episodes = Array.from({ length: 20 }, (_, i) => {
+        const epNum = i + 1;
+        const isVip = epNum > 5;
+        const videoPolicy: 'public' | 'private' = isVip ? 'private' : 'public';
+        return {
+          playletId: playlet.id,
+          episodeNumber: epNum,
+          title: `第 ${epNum} 集：${isVip ? 'VIP 专享' : '免费试看'}`,
+          durationSec: 90,
+          isVip,
+          videoPolicy,
+          videoUrl: `/assets/video/${videoPolicy}/${playlet.id}/ep-${epNum}.mp4`,
+          previewImageUrl: playlet.coverUrl,
+        };
+      });
       const isFavorited =
         authRecord && !authRecord.expired
           ? Boolean(state.favorites.get(authRecord.username)?.has(playlet.id))
@@ -816,5 +825,134 @@ describe('PlayletStore UI screens & end-to-end interactions', () => {
     expect(flat.paddingTop).toBe(47);
     expect(flat.paddingBottom).toBe(34);
     expect(flat.backgroundColor).toBe('#FFFFFF');
+  });
+
+  it('P2 ControlledVideoPlayer renders and supports play/pause, seek, rate toggle, and next episode with VIP lock gating', async () => {
+    expect(
+      resolvePlayletVideoUrl('/assets/video/public/pl-1001/ep-1.mp4'),
+    ).toBe('http://127.0.0.1:18080/assets/video/public/pl-1001/ep-1.mp4');
+    expect(
+      resolvePlayletVideoUrl(
+        '/assets/video/private/pl-1001/ep-6.mp4',
+        'http://127.0.0.1:19999/',
+      ),
+    ).toBe('http://127.0.0.1:19999/assets/video/private/pl-1001/ep-6.mp4');
+
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    const { getByTestId, findByTestId, queryByTestId, getByText } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <PlayletDetailScreen
+          playletId="pl-1001"
+          initialEpisode={1}
+          onBack={jest.fn()}
+          onRequireLogin={jest.fn()}
+          onOpenVipCampaign={jest.fn()}
+        />
+      </PlayletStoreProvider>,
+    );
+
+    // ControlledVideoPlayer mounts for free episode 1
+    expect(await findByTestId('playlet-video-player')).toBeTruthy();
+
+    // Play / Pause toggle
+    fireEvent.press(getByTestId('playlet-video-player-play-toggle'));
+    expect(getByText('暂停')).toBeTruthy();
+    fireEvent.press(getByTestId('playlet-video-player-play-toggle'));
+    expect(getByText('播放')).toBeTruthy();
+
+    // Seek forward (+10s) and back (-10s)
+    fireEvent.press(getByTestId('playlet-video-player-seek-forward'));
+    expect(getByTestId('player-time-text').props.children.join('')).toContain(
+      '00:10 / 01:30',
+    );
+    fireEvent.press(getByTestId('playlet-video-player-seek-back'));
+    expect(getByTestId('player-time-text').props.children.join('')).toContain(
+      '00:00 / 01:30',
+    );
+
+    // Rate toggle cycles 1.0x -> 1.25x
+    expect(getByText('1.0x')).toBeTruthy();
+    fireEvent.press(getByTestId('playlet-video-player-rate'));
+    expect(getByText('1.25x')).toBeTruthy();
+
+    // Next episode switches ep 1 -> ep 2
+    fireEvent.press(getByTestId('playlet-video-player-next'));
+    expect(getByText('暗夜追凶 · 第 2 集')).toBeTruthy();
+
+    // Advancing from ep 5 to VIP ep 6 while anonymous respects VIP lock
+    fireEvent.press(getByTestId('episode-cell-5'));
+    expect(getByText('暗夜追凶 · 第 5 集')).toBeTruthy();
+    fireEvent.press(getByTestId('playlet-video-player-next'));
+    expect(getByTestId('vip-lock-anonymous')).toBeTruthy();
+    expect(queryByTestId('playlet-video-player')).toBeNull();
+  });
+
+  it('P2 ControlledVideoPlayer resets private VIP playback cleanly when switching alice -> bob', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    function AccountSwitchHarness() {
+      const { login, switchAccount } = usePlayletStore();
+      return (
+        <>
+          <Pressable
+            testID="test-login-alice-btn"
+            onPress={() => {
+              void login('alice', 'playlet123');
+            }}
+          >
+            <Text>login-alice</Text>
+          </Pressable>
+          <Pressable
+            testID="test-switch-bob-btn"
+            onPress={() => {
+              void switchAccount('bob', 'playlet123');
+            }}
+          >
+            <Text>switch-bob</Text>
+          </Pressable>
+          <PlayletDetailScreen
+            playletId="pl-1001"
+            initialEpisode={6}
+            onBack={jest.fn()}
+            onRequireLogin={jest.fn()}
+            onOpenVipCampaign={jest.fn()}
+          />
+        </>
+      );
+    }
+
+    const { getByTestId, findByTestId, queryByTestId } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <AccountSwitchHarness />
+      </PlayletStoreProvider>,
+    );
+
+    // Initially anonymous on VIP episode 6 -> locked
+    expect(await findByTestId('vip-lock-anonymous')).toBeTruthy();
+    expect(queryByTestId('playlet-video-player')).toBeNull();
+
+    // Log in as Alice (VIP) -> private ControlledVideoPlayer renders & seeks
+    fireEvent.press(getByTestId('test-login-alice-btn'));
+    expect(await findByTestId('playlet-video-player')).toBeTruthy();
+    expect(
+      getByTestId('playlet-video-player-badge').props.children.props.children,
+    ).toContain('VIP 私密流');
+
+    fireEvent.press(getByTestId('playlet-video-player-seek-forward'));
+    expect(getByTestId('player-time-text').props.children.join('')).toContain(
+      '00:10 / 01:30',
+    );
+
+    // Switch Alice -> Bob (Standard) -> private player immediately resets to VIP lock & progress resets to 00:00
+    fireEvent.press(getByTestId('test-switch-bob-btn'));
+    expect(await findByTestId('vip-lock-standard')).toBeTruthy();
+    expect(queryByTestId('playlet-video-player')).toBeNull();
+    expect(getByTestId('player-time-text').props.children.join('')).toContain(
+      '00:00 / 01:30',
+    );
+    expect(queryByTestId('saved-progress-badge')).toBeNull();
   });
 });

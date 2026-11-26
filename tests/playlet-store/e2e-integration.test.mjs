@@ -683,4 +683,75 @@ test('PlayletStore E2E Integration & Security Isolation Suite', async (t) => {
     assert.ok(serialized.includes('2026.11.25-r1'));
     assert.ok(serialized.includes('[REDACTED]'));
   });
+
+  await t.test('M2/M3 Video Streaming: public 206 Partial Content & private VIP 206 (alice) vs 403 VIP_REQUIRED (bob) vs 401 (post-logout)', async () => {
+    resetState();
+    const client = createSingleFlightClient(base);
+
+    // 1. Public free episode ep-1 supports HTTP Range (206 Partial Content) without auth
+    const pubRangeRes = await fetch(`${base}/assets/video/public/pl-1001/ep-1.mp4`, {
+      headers: { Range: 'bytes=0-1023' },
+    });
+    assert.equal(pubRangeRes.status, 206);
+    assert.equal(pubRangeRes.headers.get('content-type'), 'video/mp4');
+    assert.equal(pubRangeRes.headers.get('accept-ranges'), 'bytes');
+    assert.match(pubRangeRes.headers.get('content-range') || '', /^bytes 0-1023\/\d+$/);
+    const pubChunk = Buffer.from(await pubRangeRes.arrayBuffer());
+    assert.equal(pubChunk.length, 1024);
+    assert.equal(pubChunk.subarray(4, 8).toString('ascii'), 'ftyp');
+
+    // 2. Private VIP episode ep-6 requires auth (anonymous -> 401)
+    const anonPrivateRes = await fetch(`${base}/assets/video/private/pl-1001/ep-6.mp4`, {
+      headers: { Range: 'bytes=0-1023' },
+    });
+    assert.equal(anonPrivateRes.status, 401);
+    assert.equal((await anonPrivateRes.json()).error.code, 'UNAUTHORIZED');
+
+    // 3. Alice (VIP) gets 206 Partial Content with no-store on private ep-6
+    const aliceLogin = await client.login('alice', 'playlet123');
+    assert.equal(aliceLogin.ok, true);
+    const aliceToken = aliceLogin.session.accessToken;
+
+    const aliceVideoRes = await fetch(`${base}/assets/video/private/pl-1001/ep-6.mp4`, {
+      headers: {
+        Authorization: `Bearer ${aliceToken}`,
+        'X-Foundation-Video-Token': aliceToken,
+        Range: 'bytes=0-1023',
+      },
+    });
+    assert.equal(aliceVideoRes.status, 206);
+    assert.equal(aliceVideoRes.headers.get('content-type'), 'video/mp4');
+    assert.equal(aliceVideoRes.headers.get('cache-control'), 'no-store');
+    assert.match(aliceVideoRes.headers.get('content-range') || '', /^bytes 0-1023\/\d+$/);
+    const aliceChunk = Buffer.from(await aliceVideoRes.arrayBuffer());
+    assert.equal(aliceChunk.length, 1024);
+    assert.equal(aliceChunk.subarray(4, 8).toString('ascii'), 'ftyp');
+
+    // 4. Post-logout: Alice's revoked token immediately returns 401
+    await client.logout();
+    const postLogoutRes = await fetch(`${base}/assets/video/private/pl-1001/ep-6.mp4`, {
+      headers: {
+        Authorization: `Bearer ${aliceToken}`,
+        'X-Foundation-Video-Token': aliceToken,
+        Range: 'bytes=0-1023',
+      },
+    });
+    assert.equal(postLogoutRes.status, 401);
+    assert.equal((await postLogoutRes.json()).error.code, 'UNAUTHORIZED');
+
+    // 5. Bob (standard user) receives 403 VIP_REQUIRED on private ep-6
+    const bobLogin = await client.login('bob', 'playlet123');
+    assert.equal(bobLogin.ok, true);
+    const bobToken = bobLogin.session.accessToken;
+
+    const bobVideoRes = await fetch(`${base}/assets/video/private/pl-1001/ep-6.mp4`, {
+      headers: {
+        Authorization: `Bearer ${bobToken}`,
+        'X-Foundation-Video-Token': bobToken,
+        Range: 'bytes=0-1023',
+      },
+    });
+    assert.equal(bobVideoRes.status, 403);
+    assert.equal((await bobVideoRes.json()).error.code, 'VIP_REQUIRED');
+  });
 });

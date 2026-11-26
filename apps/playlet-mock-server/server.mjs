@@ -67,6 +67,59 @@ function generatePng(seedText, width = 32, height = 32) {
   ]);
 }
 
+// Deterministic minimal valid ISO BMFF MP4 buffer generator (~4 KB: ftyp + moov + mdat)
+function mp4Box(type, ...payloads) {
+  const body = payloads.length === 1 ? payloads[0] : Buffer.concat(payloads);
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(8 + body.length, 0);
+  header.write(type, 4, 4, 'ascii');
+  return Buffer.concat([header, body]);
+}
+
+export function buildDemoMp4Buffer(episodeSeed) {
+  // ftyp box: major brand 'isom', minor version 512, compatible brands 'isom', 'iso2', 'mp41', 'mp42'
+  const ftypPayload = Buffer.alloc(24);
+  ftypPayload.write('isom', 0, 4, 'ascii');
+  ftypPayload.writeUInt32BE(0x00000200, 4);
+  ftypPayload.write('isom', 8, 4, 'ascii');
+  ftypPayload.write('iso2', 12, 4, 'ascii');
+  ftypPayload.write('mp41', 16, 4, 'ascii');
+  ftypPayload.write('mp42', 20, 4, 'ascii');
+  const ftyp = mp4Box('ftyp', ftypPayload);
+
+  // mvhd (Movie Header Box, version 0, 100 bytes payload)
+  const mvhdPayload = Buffer.alloc(100);
+  mvhdPayload.writeUInt32BE(1000, 12); // timescale = 1000
+  mvhdPayload.writeUInt32BE(90000, 16); // duration = 90s
+  mvhdPayload.writeUInt32BE(0x00010000, 20); // rate = 1.0
+  mvhdPayload.writeUInt16BE(0x0100, 24); // volume = 1.0
+  // unity matrix (36 bytes at offset 36)
+  mvhdPayload.writeUInt32BE(0x00010000, 36);
+  mvhdPayload.writeUInt32BE(0x00010000, 52);
+  mvhdPayload.writeUInt32BE(0x40000000, 68);
+  mvhdPayload.writeUInt32BE(2, 96); // next_track_ID = 2
+  const mvhd = mp4Box('mvhd', mvhdPayload);
+
+  // udta box embedding deterministic episode seed tag
+  const seedTag = Buffer.from(String(episodeSeed), 'utf8');
+  const udta = mp4Box('udta', mp4Box('name', seedTag));
+  const moov = mp4Box('moov', mvhd, udta);
+
+  // mdat box: deterministic ~4 KB payload derived from episodeSeed
+  const mdatPayloadSize = 4096;
+  const mdatPayload = Buffer.alloc(mdatPayloadSize);
+  let block = crypto.createHash('sha256').update(`mp4:${episodeSeed}`).digest();
+  for (let offset = 0; offset < mdatPayloadSize; offset += block.length) {
+    if (offset > 0) {
+      block = crypto.createHash('sha256').update(block).digest();
+    }
+    block.copy(mdatPayload, offset, 0, Math.min(block.length, mdatPayloadSize - offset));
+  }
+  const mdat = mp4Box('mdat', mdatPayload);
+
+  return Buffer.concat([ftyp, moov, mdat]);
+}
+
 const CATEGORIES = ['urban', 'suspense', 'costume', 'scifi'];
 const CATEGORY_TITLES = {
   urban: ['逆光总裁的秘密契约', '闪婚后大佬天天宠我', '星光之下重逢你', '霓虹律政风云', '顶楼继承人归来', '云端咖啡馆的约定'],
@@ -197,6 +250,8 @@ export function createPlayletMockServer() {
     if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
     const imgTok = req.headers['x-foundation-image-token'];
     if (typeof imgTok === 'string' && imgTok.trim()) return imgTok.trim();
+    const videoTok = req.headers['x-foundation-video-token'];
+    if (typeof videoTok === 'string' && videoTok.trim()) return videoTok.trim();
     return null;
   }
 
@@ -215,14 +270,63 @@ export function createPlayletMockServer() {
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Length': Buffer.byteLength(payload),
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Foundation-Image-Token',
-      'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Foundation-Image-Token, X-Foundation-Video-Token, Range',
+      'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
     });
     res.end(payload);
   }
 
   function sendError(res, status, code, message) {
     sendJson(res, status, { error: { code, message } });
+  }
+
+  function sendVideoStream(req, res, buffer, extraHeaders = {}) {
+    const total = buffer.length;
+    const baseHeaders = {
+      'Content-Type': 'video/mp4',
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+      ...extraHeaders,
+    };
+    const rangeHeader = req.headers.range;
+    if (typeof rangeHeader === 'string' && rangeHeader.trim()) {
+      const match = rangeHeader.trim().match(/^bytes=(\d*)-(\d*)$/);
+      if (!match || (!match[1] && !match[2])) {
+        res.writeHead(416, { ...baseHeaders, 'Content-Range': `bytes */${total}`, 'Content-Length': 0 });
+        res.end();
+        return;
+      }
+      let start;
+      let end;
+      if (!match[1]) {
+        const suffix = Number(match[2]);
+        start = Math.max(0, total - suffix);
+        end = total - 1;
+      } else {
+        start = Number(match[1]);
+        end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+      }
+      if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || start >= total || start > end) {
+        res.writeHead(416, { ...baseHeaders, 'Content-Range': `bytes */${total}`, 'Content-Length': 0 });
+        res.end();
+        return;
+      }
+      const chunk = buffer.subarray(start, end + 1);
+      res.writeHead(206, {
+        ...baseHeaders,
+        'Content-Range': `bytes ${start}-${end}/${total}`,
+        'Content-Length': chunk.length,
+      });
+      res.end(req.method === 'HEAD' ? undefined : chunk);
+      return;
+    }
+
+    res.writeHead(200, {
+      ...baseHeaders,
+      'Content-Length': total,
+    });
+    res.end(req.method === 'HEAD' ? undefined : buffer);
   }
 
   function readJsonBody(req) {
@@ -252,8 +356,8 @@ export function createPlayletMockServer() {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Foundation-Image-Token',
-          'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Foundation-Image-Token, X-Foundation-Video-Token, Range',
+          'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
         });
         res.end();
         return;
@@ -291,6 +395,59 @@ export function createPlayletMockServer() {
         res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'no-store' });
         res.end(png);
         return;
+      }
+
+      // Public free episode MP4 streaming (episodes 1-5, HTTP Range supported)
+      const publicVideoMatch = pathname.match(/^\/assets\/video\/public\/([^/]+)\/ep-(\d+)\.mp4$/);
+      if ((req.method === 'GET' || req.method === 'HEAD') && publicVideoMatch) {
+        const [, playletId, epStr] = publicVideoMatch;
+        const playlet = PLAYLETS.find((p) => p.id === playletId);
+        const ep = Number(epStr);
+        if (!playlet || !Number.isInteger(ep) || ep < 1 || ep > playlet.freeEpisodes) {
+          if (req.method === 'HEAD') {
+            res.writeHead(404);
+            res.end();
+            return;
+          }
+          return sendError(res, 404, 'NOT_FOUND', '公开剧集视频不存在');
+        }
+        const mp4 = buildDemoMp4Buffer(`public:${playlet.id}:ep-${ep}`);
+        return sendVideoStream(req, res, mp4, { 'Cache-Control': 'public, max-age=300' });
+      }
+
+      // Private VIP episode MP4 streaming (episodes 6-20, strict auth + HTTP Range supported)
+      const privateVideoMatch = pathname.match(/^\/assets\/video\/private\/([^/]+)\/ep-(\d+)\.mp4$/);
+      if ((req.method === 'GET' || req.method === 'HEAD') && privateVideoMatch) {
+        const auth = authenticate(req);
+        if (!auth.ok) {
+          if (req.method === 'HEAD') {
+            res.writeHead(auth.status);
+            res.end();
+            return;
+          }
+          return sendError(res, auth.status, auth.code, auth.message);
+        }
+        if (auth.user.tier !== 'vip') {
+          if (req.method === 'HEAD') {
+            res.writeHead(403);
+            res.end();
+            return;
+          }
+          return sendError(res, 403, 'VIP_REQUIRED', '仅限 VIP 会员观看该剧集视频');
+        }
+        const [, playletId, epStr] = privateVideoMatch;
+        const playlet = PLAYLETS.find((p) => p.id === playletId);
+        const ep = Number(epStr);
+        if (!playlet || !Number.isInteger(ep) || ep <= playlet.freeEpisodes || ep > playlet.totalEpisodes) {
+          if (req.method === 'HEAD') {
+            res.writeHead(404);
+            res.end();
+            return;
+          }
+          return sendError(res, 404, 'NOT_FOUND', 'VIP 剧集视频不存在');
+        }
+        const mp4 = buildDemoMp4Buffer(`private:${playlet.id}:ep-${ep}`);
+        return sendVideoStream(req, res, mp4, { 'Cache-Control': 'no-store' });
       }
 
       // A. Public Playlets
@@ -331,12 +488,16 @@ export function createPlayletMockServer() {
         if (!playlet) return sendError(res, 404, 'NOT_FOUND', '该剧集已下架或不存在');
         const episodes = Array.from({ length: playlet.totalEpisodes }, (_, idx) => {
           const ep = idx + 1;
+          const isVip = ep > playlet.freeEpisodes;
+          const videoPolicy = isVip ? 'private' : 'public';
           return {
             playletId: playlet.id,
             episodeNumber: ep,
             title: `第 ${ep} 集：${ep <= 5 ? '免费试看高能片段' : 'VIP 专享关键反转'}`,
             durationSec: 90,
-            isVip: ep > playlet.freeEpisodes,
+            isVip,
+            videoPolicy,
+            videoUrl: `/assets/video/${videoPolicy}/${playlet.id}/ep-${ep}.mp4`,
             previewImageUrl: playlet.coverUrl,
           };
         });
