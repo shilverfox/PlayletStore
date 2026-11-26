@@ -6,6 +6,7 @@ enum class PushChannel(val wireValue: String) {
   XIAOMI("xiaomi"),
   OPPO("oppo"),
   VIVO("vivo"),
+  GETUI("getui"),
   MOCK("mock"),
 }
 

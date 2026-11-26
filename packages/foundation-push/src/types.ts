@@ -6,6 +6,7 @@ export type PushChannel =
   | 'vivo'
   | 'apns'
   | 'harmony_push'
+  | 'getui'
   | 'mock';
 
 export type PushPermissionStatus = 'granted' | 'denied';

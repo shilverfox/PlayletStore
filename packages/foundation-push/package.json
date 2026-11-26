@@ -21,6 +21,11 @@
       "types": "./dist/push-coordinator.d.ts",
       "import": "./dist/push-coordinator.js",
       "default": "./dist/push-coordinator.js"
+    },
+    "./getui-provider": {
+      "types": "./dist/getui-provider.d.ts",
+      "import": "./dist/getui-provider.js",
+      "default": "./dist/getui-provider.js"
     }
   },
   "files": [

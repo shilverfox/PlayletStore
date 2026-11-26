@@ -4,7 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { PushCoordinator } from '../../packages/foundation-push/dist/index.js';
+import {
+  PushCoordinator,
+  createGeTuiPushBridge,
+  createInMemoryGeTuiDriver,
+} from '../../packages/foundation-push/dist/index.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PUSH_PKG_DIR = path.join(ROOT, 'packages/foundation-push');
@@ -238,7 +242,102 @@ test('PushCoordinator: notification click routes matching deepLinkUri and reject
   });
 });
 
-test('dist/ outputs exist and Android Kotlin & HarmonyOS ArkTS native push bridge contracts match', () => {
+test('GeTui PushBridge + PushCoordinator: strict MIIT consent gate, alias bind/unbind on session switch, and turnOffPush on revokeConsent', async () => {
+  const driver = createInMemoryGeTuiDriver({ clientId: 'cid_getui_device_888' });
+  const getuiBridge = createGeTuiPushBridge(
+    {
+      appId: 'gt_app_001',
+      appKey: 'gt_key_001',
+      appSecret: 'gt_secret_001',
+      enableVendorChannels: true,
+    },
+    driver,
+  );
+
+  // 1. Strict MIIT Privacy Compliance: initialize() MUST NOT be called before consent
+  assert.equal(getuiBridge.isInitialized(), false);
+  assert.equal(driver.isInitialized(), false);
+  assert.equal(driver.getInitializeCount(), 0);
+  assert.equal(getuiBridge.nativeBridge.getChannel(), 'getui');
+
+  await assert.rejects(
+    () => getuiBridge.nativeBridge.fetchDeviceToken(),
+    /E_CONSENT_REQUIRED/,
+    'fetchDeviceToken() before consent must throw E_CONSENT_REQUIRED',
+  );
+  assert.equal(driver.getInitializeCount(), 0);
+
+  const coordinator = new PushCoordinator({
+    nativeBridge: getuiBridge.nativeBridge,
+    backendAdapter: getuiBridge.backendAdapter,
+    now: () => '2026-11-26T12:30:00.000Z',
+  });
+
+  const blockedReg = await coordinator.registerForUser('alice', 1);
+  assert.equal(blockedReg.ok, false);
+  assert.equal(blockedReg.errorCode, 'E_CONSENT_REQUIRED');
+  assert.equal(driver.getInitializeCount(), 0);
+  assert.equal(driver.getBindHistory().length, 0);
+
+  // 2. Grant consent -> initializes GeTui SDK, fetches cid, and binds alias('alice')
+  getuiBridge.setConsentGranted(true);
+  coordinator.setConsentGranted(true);
+  assert.equal(getuiBridge.isInitialized(), true);
+  assert.equal(driver.isInitialized(), true);
+  assert.equal(driver.getInitializeCount(), 1);
+  assert.deepEqual(driver.getLastConfig(), {
+    appId: 'gt_app_001',
+    appKey: 'gt_key_001',
+    appSecret: 'gt_secret_001',
+    enableVendorChannels: true,
+  });
+
+  const aliceReg = await coordinator.registerForUser('alice', 1);
+  assert.equal(aliceReg.ok, true);
+  assert.deepEqual(aliceReg.registration, {
+    channel: 'getui',
+    deviceToken: 'cid_getui_device_888',
+    userId: 'alice',
+    sessionEpoch: 1,
+    registeredAt: '2026-11-26T12:30:00.000Z',
+  });
+  assert.deepEqual(driver.getActiveAliases(), ['alice']);
+  assert.equal(driver.getBindHistory().length, 1);
+  assert.equal(driver.getBindHistory()[0].alias, 'alice');
+
+  await coordinator.setBadgeCount(5);
+  assert.equal(driver.getBadgeCount(), 5);
+
+  // 3. Account switch alice -> bob: unbindAlias('alice') + badge 0 + bindAlias('bob')
+  const bobReg = await coordinator.onSessionChanged('bob', 2);
+  assert.ok(bobReg && bobReg.ok);
+  assert.equal(bobReg.registration.userId, 'bob');
+  assert.equal(bobReg.registration.deviceToken, 'cid_getui_device_888');
+  assert.equal(driver.getUnbindHistory().length, 1);
+  assert.equal(driver.getUnbindHistory()[0].alias, 'alice');
+  assert.equal(driver.getBadgeCount(), 0);
+  assert.equal(driver.getBindHistory().length, 2);
+  assert.equal(driver.getBindHistory()[1].alias, 'bob');
+  assert.deepEqual(driver.getActiveAliases(), ['bob']);
+
+  // 4. revokeConsent() immediately unbinds bob, calls turnOffPush(), and resets badge to 0
+  await coordinator.setBadgeCount(4);
+  assert.equal(driver.getBadgeCount(), 4);
+
+  await coordinator.revokeConsent();
+  await getuiBridge.revokeConsent();
+  assert.equal(getuiBridge.isInitialized(), false);
+  assert.equal(driver.isPushTurnedOff(), true);
+  assert.equal(driver.getTurnOffCount(), 1);
+  assert.equal(driver.getBadgeCount(), 0);
+  assert.equal(driver.getUnbindHistory().length, 2);
+  assert.equal(driver.getUnbindHistory()[1].alias, 'bob');
+  assert.deepEqual(driver.getActiveAliases(), []);
+
+  await assert.rejects(() => getuiBridge.nativeBridge.fetchDeviceToken(), /E_CONSENT_REQUIRED/);
+});
+
+test('dist/ outputs exist and Android Kotlin & HarmonyOS ArkTS native push bridge + GeTui contracts match', () => {
   for (const rel of [
     'dist/index.js',
     'dist/index.d.ts',
@@ -246,6 +345,8 @@ test('dist/ outputs exist and Android Kotlin & HarmonyOS ArkTS native push bridg
     'dist/types.d.ts',
     'dist/push-coordinator.js',
     'dist/push-coordinator.d.ts',
+    'dist/getui-provider.js',
+    'dist/getui-provider.d.ts',
   ]) {
     assert.ok(fs.existsSync(path.join(PUSH_PKG_DIR, rel)), `Missing built artifact: ${rel}`);
   }
@@ -261,6 +362,7 @@ test('dist/ outputs exist and Android Kotlin & HarmonyOS ArkTS native push bridg
   assert.match(kt, /XIAOMI\("xiaomi"\)/);
   assert.match(kt, /OPPO\("oppo"\)/);
   assert.match(kt, /VIVO\("vivo"\)/);
+  assert.match(kt, /GETUI\("getui"\)/);
   assert.match(kt, /fun requestPermission\(\)/);
   assert.match(kt, /fun fetchDeviceToken\(\)/);
   assert.match(kt, /fun unbindOnSessionChange\(epoch:\s*Long\)/);
@@ -268,11 +370,29 @@ test('dist/ outputs exist and Android Kotlin & HarmonyOS ArkTS native push bridg
   assert.match(kt, /E_CONSENT_REQUIRED/);
   assert.match(kt, /E_PUSH_USER_MISMATCH/);
 
+  const getuiKt = fs.readFileSync(
+    path.join(PUSH_PKG_DIR, 'android/src/main/java/org/foundation/push/GeTuiPushProvider.kt'),
+    'utf8',
+  );
+  assert.match(getuiKt, /package org\.foundation\.push/);
+  assert.match(getuiKt, /data class GeTuiConfig/);
+  assert.match(getuiKt, /interface GeTuiSdkDriver/);
+  assert.match(getuiKt, /class GeTuiPushProvider[\s\S]*?:\s*PushChannelProvider/);
+  assert.match(getuiKt, /PushChannel\.GETUI/);
+  assert.match(getuiKt, /fun initialize\(config:\s*GeTuiConfig\)/);
+  assert.match(getuiKt, /fun getClientid\(\):\s*String/);
+  assert.match(getuiKt, /fun bindAlias\(alias:\s*String,\s*sn:\s*String\)/);
+  assert.match(getuiKt, /fun unBindAlias\(alias:\s*String,\s*sn:\s*String/);
+  assert.match(getuiKt, /fun setBadgeNum\(count:\s*Int\)/);
+  assert.match(getuiKt, /fun turnOffPush\(\)/);
+  assert.match(getuiKt, /ERROR_CONSENT_REQUIRED/);
+
   const ets = fs.readFileSync(
     path.join(PUSH_PKG_DIR, 'harmony/src/main/ets/FoundationPushBridge.ets'),
     'utf8',
   );
   assert.match(ets, /import\s*\{\s*pushService\s*\}\s*from\s*'@kit\.PushKit'/);
+  assert.match(ets, /export type HarmonyPushChannel\s*=[\s\S]*?'getui'/);
   assert.match(ets, /export class FoundationPushBridge/);
   assert.match(ets, /pushService\.getToken\(\)/);
   assert.match(ets, /pushService\.deleteToken\(\)/);
@@ -280,9 +400,24 @@ test('dist/ outputs exist and Android Kotlin & HarmonyOS ArkTS native push bridg
   assert.match(ets, /extractDeepLinkFromWant\(want:\s*Want\)/);
   assert.match(ets, /E_CONSENT_REQUIRED/);
   assert.match(ets, /E_PUSH_USER_MISMATCH/);
+
+  const getuiEts = fs.readFileSync(
+    path.join(PUSH_PKG_DIR, 'harmony/src/main/ets/GeTuiPushProvider.ets'),
+    'utf8',
+  );
+  assert.match(getuiEts, /export interface GeTuiHarmonyConfig/);
+  assert.match(getuiEts, /export interface GeTuiHarmonySdkDriver/);
+  assert.match(getuiEts, /export class GeTuiPushProvider/);
+  assert.match(getuiEts, /initialize\(config:\s*GeTuiHarmonyConfig\)/);
+  assert.match(getuiEts, /getClientId\(\)/);
+  assert.match(getuiEts, /bindAlias\(alias:\s*string,\s*sn:\s*string\)/);
+  assert.match(getuiEts, /unbindAlias\(alias:\s*string,\s*sn:\s*string\)/);
+  assert.match(getuiEts, /setBadgeNumber\(count:\s*number\)/);
+  assert.match(getuiEts, /turnOffPush\(\)/);
+  assert.match(getuiEts, /E_CONSENT_REQUIRED/);
 });
 
-test('iOS FoundationPushBridge.mm compiles cleanly with clang++ -Wall -Wextra -Werror (macOS + iOS Simulator) and passes runtime assertions', () => {
+test('iOS FoundationPushBridge.mm + GeTuiPushProvider.mm compile cleanly with clang++ -Wall -Wextra -Werror (macOS + iOS Simulator) and pass runtime assertions', () => {
   const macSdk = execFileSync('xcrun', ['--show-sdk-path', '--sdk', 'macosx'], {
     encoding: 'utf8',
   }).trim();
@@ -292,33 +427,40 @@ test('iOS FoundationPushBridge.mm compiles cleanly with clang++ -Wall -Wextra -W
 
   const iosDir = path.join(PUSH_PKG_DIR, 'ios');
   const bridgeMm = path.join(iosDir, 'FoundationPushBridge.mm');
+  const getuiMm = path.join(iosDir, 'GeTuiPushProvider.mm');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'foundation-push-ios-test-'));
 
   try {
-    // 1. iOS Simulator SDK compile check with -Wall -Wextra -Werror
-    const simObj = path.join(tmpDir, 'FoundationPushBridge.sim.o');
-    execFileSync(
-      'clang++',
-      [
-        '-std=c++17',
-        '-fobjc-arc',
-        '-Wall',
-        '-Wextra',
-        '-Werror',
-        '-target',
-        'arm64-apple-ios17.0-simulator',
-        '-isysroot',
-        simSdk,
-        '-I',
-        iosDir,
-        '-c',
-        bridgeMm,
-        '-o',
-        simObj,
-      ],
-      { stdio: 'pipe' },
-    );
-    assert.ok(fs.existsSync(simObj));
+    // 1. iOS Simulator SDK compile check with -Wall -Wextra -Werror for both .mm files
+    const simBridgeObj = path.join(tmpDir, 'FoundationPushBridge.sim.o');
+    const simGetuiObj = path.join(tmpDir, 'GeTuiPushProvider.sim.o');
+    for (const [src, out] of [
+      [bridgeMm, simBridgeObj],
+      [getuiMm, simGetuiObj],
+    ]) {
+      execFileSync(
+        'clang++',
+        [
+          '-std=c++17',
+          '-fobjc-arc',
+          '-Wall',
+          '-Wextra',
+          '-Werror',
+          '-target',
+          'arm64-apple-ios17.0-simulator',
+          '-isysroot',
+          simSdk,
+          '-I',
+          iosDir,
+          '-c',
+          src,
+          '-o',
+          out,
+        ],
+        { stdio: 'pipe' },
+      );
+      assert.ok(fs.existsSync(out));
+    }
 
     // 2. macOS SDK compile + execute runtime verification harness
     const harnessMm = path.join(tmpDir, 'harness.mm');
@@ -326,8 +468,72 @@ test('iOS FoundationPushBridge.mm compiles cleanly with clang++ -Wall -Wextra -W
     fs.writeFileSync(
       harnessMm,
       `#import "FoundationPushBridge.h"
+#import "GeTuiPushProvider.h"
 #include <cassert>
 #include <iostream>
+
+@interface MockGeTuiDriver : NSObject <FPUXGeTuiSdkDriver>
+@property (nonatomic, assign) NSUInteger startCount;
+@property (nonatomic, assign) NSUInteger turnOffCount;
+@property (nonatomic, assign) NSUInteger lastBadge;
+@property (nonatomic, copy) NSString *mockClientId;
+@property (nonatomic, copy, nullable) NSString *lastBoundAlias;
+@property (nonatomic, copy, nullable) NSString *lastUnboundAlias;
+@end
+
+@implementation MockGeTuiDriver
+
+- (instancetype)init {
+  self = [super init];
+  if (self != nil) {
+    _startCount = 0;
+    _turnOffCount = 0;
+    _lastBadge = 0;
+    _mockClientId = @"ios_getui_cid_999";
+    _lastBoundAlias = nil;
+    _lastUnboundAlias = nil;
+  }
+  return self;
+}
+
+- (void)startWithAppId:(NSString *)appId
+                appKey:(NSString *)appKey
+             appSecret:(nullable NSString *)appSecret {
+  (void)appId;
+  (void)appKey;
+  (void)appSecret;
+  self.startCount += 1;
+}
+
+- (nullable NSString *)clientId {
+  return self.mockClientId;
+}
+
+- (BOOL)bindAlias:(NSString *)alias sequenceNum:(NSString *)sequenceNum {
+  (void)sequenceNum;
+  self.lastBoundAlias = alias;
+  return YES;
+}
+
+- (BOOL)unbindAlias:(NSString *)alias sequenceNum:(NSString *)sequenceNum {
+  (void)sequenceNum;
+  self.lastUnboundAlias = alias;
+  return YES;
+}
+
+- (void)setBadge:(NSUInteger)badge {
+  self.lastBadge = badge;
+}
+
+- (void)turnOffPush {
+  self.turnOffCount += 1;
+}
+
+- (FPUXPushPermissionStatus)requestPermission {
+  return FPUXPushPermissionStatusGranted;
+}
+
+@end
 
 int main() {
   @autoreleasepool {
@@ -401,6 +607,65 @@ int main() {
     assert(bridge.badgeCount == 0);
     assert(bridge.unbindCount == 2);
     assert([bridge.lastUnboundUserId isEqualToString:@"bob"]);
+
+    // 6. GeTui channel & FPUXGeTuiPushProvider MIIT Consent Gate verification
+    FPUXPushBridge *getuiChannelBridge = [[FPUXPushBridge alloc] initWithChannel:FPUXPushChannelGeTui];
+    assert(getuiChannelBridge.channel == FPUXPushChannelGeTui);
+    assert([[getuiChannelBridge fetchDeviceToken] isEqualToString:@"getui_cid_default"]);
+
+    FPUXGeTuiConfig *gtConfig = [[FPUXGeTuiConfig alloc] initWithAppId:@"gt_ios_app"
+                                                                appKey:@"gt_ios_key"
+                                                             appSecret:@"gt_ios_secret"
+                                                  enableVendorChannels:YES];
+    MockGeTuiDriver *gtDriver = [[MockGeTuiDriver alloc] init];
+    FPUXGeTuiPushProvider *gtProvider = [[FPUXGeTuiPushProvider alloc] initWithConfig:gtConfig
+                                                                               driver:gtDriver];
+    assert(gtProvider.channel == FPUXPushChannelGeTui);
+    assert(!gtProvider.isConsentGranted);
+    assert(!gtProvider.isInitialized);
+    assert(gtDriver.startCount == 0);
+
+    // Blocked before consent
+    err = nil;
+    assert([gtProvider fetchClientIdWithError:&err] == nil);
+    assert(err != nil && err.code == FPUXPushErrorConsentRequired);
+    assert([err.userInfo[@"errorCode"] isEqualToString:@"E_CONSENT_REQUIRED"]);
+    assert(gtDriver.startCount == 0);
+
+    err = nil;
+    assert(![gtProvider bindAliasForUserId:@"alice" sessionEpoch:1 error:&err]);
+    assert(err != nil && err.code == FPUXPushErrorConsentRequired);
+    assert(gtDriver.startCount == 0);
+
+    // Consent granted -> initializes SDK, fetches cid, binds/unbinds aliases
+    [gtProvider setConsentGranted:YES];
+    assert(gtProvider.isInitialized);
+    assert(gtDriver.startCount == 1);
+
+    err = nil;
+    NSString *cid = [gtProvider fetchClientIdWithError:&err];
+    assert([cid isEqualToString:@"ios_getui_cid_999"]);
+    assert(err == nil);
+
+    err = nil;
+    assert([gtProvider bindAliasForUserId:@"alice" sessionEpoch:1 error:&err]);
+    assert(err == nil);
+    assert([gtDriver.lastBoundAlias isEqualToString:@"alice"]);
+
+    [gtProvider setBadgeCount:8];
+    assert(gtProvider.badgeCount == 8);
+    assert(gtDriver.lastBadge == 8);
+
+    assert([gtProvider unbindAliasForUserId:@"alice" sessionEpoch:1]);
+    assert([gtDriver.lastUnboundAlias isEqualToString:@"alice"]);
+
+    // revokeConsent -> turnOffPush + badge 0
+    [gtProvider revokeConsent];
+    assert(!gtProvider.isConsentGranted);
+    assert(!gtProvider.isInitialized);
+    assert(gtDriver.turnOffCount == 1);
+    assert(gtProvider.badgeCount == 0);
+    assert(gtDriver.lastBadge == 0);
   }
   std::cout << "IOS_PUSH_BRIDGE_OK" << std::endl;
   return 0;
@@ -421,6 +686,7 @@ int main() {
         '-I',
         iosDir,
         bridgeMm,
+        getuiMm,
         harnessMm,
         '-framework',
         'Foundation',

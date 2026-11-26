@@ -1,7 +1,7 @@
 import { pushService } from '@kit.PushKit';
 import type { Want } from '@kit.AbilityKit';
 
-export type HarmonyPushChannel = 'harmony_push' | 'mock';
+export type HarmonyPushChannel = 'harmony_push' | 'getui' | 'mock';
 
 export interface HarmonyPushRegistration {
   channel: HarmonyPushChannel;

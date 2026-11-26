@@ -1521,14 +1521,19 @@
       "sourceFiles": [
         "src/index.ts",
         "src/types.ts",
-        "src/push-coordinator.ts"
+        "src/push-coordinator.ts",
+        "src/getui-provider.ts"
       ],
       "legacyImports": {},
       "nativeFiles": [
         "android/src/main/java/org/foundation/push/FoundationPushBridge.kt",
+        "android/src/main/java/org/foundation/push/GeTuiPushProvider.kt",
         "ios/FoundationPushBridge.h",
         "ios/FoundationPushBridge.mm",
-        "harmony/src/main/ets/FoundationPushBridge.ets"
+        "ios/GeTuiPushProvider.h",
+        "ios/GeTuiPushProvider.mm",
+        "harmony/src/main/ets/FoundationPushBridge.ets",
+        "harmony/src/main/ets/GeTuiPushProvider.ets"
       ]
     }
   ],

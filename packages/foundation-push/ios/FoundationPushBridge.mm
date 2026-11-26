@@ -110,8 +110,14 @@ static NSString *FPUXTrimmedString(NSString *_Nullable value) {
     if (self.apnsDeviceToken != nil && self.apnsDeviceToken.length > 0) {
       return self.apnsDeviceToken;
     }
-    return (self.channel == FPUXPushChannelAPNs) ? @"apns_device_token_default"
-                                                 : @"mock_apns_token_default";
+    switch (self.channel) {
+      case FPUXPushChannelAPNs:
+        return @"apns_device_token_default";
+      case FPUXPushChannelGeTui:
+        return @"getui_cid_default";
+      case FPUXPushChannelMock:
+        return @"mock_apns_token_default";
+    }
   }
 }
 

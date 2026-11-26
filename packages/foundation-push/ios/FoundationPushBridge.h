@@ -15,6 +15,7 @@ typedef NS_ERROR_ENUM(FPUXPushBridgeErrorDomain, FPUXPushBridgeErrorCode) {
 typedef NS_ENUM(NSInteger, FPUXPushChannel) {
   FPUXPushChannelAPNs = 0,
   FPUXPushChannelMock = 1,
+  FPUXPushChannelGeTui = 2,
 };
 
 typedef NS_ENUM(NSInteger, FPUXPushPermissionStatus) {
