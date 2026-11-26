@@ -12,8 +12,8 @@ Pod::Spec.new do |s|
   s.requires_arc = true
   s.default_subspecs = 'Bridge'
   s.subspec 'Core' do |v|
-    v.source_files = 'ios/FDDiagnosticsModel.{h,mm}', 'ios/FDDiagnosticsHostInternal.h', 'ios/FoundationDiagnosticsHost.{h,mm}'
-    v.public_header_files = 'ios/FoundationDiagnosticsHost.h'
+    v.source_files = 'ios/FDDiagnosticsModel.{h,mm}', 'ios/FDDiagnosticsHostInternal.h', 'ios/FoundationDiagnosticsHost.{h,mm}', 'ios/FoundationCrashAnrHook.{h,mm}'
+    v.public_header_files = 'ios/FoundationDiagnosticsHost.h', 'ios/FoundationCrashAnrHook.h'
     v.private_header_files = 'ios/FDDiagnosticsModel.h', 'ios/FDDiagnosticsHostInternal.h'
     v.weak_frameworks = 'MetricKit'
     v.frameworks = 'Foundation'

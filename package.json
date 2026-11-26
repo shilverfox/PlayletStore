@@ -47,7 +47,10 @@
     "packages/foundation-ui",
     "packages/foundation-native-deeplink",
     "packages/foundation-video",
-    "packages/foundation-payment"
+    "packages/foundation-payment",
+    "packages/foundation-privacy",
+    "packages/foundation-analytics",
+    "packages/foundation-push"
   ],
   "devDependencies": {
     "@babel/core": "7.29.0",

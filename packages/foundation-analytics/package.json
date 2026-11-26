@@ -1,0 +1,48 @@
+{
+  "name": "@foundation/analytics",
+  "version": "0.1.0-next.0",
+  "description": "P0 event tracking, consent gate, strict schema validation, PII scrubbing, exposure deduplication, and offline-resilient batch sink foundation",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./exposure": {
+      "types": "./dist/exposure.d.ts",
+      "import": "./dist/exposure.js",
+      "default": "./dist/exposure.js"
+    },
+    "./tracker": {
+      "types": "./dist/tracker.d.ts",
+      "import": "./dist/tracker.js",
+      "default": "./dist/tracker.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/types.js",
+    "dist/types.d.ts",
+    "dist/exposure.js",
+    "dist/exposure.d.ts",
+    "dist/tracker.js",
+    "dist/tracker.d.ts"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

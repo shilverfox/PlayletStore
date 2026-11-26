@@ -22,6 +22,10 @@ const FOUNDATION_AND_NATIVE_TEST_FILES = Object.freeze([
   "tests/playlet-store/foundation-upgrades.test.mjs",
   "tests/playlet-store/foundation-video.test.mjs",
   "tests/playlet-store/foundation-payment.test.mjs",
+  "tests/playlet-store/foundation-privacy.test.mjs",
+  "tests/playlet-store/foundation-analytics.test.mjs",
+  "tests/playlet-store/foundation-push.test.mjs",
+  "tests/playlet-store/foundation-crash-apm.test.mjs",
   "tests/native/mobile-host/android-playlet-host.test.mjs",
   "tests/native/mobile-host/ios-playlet-host.test.mjs",
   "tests/native/mobile-host/ios-session-lite.test.mjs",
@@ -399,12 +403,18 @@ export function runReleaseGate(options = {}) {
     executeGate("catalog-integrity", () => {
       const catalog = readCatalog(rootDir);
       const packageNames = new Set(catalog.packages.map((pkg) => pkg.name));
-      const requiredPackages = ["@foundation/video", "@foundation/payment"];
+      const requiredPackages = [
+        "@foundation/video",
+        "@foundation/payment",
+        "@foundation/privacy",
+        "@foundation/analytics",
+        "@foundation/push",
+      ];
       const missing = requiredPackages.filter((name) => !packageNames.has(name));
-      if (catalog.packages.length < 45) {
+      if (catalog.packages.length < 48) {
         return {
           passed: false,
-          details: `Expected >= 45 packages in foundation.packages.json, found ${catalog.packages.length}`,
+          details: `Expected >= 48 packages in foundation.packages.json, found ${catalog.packages.length}`,
         };
       }
       if (missing.length > 0) {
@@ -415,7 +425,7 @@ export function runReleaseGate(options = {}) {
       }
       return {
         passed: true,
-        details: `${catalog.packages.length} packages validated (includes @foundation/video, @foundation/payment)`,
+        details: `${catalog.packages.length} packages validated (includes @foundation/video, @foundation/payment, @foundation/privacy, @foundation/analytics, @foundation/push)`,
       };
     }),
   );

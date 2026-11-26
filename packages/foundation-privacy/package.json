@@ -1,0 +1,40 @@
+{
+  "name": "@foundation/privacy",
+  "version": "0.1.0-next.0",
+  "description": "Tri-platform privacy consent gate, capability guard, deferred SDK initializer queue, and policy-version upgrade enforcement",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./consent-gate": {
+      "types": "./dist/consent-gate.d.ts",
+      "import": "./dist/consent-gate.js",
+      "default": "./dist/consent-gate.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "android",
+    "ios",
+    "harmony"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

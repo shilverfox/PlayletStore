@@ -1481,6 +1481,55 @@
         "ios/FoundationPaymentAdapter.mm",
         "harmony/src/main/ets/FoundationPaymentAdapter.ets"
       ]
+    },
+    {
+      "directory": "packages/foundation-privacy",
+      "name": "@foundation/privacy",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/consent-gate.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/privacy/FoundationConsentGate.kt",
+        "ios/FoundationConsentGate.h",
+        "ios/FoundationConsentGate.mm",
+        "harmony/src/main/ets/FoundationConsentGate.ets"
+      ]
+    },
+    {
+      "directory": "packages/foundation-analytics",
+      "name": "@foundation/analytics",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/exposure.ts",
+        "src/tracker.ts"
+      ],
+      "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-push",
+      "name": "@foundation/push",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/push-coordinator.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/push/FoundationPushBridge.kt",
+        "ios/FoundationPushBridge.h",
+        "ios/FoundationPushBridge.mm",
+        "harmony/src/main/ets/FoundationPushBridge.ets"
+      ]
     }
   ],
   "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."

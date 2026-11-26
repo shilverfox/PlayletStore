@@ -36,6 +36,11 @@
       "types": "./dist/metrics.d.ts",
       "import": "./dist/metrics.js",
       "default": "./dist/metrics.js"
+    },
+    "./crash-apm": {
+      "types": "./dist/crash-apm.d.ts",
+      "import": "./dist/crash-apm.js",
+      "default": "./dist/crash-apm.js"
     }
   },
   "files": [
@@ -51,6 +56,8 @@
     "dist/native-diagnostics.d.ts",
     "dist/metrics.js",
     "dist/metrics.d.ts",
+    "dist/crash-apm.js",
+    "dist/crash-apm.d.ts",
     "README.md",
     "CHANGELOG.md"
   ],
