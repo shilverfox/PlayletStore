@@ -8,6 +8,13 @@ import React, {
   useState,
 } from 'react';
 import { Platform } from 'react-native';
+import {
+  PaymentCoordinator,
+  type PaymentOrder,
+  type PaymentPlatform,
+  type PaymentResult,
+  PendingReceiptStore,
+} from '@foundation/payment';
 
 import {
   type AppUpgradePolicy,
@@ -647,6 +654,21 @@ export type PlayletStoreContextValue = {
   vipPostersLockedReason: string | null;
   refreshVipPosters: () => Promise<void>;
 
+  // Payment & Entitlements (strictly isolated per user)
+  unlockedEpisodes: string[];
+  paymentOrders: PaymentOrder[];
+  paymentBusy: boolean;
+  paymentMessage: string | null;
+  purchaseProduct: (
+    skuId: 'vip_monthly' | 'vip_quarterly' | 'episode_unlock',
+    options?: { playletId?: string; episode?: number },
+  ) => Promise<PaymentResult>;
+  isEpisodeUnlocked: (
+    playletId: string,
+    episode: number,
+    isVip: boolean,
+  ) => boolean;
+
   // Connectivity
   connectivity: ConnectivityState;
   setConnectivityOnline: (online: boolean, type?: 'Wi-Fi' | 'Cellular' | 'None') => void;
@@ -705,6 +727,54 @@ export function PlayletStoreProvider({
   const pendingIntentRef = useRef<PendingIntentCoordinator>(
     new PendingIntentCoordinator(),
   );
+  const pendingReceiptStoreRef = useRef<PendingReceiptStore>(
+    new PendingReceiptStore(),
+  );
+  const paymentCoordinatorRef = useRef<PaymentCoordinator>(
+    new PaymentCoordinator({
+      receiptStore: pendingReceiptStoreRef.current,
+      createOrder: async (params) => {
+        const res = await apiRef.current.createPaymentOrder({
+          skuId: params.skuId,
+          idempotencyKey: params.idempotencyKey,
+          ...(params.playletId !== undefined
+            ? { playletId: params.playletId }
+            : {}),
+          ...(params.episode !== undefined ? { episode: params.episode } : {}),
+        });
+        const order = res.order ?? res;
+        return {
+          ...order,
+          idempotencyKey: order.idempotencyKey ?? params.idempotencyKey,
+        };
+      },
+      nativePay: async (params) => ({
+        ok: true,
+        receiptToken: `rcpt_${params.platform}_${params.orderId}`,
+        platform: params.platform,
+      }),
+      verifyReceipt: async (receipt) => {
+        const verifyRes = await apiRef.current.verifyPaymentOrder({
+          orderId: receipt.orderId,
+          receiptToken: receipt.receiptToken,
+          platform: receipt.platform,
+        });
+        const order = verifyRes.order;
+        const unlockedEpisodeKey =
+          order.skuId === 'episode_unlock' &&
+          order.playletId &&
+          order.episode !== undefined
+            ? `${order.playletId}:ep-${order.episode}`
+            : undefined;
+        return {
+          ok: verifyRes.ok,
+          status: order.status,
+          tierUpgradedTo: verifyRes.effectiveTier,
+          ...(unlockedEpisodeKey !== undefined ? { unlockedEpisodeKey } : {}),
+        };
+      },
+    }),
+  );
 
   // Tokens stay strictly in a non-exported ref (never exposed to SessionLiteSnapshot or OTLP)
   const credentialsRef = useRef<{
@@ -720,6 +790,10 @@ export function PlayletStoreProvider({
   const [vipPostersLockedReason, setVipPostersLockedReason] = useState<
     string | null
   >(null);
+  const [unlockedEpisodes, setUnlockedEpisodes] = useState<string[]>([]);
+  const [paymentOrders, setPaymentOrders] = useState<PaymentOrder[]>([]);
+  const [paymentBusy, setPaymentBusy] = useState<boolean>(false);
+  const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
   const [pendingIntentState, setPendingIntentState] =
     useState<PendingIntent | null>(null);
 
@@ -804,12 +878,17 @@ export function PlayletStoreProvider({
   const clearAccountStateAtomically = useCallback((purgeStorage = false) => {
     credentialsRef.current = { accessToken: null, refreshToken: null };
     const nextEpoch = storageRef.current.deactivateUser(purgeStorage);
+    pendingReceiptStoreRef.current.clearForUserSwitch(null, nextEpoch);
     setEpoch(nextEpoch);
     setPrivateImageTokenEpoch((prev) => prev + 1);
     setUser(null);
     setFavorites([]);
     setVipPosters([]);
     setVipPostersLockedReason(null);
+    setUnlockedEpisodes([]);
+    setPaymentOrders([]);
+    setPaymentBusy(false);
+    setPaymentMessage(null);
   }, []);
 
   // Wire single-flight token provider to PlayletApiClient
@@ -869,6 +948,36 @@ export function PlayletStoreProvider({
     }
   }, []);
 
+  const refreshPaymentOrders = useCallback(async (): Promise<PaymentOrder[]> => {
+    if (!credentialsRef.current.accessToken) {
+      setPaymentOrders([]);
+      return [];
+    }
+    try {
+      const res = await apiRef.current.fetchPaymentOrders();
+      const orders = Array.isArray(res.orders) ? res.orders : [];
+      setPaymentOrders(orders);
+      const unlockedFromOrders = orders
+        .filter(
+          (o) =>
+            o.status === 'FULFILLED' &&
+            o.skuId === 'episode_unlock' &&
+            o.playletId &&
+            o.episode !== undefined,
+        )
+        .map((o) => `${o.playletId}:ep-${o.episode}`);
+      if (unlockedFromOrders.length > 0) {
+        setUnlockedEpisodes((prev) =>
+          Array.from(new Set([...prev, ...unlockedFromOrders])),
+        );
+      }
+      return orders;
+    } catch {
+      setPaymentOrders([]);
+      return [];
+    }
+  }, []);
+
   const login = useCallback(
     async (username: string, password: string): Promise<UserProfile> => {
       const session = await apiRef.current.login(username, password);
@@ -877,12 +986,20 @@ export function PlayletStoreProvider({
         refreshToken: session.refreshToken,
       };
       const nextEpoch = storageRef.current.activateUser(session.user.userId);
+      pendingReceiptStoreRef.current.clearForUserSwitch(
+        session.user.userId,
+        nextEpoch,
+      );
       setEpoch(nextEpoch);
       setPrivateImageTokenEpoch((prev) => prev + 1);
       setUser(session.user);
       setFavorites([]);
       setVipPosters([]);
       setVipPostersLockedReason(null);
+      setUnlockedEpisodes([]);
+      setPaymentOrders([]);
+      setPaymentBusy(false);
+      setPaymentMessage(null);
       recordDiagnosticEvent('INFO', 'User authenticated via Session Lite', {
         accountId: session.user.userId,
         tier: session.user.tier,
@@ -891,13 +1008,22 @@ export function PlayletStoreProvider({
 
       // Hydrate account-scoped resources after activation
       try {
-        await Promise.all([refreshFavorites(), refreshVipPosters()]);
+        await Promise.all([
+          refreshFavorites(),
+          refreshVipPosters(),
+          refreshPaymentOrders(),
+        ]);
       } catch {
         // Non-blocking hydration
       }
       return session.user;
     },
-    [recordDiagnosticEvent, refreshFavorites, refreshVipPosters],
+    [
+      recordDiagnosticEvent,
+      refreshFavorites,
+      refreshPaymentOrders,
+      refreshVipPosters,
+    ],
   );
 
   const logout = useCallback(
@@ -1122,6 +1248,110 @@ export function PlayletStoreProvider({
     return res;
   }, [connectivity.online, diagnosticLogs, getSessionLiteSnapshot, showToast]);
 
+  const purchaseProduct = useCallback(
+    async (
+      skuId: 'vip_monthly' | 'vip_quarterly' | 'episode_unlock',
+      options?: { playletId?: string; episode?: number },
+    ): Promise<PaymentResult> => {
+      setPaymentBusy(true);
+      setPaymentMessage(null);
+      try {
+        const paymentPlatform: PaymentPlatform =
+          Platform.OS === 'ios'
+            ? 'ios'
+            : Platform.OS === 'android'
+              ? 'android'
+              : 'mock';
+        const scopeKey =
+          skuId === 'episode_unlock' &&
+          options?.playletId &&
+          options?.episode !== undefined
+            ? `${options.playletId}:ep-${options.episode}`
+            : undefined;
+
+        const result = await paymentCoordinatorRef.current.purchase({
+          userId: user?.userId ?? null,
+          sessionEpoch: epoch,
+          skuId,
+          platform: paymentPlatform,
+          ...(scopeKey !== undefined ? { scopeKey } : {}),
+          ...(options?.playletId !== undefined
+            ? { playletId: options.playletId }
+            : {}),
+          ...(options?.episode !== undefined
+            ? { episode: options.episode }
+            : {}),
+        });
+
+        if (result.ok) {
+          if (result.tierUpgradedTo === 'vip') {
+            setUser((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    tier: 'vip',
+                    vipExpireAt: prev.vipExpireAt ?? '2027-12-31T23:59:59Z',
+                  }
+                : prev,
+            );
+            await Promise.all([refreshVipPosters(), refreshPaymentOrders()]);
+            const msg = 'VIP 开通成功，已立即解锁全站 VIP 剧集与私密画廊';
+            setPaymentMessage(msg);
+            showToast(msg);
+          } else if (result.unlockedEpisodeKey) {
+            const unlockedKey = result.unlockedEpisodeKey;
+            setUnlockedEpisodes((prev) =>
+              prev.includes(unlockedKey) ? prev : [...prev, unlockedKey],
+            );
+            await refreshPaymentOrders();
+            const msg = '单集解锁成功，已立即开启播放';
+            setPaymentMessage(msg);
+            showToast(msg);
+          } else {
+            await refreshPaymentOrders();
+            const msg = '订单已完成';
+            setPaymentMessage(msg);
+            showToast(msg);
+          }
+          recordDiagnosticEvent('INFO', 'Payment purchase fulfilled', {
+            skuId,
+            orderId: result.orderId ?? '',
+          });
+        } else {
+          const errMsg = result.errorMessage ?? '支付未完成，请稍后重试';
+          setPaymentMessage(errMsg);
+          showToast(errMsg);
+          recordDiagnosticEvent('WARN', 'Payment purchase failed', {
+            skuId,
+            errorCode: result.errorCode ?? 'UNKNOWN',
+          });
+        }
+
+        return result;
+      } finally {
+        setPaymentBusy(false);
+      }
+    },
+    [
+      epoch,
+      recordDiagnosticEvent,
+      refreshPaymentOrders,
+      refreshVipPosters,
+      showToast,
+      user,
+    ],
+  );
+
+  const isEpisodeUnlocked = useCallback(
+    (playletId: string, episode: number, isVip: boolean): boolean => {
+      if (!isVip) return true;
+      if (!user) return false;
+      if (user.tier === 'vip') return true;
+      return unlockedEpisodes.includes(`${playletId}:ep-${episode}`);
+    },
+    [unlockedEpisodes, user],
+  );
+
   const value = useMemo<PlayletStoreContextValue>(
     () => ({
       api: apiRef.current,
@@ -1150,6 +1380,12 @@ export function PlayletStoreProvider({
       vipPosters,
       vipPostersLockedReason,
       refreshVipPosters,
+      unlockedEpisodes,
+      paymentOrders,
+      paymentBusy,
+      paymentMessage,
+      purchaseProduct,
+      isEpisodeUnlocked,
       connectivity,
       setConnectivityOnline,
       permissions,
@@ -1190,6 +1426,12 @@ export function PlayletStoreProvider({
       vipPosters,
       vipPostersLockedReason,
       refreshVipPosters,
+      unlockedEpisodes,
+      paymentOrders,
+      paymentBusy,
+      paymentMessage,
+      purchaseProduct,
+      isEpisodeUnlocked,
       connectivity,
       setConnectivityOnline,
       permissions,

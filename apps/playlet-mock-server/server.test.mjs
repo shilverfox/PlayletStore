@@ -194,3 +194,272 @@ test('PlayletStore mock server end-to-end API contract', async (t) => {
   assert.equal(revokedPriv.status, 401);
   assert.equal((await revokedPriv.json()).error.code, 'UNAUTHORIZED');
 });
+
+test('PlayletStore mock server real H.264 MP4 streaming + IAP order/verify/VIP-upgrade APIs', async (t) => {
+  const { server } = createPlayletMockServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  // 1. Video streaming serves real H.264 demo-playlet.mp4 (> 100 KB) with 206 Partial Content
+  const pubUrl = `${base}/assets/video/public/pl-1001/ep-1.mp4`;
+  const pubHead = await fetch(pubUrl, { method: 'HEAD' });
+  assert.equal(pubHead.status, 200);
+  const totalBytes = Number(pubHead.headers.get('content-length'));
+  assert.ok(totalBytes > 100 * 1024, `expected real MP4 > 100 KB, got ${totalBytes}`);
+
+  const pubRange = await fetch(pubUrl, { headers: { Range: 'bytes=0-4095' } });
+  assert.equal(pubRange.status, 206);
+  assert.equal(pubRange.headers.get('content-range'), `bytes 0-4095/${totalBytes}`);
+  const pubChunk = Buffer.from(await pubRange.arrayBuffer());
+  assert.equal(pubChunk.length, 4096);
+  assert.equal(pubChunk.subarray(4, 8).toString('ascii'), 'ftyp');
+
+  // 2. Payment products catalog
+  const productsRes = await fetch(`${base}/api/v1/payment/products`);
+  assert.equal(productsRes.status, 200);
+  const { products } = await productsRes.json();
+  assert.equal(products.length, 3);
+  assert.deepEqual(
+    products.map((p) => p.skuId),
+    ['vip_monthly', 'vip_quarterly', 'episode_unlock'],
+  );
+
+  // 3. Login alice (VIP) and bob (standard)
+  const aliceLogin = await (
+    await fetch(`${base}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'alice', password: 'playlet123' }),
+    })
+  ).json();
+  const bobLogin = await (
+    await fetch(`${base}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'bob', password: 'playlet123' }),
+    })
+  ).json();
+
+  const privVideoUrl = `${base}/assets/video/private/pl-1001/ep-6.mp4`;
+  const privVideo7Url = `${base}/assets/video/private/pl-1001/ep-7.mp4`;
+  const privPosterUrl = `${base}/assets/private/vip-poster-1.png`;
+
+  // 4. bob initially gets 403 VIP_REQUIRED on private video & private poster
+  const bobInitVid = await fetch(privVideoUrl, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobInitVid.status, 403);
+  assert.equal((await bobInitVid.json()).error.code, 'VIP_REQUIRED');
+
+  const bobInitPoster = await fetch(privPosterUrl, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobInitPoster.status, 403);
+  assert.equal((await bobInitPoster.json()).error.code, 'VIP_REQUIRED');
+
+  // 5. Single-episode unlock allows bob to watch only pl-1001 ep-6 (not ep-7 or VIP posters)
+  const epOrderRes = await fetch(`${base}/api/v1/payment/orders`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${bobLogin.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      skuId: 'episode_unlock',
+      idempotencyKey: 'idem-ep-unlock-1',
+      playletId: 'pl-1001',
+      episode: 6,
+    }),
+  });
+  assert.equal(epOrderRes.status, 201);
+  const epOrderData = await epOrderRes.json();
+
+  const epVerifyRes = await fetch(`${base}/api/v1/payment/verify`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${bobLogin.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      orderId: epOrderData.orderId,
+      receiptToken: 'rcpt_ep6_valid',
+      platform: 'ios',
+    }),
+  });
+  assert.equal(epVerifyRes.status, 200);
+  const epVerify = await epVerifyRes.json();
+  assert.equal(epVerify.ok, true);
+  assert.equal(epVerify.effectiveTier, 'standard');
+  assert.equal(epVerify.vipUnlocked, false);
+  assert.deepEqual(epVerify.unlockedEpisodes, ['pl-1001:ep-6']);
+
+  const bobEp6Res = await fetch(privVideoUrl, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}`, Range: 'bytes=0-1023' },
+  });
+  assert.equal(bobEp6Res.status, 206);
+  assert.equal(bobEp6Res.headers.get('cache-control'), 'no-store');
+
+  const bobEp7Res = await fetch(privVideo7Url, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobEp7Res.status, 403);
+  assert.equal((await bobEp7Res.json()).error.code, 'VIP_REQUIRED');
+
+  const bobStillNoPoster = await fetch(privPosterUrl, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobStillNoPoster.status, 403);
+
+  // Reset before VIP upgrade test
+  const midReset = await fetch(`${base}/api/v1/test/reset-payment-state`, { method: 'POST' });
+  assert.equal(midReset.status, 200);
+  assert.equal((await midReset.json()).ok, true);
+
+  // 6. bob creates VIP order twice with same idempotencyKey -> exact same orderId (201 then 200)
+  const orderReq1 = await fetch(`${base}/api/v1/payment/orders`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${bobLogin.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      skuId: 'vip_monthly',
+      idempotencyKey: 'idem-vip-monthly-001',
+    }),
+  });
+  assert.equal(orderReq1.status, 201);
+  const order1 = await orderReq1.json();
+  assert.ok(order1.orderId.startsWith('ord_'));
+  assert.equal(order1.status, 'PENDING');
+  assert.equal(order1.amountCents, 1990);
+
+  const orderReq2 = await fetch(`${base}/api/v1/payment/orders`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${bobLogin.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      skuId: 'vip_monthly',
+      idempotencyKey: 'idem-vip-monthly-001',
+    }),
+  });
+  assert.equal(orderReq2.status, 200);
+  const order2 = await orderReq2.json();
+  assert.equal(order2.orderId, order1.orderId);
+
+  // 7. alice attempting to verify bob's order -> 403 FORBIDDEN
+  const aliceHijackRes = await fetch(`${base}/api/v1/payment/verify`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${aliceLogin.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      orderId: order1.orderId,
+      receiptToken: 'rcpt_hijack',
+      platform: 'android',
+    }),
+  });
+  assert.equal(aliceHijackRes.status, 403);
+  assert.equal((await aliceHijackRes.json()).error.code, 'FORBIDDEN');
+
+  // 8. bob with INVALID_RECEIPT -> 400 INVALID_RECEIPT
+  const invalidReceiptRes = await fetch(`${base}/api/v1/payment/verify`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${bobLogin.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      orderId: order1.orderId,
+      receiptToken: 'INVALID_RECEIPT',
+      platform: 'android',
+    }),
+  });
+  assert.equal(invalidReceiptRes.status, 400);
+  assert.equal((await invalidReceiptRes.json()).error.code, 'INVALID_RECEIPT');
+
+  // 9. bob verifies with valid receipt -> FULFILLED, effectiveTier: 'vip'
+  const bobVerifyRes = await fetch(`${base}/api/v1/payment/verify`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${bobLogin.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      orderId: order1.orderId,
+      receiptToken: 'rcpt_valid_bob_vip_001',
+      platform: 'android',
+    }),
+  });
+  assert.equal(bobVerifyRes.status, 200);
+  const bobVerify = await bobVerifyRes.json();
+  assert.equal(bobVerify.ok, true);
+  assert.equal(bobVerify.order.status, 'FULFILLED');
+  assert.equal(bobVerify.effectiveTier, 'vip');
+  assert.equal(bobVerify.vipUnlocked, true);
+
+  // 10. Immediately after, bob gets 206 on private video (>100KB) and 200 on private poster & profile
+  const bobVipVideo = await fetch(privVideoUrl, {
+    headers: {
+      Authorization: `Bearer ${bobLogin.accessToken}`,
+      Range: 'bytes=0-1023',
+    },
+  });
+  assert.equal(bobVipVideo.status, 206);
+  assert.equal(bobVipVideo.headers.get('cache-control'), 'no-store');
+  assert.equal(bobVipVideo.headers.get('content-range'), `bytes 0-1023/${totalBytes}`);
+  assert.equal((await bobVipVideo.arrayBuffer()).byteLength, 1024);
+
+  const bobVipPoster = await fetch(privPosterUrl, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobVipPoster.status, 200);
+  assert.equal(bobVipPoster.headers.get('content-type'), 'image/png');
+
+  const bobProfileRes = await fetch(`${base}/api/v1/me/profile`, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobProfileRes.status, 200);
+  assert.equal((await bobProfileRes.json()).tier, 'vip');
+
+  // 11. Order isolation: alice's GET /api/v1/payment/orders does NOT contain bob's order
+  const aliceOrdersRes = await fetch(`${base}/api/v1/payment/orders`, {
+    headers: { Authorization: `Bearer ${aliceLogin.accessToken}` },
+  });
+  assert.equal(aliceOrdersRes.status, 200);
+  const aliceOrders = await aliceOrdersRes.json();
+  assert.equal(aliceOrders.orders.some((o) => o.orderId === order1.orderId), false);
+
+  const bobOrdersRes = await fetch(`${base}/api/v1/payment/orders`, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobOrdersRes.status, 200);
+  const bobOrders = await bobOrdersRes.json();
+  assert.equal(bobOrders.orders.some((o) => o.orderId === order1.orderId && o.status === 'FULFILLED'), true);
+
+  // 12. POST /api/v1/test/reset-payment-state restores bob back to standard (403 VIP_REQUIRED)
+  const resetRes = await fetch(`${base}/api/v1/test/reset-payment-state`, { method: 'POST' });
+  assert.equal(resetRes.status, 200);
+  assert.equal((await resetRes.json()).ok, true);
+
+  const bobAfterResetVid = await fetch(privVideoUrl, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobAfterResetVid.status, 403);
+  assert.equal((await bobAfterResetVid.json()).error.code, 'VIP_REQUIRED');
+
+  const bobAfterResetPoster = await fetch(privPosterUrl, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal(bobAfterResetPoster.status, 403);
+  assert.equal((await bobAfterResetPoster.json()).error.code, 'VIP_REQUIRED');
+
+  const bobAfterResetProfile = await fetch(`${base}/api/v1/me/profile`, {
+    headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
+  });
+  assert.equal((await bobAfterResetProfile.json()).tier, 'standard');
+});

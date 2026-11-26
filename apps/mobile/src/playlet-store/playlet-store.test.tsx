@@ -73,6 +73,33 @@ const SAMPLE_VIP_POSTERS: PrivatePoster[] = [
 const SAMPLE_BUNDLE_SOURCE =
   'export const VIP_CAMPAIGN_REMOTE_PAYLOAD = { moduleName: "vip-campaign", version: "1.0.0" };';
 
+const SAMPLE_PAYMENT_PRODUCTS = [
+  {
+    skuId: 'vip_monthly',
+    title: 'VIP 畅看月卡',
+    subtitle: '解锁全部 VIP 剧集与私密高清海报',
+    amountCents: 1990,
+    currency: 'CNY',
+    kind: 'subscription' as const,
+  },
+  {
+    skuId: 'vip_quarterly',
+    title: 'VIP 尊享季卡',
+    subtitle: '90 天全站短剧无限制畅看',
+    amountCents: 4990,
+    currency: 'CNY',
+    kind: 'subscription' as const,
+  },
+  {
+    skuId: 'episode_unlock',
+    title: '单集解锁券',
+    subtitle: '永久解锁当前 VIP 剧集',
+    amountCents: 190,
+    currency: 'CNY',
+    kind: 'consumable' as const,
+  },
+];
+
 function createMockFetchHarness() {
   const state = {
     accessTokens: new Map<string, { username: string; expired: boolean }>(),
@@ -81,6 +108,25 @@ function createMockFetchHarness() {
       ['alice', new Set(['pl-1001'])],
       ['bob', new Set(['pl-1003'])],
     ]),
+    userUpgradedVip: new Set<string>(),
+    userUnlockedEpisodes: new Map<string, Set<string>>(),
+    paymentOrders: new Map<
+      string,
+      {
+        orderId: string;
+        idempotencyKey: string;
+        skuId: string;
+        userId: string;
+        amountCents: number;
+        currency: string;
+        status: 'PENDING' | 'FULFILLED' | 'FAILED';
+        playletId?: string;
+        episode?: number;
+        createdAt: string;
+      }
+    >(),
+    ordersByIdempotency: new Map<string, string>(),
+    orderSeq: 0,
     campaignMode: 'normal' as 'normal' | 'tampered_hash' | 'invalid_signature',
     upgradeMode: 'optional' as 'none' | 'optional' | 'force',
     refreshCallCount: 0,
@@ -88,12 +134,23 @@ function createMockFetchHarness() {
     tokenSeq: 0,
   };
 
+  function getUserId(username: string): string {
+    return username === 'alice' ? 'u_alice' : 'u_bob';
+  }
+
+  function getEffectiveTier(username: string): 'vip' | 'standard' {
+    return username === 'alice' || state.userUpgradedVip.has(getUserId(username))
+      ? 'vip'
+      : 'standard';
+  }
+
   function makeSession(username: 'alice' | 'bob'): AuthSession {
     state.tokenSeq += 1;
     const accessToken = `at_${username}_${state.tokenSeq}`;
     const refreshToken = `rt_${username}_${state.tokenSeq}`;
     state.accessTokens.set(accessToken, { username, expired: false });
     state.refreshTokens.set(refreshToken, { username, expired: false });
+    const tier = getEffectiveTier(username);
     return {
       accessToken,
       refreshToken,
@@ -105,7 +162,7 @@ function createMockFetchHarness() {
               username: 'alice',
               nickname: '爱丽丝（VIP）',
               avatarUrl: '/assets/public/avatar-alice.png',
-              tier: 'vip',
+              tier,
               vipExpireAt: '2027-12-31T23:59:59Z',
             }
           : {
@@ -113,7 +170,8 @@ function createMockFetchHarness() {
               username: 'bob',
               nickname: '鲍勃（普通用户）',
               avatarUrl: '/assets/public/avatar-bob.png',
-              tier: 'standard',
+              tier,
+              ...(tier === 'vip' ? { vipExpireAt: '2027-12-31T23:59:59Z' } : {}),
             },
     };
   }
@@ -251,6 +309,7 @@ function createMockFetchHarness() {
     if (method === 'GET' && pathname === '/api/v1/me/profile') {
       const err = checkAuth();
       if (err) return err;
+      const tier = getEffectiveTier(authRecord!.username);
       return jsonRes(
         200,
         authRecord!.username === 'alice'
@@ -259,7 +318,7 @@ function createMockFetchHarness() {
               username: 'alice',
               nickname: '爱丽丝（VIP）',
               avatarUrl: '/assets/public/avatar-alice.png',
-              tier: 'vip',
+              tier,
               vipExpireAt: '2027-12-31T23:59:59Z',
             }
           : {
@@ -267,7 +326,8 @@ function createMockFetchHarness() {
               username: 'bob',
               nickname: '鲍勃（普通用户）',
               avatarUrl: '/assets/public/avatar-bob.png',
-              tier: 'standard',
+              tier,
+              ...(tier === 'vip' ? { vipExpireAt: '2027-12-31T23:59:59Z' } : {}),
             },
       );
     }
@@ -302,12 +362,125 @@ function createMockFetchHarness() {
     if (method === 'GET' && pathname === '/api/v1/me/vip-posters') {
       const err = checkAuth();
       if (err) return err;
-      if (authRecord!.username !== 'alice') {
+      if (getEffectiveTier(authRecord!.username) !== 'vip') {
         return jsonRes(403, {
           error: { code: 'VIP_REQUIRED', message: '升级 VIP 解锁私密高清海报画廊' },
         });
       }
       return jsonRes(200, { posters: SAMPLE_VIP_POSTERS });
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/payment/products') {
+      return jsonRes(200, { products: SAMPLE_PAYMENT_PRODUCTS });
+    }
+
+    if (method === 'POST' && pathname === '/api/v1/payment/orders') {
+      const err = checkAuth();
+      if (err) return err;
+      const body = JSON.parse(init?.body ?? '{}') as {
+        skuId?: string;
+        idempotencyKey?: string;
+        playletId?: string;
+        episode?: number;
+      };
+      const product = SAMPLE_PAYMENT_PRODUCTS.find((p) => p.skuId === body.skuId);
+      if (!product) {
+        return jsonRes(400, {
+          error: { code: 'INVALID_SKU', message: '无效的商品 SKU' },
+        });
+      }
+      const userId = getUserId(authRecord!.username);
+      const idempotencyKey = (body.idempotencyKey ?? '').trim();
+      if (idempotencyKey) {
+        const existingId = state.ordersByIdempotency.get(`${userId}:${idempotencyKey}`);
+        if (existingId) {
+          const existing = state.paymentOrders.get(existingId);
+          if (existing) {
+            return jsonRes(200, { ...existing, order: existing });
+          }
+        }
+      }
+      state.orderSeq += 1;
+      const order = {
+        orderId: `ord_test_${state.orderSeq}`,
+        idempotencyKey,
+        skuId: product.skuId,
+        userId,
+        amountCents: product.amountCents,
+        currency: product.currency,
+        status: 'PENDING' as const,
+        ...(body.playletId !== undefined ? { playletId: body.playletId } : {}),
+        ...(body.episode !== undefined ? { episode: body.episode } : {}),
+        createdAt: '2026-11-26T00:00:00Z',
+      };
+      state.paymentOrders.set(order.orderId, order);
+      if (idempotencyKey) {
+        state.ordersByIdempotency.set(`${userId}:${idempotencyKey}`, order.orderId);
+      }
+      return jsonRes(201, { ...order, order });
+    }
+
+    if (method === 'POST' && pathname === '/api/v1/payment/verify') {
+      const err = checkAuth();
+      if (err) return err;
+      const body = JSON.parse(init?.body ?? '{}') as {
+        orderId?: string;
+        receiptToken?: string;
+        platform?: string;
+      };
+      const order = body.orderId ? state.paymentOrders.get(body.orderId) : undefined;
+      if (!order) {
+        return jsonRes(404, {
+          error: { code: 'ORDER_NOT_FOUND', message: '订单不存在' },
+        });
+      }
+      const userId = getUserId(authRecord!.username);
+      if (order.userId !== userId) {
+        return jsonRes(403, {
+          error: { code: 'FORBIDDEN', message: '无权核验其他用户的订单' },
+        });
+      }
+      if (!body.receiptToken || body.receiptToken === 'INVALID_RECEIPT') {
+        return jsonRes(400, {
+          error: { code: 'INVALID_RECEIPT', message: '支付凭证无效' },
+        });
+      }
+      order.status = 'FULFILLED';
+      if (order.skuId.startsWith('vip_')) {
+        state.userUpgradedVip.add(userId);
+      } else if (
+        order.skuId === 'episode_unlock' &&
+        order.playletId &&
+        order.episode !== undefined
+      ) {
+        if (!state.userUnlockedEpisodes.has(userId)) {
+          state.userUnlockedEpisodes.set(userId, new Set());
+        }
+        state.userUnlockedEpisodes
+          .get(userId)!
+          .add(`${order.playletId}:ep-${order.episode}`);
+      }
+      const effectiveTier = getEffectiveTier(authRecord!.username);
+      const unlockedEpisodes = Array.from(
+        state.userUnlockedEpisodes.get(userId) ?? [],
+      );
+      return jsonRes(200, {
+        ok: true,
+        order,
+        effectiveTier,
+        unlockedEpisodes,
+        vipUnlocked: effectiveTier === 'vip',
+      });
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/payment/orders') {
+      const err = checkAuth();
+      if (err) return err;
+      const userId = getUserId(authRecord!.username);
+      const orders = Array.from(state.paymentOrders.values()).filter(
+        (o) => o.userId === userId,
+      );
+      return jsonRes(200, { orders });
     }
 
     if (method === 'GET' && pathname === '/api/v1/releases/vip-campaign/manifest') {
@@ -954,5 +1127,162 @@ describe('PlayletStore UI screens & end-to-end interactions', () => {
       '00:00 / 01:30',
     );
     expect(queryByTestId('saved-progress-badge')).toBeNull();
+  });
+
+  it('P3 Payment: bob tapping purchase-vip-monthly-btn upgrades to VIP and unlocks episode 6 immediately', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    function BobDetailHarness() {
+      const { login, user, paymentOrders } = usePlayletStore();
+      return (
+        <>
+          <Pressable
+            testID="test-login-bob-btn"
+            onPress={() => {
+              void login('bob', 'playlet123');
+            }}
+          >
+            <Text>login-bob</Text>
+          </Pressable>
+          <Text testID="test-user-tier">{user?.tier ?? 'anonymous'}</Text>
+          <Text testID="test-orders-count">{paymentOrders.length}</Text>
+          <PlayletDetailScreen
+            playletId="pl-1001"
+            initialEpisode={6}
+            onBack={jest.fn()}
+            onRequireLogin={jest.fn()}
+            onOpenVipCampaign={jest.fn()}
+          />
+        </>
+      );
+    }
+
+    const { getByTestId, findByTestId, queryByTestId } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <BobDetailHarness />
+      </PlayletStoreProvider>,
+    );
+
+    // Log in as Bob (standard) -> episode 6 is VIP-locked with purchase buttons
+    fireEvent.press(getByTestId('test-login-bob-btn'));
+    expect(await findByTestId('vip-lock-standard')).toBeTruthy();
+    expect(getByTestId('purchase-vip-monthly-btn')).toBeTruthy();
+    expect(getByTestId('purchase-episode-unlock-btn')).toBeTruthy();
+    expect(queryByTestId('playlet-video-player')).toBeNull();
+
+    // Tap VIP monthly purchase -> upgrades bob to VIP and immediately unlocks episode 6
+    fireEvent.press(getByTestId('purchase-vip-monthly-btn'));
+    expect(await findByTestId('playlet-video-player')).toBeTruthy();
+    expect(queryByTestId('vip-lock-standard')).toBeNull();
+    await waitFor(() => {
+      expect(getByTestId('test-user-tier').props.children).toBe('vip');
+      expect(getByTestId('test-orders-count').props.children).toBe(1);
+    });
+  });
+
+  it('P3 Payment: episode_unlock unlocks ONLY the purchased episode while other VIP episodes stay locked, and account switch clears orders/unlocks cleanly', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    function EpisodeUnlockAndSwitchHarness() {
+      const { login, switchAccount, unlockedEpisodes, paymentOrders } =
+        usePlayletStore();
+      return (
+        <>
+          <Pressable
+            testID="test-login-bob-btn"
+            onPress={() => {
+              void login('bob', 'playlet123');
+            }}
+          >
+            <Text>login-bob</Text>
+          </Pressable>
+          <Pressable
+            testID="test-switch-alice-btn"
+            onPress={() => {
+              void switchAccount('alice', 'playlet123');
+            }}
+          >
+            <Text>switch-alice</Text>
+          </Pressable>
+          <Text testID="test-unlocked-count">{unlockedEpisodes.length}</Text>
+          <Text testID="test-orders-count">{paymentOrders.length}</Text>
+          <PlayletDetailScreen
+            playletId="pl-1001"
+            initialEpisode={6}
+            onBack={jest.fn()}
+            onRequireLogin={jest.fn()}
+            onOpenVipCampaign={jest.fn()}
+          />
+        </>
+      );
+    }
+
+    const { getByTestId, findByTestId, queryByTestId } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <EpisodeUnlockAndSwitchHarness />
+      </PlayletStoreProvider>,
+    );
+
+    fireEvent.press(getByTestId('test-login-bob-btn'));
+    expect(await findByTestId('vip-lock-standard')).toBeTruthy();
+
+    // Unlock ONLY episode 6
+    fireEvent.press(getByTestId('purchase-episode-unlock-btn'));
+    expect(await findByTestId('playlet-video-player')).toBeTruthy();
+    expect(queryByTestId('vip-lock-standard')).toBeNull();
+    await waitFor(() => {
+      expect(getByTestId('test-unlocked-count').props.children).toBe(1);
+      expect(getByTestId('test-orders-count').props.children).toBe(1);
+    });
+
+    // Episode 7 must still be VIP-locked for bob
+    fireEvent.press(getByTestId('episode-cell-7'));
+    expect(await findByTestId('vip-lock-standard')).toBeTruthy();
+    expect(queryByTestId('playlet-video-player')).toBeNull();
+
+    // Switching back to episode 6 plays immediately
+    fireEvent.press(getByTestId('episode-cell-6'));
+    expect(await findByTestId('playlet-video-player')).toBeTruthy();
+
+    // Switch account bob -> alice: bob's orders & single-episode unlocks are cleared cleanly
+    fireEvent.press(getByTestId('test-switch-alice-btn'));
+    await waitFor(() => {
+      expect(getByTestId('test-unlocked-count').props.children).toBe(0);
+      expect(getByTestId('test-orders-count').props.children).toBe(0);
+    });
+  });
+
+  it('P3 Payment: ProfileScreen shows VIP upgrade card for standard user, unlocks VIP gallery on purchase, and isolates purchase history across account switch', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    const { getByTestId, findByTestId, queryByTestId } = render(
+      <PlayletStoreApp apiClient={api} initialTab="profile" />,
+    );
+
+    // Log in as Bob (standard)
+    fireEvent.press(getByTestId('profile-guest-login-btn'));
+    fireEvent.press(await findByTestId('quick-login-bob'));
+    expect(await findByTestId('profile-authenticated-screen')).toBeTruthy();
+    expect(await findByTestId('profile-upgrade-vip-btn')).toBeTruthy();
+    expect(queryByTestId('profile-payment-orders-section')).toBeNull();
+    expect(await findByTestId('vip-posters-locked')).toBeTruthy();
+
+    // Upgrade Bob to VIP from ProfileScreen
+    fireEvent.press(getByTestId('profile-upgrade-vip-btn'));
+    expect(await findByTestId('vip-posters-grid')).toBeTruthy();
+    expect(await findByTestId('profile-payment-orders-section')).toBeTruthy();
+    expect(queryByTestId('profile-upgrade-vip-btn')).toBeNull();
+
+    // Switch to Alice -> Bob's purchase history must NOT leak to Alice
+    fireEvent.press(getByTestId('profile-switch-account-btn'));
+    await waitFor(() => {
+      expect(getByTestId('profile-user-id').props.children.join('')).toContain(
+        'u_alice',
+      );
+    });
+    expect(queryByTestId('profile-payment-orders-section')).toBeNull();
   });
 });

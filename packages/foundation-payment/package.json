@@ -1,0 +1,52 @@
+{
+  "name": "@foundation/payment",
+  "version": "0.1.0-next.0",
+  "description": "Tri-platform payment coordinator, durable pending-receipt recovery store, and native billing adapter contracts",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./pending-receipt-store": {
+      "types": "./dist/pending-receipt-store.d.ts",
+      "import": "./dist/pending-receipt-store.js",
+      "default": "./dist/pending-receipt-store.js"
+    },
+    "./payment-coordinator": {
+      "types": "./dist/payment-coordinator.d.ts",
+      "import": "./dist/payment-coordinator.js",
+      "default": "./dist/payment-coordinator.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/types.js",
+    "dist/types.d.ts",
+    "dist/pending-receipt-store.js",
+    "dist/pending-receipt-store.d.ts",
+    "dist/payment-coordinator.js",
+    "dist/payment-coordinator.d.ts",
+    "android/src/main/java/org/foundation/payment/FoundationPaymentAdapter.kt",
+    "ios/FoundationPaymentAdapter.h",
+    "ios/FoundationPaymentAdapter.mm",
+    "harmony/src/main/ets/FoundationPaymentAdapter.ets"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

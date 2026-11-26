@@ -4,12 +4,26 @@
  * Implements the frozen API contract in docs/playlet-store/ARCHITECTURE.md.
  */
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
-import { URL } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import zlib from 'node:zlib';
 
 const DEFAULT_PORT = Number(process.env.PLAYLET_MOCK_PORT || 18080);
 const SIGNING_SECRET = 'playletstore-release-hmac-secret-v1';
+
+const DEMO_MP4_PATH = fileURLToPath(new URL('./assets/demo-playlet.mp4', import.meta.url));
+let DEMO_MP4_BUFFER = null;
+try {
+  if (fs.existsSync(DEMO_MP4_PATH)) {
+    const loaded = fs.readFileSync(DEMO_MP4_PATH);
+    if (loaded.length > 0) {
+      DEMO_MP4_BUFFER = loaded;
+    }
+  }
+} catch {
+  DEMO_MP4_BUFFER = null;
+}
 
 // Deterministic minimal valid 32x32 PNG generator (RGBA solid + stripe pattern)
 function crc32(buf) {
@@ -187,6 +201,33 @@ const VIP_POSTERS = [
   { id: 'vp-4', title: '逆光总裁的秘密契约 · 番外彩蛋海报', imageUrl: '/assets/private/vip-poster-4.png', playletId: 'pl-1001', requiredTier: 'vip' },
 ];
 
+const PAYMENT_PRODUCTS = [
+  {
+    skuId: 'vip_monthly',
+    title: 'VIP 畅看月卡',
+    subtitle: '解锁全部 VIP 剧集与私密高清海报',
+    amountCents: 1990,
+    currency: 'CNY',
+    kind: 'subscription',
+  },
+  {
+    skuId: 'vip_quarterly',
+    title: 'VIP 尊享季卡',
+    subtitle: '90 天全站短剧无限制畅看',
+    amountCents: 4990,
+    currency: 'CNY',
+    kind: 'subscription',
+  },
+  {
+    skuId: 'episode_unlock',
+    title: '单集解锁券',
+    subtitle: '永久解锁当前 VIP 剧集',
+    amountCents: 190,
+    currency: 'CNY',
+    kind: 'consumable',
+  },
+];
+
 const REMOTE_BUNDLE_SOURCE = `// PlayletStore VIP Campaign Remote Module v1.0.0
 export const VIP_CAMPAIGN_REMOTE_PAYLOAD = {
   moduleName: "vip-campaign",
@@ -211,11 +252,22 @@ export function createPlayletMockServer() {
     accessTokens: new Map(), // token -> { username, expired: false }
     refreshTokens: new Map(), // token -> { username, expired: false }
     favorites: new Map(), // username -> Map<playletId, createdAt>
+    userUnlockedEpisodes: new Map(), // userId -> Set<`${playletId}:ep-${episode}`>
+    userUpgradedVip: new Set(), // Set<userId>
+    paymentOrders: new Map(), // orderId -> Order
+    ordersByIdempotency: new Map(), // `${userId}:${idempotencyKey}` -> orderId
     campaignMode: 'normal', // normal | tampered_hash | invalid_signature
     upgradeMode: 'none', // none | optional | force
     configVersionSeq: 1,
     otlpReports: [],
   };
+
+  function resetPaymentState() {
+    state.userUpgradedVip.clear();
+    state.userUnlockedEpisodes.clear();
+    state.paymentOrders.clear();
+    state.ordersByIdempotency.clear();
+  }
 
   function resetState() {
     state.accessTokens.clear();
@@ -223,6 +275,7 @@ export function createPlayletMockServer() {
     state.favorites.clear();
     state.favorites.set('alice', new Map([['pl-1001', '2026-11-24T12:00:00Z']]));
     state.favorites.set('bob', new Map([['pl-1003', '2026-11-24T13:00:00Z']]));
+    resetPaymentState();
     state.campaignMode = 'normal';
     state.upgradeMode = 'none';
     state.configVersionSeq = 1;
@@ -230,6 +283,25 @@ export function createPlayletMockServer() {
   }
 
   resetState();
+
+  function getEffectiveUserTier(user) {
+    return user.tier === 'vip' || state.userUpgradedVip.has(user.userId) ? 'vip' : 'standard';
+  }
+
+  function getEffectiveUserProfile(user) {
+    const effectiveTier = getEffectiveUserTier(user);
+    return {
+      ...user,
+      tier: effectiveTier,
+      ...(effectiveTier === 'vip' && !user.vipExpireAt ? { vipExpireAt: '2027-12-31T23:59:59Z' } : {}),
+    };
+  }
+
+  function isEpisodeUnlockedForUser(user, playletId, episode) {
+    if (getEffectiveUserTier(user) === 'vip') return true;
+    const unlockedSet = state.userUnlockedEpisodes.get(user.userId);
+    return Boolean(unlockedSet && unlockedSet.has(`${playletId}:ep-${episode}`));
+  }
 
   function issueTokens(username) {
     const nonce = crypto.randomBytes(8).toString('hex');
@@ -241,7 +313,7 @@ export function createPlayletMockServer() {
       accessToken,
       refreshToken,
       expiresInSec: 3600,
-      user: USERS[username].profile,
+      user: getEffectiveUserProfile(USERS[username].profile),
     };
   }
 
@@ -387,7 +459,7 @@ export function createPlayletMockServer() {
       if (req.method === 'GET' && pathname.startsWith('/assets/private/')) {
         const auth = authenticate(req);
         if (!auth.ok) return sendError(res, auth.status, auth.code, auth.message);
-        if (auth.user.tier !== 'vip') {
+        if (getEffectiveUserTier(auth.user) !== 'vip') {
           return sendError(res, 403, 'VIP_REQUIRED', '仅限 VIP 会员访问私密高清海报');
         }
         const filename = pathname.slice('/assets/private/'.length);
@@ -411,7 +483,7 @@ export function createPlayletMockServer() {
           }
           return sendError(res, 404, 'NOT_FOUND', '公开剧集视频不存在');
         }
-        const mp4 = buildDemoMp4Buffer(`public:${playlet.id}:ep-${ep}`);
+        const mp4 = DEMO_MP4_BUFFER || buildDemoMp4Buffer(`public:${playlet.id}:ep-${ep}`);
         return sendVideoStream(req, res, mp4, { 'Cache-Control': 'public, max-age=300' });
       }
 
@@ -427,7 +499,9 @@ export function createPlayletMockServer() {
           }
           return sendError(res, auth.status, auth.code, auth.message);
         }
-        if (auth.user.tier !== 'vip') {
+        const [, playletId, epStr] = privateVideoMatch;
+        const ep = Number(epStr);
+        if (!isEpisodeUnlockedForUser(auth.user, playletId, ep)) {
           if (req.method === 'HEAD') {
             res.writeHead(403);
             res.end();
@@ -435,9 +509,7 @@ export function createPlayletMockServer() {
           }
           return sendError(res, 403, 'VIP_REQUIRED', '仅限 VIP 会员观看该剧集视频');
         }
-        const [, playletId, epStr] = privateVideoMatch;
         const playlet = PLAYLETS.find((p) => p.id === playletId);
-        const ep = Number(epStr);
         if (!playlet || !Number.isInteger(ep) || ep <= playlet.freeEpisodes || ep > playlet.totalEpisodes) {
           if (req.method === 'HEAD') {
             res.writeHead(404);
@@ -446,7 +518,7 @@ export function createPlayletMockServer() {
           }
           return sendError(res, 404, 'NOT_FOUND', 'VIP 剧集视频不存在');
         }
-        const mp4 = buildDemoMp4Buffer(`private:${playlet.id}:ep-${ep}`);
+        const mp4 = DEMO_MP4_BUFFER || buildDemoMp4Buffer(`private:${playlet.id}:ep-${ep}`);
         return sendVideoStream(req, res, mp4, { 'Cache-Control': 'no-store' });
       }
 
@@ -486,27 +558,29 @@ export function createPlayletMockServer() {
       if (req.method === 'GET' && playletMatch) {
         const playlet = PLAYLETS.find((p) => p.id === playletMatch[1]);
         if (!playlet) return sendError(res, 404, 'NOT_FOUND', '该剧集已下架或不存在');
-        const episodes = Array.from({ length: playlet.totalEpisodes }, (_, idx) => {
-          const ep = idx + 1;
-          const isVip = ep > playlet.freeEpisodes;
-          const videoPolicy = isVip ? 'private' : 'public';
-          return {
-            playletId: playlet.id,
-            episodeNumber: ep,
-            title: `第 ${ep} 集：${ep <= 5 ? '免费试看高能片段' : 'VIP 专享关键反转'}`,
-            durationSec: 90,
-            isVip,
-            videoPolicy,
-            videoUrl: `/assets/video/${videoPolicy}/${playlet.id}/ep-${ep}.mp4`,
-            previewImageUrl: playlet.coverUrl,
-          };
-        });
         let isFavorited = false;
         const auth = authenticate(req);
         if (auth.ok) {
           const userFavs = state.favorites.get(auth.username);
           isFavorited = Boolean(userFavs && userFavs.has(playlet.id));
         }
+        const episodes = Array.from({ length: playlet.totalEpisodes }, (_, idx) => {
+          const ep = idx + 1;
+          const isVip = ep > playlet.freeEpisodes;
+          const videoPolicy = isVip ? 'private' : 'public';
+          const unlocked = !isVip || (auth.ok && isEpisodeUnlockedForUser(auth.user, playlet.id, ep));
+          return {
+            playletId: playlet.id,
+            episodeNumber: ep,
+            title: `第 ${ep} 集：${ep <= 5 ? '免费试看高能片段' : 'VIP 专享关键反转'}`,
+            durationSec: 90,
+            isVip,
+            unlocked,
+            videoPolicy,
+            videoUrl: `/assets/video/${videoPolicy}/${playlet.id}/ep-${ep}.mp4`,
+            previewImageUrl: playlet.coverUrl,
+          };
+        });
         return sendJson(res, 200, { playlet, episodes, isFavorited });
       }
 
@@ -551,7 +625,7 @@ export function createPlayletMockServer() {
       if (req.method === 'GET' && pathname === '/api/v1/me/profile') {
         const auth = authenticate(req);
         if (!auth.ok) return sendError(res, auth.status, auth.code, auth.message);
-        return sendJson(res, 200, auth.user);
+        return sendJson(res, 200, getEffectiveUserProfile(auth.user));
       }
 
       if (req.method === 'GET' && pathname === '/api/v1/me/favorites') {
@@ -586,10 +660,108 @@ export function createPlayletMockServer() {
       if (req.method === 'GET' && pathname === '/api/v1/me/vip-posters') {
         const auth = authenticate(req);
         if (!auth.ok) return sendError(res, auth.status, auth.code, auth.message);
-        if (auth.user.tier !== 'vip') {
+        if (getEffectiveUserTier(auth.user) !== 'vip') {
           return sendError(res, 403, 'VIP_REQUIRED', '升级 VIP 解锁私密高清海报画廊');
         }
         return sendJson(res, 200, { posters: VIP_POSTERS });
+      }
+
+      // B2. Mock IAP & VIP Monetization
+      if (req.method === 'GET' && pathname === '/api/v1/payment/products') {
+        return sendJson(res, 200, { products: PAYMENT_PRODUCTS });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/v1/payment/orders') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendError(res, auth.status, auth.code, auth.message);
+        const body = await readJsonBody(req);
+        const skuId = typeof body.skuId === 'string' ? body.skuId.trim() : '';
+        const product = PAYMENT_PRODUCTS.find((p) => p.skuId === skuId);
+        if (!product) {
+          return sendError(res, 400, 'INVALID_SKU', '无效的商品 SKU');
+        }
+        const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
+        if (idempotencyKey) {
+          const scopedKey = `${auth.user.userId}:${idempotencyKey}`;
+          const existingOrderId = state.ordersByIdempotency.get(scopedKey);
+          if (existingOrderId) {
+            const existingOrder = state.paymentOrders.get(existingOrderId);
+            if (existingOrder) {
+              return sendJson(res, 200, { ...existingOrder, order: existingOrder });
+            }
+          }
+        }
+        const playletId = typeof body.playletId === 'string' && body.playletId.trim() ? body.playletId.trim() : undefined;
+        const episode =
+          body.episode !== undefined && body.episode !== null && Number.isInteger(Number(body.episode))
+            ? Number(body.episode)
+            : undefined;
+        const order = {
+          orderId: `ord_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+          status: 'PENDING',
+          amountCents: product.amountCents,
+          currency: product.currency,
+          skuId: product.skuId,
+          userId: auth.user.userId,
+          ...(playletId !== undefined ? { playletId } : {}),
+          ...(episode !== undefined ? { episode } : {}),
+          ...(idempotencyKey ? { idempotencyKey } : {}),
+          createdAt: new Date().toISOString(),
+        };
+        state.paymentOrders.set(order.orderId, order);
+        if (idempotencyKey) {
+          state.ordersByIdempotency.set(`${auth.user.userId}:${idempotencyKey}`, order.orderId);
+        }
+        return sendJson(res, 201, { ...order, order });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/v1/payment/verify') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendError(res, auth.status, auth.code, auth.message);
+        const body = await readJsonBody(req);
+        const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+        const order = state.paymentOrders.get(orderId);
+        if (!order) {
+          return sendError(res, 404, 'ORDER_NOT_FOUND', '订单不存在');
+        }
+        if (order.userId !== auth.user.userId) {
+          return sendError(res, 403, 'FORBIDDEN', '无权核验其他用户的订单');
+        }
+        const receiptToken = typeof body.receiptToken === 'string' ? body.receiptToken.trim() : '';
+        if (!receiptToken || receiptToken === 'INVALID_RECEIPT') {
+          return sendError(res, 400, 'INVALID_RECEIPT', '支付凭证无效');
+        }
+        if (order.status !== 'FULFILLED') {
+          order.status = 'FULFILLED';
+          order.fulfilledAt = new Date().toISOString();
+          if (typeof body.platform === 'string' && body.platform.trim()) {
+            order.platform = body.platform.trim();
+          }
+        }
+        if (order.skuId.startsWith('vip_')) {
+          state.userUpgradedVip.add(auth.user.userId);
+        } else if (order.skuId === 'episode_unlock' && order.playletId && order.episode !== undefined) {
+          if (!state.userUnlockedEpisodes.has(auth.user.userId)) {
+            state.userUnlockedEpisodes.set(auth.user.userId, new Set());
+          }
+          state.userUnlockedEpisodes.get(auth.user.userId).add(`${order.playletId}:ep-${order.episode}`);
+        }
+        const effectiveTier = getEffectiveUserTier(auth.user);
+        const unlockedEpisodes = Array.from(state.userUnlockedEpisodes.get(auth.user.userId) || []);
+        return sendJson(res, 200, {
+          ok: true,
+          order,
+          effectiveTier,
+          unlockedEpisodes,
+          vipUnlocked: effectiveTier === 'vip',
+        });
+      }
+
+      if (req.method === 'GET' && pathname === '/api/v1/payment/orders') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendError(res, auth.status, auth.code, auth.message);
+        const orders = Array.from(state.paymentOrders.values()).filter((o) => o.userId === auth.user.userId);
+        return sendJson(res, 200, { orders });
       }
 
       // C. Remote Module, Config, Upgrade, OTLP
@@ -735,6 +907,11 @@ export function createPlayletMockServer() {
         return sendJson(res, 200, { reports: state.otlpReports });
       }
 
+      if (req.method === 'POST' && pathname === '/api/v1/test/reset-payment-state') {
+        resetPaymentState();
+        return sendJson(res, 200, { ok: true });
+      }
+
       if (req.method === 'POST' && pathname === '/api/v1/test/reset') {
         resetState();
         return sendJson(res, 200, { reset: true });
@@ -746,7 +923,7 @@ export function createPlayletMockServer() {
     }
   });
 
-  return { server, state, resetState };
+  return { server, state, resetState, resetPaymentState };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

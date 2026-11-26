@@ -7,6 +7,7 @@ import {
   nextPlaybackRate,
   validateVideoSource,
 } from "./controller.ts";
+import { NativeVideoSurface } from "./NativeVideoSurface.tsx";
 import type {
   VideoPlaybackRate,
   VideoPlaybackSnapshot,
@@ -90,6 +91,11 @@ export function ControlledVideoPlayer({
   );
   const [playbackRate, setPlaybackRate] = useState<VideoPlaybackRate>(1.0);
   const [muted, setMuted] = useState<boolean>(false);
+  const [seekTargetSec, setSeekTargetSec] = useState<number>(() =>
+    initialPositionSec > 0
+      ? clampSeekPosition(initialPositionSec, durationSec)
+      : -1,
+  );
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | undefined>(
     undefined,
@@ -120,6 +126,7 @@ export function ControlledVideoPlayer({
       : clampSeekPosition(initialPositionSec, durationSec);
 
     setCurrentTimeSec(resetPosition);
+    setSeekTargetSec(resetPosition > 0 ? resetPosition : -1);
     setStreamVerified(false);
     setContentLength(undefined);
     setErrorCode(undefined);
@@ -268,6 +275,7 @@ export function ControlledVideoPlayer({
     }
     if (playbackState === "ended") {
       setCurrentTimeSec(0);
+      setSeekTargetSec(0);
     }
     setPlaybackState("playing");
   }, [playbackState]);
@@ -279,6 +287,7 @@ export function ControlledVideoPlayer({
       }
       setCurrentTimeSec((prev) => {
         const next = clampSeekPosition(prev + deltaSec, durationSec);
+        setSeekTargetSec(next);
         onProgressRef.current?.(next, durationSec);
         if (playbackState === "ended" && next < durationSec) {
           setPlaybackState("paused");
@@ -324,6 +333,21 @@ export function ControlledVideoPlayer({
       style={styles.container}
       testID={testID}
     >
+      {/* Background hardware-accelerated native video surface */}
+      {playbackState !== "error" ? (
+        <NativeVideoSurface
+          authToken={source.policy === "private" ? source.authToken : undefined}
+          muted={muted}
+          paused={playbackState !== "playing"}
+          playbackRate={playbackRate}
+          policy={source.policy}
+          seekToSec={seekTargetSec}
+          sessionEpoch={source.sessionEpoch ?? 0}
+          sourceUri={source.url}
+          testID={testID ? `${testID}-native-surface` : undefined}
+        />
+      ) : null}
+
       {/* Top status bar */}
       <View style={styles.topBar}>
         <Text numberOfLines={1} style={styles.titleText}>
@@ -460,6 +484,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+    backgroundColor: "rgba(11, 14, 20, 0.52)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   titleText: {
     color: "#F9FAFB",
@@ -527,6 +555,10 @@ const styles = StyleSheet.create({
   },
   controlsArea: {
     gap: 8,
+    backgroundColor: "rgba(11, 14, 20, 0.58)",
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   progressRow: {
     flexDirection: "row",

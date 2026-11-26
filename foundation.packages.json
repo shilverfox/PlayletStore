@@ -1461,6 +1461,25 @@
         "ios/FoundationVideoBridge.mm",
         "harmony/src/main/ets/FoundationVideoBridge.ets"
       ]
+    },
+    {
+      "directory": "packages/foundation-payment",
+      "name": "@foundation/payment",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/pending-receipt-store.ts",
+        "src/payment-coordinator.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/payment/FoundationPaymentAdapter.kt",
+        "ios/FoundationPaymentAdapter.h",
+        "ios/FoundationPaymentAdapter.mm",
+        "harmony/src/main/ets/FoundationPaymentAdapter.ets"
+      ]
     }
   ],
   "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."

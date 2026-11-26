@@ -754,4 +754,136 @@ test('PlayletStore E2E Integration & Security Isolation Suite', async (t) => {
     assert.equal(bobVideoRes.status, 403);
     assert.equal((await bobVideoRes.json()).error.code, 'VIP_REQUIRED');
   });
+
+  await t.test('M6: Payment & VIP Unlock E2E (idempotent orders, bob VIP upgrade -> 206 video & 200 poster, alice order isolation, state reset)', async () => {
+    resetState();
+    const client = createSingleFlightClient(base);
+
+    // 1. Public payment product catalog
+    const productsRes = await fetch(`${base}/api/v1/payment/products`);
+    assert.equal(productsRes.status, 200);
+    const { products } = await productsRes.json();
+    assert.equal(products.length, 3);
+    assert.deepEqual(
+      products.map((p) => p.skuId),
+      ['vip_monthly', 'vip_quarterly', 'episode_unlock'],
+    );
+
+    // 2. Bob (standard) logs in and is initially blocked from private video & private VIP poster
+    const bobLogin = await client.login('bob', 'playlet123');
+    assert.equal(bobLogin.ok, true);
+    assert.equal(bobLogin.session.user.tier, 'standard');
+    const bobToken = bobLogin.session.accessToken;
+
+    const preVideoRes = await fetch(`${base}/assets/video/private/pl-1001/ep-6.mp4`, {
+      headers: {
+        Authorization: `Bearer ${bobToken}`,
+        'X-Foundation-Video-Token': bobToken,
+        Range: 'bytes=0-1023',
+      },
+    });
+    assert.equal(preVideoRes.status, 403);
+    assert.equal((await preVideoRes.json()).error.code, 'VIP_REQUIRED');
+
+    const prePosterRes = await fetch(`${base}/assets/private/vip-poster-1.png`, {
+      headers: { Authorization: `Bearer ${bobToken}` },
+    });
+    assert.equal(prePosterRes.status, 403);
+    assert.equal((await prePosterRes.json()).error.code, 'VIP_REQUIRED');
+
+    // 3. Idempotent order creation for vip_monthly
+    const idemKey = 'pay:u_bob:vip_monthly:e2e-1';
+    const orderRes1 = await client.authedFetch('/api/v1/payment/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skuId: 'vip_monthly', idempotencyKey: idemKey }),
+    });
+    assert.equal(orderRes1.status, 201);
+    const order1 = await orderRes1.json();
+    assert.ok(order1.orderId.startsWith('ord_'));
+    assert.equal(order1.status, 'PENDING');
+    assert.equal(order1.amountCents, 1990);
+
+    const orderRes2 = await client.authedFetch('/api/v1/payment/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skuId: 'vip_monthly', idempotencyKey: idemKey }),
+    });
+    assert.equal(orderRes2.status, 200);
+    const order2 = await orderRes2.json();
+    assert.equal(order2.orderId, order1.orderId, 'idempotent order creation must return the same orderId');
+
+    // 4. Bob verifies receipt -> immediate VIP upgrade
+    const verifyRes = await client.authedFetch('/api/v1/payment/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderId: order1.orderId,
+        receiptToken: `rcpt_mock_${order1.orderId}`,
+        platform: 'mock',
+      }),
+    });
+    assert.equal(verifyRes.status, 200);
+    const verifyData = await verifyRes.json();
+    assert.equal(verifyData.ok, true);
+    assert.equal(verifyData.order.status, 'FULFILLED');
+    assert.equal(verifyData.effectiveTier, 'vip');
+    assert.equal(verifyData.vipUnlocked, true);
+
+    // 5. Immediate 206 Partial Content on private video & 200 on private VIP poster
+    const postVideoRes = await fetch(`${base}/assets/video/private/pl-1001/ep-6.mp4`, {
+      headers: {
+        Authorization: `Bearer ${bobToken}`,
+        'X-Foundation-Video-Token': bobToken,
+        Range: 'bytes=0-1023',
+      },
+    });
+    assert.equal(postVideoRes.status, 206);
+    assert.equal(postVideoRes.headers.get('content-type'), 'video/mp4');
+    assert.equal(postVideoRes.headers.get('cache-control'), 'no-store');
+    assert.match(postVideoRes.headers.get('content-range') || '', /^bytes 0-1023\/\d+$/);
+
+    const postPosterRes = await fetch(`${base}/assets/private/vip-poster-1.png`, {
+      headers: { Authorization: `Bearer ${bobToken}` },
+    });
+    assert.equal(postPosterRes.status, 200);
+    assert.equal(postPosterRes.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await postPosterRes.arrayBuffer()).subarray(0, 8), PNG_MAGIC);
+
+    // 6. Bob sees his order; Alice is strictly isolated from Bob's orders
+    const bobOrdersRes = await client.authedFetch('/api/v1/payment/orders');
+    assert.equal(bobOrdersRes.status, 200);
+    const { orders: bobOrders } = await bobOrdersRes.json();
+    assert.equal(bobOrders.length, 1);
+    assert.equal(bobOrders[0].orderId, order1.orderId);
+
+    await client.logout();
+    const aliceLogin = await client.login('alice', 'playlet123');
+    assert.equal(aliceLogin.ok, true);
+    const aliceOrdersRes = await client.authedFetch('/api/v1/payment/orders');
+    assert.equal(aliceOrdersRes.status, 200);
+    const { orders: aliceOrders } = await aliceOrdersRes.json();
+    assert.equal(aliceOrders.length, 0, 'alice must never see bob payment orders');
+
+    // 7. Reset payment state and verify Bob reverts to standard (403 VIP_REQUIRED)
+    const resetRes = await fetch(`${base}/api/v1/test/reset-payment-state`, {
+      method: 'POST',
+    });
+    assert.equal(resetRes.status, 200);
+    assert.equal((await resetRes.json()).ok, true);
+
+    await client.logout();
+    const bobReLogin = await client.login('bob', 'playlet123');
+    assert.equal(bobReLogin.ok, true);
+    assert.equal(bobReLogin.session.user.tier, 'standard');
+    const postResetVideoRes = await fetch(`${base}/assets/video/private/pl-1001/ep-6.mp4`, {
+      headers: {
+        Authorization: `Bearer ${bobReLogin.session.accessToken}`,
+        'X-Foundation-Video-Token': bobReLogin.session.accessToken,
+        Range: 'bytes=0-1023',
+      },
+    });
+    assert.equal(postResetVideoRes.status, 403);
+    assert.equal((await postResetVideoRes.json()).error.code, 'VIP_REQUIRED');
+  });
 });

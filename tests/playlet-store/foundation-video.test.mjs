@@ -202,15 +202,23 @@ test('dist/ outputs and ControlledVideoPlayer commercial contract', () => {
     'dist/controller.d.ts',
     'dist/ControlledVideoPlayer.js',
     'dist/ControlledVideoPlayer.d.ts',
+    'dist/NativeVideoSurface.js',
+    'dist/NativeVideoSurface.d.ts',
   ]) {
     assert.ok(fs.existsSync(path.join(VIDEO_PKG_DIR, rel)), `Missing built artifact: ${rel}`);
   }
+
+  const distIndexJs = fs.readFileSync(path.join(VIDEO_PKG_DIR, 'dist/index.js'), 'utf8');
+  const distIndexDts = fs.readFileSync(path.join(VIDEO_PKG_DIR, 'dist/index.d.ts'), 'utf8');
+  assert.match(distIndexJs, /NativeVideoSurface/);
+  assert.match(distIndexDts, /NativeVideoSurface/);
 
   const playerSrc = fs.readFileSync(
     path.join(VIDEO_PKG_DIR, 'src/ControlledVideoPlayer.tsx'),
     'utf8',
   );
   assert.match(playerSrc, /export function ControlledVideoPlayer/);
+  assert.match(playerSrc, /NativeVideoSurface/);
   assert.match(playerSrc, /Range:\s*"bytes=0-1023"/);
   assert.match(playerSrc, /E_VIDEO_UNAUTHORIZED/);
   assert.match(playerSrc, /E_VIDEO_VIP_REQUIRED/);
@@ -403,6 +411,185 @@ int main() {
 
     const output = execFileSync(binaryPath, { encoding: 'utf8' }).trim();
     assert.equal(output, 'IOS_VIDEO_BRIDGE_OK');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Android FoundationVideoViewManager, FoundationVideoPackage, and MainApplication registration', () => {
+  const androidAppJavaDir = path.join(ROOT, 'apps/mobile/android/app/src/main/java/com/boilerplate');
+  const viewManagerKt = fs.readFileSync(
+    path.join(androidAppJavaDir, 'playlet/FoundationVideoViewManager.kt'),
+    'utf8',
+  );
+  assert.match(viewManagerKt, /package com\.boilerplate\.playlet/);
+  assert.match(viewManagerKt, /class FoundationVideoViewManager\s*:\s*SimpleViewManager<FrameLayout>/);
+  assert.match(viewManagerKt, /"FoundationVideoView"/);
+  assert.match(viewManagerKt, /TextureView/);
+  assert.match(viewManagerKt, /MediaPlayer/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "sourceUri"\)/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "policy"\)/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "authToken"\)/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "sessionEpoch"/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "paused"/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "muted"/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "playbackRate"/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "seekToSec"/);
+  assert.match(viewManagerKt, /X-Foundation-Video-Token/);
+  assert.match(viewManagerKt, /FoundationVideoView TTFF=/);
+  assert.match(viewManagerKt, /override fun onDropViewInstance/);
+
+  const packageKt = fs.readFileSync(
+    path.join(androidAppJavaDir, 'playlet/FoundationVideoPackage.kt'),
+    'utf8',
+  );
+  assert.match(packageKt, /package com\.boilerplate\.playlet/);
+  assert.match(packageKt, /class FoundationVideoPackage\s*:\s*ReactPackage/);
+  assert.match(packageKt, /FoundationVideoViewManager\(\)/);
+
+  const mainAppKt = fs.readFileSync(path.join(androidAppJavaDir, 'MainApplication.kt'), 'utf8');
+  assert.match(mainAppKt, /FoundationVideoPackage\(\)/);
+});
+
+test('HarmonyOS FoundationVideoSurface.ets native XComponent + AVPlayer contract', () => {
+  const surfaceEts = fs.readFileSync(
+    path.join(VIDEO_PKG_DIR, 'harmony/src/main/ets/FoundationVideoSurface.ets'),
+    'utf8',
+  );
+  assert.match(surfaceEts, /export struct FoundationVideoSurface/);
+  assert.match(surfaceEts, /XComponent/);
+  assert.match(surfaceEts, /surfaceId/);
+  assert.match(surfaceEts, /FoundationVideoBridge/);
+  assert.match(surfaceEts, /sessionEpoch/);
+  assert.match(surfaceEts, /revokeSession/);
+  assert.match(surfaceEts, /createAVPlayer/);
+});
+
+test('iOS FoundationVideoViewManager.mm compiles cleanly with clang++ -Wall -Wextra -Werror (macOS + iOS Simulator) and passes runtime assertions', () => {
+  const macSdk = execFileSync('xcrun', ['--show-sdk-path', '--sdk', 'macosx'], {
+    encoding: 'utf8',
+  }).trim();
+  const simSdk = execFileSync('xcrun', ['--show-sdk-path', '--sdk', 'iphonesimulator'], {
+    encoding: 'utf8',
+  }).trim();
+
+  const iosDir = path.join(VIDEO_PKG_DIR, 'ios');
+  const viewManagerMm = path.join(iosDir, 'FoundationVideoViewManager.mm');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'foundation-video-viewmanager-ios-test-'));
+
+  try {
+    // 1. iOS Simulator SDK compile check with -Wall -Wextra -Werror
+    const simObj = path.join(tmpDir, 'FoundationVideoViewManager.sim.o');
+    execFileSync(
+      'clang++',
+      [
+        '-std=c++17',
+        '-fobjc-arc',
+        '-Wall',
+        '-Wextra',
+        '-Werror',
+        '-target',
+        'arm64-apple-ios17.0-simulator',
+        '-isysroot',
+        simSdk,
+        '-I',
+        iosDir,
+        '-c',
+        viewManagerMm,
+        '-o',
+        simObj,
+      ],
+      { stdio: 'pipe' },
+    );
+    assert.ok(fs.existsSync(simObj));
+
+    // 2. macOS SDK compile + execute runtime verification harness
+    const harnessMm = path.join(tmpDir, 'surface_harness.mm');
+    const binaryPath = path.join(tmpDir, 'video_view_manager_test');
+    fs.writeFileSync(
+      harnessMm,
+      `#import "FoundationVideoViewManager.h"
+#include <cassert>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  @autoreleasepool {
+    assert([[FSVVideoViewManager moduleName] isEqualToString:@"FoundationVideoView"]);
+    FSVVideoViewManager *manager = [[FSVVideoViewManager alloc] init];
+    FSVVideoSurfaceView *surface = [manager view];
+    assert(surface != nil);
+    assert(surface.player != nil);
+    assert(surface.playerLayer != nil);
+    assert(surface.activeRequestHeaders.count == 0);
+
+    // 1. Private source for Alice (epoch 1) attaches Authorization + X-Foundation-Video-Token
+    surface.paused = YES;
+    surface.policy = @"private";
+    surface.authToken = @"alice_surface_tok";
+    surface.sessionEpoch = 1;
+    surface.sourceUri = @"https://cdn.example.com/vip/ep-9.mp4";
+    assert(surface.activeURL != nil);
+    assert([surface.activeRequestHeaders[@"Authorization"] isEqualToString:@"Bearer alice_surface_tok"]);
+    assert([surface.activeRequestHeaders[@"X-Foundation-Video-Token"] isEqualToString:@"alice_surface_tok"]);
+
+    // 2. Playback rate and mute controls
+    surface.muted = YES;
+    assert(surface.player.muted == YES);
+    surface.playbackRate = 1.5f;
+    assert(std::fabs(surface.playbackRate - 1.5f) < 0.001f);
+
+    // 3. Switch sessionEpoch (1 -> 2) with empty token auto-resets & clears headers
+    surface.authToken = nil;
+    surface.sessionEpoch = 2;
+    assert(surface.activeURL == nil);
+    assert(surface.activeRequestHeaders.count == 0);
+
+    // 4. Public source strips accidental authToken
+    surface.policy = @"public";
+    surface.authToken = @"should_not_attach";
+    surface.sourceUri = @"https://cdn.example.com/public/ep-1.mp4";
+    assert(surface.activeURL != nil);
+    assert(surface.activeRequestHeaders.count == 0);
+  }
+  std::cout << "IOS_VIDEO_VIEW_MANAGER_OK" << std::endl;
+  return 0;
+}
+`,
+    );
+
+    execFileSync(
+      'clang++',
+      [
+        '-std=c++17',
+        '-fobjc-arc',
+        '-Wall',
+        '-Wextra',
+        '-Werror',
+        '-isysroot',
+        macSdk,
+        '-I',
+        iosDir,
+        viewManagerMm,
+        harnessMm,
+        '-framework',
+        'Foundation',
+        '-framework',
+        'AVFoundation',
+        '-framework',
+        'CoreMedia',
+        '-framework',
+        'QuartzCore',
+        '-framework',
+        'AppKit',
+        '-o',
+        binaryPath,
+      ],
+      { stdio: 'pipe' },
+    );
+
+    const output = execFileSync(binaryPath, { encoding: 'utf8' }).trim();
+    assert.equal(output, 'IOS_VIDEO_VIEW_MANAGER_OK');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

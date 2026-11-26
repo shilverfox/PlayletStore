@@ -26,6 +26,11 @@
       "types": "./dist/ControlledVideoPlayer.d.ts",
       "import": "./dist/ControlledVideoPlayer.js",
       "default": "./dist/ControlledVideoPlayer.js"
+    },
+    "./NativeVideoSurface": {
+      "types": "./dist/NativeVideoSurface.d.ts",
+      "import": "./dist/NativeVideoSurface.js",
+      "default": "./dist/NativeVideoSurface.js"
     }
   },
   "files": [
@@ -37,10 +42,15 @@
     "dist/controller.d.ts",
     "dist/ControlledVideoPlayer.js",
     "dist/ControlledVideoPlayer.d.ts",
+    "dist/NativeVideoSurface.js",
+    "dist/NativeVideoSurface.d.ts",
     "android/src/main/java/org/foundation/video/FoundationVideoBridge.kt",
     "ios/FoundationVideoBridge.h",
     "ios/FoundationVideoBridge.mm",
-    "harmony/src/main/ets/FoundationVideoBridge.ets"
+    "ios/FoundationVideoViewManager.h",
+    "ios/FoundationVideoViewManager.mm",
+    "harmony/src/main/ets/FoundationVideoBridge.ets",
+    "harmony/src/main/ets/FoundationVideoSurface.ets"
   ],
   "peerDependencies": {
     "react": "19.2.3",

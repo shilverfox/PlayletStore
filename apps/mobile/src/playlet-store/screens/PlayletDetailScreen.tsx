@@ -42,6 +42,9 @@ export function PlayletDetailScreen({
     saveWatchProgress,
     getWatchProgress,
     setPendingIntent,
+    paymentBusy,
+    purchaseProduct,
+    isEpisodeUnlocked,
     showToast,
   } = usePlayletStore();
 
@@ -134,9 +137,18 @@ export function PlayletDetailScreen({
   const activeEpisodeObj =
     episodes.find((ep) => ep.episodeNumber === currentEpisode) ?? episodes[0];
 
-  const isVipLockedForAnonymous = Boolean(activeEpisodeObj?.isVip && !user);
+  const isCurrentEpisodeUnlocked = activeEpisodeObj
+    ? isEpisodeUnlocked(
+        playletId,
+        activeEpisodeObj.episodeNumber,
+        activeEpisodeObj.isVip,
+      )
+    : true;
+  const isVipLockedForAnonymous = Boolean(
+    activeEpisodeObj?.isVip && !user && !isCurrentEpisodeUnlocked,
+  );
   const isVipLockedForStandard = Boolean(
-    activeEpisodeObj?.isVip && user && user.tier !== 'vip',
+    activeEpisodeObj?.isVip && user && !isCurrentEpisodeUnlocked,
   );
   const canPlay = !isVipLockedForAnonymous && !isVipLockedForStandard;
 
@@ -149,14 +161,21 @@ export function PlayletDetailScreen({
     [currentEpisode, episodes],
   );
 
-  // Preload the next episode bound to the current session epoch (respecting VIP access)
+  // Preload the next episode bound to the current session epoch (respecting VIP & single-episode unlock access)
   useEffect(() => {
     if (!playlet || !nextEpisodeObj) {
       return;
     }
     const nextPolicy =
       nextEpisodeObj.videoPolicy ?? (nextEpisodeObj.isVip ? 'private' : 'public');
-    if (nextPolicy === 'private' && (!user || user.tier !== 'vip')) {
+    if (
+      nextPolicy === 'private' &&
+      !isEpisodeUnlocked(
+        playlet.id,
+        nextEpisodeObj.episodeNumber,
+        nextEpisodeObj.isVip,
+      )
+    ) {
       return;
     }
     const nextRawPath =
@@ -173,7 +192,7 @@ export function PlayletDetailScreen({
       sessionEpoch: epoch,
     };
     preloadQueueRef.current.enqueue(nextSource);
-  }, [api, epoch, getVideoAuthToken, nextEpisodeObj, playlet, user]);
+  }, [api, epoch, getVideoAuthToken, isEpisodeUnlocked, nextEpisodeObj, playlet]);
 
   const persistProgress = useCallback(
     (epNum: number, sec: number) => {
@@ -215,18 +234,18 @@ export function PlayletDetailScreen({
           : 0;
       setPositionSec(restoredPos);
       setPlayerInitialPositionSec(restoredPos);
-      if (ep.isVip && (!user || user.tier !== 'vip')) {
+      if (!isEpisodeUnlocked(playletId, ep.episodeNumber, ep.isVip)) {
         showToast(`第 ${ep.episodeNumber} 集为 VIP 专享剧集`);
       }
     },
     [
       currentEpisode,
       getWatchProgress,
+      isEpisodeUnlocked,
       persistProgress,
       playletId,
       positionSec,
       showToast,
-      user,
     ],
   );
 
@@ -378,12 +397,41 @@ export function PlayletDetailScreen({
                 <Text style={styles.lockTitle}>
                   👑 VIP 专享剧集，升级会员解锁全 20 集
                 </Text>
+                <View style={styles.lockActionsRow}>
+                  <Pressable
+                    testID="purchase-vip-monthly-btn"
+                    disabled={paymentBusy}
+                    style={styles.vipBtn}
+                    onPress={() => {
+                      void purchaseProduct('vip_monthly');
+                    }}
+                  >
+                    <Text style={styles.vipBtnText}>
+                      立即开通 VIP（¥19.9/月）
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    testID="purchase-episode-unlock-btn"
+                    disabled={paymentBusy}
+                    style={styles.episodeUnlockBtn}
+                    onPress={() => {
+                      void purchaseProduct('episode_unlock', {
+                        playletId: playlet.id,
+                        episode: currentEpisode,
+                      });
+                    }}
+                  >
+                    <Text style={styles.episodeUnlockBtnText}>
+                      单集解锁（¥1.9）
+                    </Text>
+                  </Pressable>
+                </View>
                 <Pressable
                   testID="vip-lock-upgrade-btn"
-                  style={styles.vipBtn}
+                  style={styles.campaignLinkBtn}
                   onPress={onOpenVipCampaign}
                 >
-                  <Text style={styles.vipBtnText}>前往 VIP 会场</Text>
+                  <Text style={styles.campaignLinkBtnText}>前往 VIP 会场</Text>
                 </Pressable>
               </View>
               <View />
@@ -803,7 +851,7 @@ const styles = StyleSheet.create({
     color: playletTokens.color.textInverse,
   },
   vipBtn: {
-    paddingHorizontal: playletTokens.spacing.xl,
+    paddingHorizontal: playletTokens.spacing.lg,
     paddingVertical: 10,
     borderRadius: playletTokens.radius.pill,
     backgroundColor: playletTokens.color.vipGoldBright,
@@ -811,5 +859,34 @@ const styles = StyleSheet.create({
   vipBtnText: {
     ...playletTokens.typography.h3,
     color: playletTokens.color.vipDarkBg,
+  },
+  lockActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: playletTokens.spacing.sm,
+  },
+  episodeUnlockBtn: {
+    paddingHorizontal: playletTokens.spacing.lg,
+    paddingVertical: 10,
+    borderRadius: playletTokens.radius.pill,
+    backgroundColor: playletTokens.color.bgCinemaElevated,
+    borderWidth: 1,
+    borderColor: playletTokens.color.vipGoldBright,
+  },
+  episodeUnlockBtnText: {
+    ...playletTokens.typography.caption,
+    color: playletTokens.color.vipGoldBright,
+    fontWeight: '600',
+  },
+  campaignLinkBtn: {
+    paddingHorizontal: playletTokens.spacing.md,
+    paddingVertical: 4,
+  },
+  campaignLinkBtnText: {
+    ...playletTokens.typography.caption,
+    color: playletTokens.color.textInverse,
+    textDecorationLine: 'underline',
   },
 });

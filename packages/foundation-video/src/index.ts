@@ -23,3 +23,9 @@ export {
   ControlledVideoPlayer,
   type ControlledVideoPlayerProps,
 } from "./ControlledVideoPlayer.tsx";
+
+export {
+  NativeVideoSurface,
+  isNativeVideoSurfaceAvailable,
+  type NativeVideoSurfaceProps,
+} from "./NativeVideoSurface.tsx";

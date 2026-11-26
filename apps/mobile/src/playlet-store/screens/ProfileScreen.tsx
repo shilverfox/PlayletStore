@@ -32,6 +32,9 @@ export function ProfileScreen({
     favorites,
     vipPosters,
     vipPostersLockedReason,
+    paymentOrders,
+    paymentBusy,
+    purchaseProduct,
     getWatchProgress,
     getPrivateImageHeaders,
     toggleFavorite,
@@ -188,6 +191,70 @@ export function ProfileScreen({
       {lastRefreshStatus ? (
         <View testID="profile-refresh-status" style={styles.refreshBanner}>
           <Text style={styles.refreshBannerText}>{lastRefreshStatus}</Text>
+        </View>
+      ) : null}
+
+      {/* VIP Upgrade Card for Authenticated Standard Users */}
+      {!isVip ? (
+        <View testID="profile-vip-upgrade-card" style={styles.vipUpgradeCard}>
+          <View style={styles.vipUpgradeHeader}>
+            <Text style={styles.vipUpgradeTitle}>👑 升级 PlayletStore VIP</Text>
+            <Text style={styles.vipUpgradeSubtitle}>
+              畅看全站 VIP 剧集，即刻解锁私密高清海报画廊
+            </Text>
+          </View>
+          <Pressable
+            testID="profile-upgrade-vip-btn"
+            disabled={paymentBusy}
+            style={styles.vipBtn}
+            onPress={() => {
+              void purchaseProduct('vip_monthly');
+            }}
+          >
+            <Text style={styles.vipBtnText}>开通 VIP 畅看全站（¥19.9/月）</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* Purchase History (strictly per-user isolated) */}
+      {paymentOrders.length > 0 ? (
+        <View testID="profile-payment-orders-section" style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>
+            已购订单记录（{paymentOrders.length}）
+          </Text>
+          {paymentOrders.map((order) => {
+            const skuLabel =
+              order.skuId === 'vip_monthly'
+                ? 'VIP 畅看月卡'
+                : order.skuId === 'vip_quarterly'
+                  ? 'VIP 尊享季卡'
+                  : order.playletId && order.episode !== undefined
+                    ? `单集解锁（${order.playletId} 第 ${order.episode} 集）`
+                    : '单集解锁券';
+            const statusLabel =
+              order.status === 'FULFILLED'
+                ? '已生效'
+                : order.status === 'PENDING'
+                  ? '处理中'
+                  : '失败';
+            return (
+              <View
+                key={`${user.userId}-${order.orderId}`}
+                testID={`profile-payment-order-${order.orderId}`}
+                style={styles.orderRow}
+              >
+                <View style={styles.orderInfo}>
+                  <Text style={styles.orderTitle}>{skuLabel}</Text>
+                  <Text style={styles.orderMeta}>
+                    订单号：{order.orderId} · {statusLabel}
+                  </Text>
+                </View>
+                <Text style={styles.orderPrice}>
+                  ¥{(order.amountCents / 100).toFixed(1)}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       ) : null}
 
@@ -565,6 +632,53 @@ const styles = StyleSheet.create({
   vipBtnText: {
     ...playletTokens.typography.h3,
     color: playletTokens.color.vipDarkBg,
+  },
+  vipUpgradeCard: {
+    backgroundColor: playletTokens.color.vipDarkBg,
+    borderRadius: playletTokens.radius.lg,
+    padding: playletTokens.spacing.lg,
+    borderWidth: 1,
+    borderColor: playletTokens.color.vipGold,
+    gap: playletTokens.spacing.md,
+    alignItems: 'center',
+  },
+  vipUpgradeHeader: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  vipUpgradeTitle: {
+    ...playletTokens.typography.h2,
+    color: playletTokens.color.vipGoldBright,
+  },
+  vipUpgradeSubtitle: {
+    ...playletTokens.typography.caption,
+    color: playletTokens.color.textInverse,
+    textAlign: 'center',
+  },
+  orderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: playletTokens.spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: playletTokens.color.borderHairline,
+  },
+  orderInfo: {
+    flex: 1,
+    paddingRight: playletTokens.spacing.sm,
+  },
+  orderTitle: {
+    ...playletTokens.typography.h3,
+    color: playletTokens.color.textPrimary,
+  },
+  orderMeta: {
+    ...playletTokens.typography.micro,
+    color: playletTokens.color.textSecondary,
+    marginTop: 2,
+  },
+  orderPrice: {
+    ...playletTokens.typography.h3,
+    color: playletTokens.color.vipGold,
   },
   modalBackdrop: {
     flex: 1,

@@ -1,3 +1,8 @@
+import type {
+  PaymentOrder,
+  PaymentProduct,
+} from '@foundation/payment';
+
 export type PlayletCategory = 'all' | 'urban' | 'suspense' | 'costume' | 'scifi';
 
 export type Playlet = Readonly<{
@@ -36,6 +41,7 @@ export type Episode = Readonly<{
   title: string;
   durationSec?: number;
   isVip: boolean;
+  unlocked?: boolean;
   videoUrl?: string;
   videoPolicy?: 'public' | 'private';
   previewImageUrl: string;
@@ -123,11 +129,50 @@ export type OtlpReportResponse = Readonly<{
   receivedCount: number;
 }>;
 
+export type PaymentProductsResponse = Readonly<{
+  products: PaymentProduct[];
+}>;
+
+export type CreatePaymentOrderInput = Readonly<{
+  skuId: string;
+  idempotencyKey: string;
+  playletId?: string;
+  episode?: number;
+}>;
+
+export type CreatePaymentOrderResponse = PaymentOrder &
+  Readonly<{
+    currency?: string;
+    order?: PaymentOrder;
+  }>;
+
+export type VerifyPaymentOrderInput = Readonly<{
+  orderId: string;
+  receiptToken: string;
+  platform: string;
+}>;
+
+export type VerifyPaymentOrderResponse = Readonly<{
+  ok: boolean;
+  order: PaymentOrder;
+  effectiveTier: UserTier;
+  unlockedEpisodes: string[];
+  vipUnlocked: boolean;
+}>;
+
+export type PaymentOrdersResponse = Readonly<{
+  orders: PaymentOrder[];
+}>;
+
 export type PlayletErrorCode =
   | 'TOKEN_EXPIRED'
   | 'REFRESH_EXPIRED'
   | 'INVALID_CREDENTIALS'
   | 'VIP_REQUIRED'
+  | 'INVALID_SKU'
+  | 'ORDER_NOT_FOUND'
+  | 'INVALID_RECEIPT'
+  | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'UNAUTHORIZED'
   | 'NETWORK_ERROR'
@@ -444,6 +489,46 @@ export class PlayletApiClient {
       '/api/v1/me/vip-posters',
       { auth: 'required' },
     );
+  }
+
+  // B2. Mock IAP & VIP Monetization
+  async fetchPaymentProducts(): Promise<PaymentProductsResponse> {
+    return this.requestJson<PaymentProductsResponse>(
+      '/api/v1/payment/products',
+      { auth: 'none' },
+    );
+  }
+
+  async createPaymentOrder(
+    input: CreatePaymentOrderInput,
+  ): Promise<CreatePaymentOrderResponse> {
+    return this.requestJson<CreatePaymentOrderResponse>(
+      '/api/v1/payment/orders',
+      {
+        method: 'POST',
+        body: input,
+        auth: 'required',
+      },
+    );
+  }
+
+  async verifyPaymentOrder(
+    input: VerifyPaymentOrderInput,
+  ): Promise<VerifyPaymentOrderResponse> {
+    return this.requestJson<VerifyPaymentOrderResponse>(
+      '/api/v1/payment/verify',
+      {
+        method: 'POST',
+        body: input,
+        auth: 'required',
+      },
+    );
+  }
+
+  async fetchPaymentOrders(): Promise<PaymentOrdersResponse> {
+    return this.requestJson<PaymentOrdersResponse>('/api/v1/payment/orders', {
+      auth: 'required',
+    });
   }
 
   // C. Remote Module, Config, Upgrade & OTLP
