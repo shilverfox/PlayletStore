@@ -129,6 +129,12 @@ export type OtlpReportResponse = Readonly<{
   receivedCount: number;
 }>;
 
+export type OtlpMetricsReportResponse = Readonly<{
+  ok: boolean;
+  reportId: string;
+  acceptedMetricsCount: number;
+}>;
+
 export type PaymentProductsResponse = Readonly<{
   products: PaymentProduct[];
 }>;
@@ -212,10 +218,17 @@ export type TokenProvider = {
   onAuthExpired: (reason: string) => void;
 };
 
+export type OnApiLatencyHook = (
+  endpoint: string,
+  durationMs: number,
+  statusCode: number,
+) => void;
+
 export type PlayletApiClientOptions = {
   baseUrl?: string;
   fetchImpl?: FetchLike;
   tokenProvider?: TokenProvider;
+  onApiLatency?: OnApiLatencyHook;
 };
 
 export const DEFAULT_PLAYLET_API_BASE_URL = 'http://127.0.0.1:18080';
@@ -244,6 +257,7 @@ export class PlayletApiClient {
   readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;
   private tokenProvider: TokenProvider;
+  private onApiLatency?: OnApiLatencyHook;
   private refreshInFlight: Promise<AuthSession> | null = null;
   private refreshCount = 0;
 
@@ -253,6 +267,7 @@ export class PlayletApiClient {
       '',
     );
     this.fetchImpl = options.fetchImpl ?? defaultFetch();
+    this.onApiLatency = options.onApiLatency;
     this.tokenProvider = options.tokenProvider ?? {
       getAccessToken: () => null,
       getRefreshToken: () => null,
@@ -263,6 +278,10 @@ export class PlayletApiClient {
 
   setTokenProvider(provider: TokenProvider): void {
     this.tokenProvider = provider;
+  }
+
+  setOnApiLatency(hook?: OnApiLatencyHook): void {
+    this.onApiLatency = hook;
   }
 
   getRefreshCount(): number {
@@ -344,6 +363,8 @@ export class PlayletApiClient {
         headers.Authorization = `Bearer ${token}`;
       }
 
+      const endpoint = path.split('?')[0] ?? path;
+      const startedAt = Date.now();
       let response: Awaited<ReturnType<FetchLike>>;
       try {
         response = await this.fetchImpl(`${this.baseUrl}${path}`, {
@@ -353,12 +374,18 @@ export class PlayletApiClient {
           signal: init.signal,
         });
       } catch (error) {
+        this.onApiLatency?.(endpoint, Math.max(0, Date.now() - startedAt), 0);
         throw new PlayletApiError(
           0,
           'NETWORK_ERROR',
           error instanceof Error ? error.message : '网络请求失败，请检查网络连接',
         );
       }
+      this.onApiLatency?.(
+        endpoint,
+        Math.max(0, Date.now() - startedAt),
+        response.status,
+      );
 
       if (response.ok) {
         return (await response.json()) as T;
@@ -544,16 +571,24 @@ export class PlayletApiClient {
 
   async fetchCampaignBundle(url: string): Promise<string> {
     const fullUrl = this.resolveAssetUrl(url);
+    const endpoint = url.split('?')[0] ?? url;
+    const startedAt = Date.now();
     let response: Awaited<ReturnType<FetchLike>>;
     try {
       response = await this.fetchImpl(fullUrl, { method: 'GET' });
     } catch (error) {
+      this.onApiLatency?.(endpoint, Math.max(0, Date.now() - startedAt), 0);
       throw new PlayletApiError(
         0,
         'NETWORK_ERROR',
         error instanceof Error ? error.message : '远程模块下载失败',
       );
     }
+    this.onApiLatency?.(
+      endpoint,
+      Math.max(0, Date.now() - startedAt),
+      response.status,
+    );
     if (!response.ok) {
       throw new PlayletApiError(
         response.status,
@@ -620,6 +655,15 @@ export class PlayletApiClient {
     };
 
     return this.requestJson<OtlpReportResponse>('/v1/logs', {
+      method: 'POST',
+      body: payload,
+      auth: 'none',
+      retryOn401: false,
+    });
+  }
+
+  async reportOtlpMetrics(payload: unknown): Promise<OtlpMetricsReportResponse> {
+    return this.requestJson<OtlpMetricsReportResponse>('/v1/metrics', {
       method: 'POST',
       body: payload,
       auth: 'none',

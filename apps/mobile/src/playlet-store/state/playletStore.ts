@@ -9,6 +9,10 @@ import React, {
 } from 'react';
 import { Platform } from 'react-native';
 import {
+  PerformanceMetricsCollector,
+  type PerformanceMetricsSummary,
+} from '@foundation/observability';
+import {
   PaymentCoordinator,
   type PaymentOrder,
   type PaymentPlatform,
@@ -21,6 +25,7 @@ import {
   type AuthSession,
   type FavoriteItem,
   type OtlpLogRecord,
+  type OtlpMetricsReportResponse,
   type OtlpReportResponse,
   PlayletApiClient,
   PlayletApiError,
@@ -695,6 +700,16 @@ export type PlayletStoreContextValue = {
   ) => void;
   reportOtlpLogs: () => Promise<OtlpReportResponse>;
 
+  // Performance Metrics / OTLP Metrics (T3-1)
+  perfSummary: PerformanceMetricsSummary;
+  lastMetricsReportId: string | null;
+  markTtiReady: (durationMs?: number) => void;
+  recordVideoTtff: (
+    durationMs: number,
+    attributes?: Record<string, unknown>,
+  ) => void;
+  reportPerformanceMetrics: () => Promise<OtlpMetricsReportResponse>;
+
   // Toast
   toastMessage: string | null;
   showToast: (message: string) => void;
@@ -825,6 +840,17 @@ export function PlayletStoreProvider({
   ]);
   const [lastOtlpReport, setLastOtlpReport] =
     useState<OtlpReportResponse | null>(null);
+  const perfCollectorRef = useRef<PerformanceMetricsCollector>(
+    new PerformanceMetricsCollector(),
+  );
+  const mountStartedAtRef = useRef<number>(Date.now());
+  const ttiRecordedRef = useRef<boolean>(false);
+  const [perfSummary, setPerfSummary] = useState<PerformanceMetricsSummary>(() =>
+    perfCollectorRef.current.getSummary(),
+  );
+  const [lastMetricsReportId, setLastMetricsReportId] = useState<string | null>(
+    null,
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -916,6 +942,47 @@ export function PlayletStoreProvider({
       },
     });
   }, [clearAccountStateAtomically, recordDiagnosticEvent, showToast]);
+
+  const markTtiReady = useCallback((durationMs?: number) => {
+    if (ttiRecordedRef.current) return;
+    ttiRecordedRef.current = true;
+    const elapsed =
+      durationMs ?? Math.max(1, Date.now() - mountStartedAtRef.current);
+    perfCollectorRef.current.recordTti(elapsed, { platform: Platform.OS });
+    setPerfSummary(perfCollectorRef.current.getSummary());
+  }, []);
+
+  const recordVideoTtff = useCallback(
+    (durationMs: number, attributes?: Record<string, unknown>) => {
+      perfCollectorRef.current.recordTtff(durationMs, attributes);
+      setPerfSummary(perfCollectorRef.current.getSummary());
+    },
+    [],
+  );
+
+  // Wire automatic API latency measurement & initial feed TTI capture
+  useEffect(() => {
+    const client = apiRef.current;
+    client.setOnApiLatency((endpoint, durationMs, statusCode) => {
+      perfCollectorRef.current.recordApiLatency(endpoint, durationMs, statusCode);
+      if (
+        !ttiRecordedRef.current &&
+        endpoint === '/api/v1/playlets' &&
+        statusCode >= 200 &&
+        statusCode < 300
+      ) {
+        ttiRecordedRef.current = true;
+        perfCollectorRef.current.recordTti(
+          Math.max(1, Date.now() - mountStartedAtRef.current),
+          { platform: Platform.OS, trigger: 'initial_feed' },
+        );
+      }
+      setPerfSummary(perfCollectorRef.current.getSummary());
+    });
+    return () => {
+      client.setOnApiLatency(undefined);
+    };
+  }, []);
 
   const refreshFavorites = useCallback(async (): Promise<FavoriteItem[]> => {
     if (!credentialsRef.current.accessToken) {
@@ -1248,6 +1315,25 @@ export function PlayletStoreProvider({
     return res;
   }, [connectivity.online, diagnosticLogs, getSessionLiteSnapshot, showToast]);
 
+  const reportPerformanceMetrics =
+    useCallback(async (): Promise<OtlpMetricsReportResponse> => {
+      const snapshot = getSessionLiteSnapshot();
+      const payload = perfCollectorRef.current.buildOtlpMetricsPayload(
+        'playlet-store-mobile',
+        {
+          platform: Platform.OS,
+          accountId: snapshot.accountId,
+          sessionStatus: snapshot.status,
+          epoch: snapshot.epoch,
+          hasAccessToken: snapshot.hasAccessToken,
+        },
+      );
+      const res = await apiRef.current.reportOtlpMetrics(payload);
+      setLastMetricsReportId(res.reportId);
+      showToast(`性能指标上报成功 (${res.reportId})`);
+      return res;
+    }, [getSessionLiteSnapshot, showToast]);
+
   const purchaseProduct = useCallback(
     async (
       skuId: 'vip_monthly' | 'vip_quarterly' | 'episode_unlock',
@@ -1400,6 +1486,11 @@ export function PlayletStoreProvider({
       lastOtlpReport,
       recordDiagnosticEvent,
       reportOtlpLogs,
+      perfSummary,
+      lastMetricsReportId,
+      markTtiReady,
+      recordVideoTtff,
+      reportPerformanceMetrics,
       toastMessage,
       showToast,
     }),
@@ -1446,6 +1537,11 @@ export function PlayletStoreProvider({
       lastOtlpReport,
       recordDiagnosticEvent,
       reportOtlpLogs,
+      perfSummary,
+      lastMetricsReportId,
+      markTtiReady,
+      recordVideoTtff,
+      reportPerformanceMetrics,
       toastMessage,
       showToast,
     ],

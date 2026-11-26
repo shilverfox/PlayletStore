@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PerformanceMetricsCollector } from '../../packages/foundation-observability/dist/index.js';
 import { createPlayletMockServer } from './server.mjs';
 
 test('PlayletStore mock server end-to-end API contract', async (t) => {
@@ -462,4 +463,59 @@ test('PlayletStore mock server real H.264 MP4 streaming + IAP order/verify/VIP-u
     headers: { Authorization: `Bearer ${bobLogin.accessToken}` },
   });
   assert.equal((await bobAfterResetProfile.json()).tier, 'standard');
+});
+
+test('PlayletStore mock server OTLP /v1/metrics ingestion, aggregation & zero-plaintext-token redaction', async (t) => {
+  const { server } = createPlayletMockServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const collector = new PerformanceMetricsCollector();
+  collector.recordTti(412, {
+    screen: 'TheaterFeed',
+    accessToken: 'at_alice_super_secret_123',
+    password: 'playlet123',
+  });
+  collector.recordTtff(185, {
+    playletId: 'pl-1001',
+    authorization: 'Bearer at_alice_super_secret_123',
+  });
+  for (const ms of [18, 22, 25, 30, 35, 40, 48, 55, 72, 110]) {
+    collector.recordApiLatency('/api/v1/playlets', ms, 200);
+  }
+
+  const payload = collector.buildOtlpMetricsPayload('playlet-store-mobile', {
+    platform: 'ios',
+    refreshToken: 'rt_alice_super_secret_456',
+    apiKey: 'sk-live-secret-key',
+  });
+
+  const postRes = await fetch(`${base}/v1/metrics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  assert.equal(postRes.status, 202);
+  const postBody = await postRes.json();
+  assert.equal(postBody.ok, true);
+  assert.ok(postBody.reportId.startsWith('otlp_m_'));
+  assert.equal(postBody.acceptedMetricsCount, 4);
+
+  const inspectRes = await fetch(`${base}/api/v1/test/otlp-metrics`);
+  assert.equal(inspectRes.status, 200);
+  const inspectBody = await inspectRes.json();
+  assert.equal(inspectBody.totalReports, 1);
+  assert.equal(inspectBody.reports.length, 1);
+  assert.equal(inspectBody.latestSummary['playlet.startup.tti_ms'], 412);
+  assert.equal(inspectBody.latestSummary['playlet.video.ttff_ms'], 185);
+  assert.equal(inspectBody.latestSummary['playlet.api.latency_p95_ms'], 110);
+
+  const serialized = JSON.stringify(inspectBody);
+  assert.ok(!serialized.includes('at_alice_super_secret_123'));
+  assert.ok(!serialized.includes('rt_alice_super_secret_456'));
+  assert.ok(!serialized.includes('playlet123'));
+  assert.ok(!serialized.includes('sk-live-secret-key'));
+  assert.ok(serialized.includes('[REDACTED]'));
 });

@@ -106,7 +106,8 @@
     "delivery:format:write": "node tools/format-code.mjs --write",
     "delivery:format:native": "python3 tools/native-format/format.py --check",
     "delivery:bom": "node tools/delivery/bom.mjs --check",
-    "delivery:retention:test": "python3 -m unittest discover -s tools/artifacts-retention -p test_*.py"
+    "delivery:retention:test": "python3 -m unittest discover -s tools/artifacts-retention -p test_*.py",
+    "gate:playlet-release": "node scripts/ci/playlet-release-gate.mjs"
   },
   "engines": {
     "node": ">=24 <25"

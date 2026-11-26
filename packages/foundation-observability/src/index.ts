@@ -1,6 +1,7 @@
 import type { ModuleScope } from "@foundation/core";
 import { validateDiagnostic, type Diagnostic } from "./diagnostics.ts";
 export * from "./diagnostics.ts";
+export * from "./metrics.ts";
 export type Level = "debug" | "info" | "warn" | "error" | "critical";
 export type Context = {
   appId: string;

@@ -42,7 +42,8 @@ export function TheaterFeedScreen({
   onSelectPlaylet,
   onOpenLogin,
 }: TheaterFeedScreenProps) {
-  const { api, user, connectivity, remoteConfig } = usePlayletStore();
+  const { api, user, connectivity, remoteConfig, markTtiReady } =
+    usePlayletStore();
 
   const [category, setCategory] = useState<PlayletCategory>('all');
   const [keyword, setKeyword] = useState('');
@@ -90,6 +91,9 @@ export function TheaterFeedScreen({
         if (replace) {
           setBanners(res.banners);
           setItems(res.items);
+          if (nextPage === 1) {
+            markTtiReady();
+          }
         } else {
           setItems((prev) => {
             const seen = new Set(prev.map((p) => p.id));
@@ -108,7 +112,7 @@ export function TheaterFeedScreen({
         setLoadingMore(false);
       }
     },
-    [api, category, connectivity.online, debouncedKeyword, remoteConfig],
+    [api, category, connectivity.online, debouncedKeyword, markTtiReady, remoteConfig],
   );
 
   useEffect(() => {

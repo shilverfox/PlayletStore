@@ -31,6 +31,11 @@
       "types": "./dist/native-diagnostics.d.ts",
       "import": "./dist/native-diagnostics.js",
       "default": "./dist/native-diagnostics.js"
+    },
+    "./metrics": {
+      "types": "./dist/metrics.d.ts",
+      "import": "./dist/metrics.js",
+      "default": "./dist/metrics.js"
     }
   },
   "files": [
@@ -44,6 +49,8 @@
     "dist/js-errors.d.ts",
     "dist/native-diagnostics.js",
     "dist/native-diagnostics.d.ts",
+    "dist/metrics.js",
+    "dist/metrics.d.ts",
     "README.md",
     "CHANGELOG.md"
   ],

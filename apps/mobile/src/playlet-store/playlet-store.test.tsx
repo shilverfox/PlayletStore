@@ -1,6 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  PerformanceMetricsCollector,
+  calculatePercentile,
+} from '@foundation/observability';
 import { SafeAreaContainer, resolveSafeAreaInsets } from '@foundation/ui';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
@@ -28,6 +32,24 @@ import {
   sha256Hex,
   usePlayletStore,
 } from './state/playletStore';
+
+// Isolate Jest unit tests from any live local Mock Server running on :18080
+const ORIGINAL_GLOBAL_FETCH = globalThis.fetch;
+beforeEach(() => {
+  globalThis.fetch = jest.fn(async () => ({
+    ok: true,
+    status: 206,
+    headers: {
+      get: (name: string) =>
+        name.toLowerCase() === 'content-length' ? '1024' : null,
+    },
+    json: async () => ({}),
+    text: async () => '',
+  })) as unknown as typeof fetch;
+});
+afterEach(() => {
+  globalThis.fetch = ORIGINAL_GLOBAL_FETCH;
+});
 
 // ============================================================================
 // Deterministic In-Memory Mock Backend matching apps/playlet-mock-server
@@ -131,6 +153,7 @@ function createMockFetchHarness() {
     upgradeMode: 'optional' as 'none' | 'optional' | 'force',
     refreshCallCount: 0,
     otlpReports: [] as unknown[],
+    otlpMetricsReports: [] as unknown[],
     tokenSeq: 0,
   };
 
@@ -554,6 +577,16 @@ function createMockFetchHarness() {
       const payload = JSON.parse(init?.body ?? '{}');
       state.otlpReports.push(payload);
       return jsonRes(200, { reportId: 'otlp_test_1', receivedCount: 2 });
+    }
+
+    if (method === 'POST' && pathname === '/v1/metrics') {
+      const payload = JSON.parse(init?.body ?? '{}');
+      state.otlpMetricsReports.push(payload);
+      return jsonRes(202, {
+        ok: true,
+        reportId: `otlp_m_test_${state.otlpMetricsReports.length}`,
+        acceptedMetricsCount: 4,
+      });
     }
 
     if (method === 'POST' && pathname === '/api/v1/test/expire-access-token') {
@@ -1284,5 +1317,109 @@ describe('PlayletStore UI screens & end-to-end interactions', () => {
       );
     });
     expect(queryByTestId('profile-payment-orders-section')).toBeNull();
+  });
+
+  it('T3-1 OTLP Metrics: calculatePercentile, PerformanceMetricsCollector redaction, and SettingsDiagnosticsScreen perf dashboard reporting', async () => {
+    // 1. Unit checks for calculatePercentile & PerformanceMetricsCollector
+    expect(calculatePercentile([], 95)).toBe(0);
+    expect(calculatePercentile([10, 20, 30, 40, 50], 50)).toBe(30);
+    expect(
+      calculatePercentile(
+        Array.from({ length: 100 }, (_, i) => i + 1),
+        95,
+      ),
+    ).toBe(95);
+    expect(
+      calculatePercentile(
+        Array.from({ length: 100 }, (_, i) => i + 1),
+        99,
+      ),
+    ).toBe(99);
+
+    const collector = new PerformanceMetricsCollector();
+    collector.recordTti(350, {
+      accessToken: 'at_secret_leak_check',
+      password: 'secret_password_123',
+    });
+    collector.recordTtff(140, {
+      authorization: 'Bearer at_secret_leak_check',
+    });
+    collector.recordApiLatency('/api/v1/playlets', 20, 200);
+    collector.recordApiLatency('/api/v1/playlets', 80, 200);
+    collector.recordApiLatency('/api/v1/playlets', 150, 200);
+
+    const summary = collector.getSummary();
+    expect(summary.ttiMs).toBe(350);
+    expect(summary.ttffMs).toBe(140);
+    expect(summary.ttffSamples).toBe(1);
+    expect(summary.apiSampleCount).toBe(3);
+    expect(summary.apiP50Ms).toBe(80);
+    expect(summary.apiP95Ms).toBe(150);
+    expect(summary.maxApiMs).toBe(150);
+
+    const otlpPayload = collector.buildOtlpMetricsPayload(
+      'playlet-store-mobile',
+      {
+        refreshToken: 'rt_secret_leak_check',
+        platform: 'ios',
+      },
+    );
+    const serializedPayload = JSON.stringify(otlpPayload);
+    expect(serializedPayload).toContain('playlet.startup.tti_ms');
+    expect(serializedPayload).toContain('playlet.video.ttff_ms');
+    expect(serializedPayload).toContain('playlet.api.latency_p50_ms');
+    expect(serializedPayload).toContain('playlet.api.latency_p95_ms');
+    expect(serializedPayload).not.toContain('at_secret_leak_check');
+    expect(serializedPayload).not.toContain('rt_secret_leak_check');
+    expect(serializedPayload).not.toContain('secret_password_123');
+
+    // 2. SettingsDiagnosticsScreen renders perf dashboard and reports OTLP metrics
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    function PerfSettingsHarness() {
+      const { login, markTtiReady, recordVideoTtff } = usePlayletStore();
+      return (
+        <>
+          <Pressable
+            testID="test-seed-perf-btn"
+            onPress={() => {
+              markTtiReady(280);
+              recordVideoTtff(125, { playletId: 'pl-1001' });
+              void login('alice', 'playlet123');
+            }}
+          >
+            <Text>seed-perf</Text>
+          </Pressable>
+          <SettingsDiagnosticsScreen />
+        </>
+      );
+    }
+
+    const { getByTestId, findByTestId } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <PerfSettingsHarness />
+      </PlayletStoreProvider>,
+    );
+
+    expect(getByTestId('settings-perf-dashboard')).toBeTruthy();
+    fireEvent.press(getByTestId('test-seed-perf-btn'));
+
+    await waitFor(() => {
+      expect(getByTestId('perf-metric-tti').props.children).toBe('280 ms');
+      expect(getByTestId('perf-metric-ttff').props.children).toBe('125 ms');
+      expect(Number(getByTestId('perf-metric-samples').props.children)).toBeGreaterThan(0);
+    });
+
+    fireEvent.press(getByTestId('report-otlp-metrics-btn'));
+    expect(await findByTestId('otlp-metrics-receipt')).toBeTruthy();
+    expect(harness.state.otlpMetricsReports).toHaveLength(1);
+
+    const reportedSerialized = JSON.stringify(harness.state.otlpMetricsReports[0]);
+    expect(reportedSerialized).toContain('playlet.startup.tti_ms');
+    expect(reportedSerialized).toContain('playlet.video.ttff_ms');
+    expect(reportedSerialized).toContain('playlet.api.latency_p95_ms');
+    expect(reportedSerialized).not.toContain('at_alice_');
+    expect(reportedSerialized).not.toContain('rt_alice_');
   });
 });

@@ -1246,7 +1246,8 @@
         "src/native-storage.ts",
         "src/diagnostics.ts",
         "src/js-errors.ts",
-        "src/native-diagnostics.ts"
+        "src/native-diagnostics.ts",
+        "src/metrics.ts"
       ],
       "sourceRoot": "src",
       "legacyImports": {}

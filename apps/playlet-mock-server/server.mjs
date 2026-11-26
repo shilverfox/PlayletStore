@@ -260,6 +260,7 @@ export function createPlayletMockServer() {
     upgradeMode: 'none', // none | optional | force
     configVersionSeq: 1,
     otlpReports: [],
+    otlpMetricsReports: [],
   };
 
   function resetPaymentState() {
@@ -280,6 +281,7 @@ export function createPlayletMockServer() {
     state.upgradeMode = 'none';
     state.configVersionSeq = 1;
     state.otlpReports = [];
+    state.otlpMetricsReports = [];
   }
 
   resetState();
@@ -858,6 +860,49 @@ export function createPlayletMockServer() {
         return sendJson(res, 200, { reportId, receivedCount });
       }
 
+      if (req.method === 'POST' && pathname === '/v1/metrics') {
+        const body = await readJsonBody(req);
+        const resourceMetrics = Array.isArray(body.resourceMetrics) ? body.resourceMetrics : [];
+        let acceptedMetricsCount = 0;
+        const extracted = {};
+        for (const rm of resourceMetrics) {
+          for (const sm of rm.scopeMetrics || []) {
+            const metrics = Array.isArray(sm.metrics) ? sm.metrics : [];
+            for (const metric of metrics) {
+              acceptedMetricsCount += 1;
+              const dataPoints =
+                (Array.isArray(metric?.gauge?.dataPoints) && metric.gauge.dataPoints) ||
+                (Array.isArray(metric?.sum?.dataPoints) && metric.sum.dataPoints) ||
+                [];
+              if (metric?.name && dataPoints.length > 0) {
+                const lastPoint = dataPoints[dataPoints.length - 1];
+                const rawVal =
+                  typeof lastPoint?.asDouble === 'number'
+                    ? lastPoint.asDouble
+                    : lastPoint?.asInt !== undefined
+                      ? Number(lastPoint.asInt)
+                      : null;
+                if (rawVal !== null && Number.isFinite(rawVal)) {
+                  extracted[metric.name] = rawVal;
+                }
+              }
+            }
+          }
+        }
+        const reportId = `otlp_m_${Date.now()}_${state.otlpMetricsReports.length + 1}`;
+        state.otlpMetricsReports.push({
+          reportId,
+          receivedAt: new Date().toISOString(),
+          acceptedMetricsCount,
+          extracted,
+          payload: body,
+        });
+        if (state.otlpMetricsReports.length > 100) {
+          state.otlpMetricsReports.splice(0, state.otlpMetricsReports.length - 100);
+        }
+        return sendJson(res, 202, { ok: true, reportId, acceptedMetricsCount });
+      }
+
       // D. QA Fault-Injection & Inspection Endpoints
       if (req.method === 'POST' && pathname === '/api/v1/test/expire-access-token') {
         const body = await readJsonBody(req);
@@ -905,6 +950,43 @@ export function createPlayletMockServer() {
 
       if (req.method === 'GET' && pathname === '/api/v1/test/otlp-reports') {
         return sendJson(res, 200, { reports: state.otlpReports });
+      }
+
+      if (req.method === 'GET' && pathname === '/api/v1/test/otlp-metrics') {
+        const latestSummary = {
+          'playlet.startup.tti_ms': null,
+          'playlet.video.ttff_ms': null,
+          'playlet.api.latency_p50_ms': null,
+          'playlet.api.latency_p95_ms': null,
+          ttiMs: null,
+          ttffMs: null,
+          apiP50Ms: null,
+          apiP95Ms: null,
+        };
+        for (const report of state.otlpMetricsReports) {
+          const ex = report.extracted || {};
+          if (typeof ex['playlet.startup.tti_ms'] === 'number') {
+            latestSummary['playlet.startup.tti_ms'] = ex['playlet.startup.tti_ms'];
+            latestSummary.ttiMs = ex['playlet.startup.tti_ms'];
+          }
+          if (typeof ex['playlet.video.ttff_ms'] === 'number') {
+            latestSummary['playlet.video.ttff_ms'] = ex['playlet.video.ttff_ms'];
+            latestSummary.ttffMs = ex['playlet.video.ttff_ms'];
+          }
+          if (typeof ex['playlet.api.latency_p50_ms'] === 'number') {
+            latestSummary['playlet.api.latency_p50_ms'] = ex['playlet.api.latency_p50_ms'];
+            latestSummary.apiP50Ms = ex['playlet.api.latency_p50_ms'];
+          }
+          if (typeof ex['playlet.api.latency_p95_ms'] === 'number') {
+            latestSummary['playlet.api.latency_p95_ms'] = ex['playlet.api.latency_p95_ms'];
+            latestSummary.apiP95Ms = ex['playlet.api.latency_p95_ms'];
+          }
+        }
+        return sendJson(res, 200, {
+          totalReports: state.otlpMetricsReports.length,
+          latestSummary,
+          reports: state.otlpMetricsReports,
+        });
       }
 
       if (req.method === 'POST' && pathname === '/api/v1/test/reset-payment-state') {

@@ -32,12 +32,16 @@ export function SettingsDiagnosticsScreen() {
     lastOtlpReport,
     recordDiagnosticEvent,
     reportOtlpLogs,
+    perfSummary,
+    lastMetricsReportId,
+    reportPerformanceMetrics,
     showToast,
   } = usePlayletStore();
 
   const [busyConfig, setBusyConfig] = useState(false);
   const [busyUpgrade, setBusyUpgrade] = useState(false);
   const [busyOtlp, setBusyOtlp] = useState(false);
+  const [busyMetrics, setBusyMetrics] = useState(false);
   const [storeFeedback, setStoreFeedback] = useState<string | null>(null);
 
   const sessionSnapshot = getSessionLiteSnapshot();
@@ -85,6 +89,21 @@ export function SettingsDiagnosticsScreen() {
       showToast('OTLP 诊断日志上报失败');
     } finally {
       setBusyOtlp(false);
+    }
+  };
+
+  const handleReportMetrics = async () => {
+    if (!connectivity.online) {
+      showToast('当前离线，性能指标将在恢复在线后上报');
+      return;
+    }
+    setBusyMetrics(true);
+    try {
+      await reportPerformanceMetrics();
+    } catch {
+      showToast('OTLP 性能指标上报失败');
+    } finally {
+      setBusyMetrics(false);
     }
   };
 
@@ -243,7 +262,57 @@ export function SettingsDiagnosticsScreen() {
         </View>
       </View>
 
-      {/* 5. Observability & OTLP */}
+      {/* 5. Performance Metrics Dashboard (OTLP Metrics) */}
+      <View testID="settings-perf-dashboard" style={styles.card}>
+        <Text style={styles.cardTitle}>性能指标看板（OTLP Metrics）</Text>
+        <View style={styles.perfGrid}>
+          <View style={styles.perfCell}>
+            <Text style={styles.captionLine}>冷启动 TTI (ms)</Text>
+            <Text testID="perf-metric-tti" style={styles.perfValue}>
+              {perfSummary.ttiMs !== null ? `${perfSummary.ttiMs} ms` : '待采样'}
+            </Text>
+          </View>
+          <View style={styles.perfCell}>
+            <Text style={styles.captionLine}>视频 TTFF (ms)</Text>
+            <Text testID="perf-metric-ttff" style={styles.perfValue}>
+              {perfSummary.ttffMs !== null ? `${perfSummary.ttffMs} ms` : '待采样'}
+            </Text>
+          </View>
+          <View style={styles.perfCell}>
+            <Text style={styles.captionLine}>API P50 / P95 (ms)</Text>
+            <Text testID="perf-metric-api-percentiles" style={styles.perfValue}>
+              {perfSummary.apiP50Ms} / {perfSummary.apiP95Ms} ms
+            </Text>
+          </View>
+          <View style={styles.perfCell}>
+            <Text style={styles.captionLine}>采样次数</Text>
+            <Text testID="perf-metric-samples" style={styles.perfValue}>
+              {perfSummary.apiSampleCount}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.btnRow}>
+          <Pressable
+            testID="report-otlp-metrics-btn"
+            disabled={busyMetrics}
+            style={styles.primaryBtn}
+            onPress={handleReportMetrics}
+          >
+            <Text style={styles.primaryBtnText}>
+              {busyMetrics ? '上报中…' : '上报 OTLP 性能指标'}
+            </Text>
+          </Pressable>
+        </View>
+        {lastMetricsReportId ? (
+          <View testID="otlp-metrics-receipt" style={styles.receiptBox}>
+            <Text style={styles.monoLine}>
+              reportId: {lastMetricsReportId}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* 6. Observability & OTLP */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>
           可观测性诊断上报（待上报 {diagnosticLogs.length} 条）
@@ -437,6 +506,23 @@ const styles = StyleSheet.create({
     borderRadius: playletTokens.radius.md,
     padding: playletTokens.spacing.md,
     gap: 4,
+  },
+  perfGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: playletTokens.spacing.sm,
+  },
+  perfCell: {
+    width: '48%',
+    backgroundColor: playletTokens.color.bgSubtle,
+    borderRadius: playletTokens.radius.md,
+    padding: playletTokens.spacing.md,
+    gap: 4,
+  },
+  perfValue: {
+    ...playletTokens.typography.mono,
+    fontWeight: '700',
+    color: playletTokens.color.textPrimary,
   },
   privacyNotice: {
     ...playletTokens.typography.caption,

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
 import { createPlayletMockServer } from '../../apps/playlet-mock-server/server.mjs';
+import { PerformanceMetricsCollector } from '../../packages/foundation-observability/dist/index.js';
 
 const SIGNING_SECRET = 'playletstore-release-hmac-secret-v1';
 const PNG_MAGIC = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -885,5 +886,64 @@ test('PlayletStore E2E Integration & Security Isolation Suite', async (t) => {
     });
     assert.equal(postResetVideoRes.status, 403);
     assert.equal((await postResetVideoRes.json()).error.code, 'VIP_REQUIRED');
+  });
+
+  await t.test('M7: OTLP Performance Metrics ingestion (/v1/metrics -> 202), aggregation & zero-plaintext-secret check', async () => {
+    resetState();
+
+    const loginRes = await fetch(`${base}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'alice', password: 'playlet123' }),
+    });
+    const loginData = await loginRes.json();
+
+    const collector = new PerformanceMetricsCollector();
+    collector.recordTti(320, {
+      platform: 'android',
+      accessToken: loginData.accessToken,
+      password: 'playlet123',
+    });
+    collector.recordTtff(165, {
+      playletId: 'pl-1001',
+      authorization: `Bearer ${loginData.accessToken}`,
+    });
+    for (const ms of [12, 18, 25, 30, 42, 55, 68, 84, 95, 140]) {
+      collector.recordApiLatency('/api/v1/playlets', ms, 200);
+    }
+
+    const metricsPayload = collector.buildOtlpMetricsPayload('playlet-store-mobile', {
+      platform: 'android',
+      accountId: loginData.user.userId,
+      refreshToken: loginData.refreshToken,
+      secret: 'top-secret-value',
+    });
+
+    const ingestRes = await fetch(`${base}/v1/metrics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(metricsPayload),
+    });
+    assert.equal(ingestRes.status, 202);
+    const ingestBody = await ingestRes.json();
+    assert.equal(ingestBody.ok, true);
+    assert.ok(ingestBody.reportId.startsWith('otlp_m_'));
+    assert.equal(ingestBody.acceptedMetricsCount, 4);
+
+    const inspectRes = await fetch(`${base}/api/v1/test/otlp-metrics`);
+    assert.equal(inspectRes.status, 200);
+    const inspectBody = await inspectRes.json();
+    assert.equal(inspectBody.totalReports, 1);
+    assert.equal(inspectBody.latestSummary['playlet.startup.tti_ms'], 320);
+    assert.equal(inspectBody.latestSummary['playlet.video.ttff_ms'], 165);
+    assert.equal(inspectBody.latestSummary['playlet.api.latency_p95_ms'], 140);
+
+    const serialized = JSON.stringify(inspectBody);
+    assert.ok(!serialized.includes(loginData.accessToken), 'OTLP metrics must NEVER contain plaintext accessToken');
+    assert.ok(!serialized.includes(loginData.refreshToken), 'OTLP metrics must NEVER contain plaintext refreshToken');
+    assert.ok(!serialized.includes('playlet123'), 'OTLP metrics must NEVER contain plaintext password');
+    assert.ok(!serialized.includes('top-secret-value'), 'OTLP metrics must NEVER contain plaintext secret');
+    assert.ok(serialized.includes('u_alice'));
+    assert.ok(serialized.includes('[REDACTED]'));
   });
 });
