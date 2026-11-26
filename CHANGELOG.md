@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v1.0.0-playlet-foundation — PlayletStore 全链路实战与基座演进里程碑 — 2026-11-26
+
+- **基座扩展至 45 个公开包**：在原有 43 包基础上新增三端原生视频播放基座 `@foundation/video`（Android `TextureView + MediaPlayer`、iOS `AVURLAsset + AVPlayerLayer`、HarmonyOS `XComponent + AVPlayer`，切号 `sessionEpoch` 即刻吊销重置，Android 14 实测 H.264 `TTFF = 87 ms`）与三端支付基座 `@foundation/payment`（并发单飞防重下单、本地防掉单凭证队列 `PendingReceiptStore`、跨账号零串单隔离）。
+- **20 / 20 实战基座台账清零**（[FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md)）：修复鸿蒙 C++ `FoundationSessionLite` 注册、Android/iOS 非生产回环策略、iOS `BootHostRuntime` `flex: 1` 高度塌陷、鸿蒙 `bundle-harmony + ZIP_STORED` 打包守卫（`apps/harmony/tooling/verify-rnoh-hap.cjs`）、`@foundation/ui` `<SafeAreaContainer>` 与语义色扩展、Session Lite 结构化认证 `reasonCode`、iOS `AppDelegate.swift` 重命名与声明式 `FoundationSessionLiteHostRegistry`、统一 `clang++` umbrella include、鸿蒙权限与 `INTERNAL_HOST` 解耦、`<ControlledImage>`、`createScopedKV`、`parseAppDeepLink`、`redactSensitiveFields` 及 401 令牌轮换竞态。
+- **OTLP 性能可观测 & 一键 CI 发布门禁**：`@foundation/observability` 新增 `PerformanceMetricsCollector`（TTI / TTFF / API P50·P95·P99，脱敏上报 `/v1/metrics`）；新增 `npm run gate:playlet-release`（[scripts/ci/playlet-release-gate.mjs](scripts/ci/playlet-release-gate.mjs)）一键执行 7 关发布门禁（45 包 Catalog、TypeScript、Jest、三端原生与 iOS 双 SDK `clang++`、M1–M7 E2E、鸿蒙 `ZIP_STORED` 守卫、包体积红线）。
+- **PlayletStore 商业化闭环与三端实机验证**：完成 M1–M7（剧场首页、真 H.264 播放与进度、多账号零串号、VIP 动态模块验签与 LKG 回滚、权限/配置/OTLP 诊断与性能看板、VIP 订阅与单集解锁）及 `scripts/playlet-verify/` 三端标准化模拟器验证（Android Release 冷启 425–451 ms、iOS 496 ms、HarmonyOS 888 ms）。
+
 ## DevTools 执行前 URI 准备候选 — 2026-11-02
 
 - NativeDebug `.next.11` 将每次 launch 的受控文件 URI 准备移到实际执行／ready 前，execute 只读该 launch 的 URI map 并保留 fresh native eval／身份／文件校验，原 15 秒预算不增加。内部 Android 桥增加有限脱敏错误定位，不把 URI 当授权缓存、不改 JS 拒绝语义。

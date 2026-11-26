@@ -2,6 +2,14 @@
 
 面向 Android、iOS、HarmonyOS，提供 RN 宿主、基础能力和模块接入。短剧是首个消费场景；基座不包含短剧业务。
 
+## PlayletStore 商业化实战里程碑（2026-11-26 · `v1.0.0-playlet-foundation`）
+
+基座已扩展至 **45 个公开包**（新增 `@foundation/video`、`@foundation/payment`，并在 `@foundation/ui`、`@foundation/observability`、`@foundation/native-session` 等核心包完成 20/20 实战台账清零），以完整商业短剧内容商店 **PlayletStore** 完成 Android 14 / iOS / OpenHarmony 6.1 三端实机闭环验证：
+
+- **一键发布质量门禁（7 关全绿）**：`npm run gate:playlet-release`（[scripts/ci/playlet-release-gate.mjs](scripts/ci/playlet-release-gate.mjs)）
+- **三端标准化实机验证脚本**：[scripts/playlet-verify/README.md](scripts/playlet-verify/README.md)（支持 Android `--visible --keep-open` 交互体验与鸿蒙 HAP `ZIP_STORED` 自动守卫）
+- **实战复盘与台账归档**：[POSTMORTEM_AND_FOUNDATION_EVOLUTION.md](docs/playlet-store/POSTMORTEM_AND_FOUNDATION_EVOLUTION.md) · [FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md) · [QA_REPORT.md](docs/playlet-store/QA_REPORT.md)
+
 ## 当前交付（2026-11-03，本地功能候选验收完成）
 
 基座以版本依赖交付，当前登记 43 个公开包（DeepLink/Inbox 原生库已由 Android/iOS 主 App 引用，鸿蒙不支持该包）。包含三端原生能力库、RN 基础 SDK、多 bundle 构建／加载／发布运行时，以及独立薄壳生成器。原生 Session 已从 Android／iOS 宿主抽出，并补齐 Harmony 持久化 owner、网络围栏和身份清理接线。宿主使用公开包入口，保留应用初始化、可信配置与必要 IO 端口。
