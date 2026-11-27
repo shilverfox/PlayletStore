@@ -1,6 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaContainer } from '@foundation/ui';
+import {
+  ControlledWebView,
+  type WebViewSecurityPolicy,
+} from '@foundation/webview';
 
 import { type PlayletApiClient } from './api/playletApi';
 import { LoginScreen } from './screens/LoginScreen';
@@ -23,10 +27,25 @@ export type PlayletTab = 'theater' | 'vip' | 'profile' | 'settings';
 type StackOverlay =
   | { kind: 'none' }
   | { kind: 'detail'; playletId: string; episode: number }
+  | { kind: 'webview'; url: string; title: string }
   | {
       kind: 'login';
       returnToDetail?: { playletId: string; episode: number };
     };
+
+const PLAYLET_WEBVIEW_POLICY: WebViewSecurityPolicy = {
+  allowedHosts: ['127.0.0.1', 'localhost'],
+  authTrustedHosts: ['127.0.0.1', 'localhost'],
+  allowLoopbackHttp: true,
+  allowedBridgeMethods: [
+    'getAppInfo',
+    'openDeepLink',
+    'requestPermission',
+    'getAuthHeader',
+    'closeWebView',
+    'trackEvent',
+  ],
+};
 
 const TABS: readonly { key: PlayletTab; label: string }[] = [
   { key: 'theater', label: '剧场' },
@@ -55,9 +74,34 @@ function PlayletStoreShell({
     consumePendingIntent,
     favoriteIds,
     toggleFavorite,
+    getSessionLiteSnapshot,
+    getVideoAuthToken,
     toastMessage,
     showToast,
   } = usePlayletStore();
+
+  const sessionSnapshot = getSessionLiteSnapshot();
+  const webViewAuthHeader = useMemo(() => {
+    const token = getVideoAuthToken();
+    return token ? `Bearer ${token}` : null;
+  }, [getVideoAuthToken, sessionSnapshot.epoch, sessionSnapshot.status]);
+
+  const webViewHandlers = useMemo(
+    () => ({
+      getAppInfo: async () => ({
+        appName: 'PlayletStore',
+        version: '2.0.0',
+        platform: Platform.OS,
+        accountId: sessionSnapshot.accountId,
+        sessionEpoch: sessionSnapshot.epoch,
+      }),
+      trackEvent: async (params: Record<string, unknown>) => {
+        showToast(`H5 埋点已收到: ${String(params.event ?? 'custom')}`);
+        return { accepted: true };
+      },
+    }),
+    [sessionSnapshot.accountId, sessionSnapshot.epoch, showToast],
+  );
 
   const [activeTab, setActiveTab] = useState<PlayletTab>(initialTab);
   const [overlay, setOverlay] = useState<StackOverlay>({ kind: 'none' });
@@ -173,6 +217,35 @@ function PlayletStoreShell({
               setActiveTab('vip');
             }}
           />
+        ) : overlay.kind === 'webview' ? (
+          <View testID="playlet-webview-screen" style={styles.webviewContainer}>
+            <View style={styles.webviewHeader}>
+              <Pressable
+                testID="webview-back-btn"
+                style={styles.webviewBackBtn}
+                onPress={() => setOverlay({ kind: 'none' })}
+              >
+                <Text style={styles.webviewBackText}>← 返回</Text>
+              </Pressable>
+              <Text style={styles.webviewTitle} numberOfLines={1}>
+                {overlay.title}
+              </Text>
+              <View style={styles.webviewBackBtn} />
+            </View>
+            <ControlledWebView
+              testID="playlet-controlled-webview"
+              url={overlay.url}
+              policy={PLAYLET_WEBVIEW_POLICY}
+              authHeader={webViewAuthHeader}
+              sessionEpoch={sessionSnapshot.epoch}
+              handlers={webViewHandlers}
+              onDeepLink={(uri) =>
+                handleDeepLinkUri(uri, `h5:${Date.now()}:${uri}`)
+              }
+              onClose={() => setOverlay({ kind: 'none' })}
+              style={styles.webviewBody}
+            />
+          </View>
         ) : overlay.kind === 'login' ? (
           <LoginScreen
             onClose={() => {
@@ -206,7 +279,15 @@ function PlayletStoreShell({
             onOpenVipCampaign={() => setActiveTab('vip')}
           />
         ) : (
-          <SettingsDiagnosticsScreen />
+          <SettingsDiagnosticsScreen
+            onOpenH5Activity={() =>
+              setOverlay({
+                kind: 'webview',
+                url: 'http://127.0.0.1:18080/h5/vip-activity',
+                title: 'H5 活动会场（JSBridge）',
+              })
+            }
+          />
         )}
       </View>
 
@@ -309,5 +390,38 @@ const styles = StyleSheet.create({
   toastText: {
     ...playletTokens.typography.caption,
     color: playletTokens.color.textInverse,
+  },
+  webviewContainer: {
+    flex: 1,
+    backgroundColor: playletTokens.color.bgSurface,
+  },
+  webviewHeader: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: playletTokens.color.borderHairline,
+    backgroundColor: playletTokens.color.bgSurface,
+  },
+  webviewBackBtn: {
+    minWidth: 64,
+    paddingVertical: 8,
+  },
+  webviewBackText: {
+    ...playletTokens.typography.body,
+    color: playletTokens.color.brandPrimary,
+    fontWeight: '600',
+  },
+  webviewTitle: {
+    ...playletTokens.typography.body,
+    fontWeight: '700',
+    color: playletTokens.color.textPrimary,
+    flex: 1,
+    textAlign: 'center',
+  },
+  webviewBody: {
+    flex: 1,
   },
 });

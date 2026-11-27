@@ -15,7 +15,13 @@ import {
 } from '../state/playletStore';
 import { playletTokens } from '../theme/tokens';
 
-export function SettingsDiagnosticsScreen() {
+export type SettingsDiagnosticsScreenProps = {
+  onOpenH5Activity?: () => void;
+};
+
+export function SettingsDiagnosticsScreen({
+  onOpenH5Activity,
+}: SettingsDiagnosticsScreenProps = {}) {
   const {
     connectivity,
     setConnectivityOnline,
@@ -261,6 +267,27 @@ export function SettingsDiagnosticsScreen() {
           <Text style={styles.privacyNotice}>🔒 零明文 Token 露出</Text>
         </View>
       </View>
+
+      {/* 4b. Controlled WebView JSBridge */}
+      {onOpenH5Activity ? (
+        <View testID="settings-webview-card" style={styles.card}>
+          <Text style={styles.cardTitle}>受控 WebView & JSBridge 实测</Text>
+          <Text style={styles.captionLine}>
+            域名白名单 + 独立鉴权围栏 + 双向 Promise 桥接（getAppInfo / getAuthHeader / openDeepLink / closeWebView）
+          </Text>
+          <View style={styles.btnRow}>
+            <Pressable
+              testID="open-h5-webview-btn"
+              style={styles.primaryBtn}
+              onPress={onOpenH5Activity}
+            >
+              <Text style={styles.primaryBtnText}>
+                打开 H5 活动会场（JSBridge 实测）
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
 
       {/* 5. Performance Metrics Dashboard (OTLP Metrics) */}
       <View testID="settings-perf-dashboard" style={styles.card}>

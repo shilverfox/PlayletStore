@@ -1545,14 +1545,20 @@
         "src/index.ts",
         "src/types.ts",
         "src/security.ts",
-        "src/bridge.ts"
+        "src/bridge.ts",
+        "src/injected-sdk.ts",
+        "src/ControlledWebView.tsx"
       ],
       "legacyImports": {},
+      "typecheckPeers": ["react", "react-native"],
       "nativeFiles": [
         "android/src/main/java/org/foundation/webview/FoundationWebViewGuard.kt",
         "ios/FoundationWebViewGuard.h",
         "ios/FoundationWebViewGuard.mm",
-        "harmony/src/main/ets/FoundationWebViewGuard.ets"
+        "ios/FoundationWebViewManager.h",
+        "ios/FoundationWebViewManager.mm",
+        "harmony/src/main/ets/FoundationWebViewGuard.ets",
+        "harmony/src/main/ets/FoundationWebViewComponent.ets"
       ]
     },
     {

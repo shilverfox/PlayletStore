@@ -4,11 +4,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
+import { ControlledWebViewBridge } from '../../packages/foundation-webview/dist/bridge.js';
 import {
-  ControlledWebViewBridge,
+  FOUNDATION_BRIDGE_INJECTED_JS,
+  createBridgeResolveScript,
+} from '../../packages/foundation-webview/dist/injected-sdk.js';
+import {
   canInjectAuthHeader,
   validateNavigationUrl,
-} from '../../packages/foundation-webview/dist/index.js';
+} from '../../packages/foundation-webview/dist/security.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const WEBVIEW_PKG_DIR = path.join(ROOT, 'packages/foundation-webview');
@@ -437,6 +442,349 @@ int main() {
 
     const output = execFileSync(binaryPath, { encoding: 'utf8' }).trim();
     assert.equal(output, 'IOS_WEBVIEW_GUARD_OK');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('FOUNDATION_BRIDGE_INJECTED_JS executes in node:vm, posts to native transports, and resolves/rejects via __resolve & createBridgeResolveScript', async () => {
+  const bridge = new ControlledWebViewBridge({
+    policy: BASE_POLICY,
+    initialSessionEpoch: 1,
+    initialAuthHeader: 'Bearer alice_vm_token',
+    appInfo: { appName: 'PlayletStore', version: '2.0.0' },
+  });
+
+  // 1. Android transport (__FoundationWebViewNative) + end-to-end dispatch + resolve/reject
+  const postedMessages = [];
+  const sandbox = {
+    window: {
+      location: { href: 'https://account.playletstore.com/activity' },
+      __FoundationWebViewNative: {
+        postMessage(json) {
+          postedMessages.push(json);
+        },
+      },
+    },
+    setTimeout,
+    clearTimeout,
+    Promise,
+    Error,
+    JSON,
+  };
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(FOUNDATION_BRIDGE_INJECTED_JS, ctx);
+
+  // Re-injecting must be idempotent and preserve pending calls
+  const p1 = vm.runInContext(
+    'window.FoundationBridge.invoke("getAppInfo", { from: "h5" })',
+    ctx,
+  );
+  vm.runInContext(FOUNDATION_BRIDGE_INJECTED_JS, ctx);
+
+  assert.equal(postedMessages.length, 1);
+  const req1 = JSON.parse(postedMessages[0]);
+  assert.equal(req1.method, 'getAppInfo');
+  assert.equal(req1.originUrl, 'https://account.playletstore.com/activity');
+  assert.deepEqual(req1.params, { from: 'h5' });
+  assert.ok(req1.requestId.length > 0);
+
+  const res1 = await bridge.dispatch(req1);
+  const resolveScript1 = createBridgeResolveScript(res1);
+  assert.match(resolveScript1, /window\.FoundationBridge && window\.FoundationBridge\.__resolve\(/);
+  vm.runInContext(resolveScript1, ctx);
+
+  const data1 = await p1;
+  assert.deepEqual(data1, {
+    appName: 'PlayletStore',
+    version: '2.0.0',
+    sessionEpoch: 1,
+  });
+
+  // 2. Denied method rejects cleanly with errorCode
+  const p2 = vm.runInContext(
+    'window.FoundationBridge.invoke("execShell", { cmd: "id" })',
+    ctx,
+  );
+  assert.equal(postedMessages.length, 2);
+  const req2 = JSON.parse(postedMessages[1]);
+  assert.notEqual(req2.requestId, req1.requestId);
+
+  const res2 = await bridge.dispatch(req2);
+  assert.equal(res2.ok, false);
+  vm.runInContext(createBridgeResolveScript(res2), ctx);
+
+  await assert.rejects(p2, (err) => {
+    assert.equal(err.errorCode, 'E_WEBVIEW_BRIDGE_METHOD_DENIED');
+    assert.equal(err.code, 'E_WEBVIEW_BRIDGE_METHOD_DENIED');
+    return true;
+  });
+
+  // 3. Verify iOS, HarmonyOS, and ReactNativeWebView fallback transports
+  for (const transport of ['ios', 'harmony', 'rn']) {
+    const received = [];
+    const transportWindow = {
+      location: { href: 'https://h5.playletstore.com/test' },
+    };
+    if (transport === 'ios') {
+      transportWindow.webkit = {
+        messageHandlers: {
+          FoundationBridge: { postMessage: (msg) => received.push(msg) },
+        },
+      };
+    } else if (transport === 'harmony') {
+      transportWindow.__FoundationHarmonyBridge = {
+        postMessage: (msg) => received.push(msg),
+      };
+    } else {
+      transportWindow.ReactNativeWebView = {
+        postMessage: (msg) => received.push(msg),
+      };
+    }
+    const tCtx = vm.createContext({
+      window: transportWindow,
+      setTimeout,
+      clearTimeout,
+      Promise,
+      Error,
+      JSON,
+    });
+    vm.runInContext(FOUNDATION_BRIDGE_INJECTED_JS, tCtx);
+    const pending = vm.runInContext('window.FoundationBridge.invoke("closeWebView", {})', tCtx);
+    assert.equal(received.length, 1, `Expected message on ${transport} transport`);
+    const parsed = JSON.parse(received[0]);
+    vm.runInContext(
+      createBridgeResolveScript({ requestId: parsed.requestId, ok: true, data: { closed: true } }),
+      tCtx,
+    );
+    const out = await pending;
+    assert.deepEqual(out, { closed: true });
+  }
+});
+
+test('ControlledWebView dist exports, Android ViewManager/Package/MainApplication registration, and HarmonyOS component contracts match', () => {
+  for (const rel of [
+    'dist/injected-sdk.js',
+    'dist/injected-sdk.d.ts',
+    'dist/ControlledWebView.js',
+    'dist/ControlledWebView.d.ts',
+  ]) {
+    assert.ok(fs.existsSync(path.join(WEBVIEW_PKG_DIR, rel)), `Missing built artifact: ${rel}`);
+  }
+
+  const indexJs = fs.readFileSync(path.join(WEBVIEW_PKG_DIR, 'dist/index.js'), 'utf8');
+  assert.match(indexJs, /FOUNDATION_BRIDGE_INJECTED_JS/);
+  assert.match(indexJs, /createBridgeResolveScript/);
+  assert.match(indexJs, /ControlledWebView/);
+  assert.match(indexJs, /isNativeWebViewAvailable/);
+
+  const controlledJs = fs.readFileSync(
+    path.join(WEBVIEW_PKG_DIR, 'dist/ControlledWebView.js'),
+    'utf8',
+  );
+  assert.match(controlledJs, /FoundationWebView/);
+  assert.match(controlledJs, /controlled-webview-blocked/);
+  assert.match(controlledJs, /controlled-webview-fallback/);
+  assert.match(controlledJs, /resolveBridgeResponse/);
+  assert.match(controlledJs, /E_WEBVIEW_URL_BLOCKED/);
+
+  // Android FoundationWebViewManager.kt + FoundationWebViewPackage.kt + MainApplication.kt
+  const androidManager = fs.readFileSync(
+    path.join(
+      ROOT,
+      'apps/mobile/android/app/src/main/java/com/boilerplate/playlet/FoundationWebViewManager.kt',
+    ),
+    'utf8',
+  );
+  assert.match(androidManager, /class FoundationWebViewManager\s*:\s*SimpleViewManager<WebView>/);
+  assert.match(androidManager, /"FoundationWebView"/);
+  assert.match(androidManager, /javaScriptEnabled\s*=\s*true/);
+  assert.match(androidManager, /domStorageEnabled\s*=\s*true/);
+  assert.match(androidManager, /allowFileAccess\s*=\s*false/);
+  assert.match(androidManager, /allowContentAccess\s*=\s*false/);
+  assert.match(androidManager, /__FoundationWebViewNative/);
+  assert.match(androidManager, /@JavascriptInterface/);
+  assert.match(androidManager, /shouldOverrideUrlLoading/);
+  assert.match(androidManager, /onPageFinished/);
+  assert.match(androidManager, /resolveBridgeResponse/);
+  assert.match(androidManager, /onBridgeMessage/);
+  assert.match(androidManager, /CookieManager\.getInstance\(\)/);
+  assert.match(androidManager, /WebStorage\.getInstance\(\)\.deleteAllData\(\)/);
+
+  const androidPkg = fs.readFileSync(
+    path.join(
+      ROOT,
+      'apps/mobile/android/app/src/main/java/com/boilerplate/playlet/FoundationWebViewPackage.kt',
+    ),
+    'utf8',
+  );
+  assert.match(androidPkg, /class FoundationWebViewPackage\s*:\s*ReactPackage/);
+  assert.match(androidPkg, /FoundationWebViewManager\(\)/);
+
+  const mainApp = fs.readFileSync(
+    path.join(ROOT, 'apps/mobile/android/app/src/main/java/com/boilerplate/MainApplication.kt'),
+    'utf8',
+  );
+  assert.match(mainApp, /add\(com\.boilerplate\.playlet\.FoundationWebViewPackage\(\)\)/);
+
+  // HarmonyOS FoundationWebViewComponent.ets
+  const harmonyComponent = fs.readFileSync(
+    path.join(WEBVIEW_PKG_DIR, 'harmony/src/main/ets/FoundationWebViewComponent.ets'),
+    'utf8',
+  );
+  assert.match(harmonyComponent, /@Component/);
+  assert.match(harmonyComponent, /export struct FoundationWebViewComponent/);
+  assert.match(harmonyComponent, /FoundationWebViewGuard/);
+  assert.match(harmonyComponent, /onLoadIntercept/);
+  assert.match(harmonyComponent, /javaScriptProxy/);
+  assert.match(harmonyComponent, /__FoundationHarmonyBridge/);
+  assert.match(harmonyComponent, /onPageEnd/);
+  assert.match(harmonyComponent, /runJavaScript/);
+  assert.match(harmonyComponent, /window\.FoundationBridge && window\.FoundationBridge\.__resolve/);
+});
+
+test('iOS FoundationWebViewManager.mm compiles cleanly with clang++ -Wall -Wextra -Werror (iOS Simulator + macOS) and passes runtime harness', () => {
+  const macSdk = execFileSync('xcrun', ['--show-sdk-path', '--sdk', 'macosx'], {
+    encoding: 'utf8',
+  }).trim();
+  const simSdk = execFileSync('xcrun', ['--show-sdk-path', '--sdk', 'iphonesimulator'], {
+    encoding: 'utf8',
+  }).trim();
+
+  const iosDir = path.join(WEBVIEW_PKG_DIR, 'ios');
+  const guardMm = path.join(iosDir, 'FoundationWebViewGuard.mm');
+  const managerMm = path.join(iosDir, 'FoundationWebViewManager.mm');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'foundation-webview-mgr-ios-test-'));
+
+  try {
+    // 1. iOS Simulator SDK compile check with -Wall -Wextra -Werror
+    const simObj = path.join(tmpDir, 'FoundationWebViewManager.sim.o');
+    execFileSync(
+      'clang++',
+      [
+        '-std=c++17',
+        '-fobjc-arc',
+        '-Wall',
+        '-Wextra',
+        '-Werror',
+        '-target',
+        'arm64-apple-ios17.0-simulator',
+        '-isysroot',
+        simSdk,
+        '-I',
+        iosDir,
+        '-c',
+        managerMm,
+        '-o',
+        simObj,
+      ],
+      { stdio: 'pipe' },
+    );
+    assert.ok(fs.existsSync(simObj));
+
+    // 2. macOS SDK compile + execute runtime verification harness
+    const harnessMm = path.join(tmpDir, 'manager_harness.mm');
+    const binaryPath = path.join(tmpDir, 'webview_manager_test');
+    fs.writeFileSync(
+      harnessMm,
+      `#import "FoundationWebViewManager.h"
+#include <cassert>
+#include <iostream>
+
+int main() {
+  @autoreleasepool {
+    assert([[FVWWebViewManager moduleName] isEqualToString:@"FoundationWebView"]);
+    FVWWebViewManager *manager = [[FVWWebViewManager alloc] init];
+    FVWWebViewContainer *container = [manager view];
+    assert(container != nil);
+    assert(container.webView != nil);
+    assert(container.userContentController != nil);
+
+    container.allowedHosts = @[@"h5.playletstore.com", @"account.playletstore.com"];
+    container.authTrustedHosts = @[@"account.playletstore.com"];
+    container.allowLoopbackHttp = NO;
+    container.allowedBridgeMethods = @[@"getAppInfo", @"getAuthHeader"];
+    container.authHeader = @"Bearer alice_ios_mgr_token";
+    container.sessionEpoch = 1;
+    container.injectedJavaScript = @"window.FoundationBridge = { __initialized: true };";
+    assert(container.userContentController.userScripts.count == 1);
+
+    // Blocked URL must not load
+    container.sourceUrl = @"javascript:alert(1)";
+    assert(container.lastLoadedRequest == nil);
+
+    // Allowlisted non-trusted host loads WITHOUT Authorization header
+    container.sourceUrl = @"https://h5.playletstore.com/promo";
+    assert(container.lastLoadedRequest != nil);
+    assert([container.lastLoadedRequest.URL.absoluteString isEqualToString:@"https://h5.playletstore.com/promo"]);
+    assert([container.lastLoadedRequest valueForHTTPHeaderField:@"Authorization"] == nil);
+
+    // Auth-trusted host loads WITH Authorization header
+    container.sourceUrl = @"https://account.playletstore.com/me";
+    assert(container.lastLoadedRequest != nil);
+    assert([[container.lastLoadedRequest valueForHTTPHeaderField:@"Authorization"]
+        isEqualToString:@"Bearer alice_ios_mgr_token"]);
+
+    // Incoming bridge message forwards to onBridgeMessage + FVWWebViewGuard
+    __block NSString *capturedRaw = nil;
+    container.onBridgeMessage = ^(NSDictionary *body) {
+      capturedRaw = body[@"data"];
+    };
+    NSString *msgJson = @"{\\"requestId\\":\\"fb_1\\",\\"method\\":\\"getAuthHeader\\",\\"originUrl\\":\\"https://account.playletstore.com/me\\",\\"params\\":{}}";
+    FVWWebViewBridgeResult *res = [container handleIncomingBridgeJson:msgJson
+                                                            originUrl:@"https://account.playletstore.com/me"];
+    assert(capturedRaw != nil && [capturedRaw isEqualToString:msgJson]);
+    assert(res != nil && res.isOk);
+    assert([res.data[@"authorization"] isEqualToString:@"Bearer alice_ios_mgr_token"]);
+
+    // resolveBridgeResponseJson builds safe __resolve evaluateJavaScript call
+    [container resolveBridgeResponseJson:@"{\\"requestId\\":\\"fb_1\\",\\"ok\\":true,\\"data\\":{\\"ok\\":1}}"];
+    assert(container.lastEvaluatedScript != nil);
+    assert([container.lastEvaluatedScript containsString:@"window.FoundationBridge && window.FoundationBridge.__resolve("]);
+
+    // Session epoch transition revokes auth header and clears lastLoadedRequest
+    container.sessionEpoch = 2;
+    assert(container.authHeader == nil);
+    assert(container.lastLoadedRequest == nil);
+    assert(container.guard.sessionEpoch == 2);
+    assert(container.guard.cachedAuthHeader == nil);
+  }
+  std::cout << "IOS_WEBVIEW_MANAGER_OK" << std::endl;
+  return 0;
+}
+`,
+    );
+
+    execFileSync(
+      'clang++',
+      [
+        '-std=c++17',
+        '-fobjc-arc',
+        '-Wall',
+        '-Wextra',
+        '-Werror',
+        '-isysroot',
+        macSdk,
+        '-I',
+        iosDir,
+        guardMm,
+        managerMm,
+        harnessMm,
+        '-framework',
+        'Foundation',
+        '-framework',
+        'AppKit',
+        '-framework',
+        'WebKit',
+        '-o',
+        binaryPath,
+      ],
+      { stdio: 'pipe' },
+    );
+
+    const output = execFileSync(binaryPath, { encoding: 'utf8' }).trim();
+    assert.equal(output, 'IOS_WEBVIEW_MANAGER_OK');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

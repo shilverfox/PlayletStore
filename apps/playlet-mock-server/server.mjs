@@ -239,6 +239,323 @@ export const VIP_CAMPAIGN_REMOTE_PAYLOAD = {
 };
 `;
 
+const VIP_ACTIVITY_H5_HTML = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PlayletStore · H5 活动会场（JSBridge 实测）</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #141c33;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6ff;
+      --muted: #98a4c7;
+      --gold: #f5c451;
+      --gold-soft: rgba(245, 196, 81, 0.14);
+      --accent: #5b8cff;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      background: radial-gradient(circle at top right, rgba(91, 140, 255, 0.2), transparent 45%),
+                  radial-gradient(circle at top left, rgba(245, 196, 81, 0.16), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.18), rgba(91, 140, 255, 0.14));
+      border: 1px solid rgba(245, 196, 81, 0.3);
+      border-radius: 16px;
+      padding: 18px 16px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gold);
+      background: var(--gold-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 19px;
+      line-height: 1.35;
+      letter-spacing: 0.2px;
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .status-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.15);
+    }
+    .status-bar.ready .status-dot {
+      background: var(--ok);
+      box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    button.bridge-btn {
+      width: 100%;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 13px 14px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    button.bridge-btn:active {
+      transform: scale(0.985);
+      background: rgba(91, 140, 255, 0.16);
+      border-color: rgba(91, 140, 255, 0.5);
+    }
+    button.bridge-btn.primary {
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.22), rgba(245, 196, 81, 0.08));
+      border-color: rgba(245, 196, 81, 0.35);
+    }
+    button.bridge-btn.danger {
+      background: rgba(248, 113, 113, 0.1);
+      border-color: rgba(248, 113, 113, 0.28);
+    }
+    .btn-meta {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      word-break: break-all;
+    }
+    .console-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .clear-btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: transparent;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    pre#bridge-output {
+      margin: 0;
+      padding: 12px;
+      min-height: 150px;
+      max-height: 320px;
+      overflow: auto;
+      border-radius: 12px;
+      background: #070b16;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: #cfe0ff;
+      font-size: 12px;
+      line-height: 1.5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero">
+      <div class="badge">VIP 活动会场 · Live JSBridge</div>
+      <h1>PlayletStore · H5 活动会场（JSBridge 实测）</h1>
+      <p class="subtitle">点击下方受控能力按钮，实时验证宿主 WebView 注入的 <code>window.FoundationBridge.invoke</code> 双向通信与权限隔离。</p>
+    </section>
+
+    <section id="bridge-status" class="status-bar" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="bridge-status-text">正在检测 window.FoundationBridge 注入状态...</span>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">JSBridge 交互测试</h2>
+      <div class="actions">
+        <button type="button" class="bridge-btn" id="btn-get-app-info" data-method="getAppInfo">
+          <span>获取 App 信息 (getAppInfo)</span>
+          <span class="btn-meta">FoundationBridge.invoke('getAppInfo', {})</span>
+        </button>
+        <button type="button" class="bridge-btn" id="btn-get-auth-header" data-method="getAuthHeader">
+          <span>获取受控鉴权头 (getAuthHeader)</span>
+          <span class="btn-meta">FoundationBridge.invoke('getAuthHeader', {})</span>
+        </button>
+        <button type="button" class="bridge-btn primary" id="btn-open-deep-link" data-method="openDeepLink">
+          <span>直达热剧第 4 集 (openDeepLink)</span>
+          <span class="btn-meta">FoundationBridge.invoke('openDeepLink', { uri: 'playletstore://playlet/pl-1001?episode=4' })</span>
+        </button>
+        <button type="button" class="bridge-btn danger" id="btn-close-webview" data-method="closeWebView">
+          <span>关闭当前 H5 (closeWebView)</span>
+          <span class="btn-meta">FoundationBridge.invoke('closeWebView', {})</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="console-header">
+        <h2 class="section-title" style="margin: 0;">实时返回控制台</h2>
+        <button type="button" class="clear-btn" id="btn-clear-output">清空</button>
+      </div>
+      <pre id="bridge-output">等待调用 JSBridge...</pre>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var outputEl = document.getElementById('bridge-output');
+      var statusEl = document.getElementById('bridge-status');
+      var statusTextEl = document.getElementById('bridge-status-text');
+
+      function hasBridge() {
+        return Boolean(
+          window.FoundationBridge &&
+          typeof window.FoundationBridge.invoke === 'function'
+        );
+      }
+
+      function renderOutput(payload) {
+        outputEl.textContent = JSON.stringify(payload, null, 2);
+      }
+
+      function updateBridgeStatus() {
+        if (hasBridge()) {
+          statusEl.classList.add('ready');
+          statusTextEl.textContent = '已检测到 window.FoundationBridge，可直接点击下方按钮进行实时调用。';
+        } else {
+          statusEl.classList.remove('ready');
+          statusTextEl.textContent = '尚未检测到 window.FoundationBridge 注入（若在普通浏览器中预览属正常现象，请在 PlayletStore App WebView 中打开以实测原生能力）。';
+        }
+      }
+
+      async function callBridge(method, params) {
+        updateBridgeStatus();
+        var invokedAt = new Date().toISOString();
+        if (!hasBridge()) {
+          renderOutput({
+            ok: false,
+            error: 'BRIDGE_NOT_INJECTED',
+            message: 'window.FoundationBridge 尚未注入，请在 PlayletStore 宿主 WebView 容器中运行。',
+            method: method,
+            params: params,
+            invokedAt: invokedAt
+          });
+          return;
+        }
+        renderOutput({
+          status: 'pending',
+          method: method,
+          params: params,
+          invokedAt: invokedAt
+        });
+        try {
+          var response = await window.FoundationBridge.invoke(method, params);
+          renderOutput({
+            ok: true,
+            method: method,
+            params: params,
+            invokedAt: invokedAt,
+            response: response === undefined ? null : response
+          });
+        } catch (err) {
+          renderOutput({
+            ok: false,
+            method: method,
+            params: params,
+            invokedAt: invokedAt,
+            error: err && err.message ? err.message : String(err)
+          });
+        }
+      }
+
+      document.getElementById('btn-get-app-info').addEventListener('click', function () {
+        callBridge('getAppInfo', {});
+      });
+      document.getElementById('btn-get-auth-header').addEventListener('click', function () {
+        callBridge('getAuthHeader', {});
+      });
+      document.getElementById('btn-open-deep-link').addEventListener('click', function () {
+        callBridge('openDeepLink', { uri: 'playletstore://playlet/pl-1001?episode=4' });
+      });
+      document.getElementById('btn-close-webview').addEventListener('click', function () {
+        callBridge('closeWebView', {});
+      });
+      document.getElementById('btn-clear-output').addEventListener('click', function () {
+        outputEl.textContent = '等待调用 JSBridge...';
+      });
+
+      updateBridgeStatus();
+      window.addEventListener('FoundationBridgeReady', updateBridgeStatus);
+    })();
+  </script>
+</body>
+</html>
+`;
+
 function sha256Hex(content) {
   return crypto.createHash('sha256').update(content).digest('hex');
 }
@@ -443,6 +760,18 @@ export function createPlayletMockServer() {
       // Health
       if (req.method === 'GET' && pathname === '/health') {
         return sendJson(res, 200, { status: 'ok', service: 'playlet-mock-server' });
+      }
+
+      // Live Interactive H5 JSBridge Activity Page
+      if (req.method === 'GET' && pathname === '/h5/vip-activity') {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': Buffer.byteLength(VIP_ACTIVITY_H5_HTML),
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(VIP_ACTIVITY_H5_HTML);
+        return;
       }
 
       // Public PNG assets

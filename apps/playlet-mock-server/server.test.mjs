@@ -519,3 +519,26 @@ test('PlayletStore mock server OTLP /v1/metrics ingestion, aggregation & zero-pl
   assert.ok(!serialized.includes('sk-live-secret-key'));
   assert.ok(serialized.includes('[REDACTED]'));
 });
+
+test('PlayletStore mock server serves live H5 JSBridge activity page at GET /h5/vip-activity', async (t) => {
+  const { server } = createPlayletMockServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const res = await fetch(`${base}/h5/vip-activity`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /^text\/html\b/i);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+
+  const html = await res.text();
+  assert.ok(html.includes('PlayletStore · H5 活动会场（JSBridge 实测）'));
+  assert.ok(html.includes('FoundationBridge.invoke'));
+  assert.ok(html.includes('getAppInfo'));
+  assert.ok(html.includes('getAuthHeader'));
+  assert.ok(html.includes('openDeepLink'));
+  assert.ok(html.includes('playletstore://playlet/pl-1001?episode=4'));
+  assert.ok(html.includes('closeWebView'));
+  assert.ok(html.includes('id="bridge-output"'));
+});

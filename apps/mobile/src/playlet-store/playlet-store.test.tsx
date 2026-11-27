@@ -1422,4 +1422,23 @@ describe('PlayletStore UI screens & end-to-end interactions', () => {
     expect(reportedSerialized).not.toContain('at_alice_');
     expect(reportedSerialized).not.toContain('rt_alice_');
   });
+
+  it('ControlledWebView: opens H5 JSBridge activity page from Settings and returns cleanly', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    const { getByTestId, findByTestId, queryByTestId } = render(
+      <PlayletStoreApp apiClient={api} initialTab="settings" />,
+    );
+
+    expect(await findByTestId('open-h5-webview-btn')).toBeTruthy();
+    fireEvent.press(getByTestId('open-h5-webview-btn'));
+
+    expect(await findByTestId('playlet-webview-screen')).toBeTruthy();
+    expect(getByTestId('controlled-webview-fallback')).toBeTruthy();
+
+    fireEvent.press(getByTestId('webview-back-btn'));
+    expect(queryByTestId('playlet-webview-screen')).toBeNull();
+    expect(getByTestId('open-h5-webview-btn')).toBeTruthy();
+  });
 });

@@ -26,6 +26,16 @@
       "types": "./dist/bridge.d.ts",
       "import": "./dist/bridge.js",
       "default": "./dist/bridge.js"
+    },
+    "./injected-sdk": {
+      "types": "./dist/injected-sdk.d.ts",
+      "import": "./dist/injected-sdk.js",
+      "default": "./dist/injected-sdk.js"
+    },
+    "./ControlledWebView": {
+      "types": "./dist/ControlledWebView.d.ts",
+      "import": "./dist/ControlledWebView.js",
+      "default": "./dist/ControlledWebView.js"
     }
   },
   "files": [
@@ -35,6 +45,18 @@
     "ios",
     "harmony"
   ],
+  "peerDependencies": {
+    "react": "19.2.3",
+    "react-native": "0.84.0 || 0.84.1"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
   "engines": {
     "node": ">=24"
   },

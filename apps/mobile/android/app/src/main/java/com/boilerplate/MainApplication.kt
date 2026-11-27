@@ -196,6 +196,7 @@ open class MainApplication : Application(), ReactApplication {
               add(FoundationPermissionsPackage(permissionsConfiguration))
               add(FoundationAppStorePackage())
               add(com.boilerplate.playlet.FoundationVideoPackage())
+              add(com.boilerplate.playlet.FoundationWebViewPackage())
             },
     )
   }

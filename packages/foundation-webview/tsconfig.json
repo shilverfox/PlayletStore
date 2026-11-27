@@ -2,8 +2,17 @@
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "baseUrl": "../..",
+    "paths": {
+      "react": ["apps/mobile/node_modules/@types/react"],
+      "react/jsx-runtime": [
+        "apps/mobile/node_modules/@types/react/jsx-runtime.d.ts"
+      ],
+      "react-native": ["apps/mobile/node_modules/react-native"]
+    },
     "rootDir": "./src",
     "outDir": "./dist",
     "declaration": true,
