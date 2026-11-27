@@ -3,6 +3,7 @@ import { validateDiagnostic, type Diagnostic } from "./diagnostics.ts";
 export * from "./diagnostics.ts";
 export * from "./metrics.ts";
 export * from "./crash-apm.ts";
+export * from "./ring-logger.ts";
 export type Level = "debug" | "info" | "warn" | "error" | "critical";
 export type Context = {
   appId: string;

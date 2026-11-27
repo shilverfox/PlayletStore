@@ -26,6 +26,9 @@ const FOUNDATION_AND_NATIVE_TEST_FILES = Object.freeze([
   "tests/playlet-store/foundation-analytics.test.mjs",
   "tests/playlet-store/foundation-push.test.mjs",
   "tests/playlet-store/foundation-crash-apm.test.mjs",
+  "tests/playlet-store/foundation-webview.test.mjs",
+  "tests/playlet-store/foundation-ring-logger.test.mjs",
+  "tests/playlet-store/foundation-experiments.test.mjs",
   "tests/native/mobile-host/android-playlet-host.test.mjs",
   "tests/native/mobile-host/ios-playlet-host.test.mjs",
   "tests/native/mobile-host/ios-session-lite.test.mjs",
@@ -409,12 +412,14 @@ export function runReleaseGate(options = {}) {
         "@foundation/privacy",
         "@foundation/analytics",
         "@foundation/push",
+        "@foundation/webview",
+        "@foundation/experiments",
       ];
       const missing = requiredPackages.filter((name) => !packageNames.has(name));
-      if (catalog.packages.length < 48) {
+      if (catalog.packages.length < 50) {
         return {
           passed: false,
-          details: `Expected >= 48 packages in foundation.packages.json, found ${catalog.packages.length}`,
+          details: `Expected >= 50 packages in foundation.packages.json, found ${catalog.packages.length}`,
         };
       }
       if (missing.length > 0) {
@@ -425,7 +430,7 @@ export function runReleaseGate(options = {}) {
       }
       return {
         passed: true,
-        details: `${catalog.packages.length} packages validated (includes @foundation/video, @foundation/payment, @foundation/privacy, @foundation/analytics, @foundation/push)`,
+        details: `${catalog.packages.length} packages validated (includes @foundation/video, @foundation/payment, @foundation/privacy, @foundation/analytics, @foundation/push, @foundation/webview, @foundation/experiments)`,
       };
     }),
   );

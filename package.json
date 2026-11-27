@@ -50,7 +50,9 @@
     "packages/foundation-payment",
     "packages/foundation-privacy",
     "packages/foundation-analytics",
-    "packages/foundation-push"
+    "packages/foundation-push",
+    "packages/foundation-webview",
+    "packages/foundation-experiments"
   ],
   "devDependencies": {
     "@babel/core": "7.29.0",

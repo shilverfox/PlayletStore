@@ -1535,6 +1535,38 @@
         "harmony/src/main/ets/FoundationPushBridge.ets",
         "harmony/src/main/ets/GeTuiPushProvider.ets"
       ]
+    },
+    {
+      "directory": "packages/foundation-webview",
+      "name": "@foundation/webview",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/security.ts",
+        "src/bridge.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/webview/FoundationWebViewGuard.kt",
+        "ios/FoundationWebViewGuard.h",
+        "ios/FoundationWebViewGuard.mm",
+        "harmony/src/main/ets/FoundationWebViewGuard.ets"
+      ]
+    },
+    {
+      "directory": "packages/foundation-experiments",
+      "name": "@foundation/experiments",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/hashing.ts",
+        "src/engine.ts"
+      ],
+      "legacyImports": {}
     }
   ],
   "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."

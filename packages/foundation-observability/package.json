@@ -41,6 +41,11 @@
       "types": "./dist/crash-apm.d.ts",
       "import": "./dist/crash-apm.js",
       "default": "./dist/crash-apm.js"
+    },
+    "./ring-logger": {
+      "types": "./dist/ring-logger.d.ts",
+      "import": "./dist/ring-logger.js",
+      "default": "./dist/ring-logger.js"
     }
   },
   "files": [
@@ -58,6 +63,8 @@
     "dist/metrics.d.ts",
     "dist/crash-apm.js",
     "dist/crash-apm.d.ts",
+    "dist/ring-logger.js",
+    "dist/ring-logger.d.ts",
     "README.md",
     "CHANGELOG.md"
   ],
