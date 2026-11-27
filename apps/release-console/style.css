@@ -157,6 +157,31 @@ code {
   background: #eaf1fa;
   color: #24528d;
 }
+.badge-ok {
+  background: #e7f6ee;
+  color: #186b4b;
+}
+.badge-muted {
+  background: #edf1f5;
+  color: #63738a;
+}
+.ops-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.ops-card {
+  margin-bottom: 0;
+}
 .error {
   color: #a02b39 !important;
 }

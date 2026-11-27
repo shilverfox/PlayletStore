@@ -45,6 +45,37 @@
         <nav id="navigation" aria-label="管理页面"></nav>
         <section id="content" aria-live="polite"></section>
       </section>
+      <section id="ops-hub-panel" aria-label="运营总览">
+        <div class="ops-header">
+          <div>
+            <h2>运营总览（Ops Hub）</h2>
+            <p class="muted">
+              聚合发布服务、远程配置、客户端升级策略与 OTLP 遥测状态（仅通过同源受限代理访问）。
+            </p>
+          </div>
+          <div class="actions">
+            <label
+              >目标平台<select id="ops-platform">
+                <option value="ios">ios</option>
+                <option value="android">android</option>
+                <option value="harmony">harmony</option>
+              </select></label
+            >
+            <label
+              >客户端版本<input
+                id="ops-app-version"
+                type="text"
+                value="1.0.0"
+                maxlength="32"
+            /></label>
+            <button id="ops-hub-refresh" type="button">刷新运营总览</button>
+          </div>
+        </div>
+        <p id="ops-hub-status" class="muted" role="status" aria-live="polite">
+          点击“刷新运营总览”加载各基础服务状态
+        </p>
+        <div id="ops-hub-cards"></div>
+      </section>
       <p id="status" role="status" aria-live="polite">尚未登录</p>
     </main>
     <dialog id="confirm">
@@ -61,5 +92,6 @@
       </form>
     </dialog>
     <script type="module" src="./app.mjs"></script>
+    <script type="module" src="./ops-hub.mjs"></script>
   </body>
 </html>

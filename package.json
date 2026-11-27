@@ -52,7 +52,9 @@
     "packages/foundation-analytics",
     "packages/foundation-push",
     "packages/foundation-webview",
-    "packages/foundation-experiments"
+    "packages/foundation-experiments",
+    "packages/foundation-share",
+    "packages/foundation-i18n"
   ],
   "devDependencies": {
     "@babel/core": "7.29.0",

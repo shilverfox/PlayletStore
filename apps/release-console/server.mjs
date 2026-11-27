@@ -3,8 +3,11 @@ import { request as httpsRequest } from "node:https";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-export function createConsoleServer({ target = "http://127.0.0.1:9500" } = {}) {
-  const upstream = new URL(target);
+function parseUpstreamOrigin(value, { optional = false } = {}) {
+  if (optional && (value === undefined || value === null || value === "")) {
+    return null;
+  }
+  const upstream = new URL(value);
   if (
     !["http:", "https:"].includes(upstream.protocol) ||
     upstream.username ||
@@ -14,12 +17,54 @@ export function createConsoleServer({ target = "http://127.0.0.1:9500" } = {}) {
     upstream.hash
   )
     throw Error("Invalid upstream origin");
+  return upstream;
+}
+function proxyToUpstream(req, res, targetUrl, upstream, headerAllowlist) {
+  const headers = {};
+  for (const key of headerAllowlist)
+    if (req.headers[key] !== undefined) headers[key] = req.headers[key];
+  const request = (
+    upstream.protocol === "https:" ? httpsRequest : httpRequest
+  )(
+    targetUrl,
+    { method: req.method, headers, timeout: 120000 },
+    (response) => {
+      res.writeHead(response.statusCode, {
+        "Content-Type": response.headers["content-type"] ?? "application/json",
+      });
+      response.pipe(res);
+    },
+  );
+  request.on("timeout", () => request.destroy());
+  request.on("error", () => {
+    if (!res.headersSent) {
+      res.writeHead(502, { "Content-Type": "application/json" });
+      res.end('{"error":"upstream-unavailable"}');
+    } else res.destroy();
+  });
+  req.on("aborted", () => request.destroy());
+  res.on("close", () => request.destroy());
+  req.pipe(request);
+}
+export function createConsoleServer({
+  target = "http://127.0.0.1:9500",
+  configUpstream,
+  upgradeUpstream,
+  telemetryUpstream,
+} = {}) {
+  const upstream = parseUpstreamOrigin(target);
+  const opsUpstreams = {
+    config: parseUpstreamOrigin(configUpstream, { optional: true }),
+    upgrade: parseUpstreamOrigin(upgradeUpstream, { optional: true }),
+    telemetry: parseUpstreamOrigin(telemetryUpstream, { optional: true }),
+  };
   const root = path.dirname(fileURLToPath(import.meta.url));
   const allowed = {
     "/": "index.html",
     "/index.html": "index.html",
     "/app.mjs": "app.mjs",
     "/api.mjs": "api.mjs",
+    "/ops-hub.mjs": "ops-hub.mjs",
     "/style.css": "style.css",
   };
   return createServer(async (req, res) => {
@@ -43,38 +88,84 @@ export function createConsoleServer({ target = "http://127.0.0.1:9500" } = {}) {
         res.end("Invalid API origin");
         return;
       }
-      const headers = {};
-      for (const key of [
+      proxyToUpstream(req, res, targetUrl, upstream, [
         "authorization",
         "content-type",
         "content-length",
         "idempotency-key",
         "x-artifact-path",
-      ])
-        if (req.headers[key] !== undefined) headers[key] = req.headers[key];
-      const request = (
-        upstream.protocol === "https:" ? httpsRequest : httpRequest
-      )(
-        targetUrl,
-        { method: req.method, headers, timeout: 120000 },
-        (response) => {
-          res.writeHead(response.statusCode, {
-            "Content-Type":
-              response.headers["content-type"] ?? "application/json",
-          });
-          response.pipe(res);
-        },
+      ]);
+      return;
+    }
+    if (req.url === "/ops-api/status") {
+      if (req.method !== "GET") {
+        res.writeHead(405, { "Content-Type": "application/json" });
+        res.end('{"error":"method-not-allowed"}');
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          ok: true,
+          services: {
+            release: true,
+            config: Boolean(opsUpstreams.config),
+            upgrade: Boolean(opsUpstreams.upgrade),
+            telemetry: Boolean(opsUpstreams.telemetry),
+          },
+        }),
       );
-      request.on("timeout", () => request.destroy());
-      request.on("error", () => {
-        if (!res.headersSent) {
-          res.writeHead(502, { "Content-Type": "application/json" });
-          res.end('{"error":"upstream-unavailable"}');
-        } else res.destroy();
-      });
-      req.on("aborted", () => request.destroy());
-      res.on("close", () => request.destroy());
-      req.pipe(request);
+      return;
+    }
+    if (req.url.startsWith("/ops-api/")) {
+      const match = /^\/ops-api\/(config|upgrade|telemetry)(\/.*)$/.exec(
+        req.url,
+      );
+      if (!match) {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end('{"error":"not-found"}');
+        return;
+      }
+      const [, serviceKey, route] = match;
+      if (
+        route.startsWith("//") ||
+        route.includes("\\") ||
+        /(?:^|\/)\.\.(?:\/|$|\?)/.test(route) ||
+        /%2e%2e/i.test(route)
+      ) {
+        res.writeHead(400);
+        res.end("Invalid API path");
+        return;
+      }
+      const serviceUpstream = opsUpstreams[serviceKey];
+      if (!serviceUpstream) {
+        res.writeHead(503, { "Content-Type": "application/json" });
+        res.end('{"error":"upstream-not-configured"}');
+        return;
+      }
+      let targetUrl;
+      try {
+        targetUrl = new URL(route, serviceUpstream);
+      } catch {
+        res.writeHead(400);
+        res.end("Invalid API path");
+        return;
+      }
+      if (targetUrl.origin !== serviceUpstream.origin) {
+        res.writeHead(400);
+        res.end("Invalid API origin");
+        return;
+      }
+      proxyToUpstream(req, res, targetUrl, serviceUpstream, [
+        "authorization",
+        "content-type",
+        "content-length",
+        "accept",
+        "idempotency-key",
+        "x-foundation-app",
+        "x-foundation-environment",
+        "x-foundation-runtime",
+      ]);
       return;
     }
     if (req.method !== "GET" || !Object.hasOwn(allowed, req.url)) {
@@ -102,6 +193,9 @@ export function createConsoleServer({ target = "http://127.0.0.1:9500" } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createConsoleServer({
     target: process.env.RELEASE_UPSTREAM ?? "http://127.0.0.1:9500",
+    configUpstream: process.env.CONFIG_UPSTREAM,
+    upgradeUpstream: process.env.UPGRADE_UPSTREAM,
+    telemetryUpstream: process.env.TELEMETRY_UPSTREAM,
   });
   server.listen(
     Number(process.env.PORT ?? 9600),

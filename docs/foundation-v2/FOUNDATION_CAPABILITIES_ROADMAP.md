@@ -16,9 +16,9 @@
 | **CAP-05** | **受控 WebView 与 JSBridge** | `@foundation/webview` | **P0** | **Wave 2** | ✅ 已落地 | 活动页/协议页/H5 客服统一容器，域名白名单、Token/Cookie 受控注入、复用 Session/Permissions 围栏的 JSBridge |
 | **CAP-06** | **本地环形加密日志 & 远程捞日志** | `@foundation/observability` · `services/telemetry-api` | **P1** | **Wave 2** | ✅ 已落地 | 高性能环形持久化脱敏日志（防闪退丢尾部日志）、服务端按 `userId` 指令触发远程捞取、用户一键反馈带日志上传 |
 | **CAP-07** | **A/B 实验分桶与灰度开关** | `@foundation/experiments` | **P1** | **Wave 2** | ✅ 已落地 | 基于稳定哈希分桶、流量正交分层、与 `@foundation/config` 协同及实验曝光自动回流 `@foundation/analytics` |
-| **CAP-08** | **三端系统分享与裂变海报** | `@foundation/share` | **P1** | **Wave 3** | 📋 待启动 | Android/iOS/HarmonyOS 原生 Share Sheet、受控海报生成与相册保存、短剧 DeepLink 裂变卡片 |
-| **CAP-09** | **跨端国际化基座（i18n）** | `@foundation/i18n` | **P1** | **Wave 3** | 📋 待启动 | 从业务模板抽离三端统一多语言/多币种/RTL 布局与远程语言包热更新能力 |
-| **CAP-10** | **一站式运营管理控制台整合** | `apps/release-console` + `config/upgrade/telemetry-api` | **P2** | **Wave 3** | 📋 待启动 | 在现有 RN 模块发布后台基础上整合远程配置、强更策略、崩溃聚类与 APM/埋点可视化看板 |
+| **CAP-08** | **三端系统分享与裂变海报** | `@foundation/share` | **P1** | **Wave 3** | ✅ 已落地 | Android/iOS/HarmonyOS 原生 Share Sheet、受控海报生成与相册保存、短剧 DeepLink 裂变卡片 |
+| **CAP-09** | **跨端国际化基座（i18n）** | `@foundation/i18n` | **P1** | **Wave 3** | ✅ 已落地 | 从业务模板抽离三端统一多语言/多币种/RTL 布局与远程语言包热更新能力 |
+| **CAP-10** | **一站式运营管理控制台整合** | `apps/release-console` + `config/upgrade/telemetry-api` | **P2** | **Wave 3** | ✅ 已落地 | 在现有 RN 模块发布后台基础上整合远程配置、强更策略、崩溃聚类与 APM/埋点可视化看板 |
 
 ---
 

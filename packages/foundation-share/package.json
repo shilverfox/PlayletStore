@@ -1,0 +1,40 @@
+{
+  "name": "@foundation/share",
+  "version": "0.1.0-next.0",
+  "description": "Tri-platform system share, URL credential sanitization, Playlet referral card builder, and permission-guarded poster saving",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./share-coordinator": {
+      "types": "./dist/share-coordinator.d.ts",
+      "import": "./dist/share-coordinator.js",
+      "default": "./dist/share-coordinator.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "android",
+    "ios",
+    "harmony"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}
