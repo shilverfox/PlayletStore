@@ -54,7 +54,9 @@
     "packages/foundation-webview",
     "packages/foundation-experiments",
     "packages/foundation-share",
-    "packages/foundation-i18n"
+    "packages/foundation-i18n",
+    "packages/foundation-offline-media",
+    "packages/foundation-realtime"
   ],
   "devDependencies": {
     "@babel/core": "7.29.0",

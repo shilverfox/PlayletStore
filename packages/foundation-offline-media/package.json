@@ -1,0 +1,40 @@
+{
+  "name": "@foundation/offline-media",
+  "version": "0.1.0-next.0",
+  "description": "Encrypted resumable offline media download, chunked HTTP Range transfer, VIP/user entitlement gating, and session epoch key revocation",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./download-manager": {
+      "types": "./dist/download-manager.d.ts",
+      "import": "./dist/download-manager.js",
+      "default": "./dist/download-manager.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "android",
+    "ios",
+    "harmony"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

@@ -31,6 +31,8 @@ const FOUNDATION_AND_NATIVE_TEST_FILES = Object.freeze([
   "tests/playlet-store/foundation-experiments.test.mjs",
   "tests/playlet-store/foundation-share.test.mjs",
   "tests/playlet-store/foundation-i18n.test.mjs",
+  "tests/playlet-store/foundation-offline-media.test.mjs",
+  "tests/playlet-store/foundation-realtime.test.mjs",
   "tests/native/mobile-host/android-playlet-host.test.mjs",
   "tests/native/mobile-host/ios-playlet-host.test.mjs",
   "tests/native/mobile-host/ios-session-lite.test.mjs",
@@ -418,12 +420,14 @@ export function runReleaseGate(options = {}) {
         "@foundation/experiments",
         "@foundation/share",
         "@foundation/i18n",
+        "@foundation/offline-media",
+        "@foundation/realtime",
       ];
       const missing = requiredPackages.filter((name) => !packageNames.has(name));
-      if (catalog.packages.length < 52) {
+      if (catalog.packages.length < 54) {
         return {
           passed: false,
-          details: `Expected >= 52 packages in foundation.packages.json, found ${catalog.packages.length}`,
+          details: `Expected >= 54 packages in foundation.packages.json, found ${catalog.packages.length}`,
         };
       }
       if (missing.length > 0) {

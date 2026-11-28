@@ -1604,6 +1604,42 @@
         "src/engine.ts"
       ],
       "legacyImports": {}
+    },
+    {
+      "directory": "packages/foundation-offline-media",
+      "name": "@foundation/offline-media",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/download-manager.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/offlinemedia/FoundationOfflineMediaStore.kt",
+        "ios/FoundationOfflineMediaStore.h",
+        "ios/FoundationOfflineMediaStore.mm",
+        "harmony/src/main/ets/FoundationOfflineMediaStore.ets"
+      ]
+    },
+    {
+      "directory": "packages/foundation-realtime",
+      "name": "@foundation/realtime",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/client.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/realtime/FoundationRealtimeSocket.kt",
+        "ios/FoundationRealtimeSocket.h",
+        "ios/FoundationRealtimeSocket.mm",
+        "harmony/src/main/ets/FoundationRealtimeSocket.ets"
+      ]
     }
   ],
   "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."
