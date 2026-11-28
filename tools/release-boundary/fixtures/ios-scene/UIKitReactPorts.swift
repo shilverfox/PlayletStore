@@ -131,6 +131,7 @@ public enum FoundationBootHostAdapter { public static func configure() {
 public enum FoundationNetworkHostAdapter { public static func configure() { ScenePortTrace.adapterConfigurations.append("http") } }
 public enum FoundationFilesHostAdapter { public static func configure() { ScenePortTrace.adapterConfigurations.append("files") } }
 public enum FoundationAppStoreHostAdapter { public static func configure() { ScenePortTrace.adapterConfigurations.append("app-store") } }
+public enum PlayletNativeCapabilities { public static func installCrashAndAnrHooks() {} }
 public final class RecoveryControllerPort: UIViewController {
   public let retry: () -> Void
   public init(retry: @escaping () -> Void) { self.retry = retry }

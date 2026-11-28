@@ -125,6 +125,7 @@ class AppDelegate: RCTAppDelegate {
   override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
     guard !didPrepare else { return true }
     didPrepare = true
+    PlayletNativeCapabilities.installCrashAndAnrHooks()
     automaticallyLoadReactNativeWindow = false
     if Bundle.main.object(forInfoDictionaryKey: "FoundationSessionLite") as? String == "YES" {
       FoundationSessionHostAdapter.configureLiteFromRegistry()

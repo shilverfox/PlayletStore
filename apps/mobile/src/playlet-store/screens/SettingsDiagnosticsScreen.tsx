@@ -17,10 +17,12 @@ import { playletTokens } from '../theme/tokens';
 
 export type SettingsDiagnosticsScreenProps = {
   onOpenH5Activity?: () => void;
+  onOpenDeepLink?: (uri: string) => void;
 };
 
 export function SettingsDiagnosticsScreen({
   onOpenH5Activity,
+  onOpenDeepLink,
 }: SettingsDiagnosticsScreenProps = {}) {
   const {
     connectivity,
@@ -41,6 +43,18 @@ export function SettingsDiagnosticsScreen({
     perfSummary,
     lastMetricsReportId,
     reportPerformanceMetrics,
+    privacyConsentGranted,
+    grantPrivacyConsent,
+    revokePrivacyConsent,
+    locale,
+    setLocale,
+    t,
+    formatPrice,
+    vipCtaVariant,
+    pushStatus,
+    simulateGeTuiPushClick,
+    analyticsTrackedCount,
+    ringLogCount,
     showToast,
   } = usePlayletStore();
 
@@ -268,7 +282,108 @@ export function SettingsDiagnosticsScreen({
         </View>
       </View>
 
-      {/* 4b. Controlled WebView JSBridge */}
+      {/* 4b. Commercial Foundation Live Capabilities Panel (Phase 4) */}
+      <View testID="settings-commercial-capabilities-card" style={styles.card}>
+        <Text style={styles.cardTitle}>{t('commercial.panelTitle')}</Text>
+
+        {/* Privacy Consent Gate */}
+        <View style={styles.rowBetween}>
+          <Text testID="privacy-consent-status" style={styles.monoLine}>
+            {privacyConsentGranted
+              ? t('commercial.privacyGranted')
+              : t('commercial.privacyRevoked')}
+          </Text>
+          <Pressable
+            testID="toggle-privacy-consent-btn"
+            style={styles.smallBtn}
+            onPress={() => {
+              if (privacyConsentGranted) {
+                void revokePrivacyConsent();
+              } else {
+                void grantPrivacyConsent();
+              }
+            }}
+          >
+            <Text style={styles.smallBtnText}>
+              {privacyConsentGranted ? '撤回隐私授权' : '授予隐私授权'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* GeTui Push Channel Status + Simulate Click */}
+        <View style={styles.snapshotBox}>
+          <Text testID="push-channel-status" style={styles.monoLine}>
+            channel: {pushStatus.channel} · initialized:{' '}
+            {String(pushStatus.initialized)} · bound:{' '}
+            {pushStatus.boundUserId ?? 'anonymous'}
+          </Text>
+          <Text style={styles.captionLine}>
+            cid: {pushStatus.cid ?? 'uninitialized'}
+          </Text>
+          <Pressable
+            testID="simulate-getui-push-btn"
+            style={styles.secondaryBtn}
+            onPress={() => {
+              const res = simulateGeTuiPushClick(
+                'playletstore://playlet/pl-1001?episode=4',
+              );
+              if (res.routed && res.deepLinkUri) {
+                onOpenDeepLink?.(res.deepLinkUri);
+                showToast('个推推送直达：pl-1001 第 4 集');
+              } else {
+                showToast(`个推推送未触发：${res.reason ?? 'DISABLED'}`);
+              }
+            }}
+          >
+            <Text style={styles.secondaryBtnText}>
+              模拟个推推送直达第 4 集
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* i18n Locale & Currency */}
+        <View style={styles.rowBetween}>
+          <View style={styles.permInfo}>
+            <Text testID="i18n-sample-title" style={styles.permTitle}>
+              {t('commercial.sampleTitle')}
+            </Text>
+            <Text testID="i18n-formatted-price" style={styles.monoLine}>
+              {locale} · {formatPrice(1990)}
+            </Text>
+          </View>
+          <Pressable
+            testID="toggle-locale-btn"
+            style={styles.smallBtn}
+            onPress={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}
+          >
+            <Text style={styles.smallBtnText}>
+              {locale === 'zh-CN' ? '切换 en-US' : '切换 zh-CN'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* A/B Experiment Bucket + Analytics & Ring Logger Counters */}
+        <View style={styles.snapshotBox}>
+          <Text testID="ab-experiment-variant" style={styles.monoLine}>
+            vip_cta_style: {vipCtaVariant.variantKey} (bucket #
+            {vipCtaVariant.bucket}, {vipCtaVariant.source})
+          </Text>
+          <View style={styles.rowBetween}>
+            <Text style={styles.captionLine}>埋点事件数 (Analytics)</Text>
+            <Text testID="analytics-event-count" style={styles.monoLine}>
+              {analyticsTrackedCount}
+            </Text>
+          </View>
+          <View style={styles.rowBetween}>
+            <Text style={styles.captionLine}>环形加密日志 (RingLogger)</Text>
+            <Text testID="ring-log-count" style={styles.monoLine}>
+              {ringLogCount}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* 4c. Controlled WebView JSBridge */}
       {onOpenH5Activity ? (
         <View testID="settings-webview-card" style={styles.card}>
           <Text style={styles.cardTitle}>受控 WebView & JSBridge 实测</Text>

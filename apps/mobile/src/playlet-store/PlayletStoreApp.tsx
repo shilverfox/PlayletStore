@@ -61,6 +61,7 @@ export type PlayletStoreAppProps = {
   initialDeepLink?: string;
   initialTab?: PlayletTab;
   initialOnline?: boolean;
+  initialConsentGranted?: boolean;
 };
 
 function PlayletStoreShell({
@@ -76,6 +77,9 @@ function PlayletStoreShell({
     toggleFavorite,
     getSessionLiteSnapshot,
     getVideoAuthToken,
+    privacyConsentGranted,
+    grantPrivacyConsent,
+    revokePrivacyConsent,
     toastMessage,
     showToast,
   } = usePlayletStore();
@@ -287,9 +291,45 @@ function PlayletStoreShell({
                 title: 'H5 活动会场（JSBridge）',
               })
             }
+            onOpenDeepLink={(uri) =>
+              handleDeepLinkUri(uri, `push:${Date.now()}:${uri}`)
+            }
           />
         )}
       </View>
+
+      {!privacyConsentGranted ? (
+        <View testID="privacy-consent-modal" style={styles.consentBackdrop}>
+          <View style={styles.consentCard}>
+            <Text style={styles.consentTitle}>隐私保护协议与合规授权</Text>
+            <Text style={styles.consentBody}>
+              欢迎使用 PlayletStore。在您点击「同意并继续」前，我们严格遵循工信部隐私合规要求，不会初始化个推推送
+              SDK，也不会采集任何分析埋点事件。
+            </Text>
+            <View style={styles.consentBtnRow}>
+              <Pressable
+                testID="privacy-consent-decline-btn"
+                style={styles.consentDeclineBtn}
+                onPress={() => {
+                  void revokePrivacyConsent();
+                  showToast('暂未授权：埋点与个推推送保持禁用');
+                }}
+              >
+                <Text style={styles.consentDeclineText}>暂不同意</Text>
+              </Pressable>
+              <Pressable
+                testID="privacy-consent-accept-btn"
+                style={styles.consentAcceptBtn}
+                onPress={() => {
+                  void grantPrivacyConsent();
+                }}
+              >
+                <Text style={styles.consentAcceptText}>同意并继续</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       {toastMessage ? (
         <View testID="playlet-toast" style={styles.toast}>
@@ -336,6 +376,7 @@ export function PlayletStoreApp({
   initialDeepLink,
   initialTab,
   initialOnline,
+  initialConsentGranted,
 }: PlayletStoreAppProps = {}) {
   return (
     <PlayletStoreProvider
@@ -343,6 +384,7 @@ export function PlayletStoreApp({
       scopedStorage={scopedStorage}
       campaignLoader={campaignLoader}
       initialOnline={initialOnline}
+      initialConsentGranted={initialConsentGranted}
     >
       <PlayletStoreShell
         initialDeepLink={initialDeepLink}
@@ -423,5 +465,58 @@ const styles = StyleSheet.create({
   },
   webviewBody: {
     flex: 1,
+  },
+  consentBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: playletTokens.color.overlayScrim,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: playletTokens.spacing.xl,
+  },
+  consentCard: {
+    width: '100%',
+    backgroundColor: playletTokens.color.bgSurface,
+    borderRadius: playletTokens.radius.xl,
+    padding: playletTokens.spacing.xl,
+    gap: playletTokens.spacing.md,
+  },
+  consentTitle: {
+    ...playletTokens.typography.h1,
+    color: playletTokens.color.textPrimary,
+  },
+  consentBody: {
+    ...playletTokens.typography.body,
+    color: playletTokens.color.textSecondary,
+  },
+  consentBtnRow: {
+    flexDirection: 'row',
+    gap: playletTokens.spacing.sm,
+    marginTop: 4,
+  },
+  consentDeclineBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: playletTokens.radius.pill,
+    backgroundColor: playletTokens.color.bgSubtle,
+    alignItems: 'center',
+  },
+  consentDeclineText: {
+    ...playletTokens.typography.h3,
+    color: playletTokens.color.textSecondary,
+  },
+  consentAcceptBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: playletTokens.radius.pill,
+    backgroundColor: playletTokens.color.brandPrimary,
+    alignItems: 'center',
+  },
+  consentAcceptText: {
+    ...playletTokens.typography.h3,
+    color: playletTokens.color.textInverse,
   },
 });

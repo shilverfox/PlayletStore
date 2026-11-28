@@ -203,6 +203,7 @@ open class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    com.boilerplate.playlet.PlayletCrashBootstrap.install(this)
     if (BuildConfig.FOUNDATION_SESSION_LITE) {
       startLiteHost()
       return

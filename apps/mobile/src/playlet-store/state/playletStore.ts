@@ -9,6 +9,13 @@ import React, {
 } from 'react';
 import { Platform } from 'react-native';
 import {
+  type AnalyticsEventSchema,
+  AnalyticsTracker,
+} from '@foundation/analytics';
+import { ExperimentEngine } from '@foundation/experiments';
+import { I18nEngine, formatCurrency } from '@foundation/i18n';
+import {
+  EncryptedRingLogger,
   PerformanceMetricsCollector,
   type PerformanceMetricsSummary,
 } from '@foundation/observability';
@@ -19,6 +26,13 @@ import {
   type PaymentResult,
   PendingReceiptStore,
 } from '@foundation/payment';
+import { ConsentGate } from '@foundation/privacy';
+import {
+  type GeTuiPushBridge,
+  PushCoordinator,
+  createGeTuiPushBridge,
+} from '@foundation/push';
+import { ShareCoordinator, buildPlayletShareCard } from '@foundation/share';
 
 import {
   type AppUpgradePolicy,
@@ -710,9 +724,114 @@ export type PlayletStoreContextValue = {
   ) => void;
   reportPerformanceMetrics: () => Promise<OtlpMetricsReportResponse>;
 
+  // Commercial Foundation Capabilities (Phase 4)
+  privacyConsentGranted: boolean;
+  grantPrivacyConsent: () => Promise<void>;
+  revokePrivacyConsent: () => Promise<void>;
+  locale: 'zh-CN' | 'en-US';
+  setLocale: (locale: 'zh-CN' | 'en-US') => void;
+  t: (key: string, params?: Record<string, string | number>) => string;
+  formatPrice: (amountCents: number) => string;
+  vipCtaVariant: { variantKey: string; source: string; bucket: number };
+  pushStatus: {
+    channel: string;
+    initialized: boolean;
+    boundUserId: string | null;
+    cid: string | null;
+  };
+  simulateGeTuiPushClick: (
+    uri: string,
+    targetUserId?: string,
+  ) => { routed: boolean; deepLinkUri?: string; reason?: string };
+  analyticsTrackedCount: number;
+  ringLogCount: number;
+  sharePlaylet: (input: {
+    playletId: string;
+    title: string;
+    episode: number;
+    channel?: 'copy_link' | 'system_sheet' | 'save_poster';
+  }) => Promise<{ ok: boolean; errorCode?: string; shareUrl?: string }>;
+
   // Toast
   toastMessage: string | null;
   showToast: (message: string) => void;
+};
+
+const PRIVACY_POLICY_VERSION = '2026-11-v1';
+
+const PLAYLET_ANALYTICS_SCHEMAS: AnalyticsEventSchema[] = [
+  {
+    name: 'playlet_view',
+    requiredProps: { playletId: 'string' },
+    optionalProps: { episode: 'number' },
+  },
+  {
+    name: 'playlet_share',
+    requiredProps: {
+      playletId: 'string',
+      episode: 'number',
+      channel: 'string',
+    },
+  },
+  {
+    name: 'playlet_favorite',
+    requiredProps: {
+      playletId: 'string',
+      action: 'string',
+    },
+  },
+  {
+    name: 'vip_purchase',
+    requiredProps: {
+      skuId: 'string',
+      ok: 'boolean',
+    },
+    optionalProps: { orderId: 'string' },
+  },
+  {
+    name: 'experiment_exposure',
+    requiredProps: {
+      experimentKey: 'string',
+      variantKey: 'string',
+      layerKey: 'string',
+    },
+    optionalProps: {
+      unitId: 'string',
+      sessionEpoch: 'number',
+    },
+  },
+];
+
+const PLAYLET_EXPERIMENT_DEFINITIONS = [
+  {
+    key: 'vip_cta_style',
+    layerKey: 'vip_conversion',
+    salt: 'playlet_vip_cta_v1',
+    enabled: true,
+    trafficPercent: 100,
+    variants: [
+      { key: 'control', weight: 5000, payload: { style: 'brand' } },
+      { key: 'gold_highlight', weight: 5000, payload: { style: 'gold' } },
+    ],
+    defaultVariantKey: 'control',
+  },
+];
+
+const PLAYLET_I18N_DICTIONARIES: Record<'zh-CN' | 'en-US', Record<string, string>> = {
+  'zh-CN': {
+    'commercial.panelTitle': '商业化基座能力实时面板',
+    'commercial.sampleTitle': '暗夜追凶 · VIP 月卡',
+    'commercial.localeLabel': '当前语言：简体中文',
+    'commercial.privacyGranted': '已授权（合规模组已激活）',
+    'commercial.privacyRevoked': '未授权（埋点与推送已阻断）',
+  },
+  'en-US': {
+    'commercial.panelTitle': 'Commercial Foundation Live Panel',
+    'commercial.sampleTitle': 'Night Chase · VIP Monthly',
+    'commercial.localeLabel': 'Locale: English (US)',
+    'commercial.privacyGranted': 'Granted (SDKs active)',
+    'commercial.privacyRevoked': 'Revoked (Analytics & Push blocked)',
+  },
 };
 
 const PlayletStoreContext = createContext<PlayletStoreContextValue | null>(null);
@@ -722,6 +841,7 @@ export type PlayletStoreProviderProps = {
   scopedStorage?: ScopedUserStorage;
   campaignLoader?: VipCampaignLoader;
   initialOnline?: boolean;
+  initialConsentGranted?: boolean;
   children: React.ReactNode;
 };
 
@@ -730,6 +850,7 @@ export function PlayletStoreProvider({
   scopedStorage: providedStorage,
   campaignLoader: providedCampaignLoader,
   initialOnline = true,
+  initialConsentGranted = true,
   children,
 }: PlayletStoreProviderProps) {
   const apiRef = useRef<PlayletApiClient>(apiClient ?? new PlayletApiClient());
@@ -824,6 +945,186 @@ export function PlayletStoreProvider({
     camera: 'denied',
     photos: 'denied',
   });
+  const permissionsRef = useRef(permissions);
+  permissionsRef.current = permissions;
+
+  // Phase 4 Commercial Foundation Instances (strictly initialized once)
+  const consentGateRef = useRef<ConsentGate | null>(null);
+  if (!consentGateRef.current) {
+    const gate = new ConsentGate({
+      requiredPolicyVersion: PRIVACY_POLICY_VERSION,
+    });
+    if (initialConsentGranted) {
+      gate.grant(PRIVACY_POLICY_VERSION);
+    }
+    consentGateRef.current = gate;
+  }
+
+  const analyticsRef = useRef<AnalyticsTracker | null>(null);
+  if (!analyticsRef.current) {
+    analyticsRef.current = new AnalyticsTracker({
+      userId: 'anonymous',
+      sessionEpoch: 0,
+      consentGranted: initialConsentGranted,
+      schemas: PLAYLET_ANALYTICS_SCHEMAS,
+    });
+  }
+
+  const geTuiBridgeRef = useRef<GeTuiPushBridge | null>(null);
+  if (!geTuiBridgeRef.current) {
+    const bridge = createGeTuiPushBridge({
+      appId: 'playlet_demo_app',
+      appKey: 'playlet_demo_key',
+    });
+    if (initialConsentGranted) {
+      bridge.setConsentGranted(true);
+    }
+    geTuiBridgeRef.current = bridge;
+  }
+
+  const pushCoordinatorRef = useRef<PushCoordinator | null>(null);
+  if (!pushCoordinatorRef.current) {
+    pushCoordinatorRef.current = new PushCoordinator({
+      nativeBridge: geTuiBridgeRef.current.nativeBridge,
+      backendAdapter: geTuiBridgeRef.current.backendAdapter,
+      initialConsentGranted,
+    });
+  }
+
+  const ringLoggerRef = useRef<EncryptedRingLogger | null>(null);
+  if (!ringLoggerRef.current) {
+    ringLoggerRef.current = new EncryptedRingLogger({ sessionEpoch: 0 });
+  }
+
+  const experimentEngineRef = useRef<ExperimentEngine | null>(null);
+  if (!experimentEngineRef.current) {
+    experimentEngineRef.current = new ExperimentEngine({
+      initialSessionEpoch: 0,
+      definitions: PLAYLET_EXPERIMENT_DEFINITIONS,
+      onExposure: (evt) => {
+        analyticsRef.current?.track('experiment_exposure', {
+          experimentKey: evt.experimentKey,
+          variantKey: evt.variantKey,
+          layerKey: evt.layerKey,
+          unitId: evt.unitId,
+          sessionEpoch: evt.sessionEpoch,
+        });
+        ringLoggerRef.current?.info('experiment', 'Experiment exposure tracked', {
+          experimentKey: evt.experimentKey,
+          variantKey: evt.variantKey,
+          sessionEpoch: evt.sessionEpoch,
+        });
+      },
+    });
+  }
+
+  const i18nEngineRef = useRef<I18nEngine | null>(null);
+  if (!i18nEngineRef.current) {
+    i18nEngineRef.current = new I18nEngine({
+      defaultLocale: 'zh-CN',
+      fallbackLocale: 'zh-CN',
+      bundledLocales: PLAYLET_I18N_DICTIONARIES,
+    });
+  }
+
+  const shareCoordinatorRef = useRef<ShareCoordinator | null>(null);
+  if (!shareCoordinatorRef.current) {
+    shareCoordinatorRef.current = new ShareCoordinator(
+      {
+        share: async () => ({ completed: true, cancelled: false }),
+        copyToClipboard: async () => {},
+        savePosterToGallery: async () => {},
+      },
+      {
+        checkPhotosPermission: async () =>
+          permissionsRef.current.photos === 'granted' ? 'granted' : 'denied',
+      },
+    );
+  }
+
+  const buildPushStatus = useCallback(() => {
+    const bridge = geTuiBridgeRef.current!;
+    const coord = pushCoordinatorRef.current!;
+    const reg = coord.getActiveRegistration();
+    const initialized = bridge.isInitialized();
+    return {
+      channel: bridge.nativeBridge.getChannel(),
+      initialized,
+      boundUserId: reg?.userId ?? null,
+      cid: reg?.deviceToken ?? (initialized ? 'getui_cid_in_memory_001' : null),
+    };
+  }, []);
+
+  const [privacyConsentGranted, setPrivacyConsentGranted] = useState<boolean>(
+    initialConsentGranted,
+  );
+  const [locale, setLocaleState] = useState<'zh-CN' | 'en-US'>('zh-CN');
+  const [vipCtaVariant, setVipCtaVariant] = useState<{
+    variantKey: string;
+    source: string;
+    bucket: number;
+  }>(() => {
+    const assignment = experimentEngineRef.current!.evaluate('vip_cta_style', {
+      unitId: 'guest_device',
+      sessionEpoch: 0,
+      platform: Platform.OS,
+      appVersion: '1.0.0',
+    });
+    return {
+      variantKey: assignment.variantKey,
+      source: assignment.source,
+      bucket: assignment.bucket,
+    };
+  });
+  const [pushStatus, setPushStatus] = useState<{
+    channel: string;
+    initialized: boolean;
+    boundUserId: string | null;
+    cid: string | null;
+  }>(() => buildPushStatus());
+  const [analyticsTrackedCount, setAnalyticsTrackedCount] = useState<number>(
+    () => analyticsRef.current!.getQueueSize(),
+  );
+  const [ringLogCount, setRingLogCount] = useState<number>(
+    () => ringLoggerRef.current!.size,
+  );
+
+  const userRef = useRef<UserProfile | null>(user);
+  userRef.current = user;
+  const epochRef = useRef<number>(epoch);
+  epochRef.current = epoch;
+
+  const syncCommercialCounters = useCallback(() => {
+    setAnalyticsTrackedCount(analyticsRef.current!.getQueueSize());
+    setRingLogCount(ringLoggerRef.current!.size);
+  }, []);
+
+  const syncPushStatus = useCallback(() => {
+    setPushStatus(buildPushStatus());
+  }, [buildPushStatus]);
+
+  const evaluateVipCta = useCallback(
+    (
+      nextUserId: string | null,
+      nextEpoch: number,
+      nextTier?: 'standard' | 'vip',
+    ) => {
+      const assignment = experimentEngineRef.current!.evaluate('vip_cta_style', {
+        unitId: nextUserId ?? 'guest_device',
+        ...(nextUserId ? { userId: nextUserId } : {}),
+        sessionEpoch: nextEpoch,
+        platform: Platform.OS,
+        appVersion: '1.0.0',
+        ...(nextTier ? { tier: nextTier } : {}),
+      });
+      setVipCtaVariant({
+        variantKey: assignment.variantKey,
+        source: assignment.source,
+        bucket: assignment.bucket,
+      });
+    },
+    [],
+  );
 
   const [remoteConfig, setRemoteConfig] = useState<RemoteConfigPayload | null>(
     null,
@@ -901,21 +1202,35 @@ export function PlayletStoreProvider({
     [],
   );
 
-  const clearAccountStateAtomically = useCallback((purgeStorage = false) => {
-    credentialsRef.current = { accessToken: null, refreshToken: null };
-    const nextEpoch = storageRef.current.deactivateUser(purgeStorage);
-    pendingReceiptStoreRef.current.clearForUserSwitch(null, nextEpoch);
-    setEpoch(nextEpoch);
-    setPrivateImageTokenEpoch((prev) => prev + 1);
-    setUser(null);
-    setFavorites([]);
-    setVipPosters([]);
-    setVipPostersLockedReason(null);
-    setUnlockedEpisodes([]);
-    setPaymentOrders([]);
-    setPaymentBusy(false);
-    setPaymentMessage(null);
-  }, []);
+  const clearAccountStateAtomically = useCallback(
+    (purgeStorage = false) => {
+      credentialsRef.current = { accessToken: null, refreshToken: null };
+      const nextEpoch = storageRef.current.deactivateUser(purgeStorage);
+      pendingReceiptStoreRef.current.clearForUserSwitch(null, nextEpoch);
+      void analyticsRef.current!.switchUser('anonymous', nextEpoch);
+      void pushCoordinatorRef.current!
+        .onSessionChanged(null, nextEpoch)
+        .then(() => {
+          syncPushStatus();
+        });
+      experimentEngineRef.current!.resetForUserSwitch(nextEpoch);
+      ringLoggerRef.current!.clearForUserSwitch(nextEpoch);
+      evaluateVipCta(null, nextEpoch);
+      syncCommercialCounters();
+      syncPushStatus();
+      setEpoch(nextEpoch);
+      setPrivateImageTokenEpoch((prev) => prev + 1);
+      setUser(null);
+      setFavorites([]);
+      setVipPosters([]);
+      setVipPostersLockedReason(null);
+      setUnlockedEpisodes([]);
+      setPaymentOrders([]);
+      setPaymentBusy(false);
+      setPaymentMessage(null);
+    },
+    [evaluateVipCta, syncCommercialCounters, syncPushStatus],
+  );
 
   // Wire single-flight token provider to PlayletApiClient
   useEffect(() => {
@@ -1057,6 +1372,17 @@ export function PlayletStoreProvider({
         session.user.userId,
         nextEpoch,
       );
+      void analyticsRef.current!.switchUser(session.user.userId, nextEpoch);
+      void pushCoordinatorRef.current!
+        .onSessionChanged(session.user.userId, nextEpoch)
+        .then(() => {
+          syncPushStatus();
+        });
+      experimentEngineRef.current!.resetForUserSwitch(nextEpoch);
+      ringLoggerRef.current!.clearForUserSwitch(nextEpoch);
+      evaluateVipCta(session.user.userId, nextEpoch, session.user.tier);
+      syncCommercialCounters();
+      syncPushStatus();
       setEpoch(nextEpoch);
       setPrivateImageTokenEpoch((prev) => prev + 1);
       setUser(session.user);
@@ -1086,10 +1412,13 @@ export function PlayletStoreProvider({
       return session.user;
     },
     [
+      evaluateVipCta,
       recordDiagnosticEvent,
       refreshFavorites,
       refreshPaymentOrders,
       refreshVipPosters,
+      syncCommercialCounters,
+      syncPushStatus,
     ],
   );
 
@@ -1163,9 +1492,18 @@ export function PlayletStoreProvider({
         ? await apiRef.current.removeFavorite(playletId)
         : await apiRef.current.addFavorite(playletId);
       await refreshFavorites();
+      analyticsRef.current!.track('playlet_favorite', {
+        playletId,
+        action: res.isFavorited ? 'add' : 'remove',
+      });
+      ringLoggerRef.current!.info('favorite', 'Playlet favorite toggled', {
+        playletId,
+        isFavorited: res.isFavorited,
+      });
+      syncCommercialCounters();
       return res.isFavorited;
     },
-    [favoriteIds, refreshFavorites],
+    [favoriteIds, refreshFavorites, syncCommercialCounters],
   );
 
   const saveWatchProgress = useCallback(
@@ -1370,6 +1708,16 @@ export function PlayletStoreProvider({
         });
 
         if (result.ok) {
+          analyticsRef.current!.track('vip_purchase', {
+            skuId,
+            ok: true,
+            ...(result.orderId ? { orderId: result.orderId } : {}),
+          });
+          ringLoggerRef.current!.info('payment', 'Payment purchase fulfilled', {
+            skuId,
+            orderId: result.orderId ?? '',
+          });
+          syncCommercialCounters();
           if (result.tierUpgradedTo === 'vip') {
             setUser((prev) =>
               prev
@@ -1424,6 +1772,7 @@ export function PlayletStoreProvider({
       refreshPaymentOrders,
       refreshVipPosters,
       showToast,
+      syncCommercialCounters,
       user,
     ],
   );
@@ -1436,6 +1785,163 @@ export function PlayletStoreProvider({
       return unlockedEpisodes.includes(`${playletId}:ep-${episode}`);
     },
     [unlockedEpisodes, user],
+  );
+
+  const grantPrivacyConsent = useCallback(async (): Promise<void> => {
+    consentGateRef.current!.grant(PRIVACY_POLICY_VERSION);
+    analyticsRef.current!.setConsentGranted(true);
+    geTuiBridgeRef.current!.setConsentGranted(true);
+    pushCoordinatorRef.current!.setConsentGranted(true);
+
+    const activeUser = userRef.current;
+    const activeEpoch = epochRef.current;
+    if (activeUser) {
+      await pushCoordinatorRef.current!.onSessionChanged(
+        activeUser.userId,
+        Math.max(1, activeEpoch),
+      );
+    }
+
+    experimentEngineRef.current!.resetForUserSwitch(activeEpoch);
+    evaluateVipCta(activeUser?.userId ?? null, activeEpoch, activeUser?.tier);
+    ringLoggerRef.current!.info('privacy', 'Privacy consent granted', {
+      policyVersion: PRIVACY_POLICY_VERSION,
+    });
+    setPrivacyConsentGranted(true);
+    syncPushStatus();
+    syncCommercialCounters();
+  }, [evaluateVipCta, syncCommercialCounters, syncPushStatus]);
+
+  const revokePrivacyConsent = useCallback(async (): Promise<void> => {
+    consentGateRef.current!.revoke();
+    analyticsRef.current!.setConsentGranted(false);
+    await pushCoordinatorRef.current!.revokeConsent();
+    await geTuiBridgeRef.current!.revokeConsent();
+    ringLoggerRef.current!.warn('privacy', 'Privacy consent revoked', {
+      policyVersion: PRIVACY_POLICY_VERSION,
+    });
+    setPrivacyConsentGranted(false);
+    syncPushStatus();
+    syncCommercialCounters();
+  }, [syncCommercialCounters, syncPushStatus]);
+
+  const setLocale = useCallback((nextLocale: 'zh-CN' | 'en-US') => {
+    i18nEngineRef.current!.setLocale(nextLocale);
+    setLocaleState(nextLocale);
+  }, []);
+
+  const t = useCallback(
+    (key: string, params?: Record<string, string | number>): string => {
+      // Reference `locale` so memoized consumers re-evaluate on language change
+      void locale;
+      return i18nEngineRef.current!.t(key, params);
+    },
+    [locale],
+  );
+
+  const formatPrice = useCallback(
+    (amountCents: number): string => {
+      const currency = locale === 'en-US' ? 'USD' : 'CNY';
+      return formatCurrency({ amountCents, currency, locale });
+    },
+    [locale],
+  );
+
+  const simulateGeTuiPushClick = useCallback(
+    (
+      uri: string,
+      targetUserId?: string,
+    ): { routed: boolean; deepLinkUri?: string; reason?: string } => {
+      if (
+        !consentGateRef.current!.isGranted('push') ||
+        !geTuiBridgeRef.current!.isInitialized()
+      ) {
+        ringLoggerRef.current!.warn('push', 'GeTui push click blocked (no consent)', {
+          uri,
+        });
+        syncCommercialCounters();
+        return { routed: false, reason: 'E_CONSENT_REQUIRED' };
+      }
+
+      const result = pushCoordinatorRef.current!.handleNotificationClick(
+        {
+          notificationId: `getui_${Date.now()}`,
+          title: 'PlayletStore 剧集更新',
+          body: '点击直达精选短剧',
+          deepLinkUri: uri,
+          receivedAt: new Date().toISOString(),
+          ...(targetUserId ? { targetUserId } : {}),
+        },
+        () => {},
+      );
+
+      if (result.routed) {
+        ringLoggerRef.current!.info('push', 'GeTui push click processed', {
+          routed: true,
+          uri,
+        });
+        syncCommercialCounters();
+        return { routed: true, deepLinkUri: result.deepLinkUri };
+      }
+
+      ringLoggerRef.current!.info('push', 'GeTui push click processed', {
+        routed: false,
+        uri,
+        reason: result.reason,
+      });
+      syncCommercialCounters();
+      return { routed: false, reason: result.reason };
+    },
+    [syncCommercialCounters],
+  );
+
+  const sharePlaylet = useCallback(
+    async (input: {
+      playletId: string;
+      title: string;
+      episode: number;
+      channel?: 'copy_link' | 'system_sheet' | 'save_poster';
+    }): Promise<{ ok: boolean; errorCode?: string; shareUrl?: string }> => {
+      const card = buildPlayletShareCard({
+        playletId: input.playletId,
+        title: input.title,
+        episode: input.episode,
+        channel: input.channel ?? 'copy_link',
+      });
+      const result = await shareCoordinatorRef.current!.share({
+        title: card.title,
+        text: card.text,
+        url: card.url,
+        deepLinkUri: card.deepLinkUri,
+        channel: card.channel,
+      });
+
+      if (result.ok) {
+        analyticsRef.current!.track('playlet_share', {
+          playletId: input.playletId,
+          episode: input.episode,
+          channel: card.channel,
+        });
+        ringLoggerRef.current!.info('share', 'Playlet shared via ShareCoordinator', {
+          playletId: input.playletId,
+          episode: input.episode,
+          channel: card.channel,
+        });
+        syncCommercialCounters();
+        return { ok: true, shareUrl: card.deepLinkUri };
+      }
+
+      ringLoggerRef.current!.warn('share', 'Playlet share failed', {
+        playletId: input.playletId,
+        errorCode: result.errorCode ?? 'UNKNOWN',
+      });
+      syncCommercialCounters();
+      return {
+        ok: false,
+        ...(result.errorCode ? { errorCode: result.errorCode } : {}),
+      };
+    },
+    [syncCommercialCounters],
   );
 
   const value = useMemo<PlayletStoreContextValue>(
@@ -1491,6 +1997,19 @@ export function PlayletStoreProvider({
       markTtiReady,
       recordVideoTtff,
       reportPerformanceMetrics,
+      privacyConsentGranted,
+      grantPrivacyConsent,
+      revokePrivacyConsent,
+      locale,
+      setLocale,
+      t,
+      formatPrice,
+      vipCtaVariant,
+      pushStatus,
+      simulateGeTuiPushClick,
+      analyticsTrackedCount,
+      ringLogCount,
+      sharePlaylet,
       toastMessage,
       showToast,
     }),
@@ -1542,6 +2061,19 @@ export function PlayletStoreProvider({
       markTtiReady,
       recordVideoTtff,
       reportPerformanceMetrics,
+      privacyConsentGranted,
+      grantPrivacyConsent,
+      revokePrivacyConsent,
+      locale,
+      setLocale,
+      t,
+      formatPrice,
+      vipCtaVariant,
+      pushStatus,
+      simulateGeTuiPushClick,
+      analyticsTrackedCount,
+      ringLogCount,
+      sharePlaylet,
       toastMessage,
       showToast,
     ],

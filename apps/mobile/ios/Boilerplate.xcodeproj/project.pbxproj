@@ -27,6 +27,7 @@
 		F5DC7AB12D9D8A92004DB744 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5DC7AB02D9D8A92004DB744 /* AppDelegate.swift */; };
 		F5E510000000000000000001 /* FoundationSessionHostAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = F5E510000000000000000002 /* FoundationSessionHostAdapter.mm */; };
 		F5E510000000000000000004 /* FoundationSessionLiteHostRegistry.mm in Sources */ = {isa = PBXBuildFile; fileRef = F5E510000000000000000005 /* FoundationSessionLiteHostRegistry.mm */; };
+		F5E520000000000000000001 /* PlayletNativeCapabilities.mm in Sources */ = {isa = PBXBuildFile; fileRef = F5E520000000000000000002 /* PlayletNativeCapabilities.mm */; };
 		FBB000000000000000000001 /* FoundationBootHostAdapter.m in Sources */ = {isa = PBXBuildFile; fileRef = FBC000000000000000000001 /* FoundationBootHostAdapter.m */; };
 /* End PBXBuildFile section */
 
@@ -80,6 +81,8 @@
 		F5E510000000000000000003 /* FoundationSessionHostAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionHostAdapter.h; sourceTree = "<group>"; };
 		F5E510000000000000000005 /* FoundationSessionLiteHostRegistry.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/FoundationSessionLiteHostRegistry.mm; sourceTree = "<group>"; };
 		F5E510000000000000000006 /* FoundationSessionLiteHostRegistry.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationSessionLiteHostRegistry.h; sourceTree = "<group>"; };
+		F5E520000000000000000002 /* PlayletNativeCapabilities.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Boilerplate/Playlet/PlayletNativeCapabilities.mm; sourceTree = "<group>"; };
+		F5E520000000000000000003 /* PlayletNativeCapabilities.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/Playlet/PlayletNativeCapabilities.h; sourceTree = "<group>"; };
 		FBC000000000000000000001 /* FoundationBootHostAdapter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Boilerplate/FoundationBootHostAdapter.m; sourceTree = "<group>"; };
 		FBC000000000000000000002 /* FoundationBootHostAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Boilerplate/FoundationBootHostAdapter.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -128,6 +131,8 @@
 				F5E510000000000000000003 /* FoundationSessionHostAdapter.h */,
 				F5E510000000000000000005 /* FoundationSessionLiteHostRegistry.mm */,
 				F5E510000000000000000006 /* FoundationSessionLiteHostRegistry.h */,
+				F5E520000000000000000002 /* PlayletNativeCapabilities.mm */,
+				F5E520000000000000000003 /* PlayletNativeCapabilities.h */,
 				F571B3872BD7A3F80014213C /* PrivacyInfo.xcprivacy */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
@@ -454,6 +459,7 @@
 				FBB000000000000000000001 /* FoundationBootHostAdapter.m in Sources */,
 				F5E510000000000000000001 /* FoundationSessionHostAdapter.mm in Sources */,
 				F5E510000000000000000004 /* FoundationSessionLiteHostRegistry.mm in Sources */,
+				F5E520000000000000000001 /* PlayletNativeCapabilities.mm in Sources */,
 				A570000000000000000000001 /* FoundationAppStoreHostAdapter.mm in Sources */,
 				F001275EF2AF50EB08D0F5A3 /* FoundationSceneDelegate.swift in Sources */,
 				634BF2A1ED64D14B25A84B42 /* FoundationSceneHostState.swift in Sources */,

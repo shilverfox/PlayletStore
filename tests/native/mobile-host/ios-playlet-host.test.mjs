@@ -21,6 +21,17 @@ const REGISTRY_MM = path.join(
 const AUTH_PROVIDER_H = path.join(PLAYLET_IOS_DIR, "PlayletAuthProvider.h");
 const AUTH_PROVIDER_MM = path.join(PLAYLET_IOS_DIR, "PlayletAuthProvider.mm");
 const DEEPLINK_PARSER_MM = path.join(PLAYLET_IOS_DIR, "PlayletDeepLinkParser.mm");
+const CAPABILITIES_H = path.join(PLAYLET_IOS_DIR, "PlayletNativeCapabilities.h");
+const CAPABILITIES_MM = path.join(PLAYLET_IOS_DIR, "PlayletNativeCapabilities.mm");
+const APP_DELEGATE_SWIFT = path.join(BOILERPLATE_IOS_DIR, "AppDelegate.swift");
+const BRIDGING_HEADER_H = path.join(
+  ROOT,
+  "apps/mobile/ios/Boilerplate-Bridging-Header.h",
+);
+const PBXPROJ_PATH = path.join(
+  ROOT,
+  "apps/mobile/ios/Boilerplate.xcodeproj/project.pbxproj",
+);
 
 const isDarwin = process.platform === "darwin";
 
@@ -39,6 +50,7 @@ const HARNESS_MM = String.raw`
 #import "FoundationSessionLiteHostRegistry.h"
 #import "PlayletAuthProvider.h"
 #import "PlayletDeepLinkParser.h"
+#import "PlayletNativeCapabilities.h"
 
 #include <mutex>
 
@@ -632,6 +644,36 @@ static NSDictionary *RunHostRegistryTests(void) {
   };
 }
 
+static NSDictionary *RunNativeCapabilitiesTests(void) {
+  [PlayletNativeCapabilities resetForTesting];
+  Require(![PlayletNativeCapabilities isInstalled],
+          @"Capabilities must start uninstalled after reset");
+
+  NSArray<NSString *> *managers = [PlayletNativeCapabilities registeredNativeViewManagers];
+  Require(managers.count == 2, @"Expected exactly 2 registered native view managers");
+  Require([managers containsObject:@"FoundationVideoView"],
+          @"Expected FoundationVideoView in registeredNativeViewManagers");
+  Require([managers containsObject:@"FoundationWebView"],
+          @"Expected FoundationWebView in registeredNativeViewManagers");
+
+  [PlayletNativeCapabilities installCrashAndAnrHooks];
+  Require([PlayletNativeCapabilities isInstalled],
+          @"Capabilities must report installed after installCrashAndAnrHooks");
+  // Idempotent second call must not crash or toggle state.
+  [PlayletNativeCapabilities installCrashAndAnrHooks];
+  Require([PlayletNativeCapabilities isInstalled],
+          @"Second installCrashAndAnrHooks call must be idempotent");
+
+  [PlayletNativeCapabilities resetForTesting];
+  Require(![PlayletNativeCapabilities isInstalled],
+          @"resetForTesting must restore uninstalled state");
+
+  return @{
+    @"ok" : @YES,
+    @"viewManagers" : managers,
+  };
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     if (argc < 2) {
@@ -644,6 +686,7 @@ int main(int argc, char **argv) {
         @"deepLink" : RunDeepLinkParserTests(),
         @"auth" : RunAuthProviderTests(baseDir),
         @"registry" : RunHostRegistryTests(),
+        @"capabilities" : RunNativeCapabilitiesTests(),
       };
       NSError *jsonErr = nil;
       NSData *out = [NSJSONSerialization dataWithJSONObject:report
@@ -672,6 +715,7 @@ function compileAndRunPlayletNativeSuite() {
   const registryObj = path.join(workDir, "FoundationSessionLiteHostRegistry.o");
   const authObj = path.join(workDir, "PlayletAuthProvider.o");
   const deepLinkObj = path.join(workDir, "PlayletDeepLinkParser.o");
+  const capabilitiesObj = path.join(workDir, "PlayletNativeCapabilities.o");
   const harnessObj = path.join(workDir, "main.o");
   const compiledBinary = path.join(workDir, "ios-playlet-host-tests");
   writeFileSync(harnessPath, HARNESS_MM, "utf8");
@@ -681,6 +725,7 @@ function compileAndRunPlayletNativeSuite() {
     [REGISTRY_MM, registryObj],
     [AUTH_PROVIDER_MM, authObj],
     [DEEPLINK_PARSER_MM, deepLinkObj],
+    [CAPABILITIES_MM, capabilitiesObj],
     [harnessPath, harnessObj],
   ]) {
     const objCompile = spawnSync(
@@ -732,6 +777,7 @@ function compileAndRunPlayletNativeSuite() {
       registryObj,
       authObj,
       deepLinkObj,
+      capabilitiesObj,
       harnessObj,
       "-framework",
       "Foundation",
@@ -797,7 +843,12 @@ test(
         simTmp,
         ROOT,
       );
-      for (const src of [REGISTRY_MM, AUTH_PROVIDER_MM, DEEPLINK_PARSER_MM]) {
+      for (const src of [
+        REGISTRY_MM,
+        AUTH_PROVIDER_MM,
+        DEEPLINK_PARSER_MM,
+        CAPABILITIES_MM,
+      ]) {
         const check = spawnSync(
           "xcrun",
           [
@@ -881,3 +932,104 @@ test(
     assert.equal(report.auth.servicesGenerationAfterLogout, 2);
   },
 );
+
+test(
+  "iOS PlayletNativeCapabilities: compiles with -std=c++17 -Wall -Wextra -Werror on macOS and iOS Simulator SDKs and runs live checks",
+  { skip: !isDarwin },
+  () => {
+    // 1. Strict -std=c++17 compile on macOS SDK
+    const macCheck = spawnSync(
+      "xcrun",
+      [
+        "--sdk",
+        "macosx",
+        "clang++",
+        "-x",
+        "objective-c++",
+        "-std=c++17",
+        "-fobjc-arc",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I",
+        PLAYLET_IOS_DIR,
+        "-fsyntax-only",
+        CAPABILITIES_MM,
+      ],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+    assert.equal(
+      macCheck.status,
+      0,
+      `macOS SDK -std=c++17 compile failed:\n${macCheck.stderr}\n${macCheck.stdout}`,
+    );
+
+    // 2. Strict -std=c++17 compile on iOS Simulator SDK (when installed)
+    const sdkProbe = spawnSync("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-path"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    if (sdkProbe.status === 0 && sdkProbe.stdout.trim()) {
+      const simCheck = spawnSync(
+        "xcrun",
+        [
+          "--sdk",
+          "iphonesimulator",
+          "clang++",
+          "-x",
+          "objective-c++",
+          "-std=c++17",
+          "-fobjc-arc",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-isysroot",
+          sdkProbe.stdout.trim(),
+          "-target",
+          "arm64-apple-ios16.0-simulator",
+          "-I",
+          PLAYLET_IOS_DIR,
+          "-fsyntax-only",
+          CAPABILITIES_MM,
+        ],
+        { cwd: ROOT, encoding: "utf8" },
+      );
+      assert.equal(
+        simCheck.status,
+        0,
+        `iOS Simulator SDK -std=c++17 compile failed:\n${simCheck.stderr}\n${simCheck.stdout}`,
+      );
+    }
+
+    // 3. Live runtime assertions from compiled native suite
+    const report = compileAndRunPlayletNativeSuite();
+    assert.equal(report.capabilities.ok, true);
+    assert.deepEqual(report.capabilities.viewManagers, [
+      "FoundationVideoView",
+      "FoundationWebView",
+    ]);
+  },
+);
+
+test("iOS AppDelegate, bridging header, and Xcode project wire PlayletNativeCapabilities.installCrashAndAnrHooks()", () => {
+  const appDelegate = readFileSync(APP_DELEGATE_SWIFT, "utf8");
+  const bridgingHeader = readFileSync(BRIDGING_HEADER_H, "utf8");
+  const pbxproj = readFileSync(PBXPROJ_PATH, "utf8");
+  const capabilitiesHeader = readFileSync(CAPABILITIES_H, "utf8");
+
+  assert.match(capabilitiesHeader, /\+\s*\(void\)installCrashAndAnrHooks;/);
+  assert.match(
+    capabilitiesHeader,
+    /\+\s*\(NSArray<NSString \*>\s*\*\)registeredNativeViewManagers;/,
+  );
+  assert.match(
+    bridgingHeader,
+    /#import\s+"Boilerplate\/Playlet\/PlayletNativeCapabilities\.h"/,
+  );
+  assert.match(
+    appDelegate,
+    /PlayletNativeCapabilities\.installCrashAndAnrHooks\(\)/,
+  );
+  assert.match(pbxproj, /Boilerplate\/Playlet\/PlayletNativeCapabilities\.h/);
+  assert.match(pbxproj, /Boilerplate\/Playlet\/PlayletNativeCapabilities\.mm/);
+});

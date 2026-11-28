@@ -45,6 +45,7 @@ export function PlayletDetailScreen({
     paymentBusy,
     purchaseProduct,
     isEpisodeUnlocked,
+    sharePlaylet,
     showToast,
   } = usePlayletStore();
 
@@ -290,6 +291,22 @@ export function PlayletDetailScreen({
     showToast(`已复制 DeepLink：${link}`);
   };
 
+  const handleSharePlaylet = async () => {
+    if (!playlet) return;
+    const res = await sharePlaylet({
+      playletId: playlet.id,
+      title: playlet.title,
+      episode: currentEpisode,
+      channel: 'copy_link',
+    });
+    if (res.ok && res.shareUrl) {
+      setCopiedLink(res.shareUrl);
+      showToast(`已通过分享基座复制：${res.shareUrl}`);
+    } else {
+      showToast(`分享失败：${res.errorCode ?? 'UNKNOWN'}`);
+    }
+  };
+
   const savedProgress = getWatchProgress(playletId);
 
   if (loading) {
@@ -515,7 +532,9 @@ export function PlayletDetailScreen({
             <Pressable
               testID="detail-share-btn"
               style={styles.shareBtn}
-              onPress={handleCopyDeepLink}
+              onPress={() => {
+                void handleSharePlaylet();
+              }}
             >
               <Text style={styles.shareBtnText}>分享 DeepLink</Text>
             </Pressable>

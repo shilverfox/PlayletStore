@@ -1218,3 +1218,81 @@ test("FRIC-019: inspectHapBundleCompression verifies ZIP_STORED bundle and rejec
     },
   );
 });
+
+test("PlayletNativeCapabilities.ets exposes native surfaces and installs crash hook; FoundationBaseAbility invokes it in onCreate()", () => {
+  const registeredObservers = new Map();
+  let nextObserverId = 1;
+  const mockErrorManager = {
+    on(type, observer) {
+      assert.equal(type, "error");
+      const id = nextObserverId++;
+      registeredObservers.set(id, observer);
+      return id;
+    },
+    off(type, id) {
+      assert.equal(type, "error");
+      registeredObservers.delete(id);
+    },
+  };
+
+  const capabilities = loadEtsFrom(
+    playletEtsDir,
+    "PlayletNativeCapabilities.ets",
+    [
+      "REGISTERED_NATIVE_SURFACES",
+      "getRegisteredNativeSurfaces",
+      "installPlayletCrashHook",
+      "isPlayletCrashHookInstalled",
+      "uninstallPlayletCrashHook",
+    ],
+    { errorManager: mockErrorManager },
+  );
+
+  // 1. Native surface registry declares both FoundationVideoSurface and FoundationWebViewComponent
+  assert.deepEqual(Array.from(capabilities.REGISTERED_NATIVE_SURFACES), [
+    "FoundationVideoSurface",
+    "FoundationWebViewComponent",
+  ]);
+  assert.deepEqual(capabilities.getRegisteredNativeSurfaces(), [
+    "FoundationVideoSurface",
+    "FoundationWebViewComponent",
+  ]);
+
+  // 2. Crash hook installs idempotently, scrubs secrets, and uninstalls cleanly
+  const reports = [];
+  assert.equal(capabilities.isPlayletCrashHookInstalled(), false);
+  assert.equal(
+    capabilities.installPlayletCrashHook((event) => reports.push(event)),
+    true,
+  );
+  assert.equal(capabilities.isPlayletCrashHookInstalled(), true);
+  assert.equal(registeredObservers.size, 1);
+
+  // Second install is idempotent (no duplicate errorManager observer)
+  assert.equal(capabilities.installPlayletCrashHook(), true);
+  assert.equal(registeredObservers.size, 1);
+
+  const observer = registeredObservers.get(1);
+  observer.onUnhandledException("fatal crash Bearer secret_token_123 at_alice_99");
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].kind, "js_exception");
+  assert.equal(reports[0].signal, "ARKTS_UNHANDLED_EXCEPTION");
+  assert.equal(reports[0].message.includes("secret_token_123"), false);
+  assert.equal(reports[0].message.includes("at_alice_99"), false);
+  assert.match(reports[0].message, /\[REDACTED\]/);
+
+  capabilities.uninstallPlayletCrashHook();
+  assert.equal(capabilities.isPlayletCrashHookInstalled(), false);
+  assert.equal(registeredObservers.size, 0);
+
+  // 3. FoundationBaseAbility imports and invokes installPlayletCrashHook() in onCreate()
+  const abilitySource = fs.readFileSync(baseAbilityPath, "utf8");
+  assert.match(
+    abilitySource,
+    /import\s+\{\s*installPlayletCrashHook\s*\}\s+from\s+'\.\.\/playlet\/PlayletNativeCapabilities'/,
+  );
+  assert.match(
+    abilitySource,
+    /override\s+onCreate\s*\([\s\S]*?installPlayletCrashHook\(\)/,
+  );
+});

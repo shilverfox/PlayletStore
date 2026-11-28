@@ -16,3 +16,4 @@
 
 #import "Boilerplate/FoundationSessionHostAdapter.h"
 #import "Boilerplate/FoundationSessionLiteHostRegistry.h"
+#import "Boilerplate/Playlet/PlayletNativeCapabilities.h"

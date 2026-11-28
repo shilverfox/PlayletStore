@@ -16,6 +16,14 @@ const deepLinkParserPath = path.join(
   androidRoot,
   'java/com/boilerplate/playlet/PlayletDeepLinkParser.kt',
 );
+const crashBootstrapPath = path.join(
+  androidRoot,
+  'java/com/boilerplate/playlet/PlayletCrashBootstrap.kt',
+);
+const mainApplicationPath = path.join(
+  androidRoot,
+  'java/com/boilerplate/MainApplication.kt',
+);
 const manifestPath = path.join(androidRoot, 'AndroidManifest.xml');
 const liteRuntimePath = path.join(
   repoRoot,
@@ -166,4 +174,44 @@ test('AndroidManifest.xml wires playletstore:// DeepLink and camera/photo permis
   assert.match(manifest, /android\.permission\.READ_MEDIA_IMAGES/);
   assert.match(manifest, /android\.permission\.READ_EXTERNAL_STORAGE/);
   assert.match(manifest, /android\.hardware\.camera\.any/);
+});
+
+test('PlayletCrashBootstrap.kt chains UncaughtExceptionHandler + ANR Watchdog without secret leaks', () => {
+  const source = fs.readFileSync(crashBootstrapPath, 'utf8');
+
+  assert.match(source, /^package com\.boilerplate\.playlet\b/m);
+  assert.match(source, /object PlayletCrashBootstrap/);
+  assert.match(source, /fun install\(\s*application: Application/);
+  assert.match(source, /Thread\.getDefaultUncaughtExceptionHandler\(\)/);
+  assert.match(source, /Thread\.setDefaultUncaughtExceptionHandler/);
+  assert.match(source, /prior\?\.uncaughtException\(thread, throwable\)/);
+  assert.match(source, /Looper\.getMainLooper\(\)/);
+  assert.match(source, /Debug\.isDebuggerConnected\(\)/);
+  assert.match(source, /scrubInlineSecrets/);
+
+  const logLines = source
+    .split('\n')
+    .filter((line) => /\bLog\.[vdiwea]\s*\(/.test(line) || /\bprintln\s*\(/.test(line));
+  assert.ok(logLines.length > 0, 'Expected sanitized crash/ANR log lines');
+  for (const line of logLines) {
+    assert.doesNotMatch(
+      line,
+      /accessToken|refreshToken|password|credentials/i,
+      `Log statement must never log secrets: ${line}`,
+    );
+  }
+
+  assertBalancedDelimiters(source, 'PlayletCrashBootstrap.kt');
+});
+
+test('MainApplication.kt registers FoundationVideoPackage, FoundationWebViewPackage, and PlayletCrashBootstrap.install(this)', () => {
+  const source = fs.readFileSync(mainApplicationPath, 'utf8');
+
+  assert.match(source, /add\((?:com\.boilerplate\.playlet\.)?FoundationVideoPackage\(\)\)/);
+  assert.match(source, /add\((?:com\.boilerplate\.playlet\.)?FoundationWebViewPackage\(\)\)/);
+  assert.match(
+    source,
+    /override fun onCreate\(\)\s*\{[\s\S]*?(?:com\.boilerplate\.playlet\.)?PlayletCrashBootstrap\.install\(this\)/,
+  );
+  assertBalancedDelimiters(source, 'MainApplication.kt');
 });

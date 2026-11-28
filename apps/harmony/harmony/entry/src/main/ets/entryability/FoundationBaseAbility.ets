@@ -11,6 +11,7 @@ import { hostSecurityErrorFactory } from '../foundation/HostSecurityErrorFactory
 import { RNOHCoreContext } from '@rnoh/react-native-openharmony';
 import { ScanSession } from '../foundation/FoundationDebug';
 import { PlayletWantDeepLink } from '../playlet/PlayletWantDeepLink';
+import { installPlayletCrashHook } from '../playlet/PlayletNativeCapabilities';
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  *
@@ -24,6 +25,7 @@ export default class FoundationBaseAbility extends RNAbility {
   private foundationStage: window.WindowStage | undefined=undefined;
   private foundationWindowListener: ((event:window.WindowStageEventType)=>void) | undefined=undefined;
   override onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    installPlayletCrashHook();
     PlayletWantDeepLink.captureWant(want, 'cold');
     super.onCreate(want, launchParam);
   }

@@ -1441,4 +1441,160 @@ describe('PlayletStore UI screens & end-to-end interactions', () => {
     expect(queryByTestId('playlet-webview-screen')).toBeNull();
     expect(getByTestId('open-h5-webview-btn')).toBeTruthy();
   });
+
+  it('LM-2 Privacy Consent Gate: initialConsentGranted={false} shows privacy-consent-modal, blocks GeTui push & analytics before acceptance, and activates both on accept', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    const { getByTestId, queryByTestId } = render(
+      <PlayletStoreApp
+        apiClient={api}
+        initialTab="settings"
+        initialConsentGranted={false}
+      />,
+    );
+
+    // Privacy consent modal is displayed immediately
+    expect(getByTestId('privacy-consent-modal')).toBeTruthy();
+    expect(getByTestId('privacy-consent-accept-btn')).toBeTruthy();
+    expect(getByTestId('privacy-consent-decline-btn')).toBeTruthy();
+
+    // Before acceptance: GeTui push is NOT initialized and analytics has 0 tracked events
+    expect(getByTestId('push-channel-status').props.children.join('')).toContain(
+      'initialized: false',
+    );
+    expect(getByTestId('analytics-event-count').props.children).toBe(0);
+
+    // Clicking decline keeps privacy modal and keeps push/analytics blocked
+    fireEvent.press(getByTestId('privacy-consent-decline-btn'));
+    await waitFor(() => {
+      expect(getByTestId('privacy-consent-modal')).toBeTruthy();
+      expect(getByTestId('push-channel-status').props.children.join('')).toContain(
+        'initialized: false',
+      );
+      expect(getByTestId('analytics-event-count').props.children).toBe(0);
+    });
+
+    // Clicking accept dismisses modal and activates both GeTui push & analytics cleanly
+    fireEvent.press(getByTestId('privacy-consent-accept-btn'));
+    await waitFor(() => {
+      expect(queryByTestId('privacy-consent-modal')).toBeNull();
+      expect(getByTestId('push-channel-status').props.children.join('')).toContain(
+        'initialized: true',
+      );
+      expect(
+        Number(getByTestId('analytics-event-count').props.children),
+      ).toBeGreaterThan(0);
+    });
+  });
+
+  it('LM-2 Settings Commercial Panel: toggles zh-CN <-> en-US, renders deterministic A/B bucket, routes GeTui push click to pl-1001 ep 4, and disables push on revoke', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    const { getByTestId, findByTestId, queryByTestId } = render(
+      <PlayletStoreApp apiClient={api} initialTab="settings" />,
+    );
+
+    expect(getByTestId('settings-commercial-capabilities-card')).toBeTruthy();
+
+    // Initial zh-CN locale & CNY price
+    expect(getByTestId('i18n-sample-title').props.children).toBe(
+      '暗夜追凶 · VIP 月卡',
+    );
+    expect(getByTestId('i18n-formatted-price').props.children.join('')).toContain(
+      'zh-CN',
+    );
+    expect(getByTestId('i18n-formatted-price').props.children.join('')).toContain(
+      '19.90',
+    );
+
+    // Toggle locale -> en-US & USD price
+    fireEvent.press(getByTestId('toggle-locale-btn'));
+    expect(getByTestId('i18n-sample-title').props.children).toBe(
+      'Night Chase · VIP Monthly',
+    );
+    expect(getByTestId('i18n-formatted-price').props.children.join('')).toContain(
+      'en-US',
+    );
+    expect(getByTestId('i18n-formatted-price').props.children.join('')).toContain(
+      '$19.90',
+    );
+
+    // Toggle back -> zh-CN
+    fireEvent.press(getByTestId('toggle-locale-btn'));
+    expect(getByTestId('i18n-sample-title').props.children).toBe(
+      '暗夜追凶 · VIP 月卡',
+    );
+
+    // A/B experiment renders deterministic bucket for vip_cta_style
+    const abText = getByTestId('ab-experiment-variant').props.children.join('');
+    expect(abText).toContain('vip_cta_style:');
+    expect(abText).toMatch(/(control|gold_highlight)/);
+    expect(abText).toContain('bucket #');
+
+    // Simulate GeTui push click -> routes straight to pl-1001 episode 4
+    fireEvent.press(getByTestId('simulate-getui-push-btn'));
+    expect(await findByTestId('playlet-detail-screen')).toBeTruthy();
+    expect(await findByTestId('playlet-video-player')).toBeTruthy();
+    expect(getByTestId('episode-cell-4')).toBeTruthy();
+
+    // Return to Settings and revoke privacy consent -> GeTui push immediately disabled
+    fireEvent.press(getByTestId('detail-back-btn'));
+    expect(queryByTestId('playlet-detail-screen')).toBeNull();
+    fireEvent.press(getByTestId('toggle-privacy-consent-btn'));
+    await waitFor(() => {
+      expect(getByTestId('push-channel-status').props.children.join('')).toContain(
+        'initialized: false',
+      );
+    });
+  });
+
+  it('LM-2 PlayletDetailScreen Share: pressing detail-share-btn invokes @foundation/share and increments analytics & ring-log counters', async () => {
+    const harness = createMockFetchHarness();
+    const api = new PlayletApiClient({ fetchImpl: harness.fetchImpl });
+
+    function ShareCountersHarness() {
+      const { analyticsTrackedCount, ringLogCount } = usePlayletStore();
+      return (
+        <>
+          <Text testID="test-analytics-count">{analyticsTrackedCount}</Text>
+          <Text testID="test-ring-log-count">{ringLogCount}</Text>
+          <PlayletDetailScreen
+            playletId="pl-1001"
+            initialEpisode={2}
+            onBack={jest.fn()}
+            onRequireLogin={jest.fn()}
+            onOpenVipCampaign={jest.fn()}
+          />
+        </>
+      );
+    }
+
+    const { getByTestId, findByTestId } = render(
+      <PlayletStoreProvider apiClient={api}>
+        <ShareCountersHarness />
+      </PlayletStoreProvider>,
+    );
+
+    expect(await findByTestId('detail-share-btn')).toBeTruthy();
+    const beforeAnalytics = Number(
+      getByTestId('test-analytics-count').props.children,
+    );
+    const beforeRingLogs = Number(
+      getByTestId('test-ring-log-count').props.children,
+    );
+
+    fireEvent.press(getByTestId('detail-share-btn'));
+
+    await waitFor(() => {
+      expect(getByTestId('copied-deeplink-box')).toBeTruthy();
+      expect(
+        Number(getByTestId('test-analytics-count').props.children),
+      ).toBe(beforeAnalytics + 1);
+      expect(
+        Number(getByTestId('test-ring-log-count').props.children),
+      ).toBe(beforeRingLogs + 1);
+    });
+  });
 });
