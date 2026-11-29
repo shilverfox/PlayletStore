@@ -1,0 +1,39 @@
+name: PlayletStore Release Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  release-gate:
+    name: Tri-Platform Foundation & PlayletStore Gate (macOS + iOS clang++)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install root workspace dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Install mobile dependencies
+        run: npm --prefix apps/mobile ci --ignore-scripts
+
+      - name: Run 7-Gate PlayletStore Release Quality Gate
+        run: npm run gate:playlet-release
+
+      - name: Run Release Gate Self-Tests
+        run: node --test tests/playlet-store/release-gate.test.mjs
+
+      - name: Run Unified Operations Console Tests
+        run: |
+          npm --prefix apps/release-console ci --ignore-scripts
+          node --test apps/release-console/*.test.mjs
