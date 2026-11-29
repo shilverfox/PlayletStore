@@ -1,0 +1,40 @@
+{
+  "name": "@foundation/biometrics",
+  "version": "0.1.0-next.0",
+  "description": "Tri-platform biometrics authentication, device risk scoring, and pure-JS HMAC-SHA256 anti-replay signing with atomic session-epoch isolation",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./biometrics-security": {
+      "types": "./dist/biometrics-security.d.ts",
+      "import": "./dist/biometrics-security.js",
+      "default": "./dist/biometrics-security.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "android",
+    "ios",
+    "harmony"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "tag": "next"
+  }
+}

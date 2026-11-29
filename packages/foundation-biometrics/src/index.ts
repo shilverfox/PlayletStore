@@ -1,0 +1,31 @@
+export type {
+  AntiReplayErrorCode,
+  AntiReplayHeaders,
+  AntiReplaySignInput,
+  AntiReplayVerifyInput,
+  AntiReplayVerifyResult,
+  BiometricAndRiskGuardOptions,
+  BiometricAuthRequest,
+  BiometricAuthResult,
+  BiometricErrorCode,
+  BiometricKind,
+  BiometricNativeDriver,
+  EvaluateDeviceRiskOptions,
+  NonceReplayGuardLike,
+  NonceReplayGuardOptions,
+  RiskAssessment,
+  RiskLevel,
+  RiskSignal,
+} from './types.ts';
+
+export {
+  BiometricAndRiskGuard,
+  DEFAULT_MAX_REPLAY_SKEW_SEC,
+  NonceReplayGuard,
+  evaluateDeviceRisk,
+  hmacSha256Hex,
+  sha256Bytes,
+  sha256Hex,
+  signAntiReplayRequest,
+  verifyAntiReplayRequest,
+} from './biometrics-security.ts';

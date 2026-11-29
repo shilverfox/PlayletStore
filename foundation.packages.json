@@ -1640,6 +1640,60 @@
         "ios/FoundationRealtimeSocket.mm",
         "harmony/src/main/ets/FoundationRealtimeSocket.ets"
       ]
+    },
+    {
+      "directory": "packages/foundation-biometrics",
+      "name": "@foundation/biometrics",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/biometrics-security.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/biometrics/FoundationBiometricsBridge.kt",
+        "ios/FoundationBiometricsBridge.h",
+        "ios/FoundationBiometricsBridge.mm",
+        "harmony/src/main/ets/FoundationBiometricsBridge.ets"
+      ]
+    },
+    {
+      "directory": "packages/foundation-media-picker",
+      "name": "@foundation/media-picker",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/media-uploader.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/mediapicker/FoundationMediaPickerBridge.kt",
+        "ios/FoundationMediaPickerBridge.h",
+        "ios/FoundationMediaPickerBridge.mm",
+        "harmony/src/main/ets/FoundationMediaPickerBridge.ets"
+      ]
+    },
+    {
+      "directory": "packages/foundation-background-tasks",
+      "name": "@foundation/background-tasks",
+      "version": "0.1.0-next.0",
+      "entry": "src/index.ts",
+      "sourceFiles": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/scheduler.ts"
+      ],
+      "legacyImports": {},
+      "nativeFiles": [
+        "android/src/main/java/org/foundation/backgroundtasks/FoundationBackgroundScheduler.kt",
+        "ios/FoundationBackgroundScheduler.h",
+        "ios/FoundationBackgroundScheduler.mm",
+        "harmony/src/main/ets/FoundationBackgroundScheduler.ets"
+      ]
     }
   ],
   "scope": "Versioned reusable SDKs, platform native libraries, multi-bundle build/load/release runtimes and thin-host generators. Runtime, device acceptance and deployment are tracked separately."
