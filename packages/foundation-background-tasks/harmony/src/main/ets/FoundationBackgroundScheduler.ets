@@ -77,7 +77,7 @@ export class FoundationBackgroundScheduler {
       networkType: requiresNetwork
         ? workScheduler.NetworkType.NETWORK_TYPE_ANY
         : undefined,
-      isCharged: requiresCharging,
+      isCharging: requiresCharging,
       repeatCycleTime:
         minIntervalSec > 0
           ? Math.max(minIntervalSec * 1000, MIN_REPEAT_CYCLE_MS)

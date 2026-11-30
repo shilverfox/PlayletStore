@@ -5,6 +5,8 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { directInvocation, readCatalog } from "../../tools/delivery/catalog.mjs";
+import { verifyAndroidKotlinCompile } from "./verify-android-kotlin.mjs";
+import { verifyHarmonyArktsCompile } from "./verify-harmony-arkts.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -614,6 +616,32 @@ export function runReleaseGate(options = {}) {
       return {
         passed: true,
         details: summaryParts.join("; "),
+      };
+    }),
+  );
+
+  // 8. android-kotlin-compile (real Kotlin 2.1.20 + android.jar bytecode compilation)
+  gates.push(
+    executeGate("android-kotlin-compile", () => {
+      const res = verifyAndroidKotlinCompile({ rootDir });
+      return {
+        status: res.status,
+        passed: res.status === "pass" || res.status === "skipped",
+        details: res.details,
+        ...(res.error ? { error: res.error } : {}),
+      };
+    }),
+  );
+
+  // 9. harmony-arkts-compile (real TypeScript strict type-check against HarmonyOS SDK signatures)
+  gates.push(
+    executeGate("harmony-arkts-compile", () => {
+      const res = verifyHarmonyArktsCompile({ rootDir });
+      return {
+        status: res.status,
+        passed: res.status === "pass",
+        details: res.details,
+        ...(res.error ? { error: res.error } : {}),
       };
     }),
   );
