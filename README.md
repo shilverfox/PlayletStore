@@ -1,81 +1,88 @@
 # PlayletStore × Mobile Foundation
 
 <p align="center">
-  <strong>面向 Android · iOS · HarmonyOS（RNOH）的 57 包大厂级商业化三端 App 基座，以及用真实短剧内容商店完成全链路 Dogfooding 实战落地的开源标杆工程。</strong>
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Quality%20Gate-7%2F7%20Passing-22c55e?style=flat-square" alt="Release Quality Gate">
+  <strong>A 57-package React Native commercial mobile foundation targeting Android, iOS, and OpenHarmony (RNOH) — dogfooded end-to-end with a short-drama video app and verified by 9-gate real native compiler CI.</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Quality%20Gate-9%2F9%20Passing-22c55e?style=flat-square" alt="Release Quality Gate">
   <img src="https://img.shields.io/badge/Packages-57%20Foundation%20SDKs-0ea5e9?style=flat-square" alt="57 Packages">
-  <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20iOS%20%7C%20HarmonyOS-10b981?style=flat-square" alt="Tri-Platform">
+  <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20iOS%20%7C%20OpenHarmony-10b981?style=flat-square" alt="Tri-Platform">
   <img src="https://img.shields.io/badge/Release-v2.2.0--full--commercial--suite-6366f1?style=flat-square" alt="v2.2.0">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License"></a>
 </p>
 
 ---
 
-## 为什么做这个项目？（架构 + 产品双视角）
+## Why This Project Exists
 
-大多数跨端基座项目停留在“纸面设计”或“Demo 拼凑”，一旦接入真实商业化 App 就会暴露出**启动慢、切号串数据、鸿蒙白屏、WebView Token 泄漏、合规被拒审**等深水问题。
+Most cross-platform starter kits stop at toy demos. The moment you ship a real consumer app, you hit the hard stuff: **slow cold start, cross-account state leaks on logout/switch, OpenHarmony (HarmonyOS Next) white screens, WebView token leaks, compliance rejections, and silent native bridge drift**.
 
-本项目按真实商业研发标准，从 **0 → 1 完整走通「产品定义（PRD）→ 可交互原型 → 架构设计 → 三端并行落地 → 真机/模拟器压测 → 20 项基座排坑反哺 → 57 包商业基座演进 → 一键 CI 发布门禁」** 全闭环：
+PlayletStore builds a **57-package `@foundation/*` monorepo** and dogfoods it end-to-end against a real short-drama video store across **Android 14**, **iOS Simulator**, and **OpenHarmony 6.1 (RNOH)** — backed by a single **18-second 9-gate release pipeline** (`npm run gate:playlet-release`) that runs real native compilers for all three platforms:
 
-- **产品思维落地**：[PRD.md](docs/playlet-store/PRD.md)（18 条可量化验收标准）、[DESIGN_SPEC.md](docs/playlet-store/DESIGN_SPEC.md)、[离线可交互原型 prototype.html](docs/playlet-store/prototype.html)、[实战复盘与基座演进报告](docs/playlet-store/POSTMORTEM_AND_FOUNDATION_EVOLUTION.md)。
-- **工程深度验证**：在真实 **Android 14 / iOS Simulator / OpenHarmony 6.1（API 23）** 模拟器上跑通 Release 打包、冷启动压测、硬件 H.264 视频播放（`TTFF 87ms`）、双向 WebView JSBridge、多账号零串号隔离与 DeepLink 唤起。
+- **Android**: real **Kotlin 2.1.20 (`-Werror`)** compiling all 13 `.kt` native bridges against `android.jar` + AndroidX + OkHttp into JVM bytecode `.jar`
+- **iOS**: dual-SDK (device + simulator) **`clang++ -Wall -Wextra -Werror`** compiling ObjC++ bridges
+- **OpenHarmony**: strict **ArkTS** type-checking across all 15 `.ets` bridges against official `@kit.*` / `@ohos.*` declarations (plus a `ZIP_STORED` HAP packaging guard)
+
+> **Honest production caveat:** This repository is a high-completeness open-source foundation and reference architecture with mock/adapter implementations. Before launching a commercial app in production, plug your real vendor binaries (e.g. ExoPlayer/Media3, StoreKit 2, push provider SDKs) into the adapter layer and run physical-device soak/weak-network testing.
 
 ---
 
-## 三端实机运行效果
+## Live Tri-Platform Screenshots
 
-| Android 14 Release 剧场首页 | Android 14 真 H.264 硬件播放（TTFF 87ms） | iOS Simulator Release 首页 + DeepLink | OpenHarmony 6.1（RNOH 0.84.4）首页 |
+| Android 14 Release Home | Android 14 Hardware H.264 Playback (TTFF 87ms) | iOS Simulator Release Home + DeepLink | OpenHarmony 6.1 (RNOH 0.84.4) Home |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/assets/playlet-android-home.png" width="200" alt="Android Home" /> | <img src="docs/assets/playlet-android-video.png" width="200" alt="Android Video" /> | <img src="docs/assets/playlet-ios-home.png" width="200" alt="iOS Home" /> | <img src="docs/assets/playlet-harmony-home.jpeg" width="200" alt="HarmonyOS Home" /> |
+| <img src="docs/assets/playlet-android-home.png" width="200" alt="Android Home" /> | <img src="docs/assets/playlet-android-video.png" width="200" alt="Android Video" /> | <img src="docs/assets/playlet-ios-home.png" width="200" alt="iOS Home" /> | <img src="docs/assets/playlet-harmony-home.jpeg" width="200" alt="OpenHarmony Home" /> |
 
 ---
 
-## 硬核实测性能与质量基线
+## Measured Performance & Quality Baselines
 
-| 验收维度 | 实测结果 | 红线目标 | 状态 |
+| Metric | Measured Result | Target | Status |
 | --- | :---: | :---: | :---: |
-| **Android 14 Release 冷启动（TTI）** | **425 – 451 ms**（`arm64-v8a` + `.hbc` + Session Lite，较初期 1447ms 降幅 **68.8%**） | ≤ 600 ms | ✅ 达标 |
-| **iOS Simulator Release 冷启动（TTI）** | **496 ms**（Hermes `.hbc` 5.81 MB） | ≤ 600 ms | ✅ 达标 |
-| **OpenHarmony 6.1 Release 冷启动** | **888 ms**（RNOH 0.84.4 + `ZIP_STORED` 守卫校验） | ≤ 1000 ms | ✅ 达标 |
-| **Android 硬件 H.264 首帧耗时（TTFF）** | **87 ms**（`TextureView + MediaPlayer` 实机 `logcat` 实测） | ≤ 300 ms | ✅ 达标 |
-| **一键 7 关发布质量门禁** | **7 / 7 PASS · 14.27s**（57 包 Catalog + `tsc` + Jest `72/72` + 23 套三端原生含 iOS 双 SDK `clang++ -Wall -Wextra -Werror` + E2E M1–M7） | 100% Pass | ✅ 全绿 |
-| **Dogfooding 实战台账闭环** | **20 / 20 清零**（5 P0 + 12 P1 + 3 P2，详见 [FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md)） | P0 = 0 | ✅ 清零 |
+| **Android 14 Release Cold Start (TTI)** | **425 – 451 ms** (`arm64-v8a` + Hermes `.hbc` + Session Lite; **−68.8%** vs. initial 1,447 ms) | ≤ 600 ms | ✅ Pass |
+| **iOS Simulator Release Cold Start (TTI)** | **496 ms** (Hermes `.hbc` 5.81 MB) | ≤ 600 ms | ✅ Pass |
+| **OpenHarmony 6.1 Release Cold Start** | **888 ms** (RNOH 0.84.4 + `ZIP_STORED` guard) | ≤ 1000 ms | ✅ Pass |
+| **Android Hardware H.264 Video TTFF** | **87 ms** (`TextureView + MediaPlayer`, measured via `logcat`) | ≤ 300 ms | ✅ Pass |
+| **9-Gate Release Quality Pipeline** | **9 / 9 PASS · 18.25s** (57-pkg catalog + `tsc` + Jest `72/72` + 23 suites + E2E + HarmonyOS `ZIP_STORED` guard + artifact budgets + **Android Kotlin 2.1 `-Werror`** + **iOS dual-SDK `clang++ -Werror`** + **HarmonyOS ArkTS**) | 100% Pass | ✅ Pass |
+| **Dogfooding Friction Log** | **20 / 20 resolved** (5 P0 + 12 P1 + 3 P2 — see [FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md)) | P0 = 0 | ✅ Clear |
 
 ---
 
-## 全景架构
+## Architecture Overview
 
 ```mermaid
 flowchart TB
-    subgraph APP["业务层 · PlayletStore 短剧内容商店（M1–M7 闭环）"]
-        P1["剧场首页 · 分类/搜索/分页"]
-        P2["剧集详情 · 真 H.264 播放 & 分享"]
-        P3["多账号零串号 · VIP 订阅/单集解锁"]
-        P4["动态 VIP 会场 · 验签 & LKG 回滚"]
-        P5["受控 H5 活动页 · 双向 JSBridge"]
-        P6["设置与诊断 · OTLP 性能看板 & 商业面板"]
+    subgraph APP["Business Layer · PlayletStore Short-Drama App (M1–M7)"]
+        P1["Theater Home · Categories / Search / Paging"]
+        P2["Drama Detail · Hardware H.264 Playback & Share"]
+        P3["Zero-Leak Multi-Account · VIP & Episode Unlock"]
+        P4["Dynamic VIP Venue · Signature Verify & LKG Rollback"]
+        P5["Controlled H5 Promo · Bidirectional JSBridge"]
+        P6["Settings & Diagnostics · OTLP Metrics & Ops Panel"]
     end
 
-    subgraph SDK["跨端基座层 · 57 个公开 @foundation/* 包"]
-        CORE["核心底座\nsession-lite · boot · routing · scoped-storage · network · ui"]
-        BIZ["商业化核心\nvideo · payment · offline-media · realtime · webview · share · i18n"]
-        GOV["合规与可观测\nprivacy · analytics · push(个推/APNs/PushKit) · observability(Crash/ANR/APM/RingLog) · experiments · biometrics · media-picker · background-tasks"]
-        REL["动态发布运行时\nrelease-runtime · module-runtime · federation-build"]
+    subgraph SDK["Cross-Platform Foundation · 57 @foundation/* Packages"]
+        CORE["Core Runtime\nsession-lite · boot · routing · scoped-storage · network · ui"]
+        BIZ["Commercial Core\nvideo · payment · offline-media · realtime · webview · share · i18n"]
+        GOV["Compliance & Observability\nprivacy · analytics · push(GeTui/APNs/PushKit) · observability(Crash/ANR/APM/RingLog) · experiments · biometrics · media-picker · background-tasks"]
+        REL["Dynamic Release Runtime\nrelease-runtime · module-runtime · federation-build"]
     end
 
-    subgraph NATIVE["三端原生薄宿主"]
-        AND["Android (Kotlin / Gradle)\nTextureView+MediaPlayer · WebView JSBridge · Crash/ANR"]
+    subgraph NATIVE["Thin Tri-Platform Native Hosts"]
+        AND["Android (Kotlin 2.1 / Gradle)\nTextureView+MediaPlayer · WebView JSBridge · Crash/ANR"]
         IOS["iOS (Swift / ObjC++)\nAVPlayerLayer · WKWebView · Dual-SDK clang++ -Werror"]
-        HM["HarmonyOS (ArkTS / C++ RNOH)\nXComponent · Web · ZIP_STORED HAP Guard"]
+        HM["OpenHarmony (ArkTS / C++ RNOH)\nXComponent · Web · ZIP_STORED HAP Guard"]
     end
 
-    subgraph OPS["配套服务端与运营管理台"]
-        CONSOLE["apps/release-console (9600)\nRN 模块发布/灰度/CAS回滚 + Ops Hub 总览"]
+    subgraph OPS["Backend Services & Ops Console"]
+        CONSOLE["apps/release-console (9600)\nRN Rollout / Canary / CAS Rollback + Ops Hub"]
         APIS["services/ · release-api · config-api · app-upgrade-api · telemetry-api"]
-        MOCK["apps/playlet-mock-server (18080)\nH.264 Range 流 · IAP 验单 · OTLP Collector · H5 页"]
+        MOCK["apps/playlet-mock-server (18080)\nH.264 Range Stream · IAP Verify · OTLP Collector · H5"]
     end
 
     APP --> SDK
@@ -85,53 +92,52 @@ flowchart TB
 
 ---
 
-## 57 包基座核心能力矩阵
+## 57-Package Capability Matrix
 
-| 能力领域 | 核心基座包 | 关键工程特性与安全红线 |
+| Domain | Core Packages | Key Engineering Guarantees |
 | --- | --- | --- |
-| **会话与零串号隔离** | `@foundation/session` · `@foundation/native-session` · `@foundation/scoped-storage` | 切号 `sessionEpoch` 单调递增，原子清理 KV、图片/视频 Token、WebView Cookie、推送绑定与后台任务；并发 401 单飞刷新防雪崩 |
-| **动态发布与回滚** | `@foundation/release-runtime` · `@foundation/module-runtime` · `apps/release-console` | P-256 / HMAC 签名验签、篡改拒绝执行、LKG 自动回滚、Web 后台灰度放量与 CAS 一键回滚 |
-| **多媒体与离线缓存** | `@foundation/video` · `@foundation/image` · `@foundation/offline-media` · `@foundation/media-picker` | Android/iOS/HarmonyOS 真原生视频视图、HTTP `206` Range 分片、VIP 私密流鉴权、按账号加密离线缓存与 VIP 过期自动吊销 |
-| **商业变现与增长** | `@foundation/payment` · `@foundation/experiments` · `@foundation/share` · `@foundation/i18n` | 并发防重下单 + 防掉单 `PendingReceiptStore`、Hermes 零依赖正交 A/B 分桶、分享链接敏感参数清洗、防降级热更语言包 |
-| **合规、推送与风控** | `@foundation/privacy` · `@foundation/push` · `@foundation/biometrics` · `@foundation/webview` | 工信部隐私门禁（未同意前强阻断 SDK 初始化）、**个推（GeTui）**/APNs/Push Kit 三端适配与切号 `unbindAlias`、FaceID/指纹+防重放 HMAC 签名、双向受控 JSBridge |
-| **可观测与实时通信** | `@foundation/observability` · `@foundation/analytics` · `@foundation/realtime` · `@foundation/background-tasks` | 三端 Crash/ANR 钩子、TTI/TTFF/API P95 OTLP 上报、FPS/Jank 与 W3C `traceparent`、环形加密日志与远程捞日志、强 Schema 埋点与曝光去重、WSS 心跳重连 |
+| **Session & Zero-Leak Isolation** | `@foundation/session` · `@foundation/native-session` · `@foundation/scoped-storage` | Monotonic `sessionEpoch` on account switch; atomic teardown of KV, media tokens, WebView cookies, push aliases, and background jobs; single-flight 401 refresh |
+| **Dynamic Delivery & Rollback** | `@foundation/release-runtime` · `@foundation/module-runtime` · `apps/release-console` | P-256 / HMAC manifest verification, tamper rejection, automatic LKG rollback, canary rollout console with CAS rollback |
+| **Media & Offline Playback** | `@foundation/video` · `@foundation/image` · `@foundation/offline-media` · `@foundation/media-picker` | Native video surfaces across Android/iOS/OpenHarmony, HTTP `206` Range streaming, VIP stream auth, per-account encrypted offline cache with VIP-expiry revocation |
+| **Monetization & Growth** | `@foundation/payment` · `@foundation/experiments` · `@foundation/share` · `@foundation/i18n` | Idempotent checkout + `PendingReceiptStore` anti-drop recovery, zero-dep Hermes orthogonal A/B bucketing, share URL token sanitization, downgrade-safe i18n bundles |
+| **Compliance, Push & Risk** | `@foundation/privacy` · `@foundation/push` · `@foundation/biometrics` · `@foundation/webview` | Pre-consent SDK init blocker, tri-platform Push adapter (GeTui / APNs / Push Kit) with `unbindAlias` on switch, biometrics + anti-replay HMAC, bidirectional JSBridge |
+| **Observability & Realtime** | `@foundation/observability` · `@foundation/analytics` · `@foundation/realtime` · `@foundation/background-tasks` | Tri-platform Crash/ANR hooks, TTI/TTFF/P95 OTLP telemetry, FPS/Jank + W3C `traceparent`, encrypted ring logger with remote pull, schema-validated analytics, WSS heartbeat reconnect |
 
 ---
 
-## 快速体验（3 条命令）
+## Quick Start (3 Commands)
 
-> 运行环境：Node.js **24+**（原生 `node:test` / `node:sqlite`）。
+> **Prerequisites:** Node.js **24+** (native `node:test` and `node:sqlite`).
 
-### 1. 一键运行 7 关发布质量门禁（约 14 秒）
+### 1. Run the 9-Gate Release Quality Pipeline (~18s)
 ```sh
 npm ci --ignore-scripts
 npm --prefix apps/mobile ci --ignore-scripts
 npm run gate:playlet-release
 ```
 
-### 2. 启动带界面的 Android 14 模拟器亲手体验 PlayletStore
+### 2. Launch PlayletStore on a Visible Android 14 Emulator
 ```sh
-# 自动启动本地 Mock 服务端（H.264 视频流 + IAP + H5 活动页）、构建 Release APK 并打开可视化模拟器
+# Starts the local mock server (H.264 Range stream + IAP + H5 promo page), builds Release APK, and opens the emulator
 python3 scripts/playlet-verify/verify-android.py --visible --keep-open
 ```
-> 内置测试账号：VIP 账号 `alice` / `playlet123` · 普通账号 `bob` / `playlet123`（可亲测 VIP 购买解锁、真 H.264 播放、设置页 H5 JSBridge 与多账号零串号切换）。
-> iOS 与 HarmonyOS 验证见 [scripts/playlet-verify/README.md](scripts/playlet-verify/README.md)。
+> Built-in test accounts: VIP `alice` / `playlet123` · Standard `bob` / `playlet123` (test VIP unlock, H.264 playback, H5 JSBridge, and zero-leak account switching).
+> See [scripts/playlet-verify/README.md](scripts/playlet-verify/README.md) for iOS and OpenHarmony verification commands.
 
-### 3. 启动 RN 模块发布 & 一站式运营管理后台
+### 3. Run the Release & Ops Console Tests (22/22)
 ```sh
-# 跑通 22 项控制台全量测试（含真实 SQLite + HTTP 反代 + Ops Hub）
 npm --prefix apps/release-console ci --ignore-scripts
 node --test apps/release-console/*.test.mjs
 ```
-详见 [apps/release-console/README.md](apps/release-console/README.md) 与 [services/release-api/README.md](services/release-api/README.md)。
+See [apps/release-console/README.md](apps/release-console/README.md) and [services/release-api/README.md](services/release-api/README.md).
 
 ---
 
-## 文档索引
+## Documentation Index
 
-- **产品与实战沉淀**：[PRD.md](docs/playlet-store/PRD.md) · [ARCHITECTURE.md](docs/playlet-store/ARCHITECTURE.md) · [DESIGN_SPEC.md](docs/playlet-store/DESIGN_SPEC.md) · [QA_REPORT.md](docs/playlet-store/QA_REPORT.md) · [FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md) · [POSTMORTEM_AND_FOUNDATION_EVOLUTION.md](docs/playlet-store/POSTMORTEM_AND_FOUNDATION_EVOLUTION.md)
-- **基座路线图与规范**：[FOUNDATION_CAPABILITIES_ROADMAP.md](docs/foundation-v2/FOUNDATION_CAPABILITIES_ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [docs/README.md](docs/README.md)
-- **历史基座归档与 SDK 发行记录**：[releases/README.md](releases/README.md) · [docs/foundation-v2/quick-start.md](docs/foundation-v2/quick-start.md)
+- **Product & Engineering Logs**: [PRD.md](docs/playlet-store/PRD.md) · [ARCHITECTURE.md](docs/playlet-store/ARCHITECTURE.md) · [DESIGN_SPEC.md](docs/playlet-store/DESIGN_SPEC.md) · [QA_REPORT.md](docs/playlet-store/QA_REPORT.md) · [FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md) · [POSTMORTEM_AND_FOUNDATION_EVOLUTION.md](docs/playlet-store/POSTMORTEM_AND_FOUNDATION_EVOLUTION.md)
+- **Foundation Roadmap & Policies**: [FOUNDATION_CAPABILITIES_ROADMAP.md](docs/foundation-v2/FOUNDATION_CAPABILITIES_ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [docs/README.md](docs/README.md)
+- **Release Archives & SDK History**: [releases/README.md](releases/README.md) · [docs/foundation-v2/quick-start.md](docs/foundation-v2/quick-start.md)
 
 ## License
 
