@@ -11,6 +11,7 @@ import type { VideoSourcePolicy } from "./types.ts";
 
 export interface NativeVideoSurfaceProps {
   readonly sourceUri?: string | undefined;
+  readonly preloadUri?: string | undefined;
   readonly policy?: VideoSourcePolicy | undefined;
   readonly authToken?: string | undefined;
   readonly sessionEpoch?: number | undefined;
@@ -63,6 +64,7 @@ function getNativeVideoComponent(): HostComponent<NativeVideoSurfaceProps> | nul
  */
 export function NativeVideoSurface({
   sourceUri,
+  preloadUri,
   policy = "public",
   authToken,
   sessionEpoch = 0,
@@ -85,6 +87,7 @@ export function NativeVideoSurface({
       paused={paused}
       playbackRate={playbackRate}
       policy={policy}
+      preloadUri={preloadUri}
       seekToSec={seekToSec}
       sessionEpoch={sessionEpoch}
       sourceUri={sourceUri}

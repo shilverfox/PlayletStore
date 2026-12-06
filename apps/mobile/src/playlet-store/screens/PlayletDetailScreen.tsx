@@ -195,6 +195,26 @@ export function PlayletDetailScreen({
     preloadQueueRef.current.enqueue(nextSource);
   }, [api, epoch, getVideoAuthToken, isEpisodeUnlocked, nextEpisodeObj, playlet]);
 
+  const nextPreloadUri = useMemo(() => {
+    if (!playlet || !nextEpisodeObj) return undefined;
+    const nextPolicy =
+      nextEpisodeObj.videoPolicy ?? (nextEpisodeObj.isVip ? 'private' : 'public');
+    if (
+      nextPolicy === 'private' &&
+      !isEpisodeUnlocked(
+        playlet.id,
+        nextEpisodeObj.episodeNumber,
+        nextEpisodeObj.isVip,
+      )
+    ) {
+      return undefined;
+    }
+    const nextRawPath =
+      nextEpisodeObj.videoUrl ??
+      `/assets/video/${nextPolicy}/${playlet.id}/ep-${nextEpisodeObj.episodeNumber}.mp4`;
+    return api.resolveVideoUrl(nextRawPath);
+  }, [api, isEpisodeUnlocked, nextEpisodeObj, playlet]);
+
   const persistProgress = useCallback(
     (epNum: number, sec: number) => {
       if (user) {
@@ -457,6 +477,7 @@ export function PlayletDetailScreen({
             <ControlledVideoPlayer
               testID="playlet-video-player"
               source={videoSource}
+              preloadUri={nextPreloadUri}
               initialPositionSec={playerInitialPositionSec}
               onProgress={handlePlayerProgress}
               onSnapshotChange={handleSnapshotChange}

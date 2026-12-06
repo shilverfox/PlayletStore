@@ -31,6 +31,8 @@ static NSString *_Nullable FSVNormalizeToken(NSString *_Nullable rawToken) {
 @property (nonatomic, strong, readwrite) AVPlayerLayer *playerLayer;
 @property (nonatomic, copy, readwrite) NSDictionary<NSString *, NSString *> *activeRequestHeaders;
 @property (nonatomic, copy, readwrite, nullable) NSURL *activeURL;
+@property (nonatomic, copy, readwrite, nullable) NSURL *preloadedURL;
+@property (nonatomic, strong, nullable) AVURLAsset *preloadedAsset;
 @property (nonatomic, assign) BOOL hasSessionEpoch;
 @property (nonatomic, assign) BOOL sourceDirty;
 @property (nonatomic, strong, nullable) id<NSObject> endObserver;
@@ -100,6 +102,18 @@ static NSString *_Nullable FSVNormalizeToken(NSString *_Nullable rawToken) {
   _sourceUri = [normalized copy];
   _sourceDirty = YES;
   [self applyConfigurationIfNeeded];
+}
+
+- (void)setPreloadUri:(nullable NSString *)preloadUri {
+  NSString *trimmed =
+      [preloadUri stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  NSString *normalized = (trimmed.length > 0) ? trimmed : nil;
+  if ((normalized == nil && _preloadUri == nil) ||
+      (normalized != nil && [normalized isEqualToString:_preloadUri])) {
+    return;
+  }
+  _preloadUri = [normalized copy];
+  [self triggerPreloadIfNeeded];
 }
 
 - (void)setPolicy:(nullable NSString *)policy {
@@ -241,8 +255,43 @@ static NSString *_Nullable FSVNormalizeToken(NSString *_Nullable rawToken) {
   }
 }
 
+- (void)triggerPreloadIfNeeded {
+  [self.preloadedAsset cancelLoading];
+  self.preloadedAsset = nil;
+  self.preloadedURL = nil;
+
+  if (self.preloadUri.length == 0 || [self.preloadUri isEqualToString:self.sourceUri]) {
+    return;
+  }
+  BOOL isPrivate = [self.policy isEqualToString:@"private"];
+  NSDictionary<NSString *, NSString *> *headers = @{};
+  if (isPrivate) {
+    NSString *rawToken = FSVNormalizeToken(self.authToken);
+    if (rawToken == nil) {
+      return;
+    }
+    headers = @{
+      kFSVSurfaceAuthHeader: [NSString stringWithFormat:@"Bearer %@", rawToken],
+      kFSVSurfaceTokenHeader: rawToken,
+    };
+  }
+  NSURL *url = [NSURL URLWithString:self.preloadUri];
+  if (url == nil) {
+    return;
+  }
+  NSDictionary<NSString *, id> *assetOptions =
+      headers.count > 0 ? @{kFSVSurfaceAssetHTTPHeaderFieldsKey: headers} : nil;
+  AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:assetOptions];
+  self.preloadedAsset = asset;
+  self.preloadedURL = url;
+  [asset loadValuesAsynchronouslyForKeys:@[@"playable", @"duration"] completionHandler:nil];
+}
+
 - (void)resetPlayerAndHeaders {
   [self removeEndObserver];
+  [self.preloadedAsset cancelLoading];
+  self.preloadedAsset = nil;
+  self.preloadedURL = nil;
   [self.player pause];
   [self.player replaceCurrentItemWithPlayerItem:nil];
   self.activeURL = nil;
@@ -263,6 +312,7 @@ static NSString *_Nullable FSVNormalizeToken(NSString *_Nullable rawToken) {
 #if __has_include(<React/RCTViewManager.h>)
 RCT_EXPORT_MODULE(FoundationVideoView)
 RCT_EXPORT_VIEW_PROPERTY(sourceUri, NSString)
+RCT_EXPORT_VIEW_PROPERTY(preloadUri, NSString)
 RCT_EXPORT_VIEW_PROPERTY(policy, NSString)
 RCT_EXPORT_VIEW_PROPERTY(authToken, NSString)
 RCT_EXPORT_VIEW_PROPERTY(sessionEpoch, NSInteger)

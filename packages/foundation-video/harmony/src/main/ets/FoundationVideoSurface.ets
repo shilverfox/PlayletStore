@@ -14,6 +14,7 @@ import {
 @Component
 export struct FoundationVideoSurface {
   @Prop @Watch('onSourceConfigChange') sourceUri: string = '';
+  @Prop @Watch('onPreloadUriChange') preloadUri: string = '';
   @Prop @Watch('onSourceConfigChange') policy: VideoSourcePolicy = 'public';
   @Prop @Watch('onSourceConfigChange') authToken: string = '';
   @Prop @Watch('onSessionEpochChange') sessionEpoch: number = 0;
@@ -27,6 +28,7 @@ export struct FoundationVideoSurface {
   private avPlayer: media.AVPlayer | null = null;
   private surfaceId: string = '';
   private lastSessionEpoch: number = 0;
+  private preloadedUri: string = '';
 
   async aboutToAppear(): Promise<void> {
     this.lastSessionEpoch = this.sessionEpoch;
@@ -74,8 +76,22 @@ export struct FoundationVideoSurface {
   private onSessionEpochChange(): void {
     const previousEpoch = this.lastSessionEpoch;
     this.lastSessionEpoch = this.sessionEpoch;
+    this.preloadedUri = '';
     // Immediately revoke previous session epoch & reset AVPlayer before preparing new source.
     void this.bridge.revokeSession(previousEpoch).then(() => this.bindSurfaceAndPrepare());
+  }
+
+  private onPreloadUriChange(): void {
+    const trimmed = this.preloadUri.trim();
+    if (!trimmed || trimmed === this.sourceUri) {
+      this.preloadedUri = '';
+      return;
+    }
+    if (this.policy === 'private' && !this.authToken.trim()) {
+      this.preloadedUri = '';
+      return;
+    }
+    this.preloadedUri = trimmed;
   }
 
   private onSourceConfigChange(): void {

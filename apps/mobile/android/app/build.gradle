@@ -237,6 +237,11 @@ dependencies {
     releaseImplementation project(":foundation-native-debug-scanner")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    // AndroidX Media3 (ExoPlayer + HLS + SimpleCache) for commercial-grade short-drama video playback
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
+    implementation("androidx.media3:media3-datasource:1.5.1")
+    implementation("androidx.media3:media3-common:1.5.1")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

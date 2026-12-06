@@ -22,6 +22,11 @@
       "import": "./dist/controller.js",
       "default": "./dist/controller.js"
     },
+    "./preloadPool": {
+      "types": "./dist/preloadPool.d.ts",
+      "import": "./dist/preloadPool.js",
+      "default": "./dist/preloadPool.js"
+    },
     "./ControlledVideoPlayer": {
       "types": "./dist/ControlledVideoPlayer.d.ts",
       "import": "./dist/ControlledVideoPlayer.js",

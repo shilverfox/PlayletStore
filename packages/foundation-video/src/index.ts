@@ -20,6 +20,12 @@ export {
 } from "./controller.ts";
 
 export {
+  VideoPreloadPool,
+  type VideoPreloadPoolOptions,
+  type VideoPreloadPoolStats,
+} from "./preloadPool.ts";
+
+export {
   ControlledVideoPlayer,
   type ControlledVideoPlayerProps,
 } from "./ControlledVideoPlayer.tsx";

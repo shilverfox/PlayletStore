@@ -31,6 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface FSVVideoSurfaceView : FSVVideoBaseView
 
 @property (nonatomic, copy, nullable) NSString *sourceUri;
+@property (nonatomic, copy, nullable) NSString *preloadUri;
 @property (nonatomic, copy, nullable) NSString *policy;
 @property (nonatomic, copy, nullable) NSString *authToken;
 @property (nonatomic, assign) NSInteger sessionEpoch;
@@ -43,6 +44,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, readonly) AVPlayerLayer *playerLayer;
 @property (nonatomic, copy, readonly) NSDictionary<NSString *, NSString *> *activeRequestHeaders;
 @property (nonatomic, copy, readonly, nullable) NSURL *activeURL;
+@property (nonatomic, copy, readonly, nullable) NSURL *preloadedURL;
 
 - (void)applyConfigurationIfNeeded;
 - (void)resetPlayerAndHeaders;

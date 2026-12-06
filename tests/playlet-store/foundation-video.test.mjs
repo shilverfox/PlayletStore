@@ -426,8 +426,11 @@ test('Android FoundationVideoViewManager, FoundationVideoPackage, and MainApplic
   assert.match(viewManagerKt, /class FoundationVideoViewManager\s*:\s*SimpleViewManager<FrameLayout>/);
   assert.match(viewManagerKt, /"FoundationVideoView"/);
   assert.match(viewManagerKt, /TextureView/);
-  assert.match(viewManagerKt, /MediaPlayer/);
+  assert.match(viewManagerKt, /ExoPlayer/);
+  assert.match(viewManagerKt, /DefaultLoadControl/);
+  assert.match(viewManagerKt, /FoundationVideoCache/);
   assert.match(viewManagerKt, /@ReactProp\(name = "sourceUri"\)/);
+  assert.match(viewManagerKt, /@ReactProp\(name = "preloadUri"\)/);
   assert.match(viewManagerKt, /@ReactProp\(name = "policy"\)/);
   assert.match(viewManagerKt, /@ReactProp\(name = "authToken"\)/);
   assert.match(viewManagerKt, /@ReactProp\(name = "sessionEpoch"/);
@@ -438,6 +441,15 @@ test('Android FoundationVideoViewManager, FoundationVideoPackage, and MainApplic
   assert.match(viewManagerKt, /X-Foundation-Video-Token/);
   assert.match(viewManagerKt, /FoundationVideoView TTFF=/);
   assert.match(viewManagerKt, /override fun onDropViewInstance/);
+
+  const videoCacheKt = fs.readFileSync(
+    path.join(androidAppJavaDir, 'playlet/FoundationVideoCache.kt'),
+    'utf8',
+  );
+  assert.match(videoCacheKt, /SimpleCache/);
+  assert.match(videoCacheKt, /CacheDataSource/);
+  assert.match(videoCacheKt, /CacheWriter/);
+  assert.match(videoCacheKt, /evictPrivateSession/);
 
   const packageKt = fs.readFileSync(
     path.join(androidAppJavaDir, 'playlet/FoundationVideoPackage.kt'),
@@ -463,6 +475,45 @@ test('HarmonyOS FoundationVideoSurface.ets native XComponent + AVPlayer contract
   assert.match(surfaceEts, /sessionEpoch/);
   assert.match(surfaceEts, /revokeSession/);
   assert.match(surfaceEts, /createAVPlayer/);
+  assert.match(surfaceEts, /preloadUri/);
+});
+
+test('VideoPreloadPool sliding window, next-episode preloadUri, and zero-leak private session eviction', async () => {
+  const { VideoPreloadPool } = await import(path.join(VIDEO_PKG_DIR, 'dist/preloadPool.js'));
+  const pool = new VideoPreloadPool({ preloadAhead: 1, retainBehind: 1 });
+
+  const episodes = [
+    { episodeId: 'ep-1', url: 'https://cdn.example.com/ep1.mp4', policy: 'public' },
+    { episodeId: 'ep-2', url: 'https://cdn.example.com/ep2.mp4', policy: 'public' },
+    { episodeId: 'ep-3', url: 'https://cdn.example.com/ep3.mp4', policy: 'private', authToken: 'tok-alice', sessionEpoch: 1 },
+    { episodeId: 'ep-4', url: 'https://cdn.example.com/ep4.mp4', policy: 'private', authToken: 'tok-alice', sessionEpoch: 1 },
+  ];
+
+  // Episode 0 active -> prefetches ep-2
+  const next0 = pool.setActiveIndex(episodes, 0);
+  assert.equal(next0, 'https://cdn.example.com/ep2.mp4');
+  assert.equal(pool.hasPreloaded('ep-2', 0), true);
+  assert.equal(pool.getStats().cacheMisses, 1);
+
+  // Swipe to ep-2 -> cache HIT, prefetches ep-3 (private epoch 1)
+  const next1 = pool.setActiveIndex(episodes, 1);
+  assert.equal(next1, 'https://cdn.example.com/ep3.mp4');
+  assert.equal(pool.getStats().cacheHits, 1);
+  assert.equal(pool.hasPreloaded('ep-3', 1), true);
+
+  // Swipe to ep-3 -> cache HIT, retains ep-2, evicts ep-1, prefetches ep-4
+  const next2 = pool.setActiveIndex(episodes, 2);
+  assert.equal(next2, 'https://cdn.example.com/ep4.mp4');
+  assert.equal(pool.hasPreloaded('ep-1', 0), false);
+  assert.equal(pool.hasPreloaded('ep-4', 1), true);
+
+  // Account switch (alice epoch 1 -> bob): evictSession(1) purges all private slots immediately
+  const evicted = pool.evictSession(1);
+  assert.equal(evicted, 2);
+  assert.equal(pool.hasPreloaded('ep-3', 1), false);
+  assert.equal(pool.hasPreloaded('ep-4', 1), false);
+  // Public slot remains intact
+  assert.equal(pool.hasPreloaded('ep-2', 0), true);
 });
 
 test('iOS FoundationVideoViewManager.mm compiles cleanly with clang++ -Wall -Wextra -Werror (macOS + iOS Simulator) and passes runtime assertions', () => {

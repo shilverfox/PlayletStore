@@ -17,6 +17,7 @@ import type {
 
 export interface ControlledVideoPlayerProps {
   readonly source: VideoSource;
+  readonly preloadUri?: string | undefined;
   readonly initialPositionSec?: number | undefined;
   readonly autoPlay?: boolean | undefined;
   readonly onProgress?: ((sec: number, durationSec: number) => void) | undefined;
@@ -68,6 +69,7 @@ function parseContentLength(headers: Headers): number | undefined {
  */
 export function ControlledVideoPlayer({
   source,
+  preloadUri,
   initialPositionSec = 0,
   autoPlay = false,
   onProgress,
@@ -341,6 +343,7 @@ export function ControlledVideoPlayer({
           paused={playbackState !== "playing"}
           playbackRate={playbackRate}
           policy={source.policy}
+          preloadUri={preloadUri}
           seekToSec={seekTargetSec}
           sessionEpoch={source.sessionEpoch ?? 0}
           sourceUri={source.url}
