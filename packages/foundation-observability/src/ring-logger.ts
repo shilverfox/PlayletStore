@@ -258,16 +258,84 @@ function deriveStreamByte(
  * plaintext log content. Production native hosts can inject hardware-backed
  * Keystore / Keychain AES-GCM hooks via `encrypt` / `decrypt` or `cipher`.
  */
+/**
+ * Pure-JS UTF-8 encoder/decoder (zero dependency on global TextEncoder/TextDecoder,
+ * which are absent in Hermes on Android/iOS/HarmonyOS RNOH).
+ */
+function encodeUtf8(text: string): Uint8Array {
+  const bytes: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    let code = text.charCodeAt(i);
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        code = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+        bytes.push(
+          0xf0 | (code >> 18),
+          0x80 | ((code >> 12) & 0x3f),
+          0x80 | ((code >> 6) & 0x3f),
+          0x80 | (code & 0x3f),
+        );
+      } else {
+        bytes.push(0xef, 0xbf, 0xbd);
+      }
+    } else {
+      bytes.push(
+        0xe0 | (code >> 12),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+function decodeUtf8(bytes: Uint8Array): string {
+  const chars: string[] = [];
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i++] ?? 0;
+    if (b0 < 0x80) {
+      chars.push(String.fromCharCode(b0));
+    } else if ((b0 & 0xe0) === 0xc0 && i < bytes.length) {
+      const b1 = bytes[i++] ?? 0;
+      chars.push(String.fromCharCode(((b0 & 0x1f) << 6) | (b1 & 0x3f)));
+    } else if ((b0 & 0xf0) === 0xe0 && i + 1 < bytes.length) {
+      const b1 = bytes[i++] ?? 0;
+      const b2 = bytes[i++] ?? 0;
+      chars.push(
+        String.fromCharCode(((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f)),
+      );
+    } else if ((b0 & 0xf8) === 0xf0 && i + 2 < bytes.length) {
+      const b1 = bytes[i++] ?? 0;
+      const b2 = bytes[i++] ?? 0;
+      const b3 = bytes[i++] ?? 0;
+      const cp =
+        (((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)) -
+        0x10000;
+      chars.push(
+        String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff)),
+      );
+    } else {
+      chars.push("\ufffd");
+    }
+  }
+  return chars.join("");
+}
+
 export function createDefaultLogCipher(
   secretKey = DEFAULT_ENCRYPTION_KEY,
 ): LogCipher {
-  const encoder = new TextEncoder();
-  const decoder = new TextDecoder();
-  const keyBytes = encoder.encode(secretKey || DEFAULT_ENCRYPTION_KEY);
+  const keyBytes = encodeUtf8(secretKey || DEFAULT_ENCRYPTION_KEY);
 
   return {
     encrypt(plaintext: string): string {
-      const plainBytes = encoder.encode(plaintext);
+      const plainBytes = encodeUtf8(plaintext);
       const nonce = randomBytes(16);
       const cipherBytes = new Uint8Array(plainBytes.length);
       for (let i = 0; i < plainBytes.length; i++) {
@@ -295,7 +363,7 @@ export function createDefaultLogCipher(
         plainBytes[i] =
           cipherBytes[i]! ^ deriveStreamByte(keyBytes, nonce, i);
       }
-      return decoder.decode(plainBytes);
+      return decodeUtf8(plainBytes);
     },
   };
 }
