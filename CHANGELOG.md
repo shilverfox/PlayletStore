@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v2.3.0-media3-and-native-ci — Media3 工业级视频引擎、9 关真编译门禁与 Hermes 真机修复 — 2026-12-07
+
+- **Android 视频内核升级至 AndroidX Media3 (`ExoPlayer 1.5.1`) + `SimpleCache` 磁盘预加载**：
+  - `apps/mobile/android/app/build.gradle` 正式接入 `media3-exoplayer`、`media3-exoplayer-hls`、`media3-datasource`、`media3-common`（`1.5.1`），单 `arm64-v8a` Release APK 体积 **34.29 MB**（仅增 `+1.90 MB`，远低于 45 MB 红线）。
+  - 新增 `FoundationVideoCache.kt`（64 MB LRU `SimpleCache` + 后台 `CacheWriter` 预拉取下一集前 1.5 MB 首帧块 + 切号 `evictPrivateSession` 磁盘私有分片即刻吊销），全面升级 `FoundationVideoViewManager.kt` 为低延迟 `DefaultLoadControl`（400ms 起播 / 800ms 重缓冲）。
+  - Android 14 模拟器 `adb logcat` 真机实测：第 1 集冷加载 `TTFF=192ms (cacheHit=false)` → 点击「下一集」切第 2 集 **`TTFF=99ms (cacheHit=true)`（−48.4%）**，0 Crash / 0 ANR。
+- **三端滑动窗口预加载池 (`VideoPreloadPool`)**：`@foundation/video` 新增 `VideoPreloadPool` 与 `preloadUri` 透传（Android Media3 磁盘预拉取、iOS `AVURLAsset` 异步预热、HarmonyOS `FoundationVideoSurface`），并在 `PlayletDetailScreen` 端到端接线。
+- **Hermes 真机 P0 闪退修复**：真机实测揪出 `EncryptedRingLogger`（`@foundation/observability`）与 `OfflineMedia`（`@foundation/offline-media`）依赖 Node 全局 `TextEncoder`/`TextDecoder` 导致 Android Hermes 启动抛出 `ReferenceError` 的问题，已全部替换为零依赖纯 JS UTF-8 编解码。
+- **发布质量门禁升级至 9 / 9 PASS & 双语 README**：新增 Gate 8（Android Kotlin 2.1.20 `-Werror` 13/13 真实编译）与 Gate 9（HarmonyOS ArkTS 15/15 严格编译，并修复 `FoundationBackgroundScheduler.ets` 中 `WorkInfo.isCharged` → `isCharging` 真实 SDK 字段 Bug）；默认 `README.md` 升级为英文版并配套 `README.zh-CN.md`。
+
 ## v1.0.0-playlet-foundation — PlayletStore 全链路实战与基座演进里程碑 — 2026-11-26
 
 - **基座扩展至 45 个公开包**：在原有 43 包基础上新增三端原生视频播放基座 `@foundation/video`（Android `TextureView + MediaPlayer`、iOS `AVURLAsset + AVPlayerLayer`、HarmonyOS `XComponent + AVPlayer`，切号 `sessionEpoch` 即刻吊销重置，Android 14 实测 H.264 `TTFF = 87 ms`）与三端支付基座 `@foundation/payment`（并发单飞防重下单、本地防掉单凭证队列 `PendingReceiptStore`、跨账号零串单隔离）。

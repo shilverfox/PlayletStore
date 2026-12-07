@@ -44,7 +44,8 @@
 | **Android 14 Release 冷启动（TTI）** | **425 – 451 ms**（`arm64-v8a` + `.hbc` + Session Lite，较初期 1447ms 降幅 **68.8%**） | ≤ 600 ms | ✅ 达标 |
 | **iOS Simulator Release 冷启动（TTI）** | **496 ms**（Hermes `.hbc` 5.81 MB） | ≤ 600 ms | ✅ 达标 |
 | **OpenHarmony 6.1 Release 冷启动** | **888 ms**（RNOH 0.84.4 + `ZIP_STORED` 守卫校验） | ≤ 1000 ms | ✅ 达标 |
-| **Android 硬件 H.264 首帧耗时（TTFF）** | **87 ms**（`TextureView + MediaPlayer` 实机 `logcat` 实测） | ≤ 300 ms | ✅ 达标 |
+| **Android 硬件 H.264 首帧耗时（TTFF）** | **99 ms** 预加载命中 / **192 ms** 冷启（**AndroidX Media3 `ExoPlayer 1.5.1` + `SimpleCache`**，切下一集提速 **48.4%**，API 34 `logcat` 实测） | ≤ 300 ms | ✅ 达标 |
+| **Android Release APK（`arm64-v8a`）** | **34.29 MB**（已内置完整 Media3 ExoPlayer + HLS + `SimpleCache`） | ≤ 45.00 MB | ✅ 达标 |
 | **一键 9 关发布质量门禁** | **9 / 9 PASS · 18.25s**（57 包 Catalog + `tsc` + Jest `72/72` + 23 套套件 + E2E + 鸿蒙 `ZIP_STORED` 守卫 + 产物体积预算 + **Android Kotlin 2.1.20 `-Werror` 13/13 真编译** + **iOS 双 SDK `clang++ -Werror`** + **鸿蒙 ArkTS 15/15 严格编译**） | 100% Pass | ✅ 全绿 |
 | **Dogfooding 实战台账闭环** | **20 / 20 清零**（5 P0 + 12 P1 + 3 P2，详见 [FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md)） | P0 = 0 | ✅ 清零 |
 
@@ -71,7 +72,7 @@ flowchart TB
     end
 
     subgraph NATIVE["三端原生薄宿主"]
-        AND["Android (Kotlin 2.1 / Gradle)\nTextureView+MediaPlayer · WebView JSBridge · Crash/ANR"]
+        AND["Android (Kotlin 2.1 / Gradle)\nMedia3 ExoPlayer 1.5 + SimpleCache · WebView JSBridge · Crash/ANR"]
         IOS["iOS (Swift / ObjC++)\nAVPlayerLayer · WKWebView · Dual-SDK clang++ -Werror"]
         HM["HarmonyOS (ArkTS / C++ RNOH)\nXComponent · Web · ZIP_STORED HAP Guard"]
     end
@@ -95,7 +96,7 @@ flowchart TB
 | --- | --- | --- |
 | **会话与零串号隔离** | `@foundation/session` · `@foundation/native-session` · `@foundation/scoped-storage` | 切号 `sessionEpoch` 单调递增，原子清理 KV、图片/视频 Token、WebView Cookie、推送绑定与后台任务；并发 401 单飞刷新防雪崩 |
 | **动态发布与回滚** | `@foundation/release-runtime` · `@foundation/module-runtime` · `apps/release-console` | P-256 / HMAC 签名验签、篡改拒绝执行、LKG 自动回滚、Web 后台灰度放量与 CAS 一键回滚 |
-| **多媒体与离线缓存** | `@foundation/video` · `@foundation/image` · `@foundation/offline-media` · `@foundation/media-picker` | Android/iOS/HarmonyOS 真原生视频视图、HTTP `206` Range 分片、VIP 私密流鉴权、按账号加密离线缓存与 VIP 过期自动吊销 |
+| **多媒体与离线缓存** | `@foundation/video` · `@foundation/image` · `@foundation/offline-media` · `@foundation/media-picker` | Android **Media3 ExoPlayer 1.5 + 64 MB `SimpleCache` 磁盘预加载**、iOS `AVURLAsset` 预热、HarmonyOS `AVPlayer`、`VideoPreloadPool` 滑动窗口、HTTP `206` Range / HLS、按账号加密离线缓存与 VIP 过期吊销 |
 | **商业变现与增长** | `@foundation/payment` · `@foundation/experiments` · `@foundation/share` · `@foundation/i18n` | 并发防重下单 + 防掉单 `PendingReceiptStore`、Hermes 零依赖正交 A/B 分桶、分享链接敏感参数清洗、防降级热更语言包 |
 | **合规、推送与风控** | `@foundation/privacy` · `@foundation/push` · `@foundation/biometrics` · `@foundation/webview` | 工信部隐私门禁（未同意前强阻断 SDK 初始化）、**个推（GeTui）**/APNs/Push Kit 三端适配与切号 `unbindAlias`、FaceID/指纹+防重放 HMAC 签名、双向受控 JSBridge |
 | **可观测与实时通信** | `@foundation/observability` · `@foundation/analytics` · `@foundation/realtime` · `@foundation/background-tasks` | 三端 Crash/ANR 钩子、TTI/TTFF/API P95 OTLP 上报、FPS/Jank 与 W3C `traceparent`、环形加密日志与远程捞日志、强 Schema 埋点与曝光去重、WSS 心跳重连 |

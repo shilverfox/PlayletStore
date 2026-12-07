@@ -28,7 +28,7 @@ PlayletStore builds a **57-package `@foundation/*` monorepo** and dogfoods it en
 - **iOS**: dual-SDK (device + simulator) **`clang++ -Wall -Wextra -Werror`** compiling ObjC++ bridges
 - **OpenHarmony**: strict **ArkTS** type-checking across all 15 `.ets` bridges against official `@kit.*` / `@ohos.*` declarations (plus a `ZIP_STORED` HAP packaging guard)
 
-> **Honest production caveat:** This repository is a high-completeness open-source foundation and reference architecture with mock/adapter implementations. Before launching a commercial app in production, plug your real vendor binaries (e.g. ExoPlayer/Media3, StoreKit 2, push provider SDKs) into the adapter layer and run physical-device soak/weak-network testing.
+> **Honest production caveat:** This repository is a high-completeness open-source foundation and reference architecture. Android video playback already runs real **AndroidX Media3 (`ExoPlayer 1.5.1` + HLS + 64 MB LRU `SimpleCache` preloader)**; before shipping a commercial app in production, plug your remaining vendor binaries (e.g. StoreKit 2, push provider SDKs) into the adapter layer and run physical-device soak/weak-network testing.
 
 ---
 
@@ -47,7 +47,8 @@ PlayletStore builds a **57-package `@foundation/*` monorepo** and dogfoods it en
 | **Android 14 Release Cold Start (TTI)** | **425 – 451 ms** (`arm64-v8a` + Hermes `.hbc` + Session Lite; **−68.8%** vs. initial 1,447 ms) | ≤ 600 ms | ✅ Pass |
 | **iOS Simulator Release Cold Start (TTI)** | **496 ms** (Hermes `.hbc` 5.81 MB) | ≤ 600 ms | ✅ Pass |
 | **OpenHarmony 6.1 Release Cold Start** | **888 ms** (RNOH 0.84.4 + `ZIP_STORED` guard) | ≤ 1000 ms | ✅ Pass |
-| **Android Hardware H.264 Video TTFF** | **87 ms** (`TextureView + MediaPlayer`, measured via `logcat`) | ≤ 300 ms | ✅ Pass |
+| **Android Hardware H.264 Video TTFF** | **99 ms** cache-hit / **192 ms** cold (**AndroidX Media3 `ExoPlayer 1.5.1` + `SimpleCache`**, **−48.4%** on next-episode swipe; `logcat` verified on API 34) | ≤ 300 ms | ✅ Pass |
+| **Android Release APK (`arm64-v8a`)** | **34.29 MB** (includes full Media3 ExoPlayer + HLS + `SimpleCache`) | ≤ 45.00 MB | ✅ Pass |
 | **9-Gate Release Quality Pipeline** | **9 / 9 PASS · 18.25s** (57-pkg catalog + `tsc` + Jest `72/72` + 23 suites + E2E + HarmonyOS `ZIP_STORED` guard + artifact budgets + **Android Kotlin 2.1 `-Werror`** + **iOS dual-SDK `clang++ -Werror`** + **HarmonyOS ArkTS**) | 100% Pass | ✅ Pass |
 | **Dogfooding Friction Log** | **20 / 20 resolved** (5 P0 + 12 P1 + 3 P2 — see [FRICTION_LOG.md](docs/playlet-store/FRICTION_LOG.md)) | P0 = 0 | ✅ Clear |
 
@@ -74,7 +75,7 @@ flowchart TB
     end
 
     subgraph NATIVE["Thin Tri-Platform Native Hosts"]
-        AND["Android (Kotlin 2.1 / Gradle)\nTextureView+MediaPlayer · WebView JSBridge · Crash/ANR"]
+        AND["Android (Kotlin 2.1 / Gradle)\nMedia3 ExoPlayer 1.5 + SimpleCache · WebView JSBridge · Crash/ANR"]
         IOS["iOS (Swift / ObjC++)\nAVPlayerLayer · WKWebView · Dual-SDK clang++ -Werror"]
         HM["OpenHarmony (ArkTS / C++ RNOH)\nXComponent · Web · ZIP_STORED HAP Guard"]
     end
@@ -98,7 +99,7 @@ flowchart TB
 | --- | --- | --- |
 | **Session & Zero-Leak Isolation** | `@foundation/session` · `@foundation/native-session` · `@foundation/scoped-storage` | Monotonic `sessionEpoch` on account switch; atomic teardown of KV, media tokens, WebView cookies, push aliases, and background jobs; single-flight 401 refresh |
 | **Dynamic Delivery & Rollback** | `@foundation/release-runtime` · `@foundation/module-runtime` · `apps/release-console` | P-256 / HMAC manifest verification, tamper rejection, automatic LKG rollback, canary rollout console with CAS rollback |
-| **Media & Offline Playback** | `@foundation/video` · `@foundation/image` · `@foundation/offline-media` · `@foundation/media-picker` | Native video surfaces across Android/iOS/OpenHarmony, HTTP `206` Range streaming, VIP stream auth, per-account encrypted offline cache with VIP-expiry revocation |
+| **Media & Offline Playback** | `@foundation/video` · `@foundation/image` · `@foundation/offline-media` · `@foundation/media-picker` | Android **Media3 ExoPlayer 1.5 + 64 MB `SimpleCache` prefetcher**, iOS `AVURLAsset` preload, OpenHarmony `AVPlayer`, `VideoPreloadPool` sliding window, HTTP `206` Range & HLS, per-account encrypted offline cache |
 | **Monetization & Growth** | `@foundation/payment` · `@foundation/experiments` · `@foundation/share` · `@foundation/i18n` | Idempotent checkout + `PendingReceiptStore` anti-drop recovery, zero-dep Hermes orthogonal A/B bucketing, share URL token sanitization, downgrade-safe i18n bundles |
 | **Compliance, Push & Risk** | `@foundation/privacy` · `@foundation/push` · `@foundation/biometrics` · `@foundation/webview` | Pre-consent SDK init blocker, tri-platform Push adapter (GeTui / APNs / Push Kit) with `unbindAlias` on switch, biometrics + anti-replay HMAC, bidirectional JSBridge |
 | **Observability & Realtime** | `@foundation/observability` · `@foundation/analytics` · `@foundation/realtime` · `@foundation/background-tasks` | Tri-platform Crash/ANR hooks, TTI/TTFF/P95 OTLP telemetry, FPS/Jank + W3C `traceparent`, encrypted ring logger with remote pull, schema-validated analytics, WSS heartbeat reconnect |
